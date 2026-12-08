@@ -36,6 +36,15 @@ mod imp {
             unsafe { _mm_storeu_ps(a.as_mut_ptr(), self.0) };
             a
         }
+        /// The `__m128` inside.
+        #[inline(always)]
+        pub fn raw(self) -> __m128 {
+            self.0
+        }
+        #[inline(always)]
+        pub fn from_raw(v: __m128) -> F4 {
+            F4(v)
+        }
         /// Product, flushed to zero where subnormal.
         #[inline(always)]
         pub fn mul_ftz(self, o: F4) -> F4 {

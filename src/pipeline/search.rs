@@ -4,7 +4,7 @@ use super::{Options, Thresholds};
 use crate::bg::Bg;
 use crate::domaindef::DomainDef;
 use crate::dp::Filters;
-use crate::dp::fwdback::{FMatrix, backward, forward};
+use crate::dp::fwdback::{BckJob, DpRange, FMatrix, FwdJob, Xf, backward_batch, forward_batch};
 use crate::error::{Error, Result};
 use crate::evd::{exp_logsurv, exp_surv, gumbel_surv};
 use crate::float::{ftz, log, to_f32};
@@ -39,6 +39,11 @@ pub struct QueryResult {
     pub counts: Counts,
 }
 
+/// A score in nats less a null score, in bits.
+fn bits(sc: f32, null: f32) -> f32 {
+    to_f32(ftz(sc - null) as f64 / LOG2)
+}
+
 /// `p7_Fail`-style message for a numerical failure HMMER would abort on.
 fn range_err(what: &str, model: &str, target: &str) -> Error {
     Error::Input(format!(
@@ -54,13 +59,30 @@ pub struct Searcher<'a> {
     bg: Bg,
     om: OProfile,
     filters: Filters,
-    fwd: FMatrix,
-    bck: FMatrix,
+    /// Forward and Backward parser matrices, one pair per target of a batch.
+    mats: Vec<(FMatrix, FMatrix)>,
     ddef: DomainDef,
     seed: u32,
     pub hits: Vec<Hit>,
     pub counts: Counts,
 }
+
+/// A target that passed the filters, waiting for Forward: its place in the slice being searched
+/// and in the database, its null scores, and its special transitions (length-configured).
+#[derive(Clone, Copy)]
+struct Pending {
+    k: usize,
+    seqidx: usize,
+    nullsc: f32,
+    filtersc: f32,
+    xf: Xf,
+}
+
+/// Targets past the filters go through Forward and Backward in batches of up to this many
+/// (two at a time, see [`forward_batch`]) ...
+const BATCH: usize = 64;
+/// ... or of this many residues in all (a parser matrix keeps every row's special states).
+const BATCH_RES: usize = 1 << 18;
 
 impl<'a> Searcher<'a> {
     /// `p7_ProfileConfig` (local multihit), `p7_oprofile_Convert`, `p7_pipeline_Create` and
@@ -90,8 +112,7 @@ impl<'a> Searcher<'a> {
             bg,
             filters: Filters::new(&om),
             om,
-            fwd: FMatrix::new(),
-            bck: FMatrix::new(),
+            mats: Vec::new(),
             ddef: new_ddef(opts.seed),
             seed: opts.seed,
             hits: Vec::new(),
@@ -109,8 +130,7 @@ impl<'a> Searcher<'a> {
             bg: self.bg.clone(),
             om: self.om.clone(),
             filters: self.filters.clone(),
-            fwd: FMatrix::new(),
-            bck: FMatrix::new(),
+            mats: Vec::new(),
             ddef: new_ddef(self.seed),
             seed: self.seed,
             hits: Vec::new(),
@@ -123,19 +143,52 @@ impl<'a> Searcher<'a> {
     /// list is decided with Z = the targets read so far (seqidx + 1) unless `-Z` was given,
     /// as in HMMER's serial loop; the final thresholds use the whole database.
     pub fn add(&mut self, sq: &Seq, seqidx: usize) -> Result<()> {
-        self.counts.nseqs += 1;
-        self.counts.nres += sq.dsq.len() as u64;
-        let n = sq.dsq.len();
-        self.bg.set_length(n);
-        self.om.reconfig_length(n);
-        self.pipeline(sq, seqidx)
+        if let Some(p) = self.filter(sq, 0, seqidx)? {
+            self.run_batch(std::slice::from_ref(sq), &[p])?;
+        }
+        Ok(())
     }
 
-    fn pipeline(&mut self, sq: &Seq, seqidx: usize) -> Result<()> {
+    /// [`add`](Self::add) for each of `seqs` in turn, the first being target `first` of the
+    /// database. Targets that pass the filters wait in batches for Forward and Backward, which
+    /// run on two of them at once; then each is finished in order, so the hits, counts and
+    /// errors are those of adding the targets one by one.
+    pub fn add_all(&mut self, seqs: &[Seq], first: usize) -> Result<()> {
+        let mut batch: Vec<Pending> = Vec::new();
+        let mut res = 0;
+        for (k, sq) in seqs.iter().enumerate() {
+            match self.filter(sq, k, first + k) {
+                Ok(Some(p)) => {
+                    batch.push(p);
+                    res += sq.dsq.len();
+                    if batch.len() >= BATCH || res >= BATCH_RES {
+                        self.run_batch(seqs, &batch)?;
+                        batch.clear();
+                        res = 0;
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    // the targets before this one come first, with any error of theirs
+                    self.run_batch(seqs, &batch)?;
+                    return Err(e);
+                }
+            }
+        }
+        self.run_batch(seqs, &batch)
+    }
+
+    /// The filters (MSV, bias, Viterbi) for target `sq`, which is `seqs[k]` of the slice being
+    /// searched: `Some` if it goes on to Forward.
+    fn filter(&mut self, sq: &Seq, k: usize, seqidx: usize) -> Result<Option<Pending>> {
+        self.counts.nseqs += 1;
+        self.counts.nres += sq.dsq.len() as u64;
         let dsq = &sq.dsq[..];
         let n = dsq.len();
+        self.bg.set_length(n);
+        self.om.reconfig_length(n);
         if n == 0 {
-            return Ok(());
+            return Ok(None);
         }
         if n > 100_000 {
             return Err(Error::Input(
@@ -146,7 +199,6 @@ impl<'a> Searcher<'a> {
         }
         let ev = self.ev;
         let th = &self.th;
-        let bits = |sc: f32, null: f32| to_f32(ftz(sc - null) as f64 / LOG2);
 
         let nullsc = self.bg.null_one(n);
         let usc = self.filters.msv(&self.om, dsq).score().unwrap();
@@ -156,7 +208,7 @@ impl<'a> Searcher<'a> {
             ev.msv_lambda as f64,
         );
         if p > th.f1 {
-            return Ok(());
+            return Ok(None);
         }
         self.counts.n_past_msv += 1;
 
@@ -164,7 +216,7 @@ impl<'a> Searcher<'a> {
             let f = self.bg.filter_score(dsq);
             p = gumbel_surv(bits(usc, f) as f64, ev.msv_mu as f64, ev.msv_lambda as f64);
             if p > th.f1 {
-                return Ok(());
+                return Ok(None);
             }
             f
         } else {
@@ -180,29 +232,138 @@ impl<'a> Searcher<'a> {
                 ev.vit_lambda as f64,
             );
             if p > th.f2 {
-                return Ok(());
+                return Ok(None);
             }
         }
         self.counts.n_past_vit += 1;
+        Ok(Some(Pending {
+            k,
+            seqidx,
+            nullsc,
+            filtersc,
+            xf: self.om.xf,
+        }))
+    }
 
-        let name = || (self.hmm.name.as_str(), sq.name.as_str());
-        let fwdsc = forward(&self.om, dsq, &mut self.fwd, false)
-            .map_err(|_| range_err("Forward", name().0, name().1))?;
-        p = exp_surv(
-            bits(fwdsc, filtersc) as f64,
-            ev.fwd_tau as f64,
-            ev.fwd_lambda as f64,
-        );
-        if p > th.f3 {
+    /// Forward and Backward parsers for a batch of targets past the filters (`seqs[p.k]` for
+    /// each `p`), then the rest of the pipeline for each, in order. The first failure in that
+    /// order is the error, as it would be one target at a time.
+    fn run_batch(&mut self, seqs: &[Seq], batch: &[Pending]) -> Result<()> {
+        let nb = batch.len();
+        if nb == 0 {
             return Ok(());
         }
-        self.counts.n_past_fwd += 1;
+        let mut mats = std::mem::take(&mut self.mats);
+        if mats.len() < nb {
+            mats.resize_with(nb, Default::default);
+        }
+        let mut fjobs: Vec<FwdJob> = batch
+            .iter()
+            .zip(mats.iter_mut())
+            .map(|(p, (f, _))| FwdJob {
+                dsq: &seqs[p.k].dsq,
+                xf: p.xf,
+                mx: f,
+                sc: Ok(0.0),
+            })
+            .collect();
+        forward_batch(&self.om, &mut fjobs, false);
+        let fsc: Vec<std::result::Result<f32, DpRange>> = fjobs.iter().map(|j| j.sc).collect();
+        drop(fjobs);
 
-        backward(&self.om, dsq, &self.fwd, &mut self.bck, false)
-            .map_err(|_| range_err("Backward", name().0, name().1))?;
+        // F3; nothing after the first Forward failure is reached
+        let ev = self.ev;
+        let mut pass = vec![false; nb];
+        let mut stop = nb;
+        for (b, p) in batch.iter().enumerate() {
+            let Ok(sc) = fsc[b] else {
+                stop = b;
+                break;
+            };
+            let pv = exp_surv(
+                bits(sc, p.filtersc) as f64,
+                ev.fwd_tau as f64,
+                ev.fwd_lambda as f64,
+            );
+            // (as `if p > F3 { return }`: a NaN P-value passes)
+            pass[b] = pv.partial_cmp(&self.th.f3) != Some(std::cmp::Ordering::Greater);
+        }
+
+        let mut bjobs: Vec<BckJob> = batch
+            .iter()
+            .zip(mats.iter_mut())
+            .zip(&pass)
+            .filter(|&(_, &ok)| ok)
+            .map(|((p, (f, bk)), _)| BckJob {
+                dsq: &seqs[p.k].dsq,
+                xf: p.xf,
+                fwd: &*f,
+                bck: bk,
+                sc: Ok(0.0),
+            })
+            .collect();
+        backward_batch(&self.om, &mut bjobs, false);
+        let mut bsc = bjobs.iter().map(|j| j.sc);
+        let bsc: Vec<Option<std::result::Result<f32, DpRange>>> = pass
+            .iter()
+            .map(|&ok| if ok { bsc.next() } else { None })
+            .collect();
+        drop(bjobs);
+
+        let mut out = Ok(());
+        for (b, p) in batch.iter().enumerate() {
+            let sq = &seqs[p.k];
+            let name = || (self.hmm.name.as_str(), sq.name.as_str());
+            if b == stop {
+                out = Err(range_err("Forward", name().0, name().1));
+                break;
+            }
+            if !pass[b] {
+                continue;
+            }
+            self.counts.n_past_fwd += 1;
+            let (Ok(fwdsc), Some(Ok(_))) = (fsc[b], bsc[b]) else {
+                out = Err(range_err("Backward", name().0, name().1));
+                break;
+            };
+            self.om.reconfig_length(sq.dsq.len());
+            let (f, bk) = &mats[b];
+            if let Err(e) = self.finish_target(sq, p, fwdsc, f, bk) {
+                out = Err(e);
+                break;
+            }
+        }
+        // (each matrix keeps the longest target it has held: let long ones go)
+        if mats
+            .iter()
+            .map(|(f, b)| f.xmx.len() + b.xmx.len())
+            .sum::<usize>()
+            > 8 * BATCH_RES
+        {
+            mats.clear();
+        }
+        self.mats = mats;
+        out
+    }
+
+    /// Domain definition and scores of a target past Forward and Backward (parser matrices
+    /// `fwd`, `bck`), and its hit.
+    fn finish_target(
+        &mut self,
+        sq: &Seq,
+        pd: &Pending,
+        fwdsc: f32,
+        fwd: &FMatrix,
+        bck: &FMatrix,
+    ) -> Result<()> {
+        let dsq = &sq.dsq[..];
+        let n = dsq.len();
+        let (seqidx, nullsc) = (pd.seqidx, pd.nullsc);
+        let ev = self.ev;
+        let name = || (self.hmm.name.as_str(), sq.name.as_str());
         self.ddef.reuse();
         self.ddef
-            .by_posterior_heuristics(dsq, &mut self.om, &self.fwd, &self.bck)
+            .by_posterior_heuristics(dsq, &mut self.om, fwd, bck)
             .map_err(|_| range_err("domain definition", name().0, name().1))?;
         let dd = &self.ddef;
         if dd.nregions == 0 || dd.nenvelopes == 0 || dd.dcl.is_empty() {
@@ -371,9 +532,7 @@ fn new_ddef(seed: u32) -> DomainDef {
 /// Searches one query against every target on this thread, as hmmsearch's serial loop does.
 pub fn search_serial(hmm: &Hmm, seqs: &[Seq], opts: &Options) -> Result<QueryResult> {
     let mut s = Searcher::new(hmm, opts)?;
-    for (i, sq) in seqs.iter().enumerate() {
-        s.add(sq, i)?;
-    }
+    s.add_all(seqs, 0)?;
     Ok(s.finish())
 }
 
@@ -393,9 +552,7 @@ pub fn search(hmm: &Hmm, seqs: &[Seq], opts: &Options) -> Result<QueryResult> {
         .enumerate()
         .map(|(c, part)| {
             let mut w = base.worker();
-            for (j, sq) in part.iter().enumerate() {
-                w.add(sq, c * chunk + j)?;
-            }
+            w.add_all(part, c * chunk)?;
             Ok((w.hits, w.counts))
         })
         .collect::<Result<Vec<_>>>()?;

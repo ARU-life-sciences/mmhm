@@ -10,7 +10,11 @@
 pub mod avx2;
 pub mod decoding;
 pub mod f4;
+#[cfg(target_arch = "x86_64")]
+pub(crate) mod f8;
 pub mod fwdback;
+#[cfg(target_arch = "x86_64")]
+pub(crate) mod fwdpair;
 pub mod msv;
 pub mod null2;
 pub mod optacc;
