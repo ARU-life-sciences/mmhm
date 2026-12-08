@@ -15,7 +15,7 @@ use crate::dp::decoding::{decoding, domain_decoding};
 use crate::dp::fwdback::{DpRange, FMatrix, backward, forward};
 use crate::dp::optacc::{oa_trace, optimal_accuracy};
 use crate::float::{ftz, log, to_f32};
-use crate::oprofile::{OProfile, nqf, sse_expf};
+use crate::oprofile::{OProfile, nqf, sse_expf4};
 use crate::profile::Mode;
 use crate::trace::Trace;
 
@@ -47,9 +47,11 @@ pub fn update_fwd_emissions(
 ) -> Vec<f32> {
     let (k, kp) = (abc.k(), abc.kp());
     let nq = nqf(m);
-    let mut rfv = vec![0.0f32; kp * nq * 4]; // padding nodes: expf(-inf)
-    let mut sc = vec![f32::NEG_INFINITY; kp];
+    // scores by node (padding nodes past M: -inf, so expf gives 0), then expf four nodes at a
+    // time in their striped order, as HMMER does
+    let mut all = vec![f32::NEG_INFINITY; (4 * nq + 1) * kp];
     for node in 1..=m {
+        let sc = &mut all[node * kp..(node + 1) * kp];
         let masked = mm.is_some_and(|mm| mm[node] == b'm');
         for x in 0..k {
             sc[x] = if masked {
@@ -69,9 +71,13 @@ pub fn update_fwd_emissions(
             }
             sc[x] = ftz(result / denom);
         }
-        let (q, z) = ((node - 1) % nq, (node - 1) / nq);
+    }
+    let mut rfv = vec![0.0f32; kp * nq * 4];
+    for q in 0..nq {
+        let lane = |z: usize, x: usize| all[(q + 1 + z * nq) * kp + x];
         for x in 0..kp {
-            rfv[(x * nq + q) * 4 + z] = sse_expf(sc[x]);
+            let e = sse_expf4([lane(0, x), lane(1, x), lane(2, x), lane(3, x)]);
+            rfv[(x * nq + q) * 4..][..4].copy_from_slice(&e);
         }
     }
     rfv
