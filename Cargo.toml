@@ -2,7 +2,7 @@
 name = "mmhm"
 version = "0.0.1"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 description = "Minimal profile-HMM search: fast pure-Rust nhmmer/hmmsearch-style searches with HMMER-compatible models and output"
 license = "MIT"
 include = ["/src", "/examples", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/CHANGELOG.md"]

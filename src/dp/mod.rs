@@ -19,6 +19,7 @@ pub mod longtarget;
 pub mod msv;
 pub mod null2;
 pub mod optacc;
+pub mod ssvlt;
 pub mod stotrace;
 pub mod vit;
 

@@ -26,6 +26,7 @@ use crate::dp::Filters;
 use crate::dp::avx2::V32;
 use crate::dp::fwdback::{FMatrix, backward, forward};
 use crate::dp::longtarget::{self as lt, ScoreData, Window};
+use crate::dp::ssvlt::{A64, SsvRows, ssv_scan};
 use crate::error::{Error, Result};
 use crate::evd::{exp, exp_logsurv, exp_surv, gumbel_invsurv, gumbel_surv};
 use crate::float::{ftz, ftz64, log, to_f32};
@@ -400,7 +401,7 @@ pub struct Work {
     fwd: FMatrix,
     bck: FMatrix,
     ddef: DomainDef,
-    ssv_dp: Vec<V32>,
+    ssv_dp: Vec<A64>,
     vit_dp: Vec<V32>,
 }
 
@@ -438,8 +439,8 @@ pub struct LongQuery<'a> {
     pub sd: ScoreData,
     ssv_thresh: u8,
     invp_f2: f32,
-    /// The SSV costs for the AVX2 scan (None: scalar scan).
-    ssv_rows: Option<Vec<V32>>,
+    /// The SSV costs striped for the vector scan (None: node-order scan).
+    ssv_rows: Option<SsvRows>,
     /// The model for the AVX2 Viterbi scan (None: scalar scan).
     vit_prof: Option<crate::dp::avx2::Avx2Profile>,
 }
@@ -489,8 +490,8 @@ impl<'a> LongQuery<'a> {
             bg.set_filter(hmm.m, &compo);
         }
         let sd = ScoreData::new(&om);
-        let ssv_rows = (crate::dp::avx2::available() && std::env::var_os("MMHM_SCALAR").is_none())
-            .then(|| sd.ssv_rows());
+        let lanes = crate::dp::ssvlt::best_lanes();
+        let ssv_rows = lanes.map(|w| SsvRows::new(&sd, w));
 
         let (mut om2, mut bg2) = (om.clone(), bg.clone());
         om2.reconfig_msv_length(max_length);
@@ -508,7 +509,7 @@ impl<'a> LongQuery<'a> {
             ev.vit_lambda as f64,
         ));
 
-        let vit_prof = ssv_rows
+        let vit_prof = lanes
             .is_some()
             .then(|| crate::dp::avx2::Avx2Profile::new(&om));
         let q = LongQuery {
@@ -588,7 +589,8 @@ impl<'a> LongQuery<'a> {
         match &self.ssv_rows {
             Some(rows) => {
                 let (sd, t) = (&self.sd, self.ssv_thresh);
-                lt::ssv_longtarget_avx2(om, sd, rows, dsq, t, &mut ws.ssv_dp, &mut wins);
+                let p = lt::SsvParams::new(om);
+                ssv_scan(&p, sd, rows, dsq, t, &mut ws.ssv_dp, &mut wins);
             }
             None => lt::ssv_longtarget_scalar(om, &self.sd, dsq, self.ssv_thresh, &mut wins),
         }
