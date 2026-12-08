@@ -266,6 +266,10 @@ With the AVX2 scans, what is left depends on the models (perf, one thread, farm2
   HMMER (17 models x 2 organelle genomes: 21.5 s, HMMER 17.9 s), and any gain there carries over.
 - **Dfam TE models** (M up to 6560): Viterbi 19%, Forward/Backward 46%; level with HMMER
   (40 models x 2 organelle genomes: 84.6 s, HMMER 91.9 s).
+- **`--max`** sends every window through domain definition: on the telomere-repeat models
+  the stochastic traceback (`DomainDef::region_trace_ensemble`, 34%) and Forward/Backward
+  (35%) take most of the time, each about twice HMMER's (52 models x 1 Mb: 74.4 s, HMMER
+  50.9 s). The traceback is shared with hmmsearch and was left alone here.
 
 Changes beyond the scans, each keeping tables and dumps identical:
 - Envelope rescoring's full DP matrices (hundreds of MB for an rRNA model) are kept per thread
@@ -274,6 +278,10 @@ Changes beyond the scans, each keeping tables and dumps identical:
 - The Forward emissions rebuilt after each rescored envelope (`update_fwd_emissions`) take
   `expf` four nodes at a time, as HMMER does (`oprofile::sse_expf4`, equal to the scalar
   `sse_expf` for all 2^32 inputs): Dfam TE run 90.6 s -> 84.6 s.
+- When a Viterbi row reaches the threshold, the nodes at its maximum are found with vector
+  compares and sorted into HMMER's 8-lane order, instead of a scalar look (with a division)
+  at every node; with `--max` rows trigger every few residues (Viterbi 10.9% -> 1.9% of the
+  time, the 1 Mb run above 81.8 s -> 74.4 s).
 - Once the emissions are at their fixed point, every remaining window of every block is
   scored at once, not block by block, so blocks with thousands of windows (rDNA arrays,
   telomeric repeats) don't each hold one thread.
