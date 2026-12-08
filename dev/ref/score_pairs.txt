@@ -1,0 +1,6 @@
+globins4.hmm globins45.fa
+fn3.hmm 7LESS_DROME.fa
+Pkinase.hmm 7LESS_DROME.fa
+mixed_protein.hmm mixed_protein.fa
+MADE1.hmm dna_target.fa
+mixed_dna.hmm dna_target.fa

@@ -5,6 +5,8 @@
 //! numbers as zero, both as results and as inputs. Rust can't change MXCSR safely, so mmhm
 //! applies the same rule explicitly wherever a value could become subnormal.
 
+use std::hint::black_box;
+
 /// A single-precision result as HMMER sees it under FTZ: subnormals become (signed) zero.
 #[inline(always)]
 pub fn ftz(x: f32) -> f32 {
@@ -24,6 +26,41 @@ pub fn ftz64(x: f64) -> f64 {
         x
     }
 }
+
+/// The C library's `expf`, as HMMER calls it: input and result flushed, and never
+/// constant-folded (LLVM folds through the host's double-precision `exp`, which can round
+/// differently from glibc's `expf`).
+#[inline]
+pub fn expf(x: f32) -> f32 {
+    ftz(black_box(ftz(x)).exp())
+}
+
+/// The C library's `logf` (see [`expf`]).
+#[inline]
+pub fn logf(x: f32) -> f32 {
+    ftz(black_box(ftz(x)).ln())
+}
+
+/// The C library's double `log` (see [`expf`]).
+#[inline]
+pub fn log(x: f64) -> f64 {
+    ftz64(black_box(ftz64(x)).ln())
+}
+
+/// A double rounded to float on store, as `cvtsd2ss` does under FTZ.
+#[inline(always)]
+pub fn to_f32(x: f64) -> f32 {
+    ftz(x as f32)
+}
+
+/// `float x = log((double) y)`, the commonest conversion in HMMER's configuration code.
+#[inline]
+pub fn logf_via_double(y: f32) -> f32 {
+    to_f32(log(ftz(y) as f64))
+}
+
+/// `-eslCONST_LOG2` stored as a float.
+pub const NEG_LN2_F32: f32 = -std::f64::consts::LN_2 as f32;
 
 /// `expf(-1.0 * atof(tok))`, the conversion of a model file's negative log probability: the
 /// text is read as a double, negated, rounded to float, then passed to the C library's `expf`.
@@ -54,5 +91,15 @@ mod tests {
         // exp(-90) is subnormal in single precision, so HMMER reads it as zero
         assert_eq!(prob_from_neglog(90.0), 0.0);
         assert!(prob_from_neglog(87.0) > 0.0);
+    }
+
+    #[test]
+    fn libm_wrappers() {
+        assert_eq!(NEG_LN2_F32.to_bits(), 0xbf317218);
+        assert_eq!(expf(NEG_LN2_F32), 0.5);
+        assert_eq!(expf(-100.0), 0.0); // subnormal result flushed
+        assert_eq!(log(0.0), f64::NEG_INFINITY);
+        assert_eq!(logf_via_double(1e-40), f32::NEG_INFINITY); // DAZ on the input
+        assert_eq!(to_f32(1e-40), 0.0);
     }
 }

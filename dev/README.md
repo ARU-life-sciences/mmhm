@@ -50,3 +50,28 @@ The same job re-checked the parallel path: all 24,736 Pfam-A models are bit-iden
 pyhmmer's dump. `read_all` keeps every model in memory, hence its RSS. Most of the remaining
 time is in the body lines: about 200 million `%.5f` tokens. Each `expf` is looked up in a shared
 table, but timing with the table switched off showed it makes little difference.
+
+## Profiles, striped profiles and scores: `ref/p7ref.c` and `examples/p7dump.rs`
+
+`p7ref` is linked against the reference build (`/software/team301/hmmer-3.4`: `libhmmer.a`,
+`libeasel.a`, impl_sse, gcc -O3) and only prints what HMMER computed: it does no float
+arithmetic of its own. `p7dump` writes the same format from mmhm (`p7dump_fmt.rs`, shared with
+`tests/profile_ref.rs`).
+
+    dev/ref/build.sh                                  # -> target/p7ref
+    target/p7ref profile MODELS.hmm > want.tsv        # per model: generic profile (L=100, local
+    cargo run --release --example p7dump -- profile MODELS.hmm > got.tsv   # multihit), MSV/SSV
+    cmp want.tsv got.tsv                              # bytes, Viterbi words, Forward floats,
+                                                      # bias-filter HMM, length reconfiguration
+    target/p7ref scores MODELS.hmm SEQS.fa            # per model x sequence: null1, bias filter,
+                                                      # then SSV, MSV, Viterbi and Forward filters
+    dev/ref/regen.sh                                  # rewrites tests/data/ref/{profile_dump,scores}.tsv
+
+`tests/profile_ref.rs` checks the fixtures against those two files. mmhm prints the score columns
+it implements so far, and the test compares that many of HMMER's columns.
+
+Results:
+- 2026-12-08, LSF job 368107: profile dumps identical for 26,568 models (584,496 lines): all
+  24,736 Pfam-A models, `te_refdb/hmms/te_hmms.hmm` (1,712), LTR_retriever's `TEfam.hmm` (102),
+  barrnap's 17 rRNA models (RNA alphabet, M up to about 3,000) and one DNA model. Null1 and
+  bias-filter scores match for the 549 fixture model x sequence pairs.
