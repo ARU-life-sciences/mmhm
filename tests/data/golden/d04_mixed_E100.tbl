@@ -1,0 +1,21 @@
+# target name        accession  query name           accession   hmmfrom hmm to alifrom  ali to envfrom  env to  sq len strand   E-value  score  bias  description of target
+#------------------- ---------- --------------------  ---------- ------- ------- ------- ------- ------- ------- ------- ------ --------- ------ ----- ---------------------
+humanchr1_frag       -          MADE1                DF0000629.2       4      80  302390  302466  302387  302466  330000    +     9.6e-11   38.8   7.4  -
+humanchr1_frag       -          MADE1                DF0000629.2       1      43  174456  174498  174456  174518  330000    +     6.5e-08   29.8   8.3  -
+humanchr1_frag       -          MADE1                DF0000629.2       1      77  302466  302390  302466  302387  330000    -       1e-07   29.2   6.0  -
+humanchr1_frag       -          MADE1                DF0000629.2      43      80  174493  174456  174513  174456  330000    -     6.2e-06   23.4   7.0  -
+humanchr1_frag       -          MADE1                DF0000629.2      41      72  304073  304104  304053  304109  330000    +         1.4    6.3   7.0  -
+humanchr1_frag       -          3box                 -                1      16  178064  178049  178064  178045  330000    -        0.68    9.5   2.2  -
+humanchr1_frag       -          3box                 -                1      16   96791   96776   96791   96770  330000    -         1.3    8.6   3.2  -
+humanchr1_frag       -          PSE                  -                1      13  117529  117517  117529  117512  330000    -         4.9    7.1   3.2  -
+humanchr1_frag       -          PSE                  -                3      17  173744  173758  173743  173758  330000    +          14    5.8   4.9  -
+#
+# Program:         nhmmer
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SEARCH
+# Query file:      models/mixed_dna.hmm
+# Target file:     seqs/dna_target.fa
+# Option settings: /software/team301/hmmer-3.4/src/nhmmer -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/d04_mixed_E100.tbl -E 100 --cpu 0 models/mixed_dna.hmm seqs/dna_target.fa 
+# Current dir:     /software/team301/mmhm/tests/data
+# Date:            Tue Dec  8 14:52:31 2026
+# [ok]

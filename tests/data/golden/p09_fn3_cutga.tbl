@@ -1,0 +1,14 @@
+#                                                               --- full sequence ---- --- best 1 domain ---- --- domain number estimation ----
+# target name        accession  query name           accession    E-value  score  bias   E-value  score  bias   exp reg clu  ov env dom rep inc description of target
+#------------------- ---------- -------------------- ---------- --------- ------ ----- --------- ------ -----   --- --- --- --- --- --- --- --- ---------------------
+7LESS_DROME          -          fn3                  PF00041.13   1.9e-57  178.0   0.4   1.2e-16   47.2   0.9   9.4   9   1   0   9   9   6   6 P13368 RecName: Full=Protein sevenless;          EC=2.7.10.1;
+#
+# Program:         hmmsearch
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SEARCH
+# Query file:      models/fn3.hmm
+# Target file:     seqs/7LESS_DROME.fa
+# Option settings: /software/team301/hmmer-3.4/src/hmmsearch -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p09_fn3_cutga.tbl --domtblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p09_fn3_cutga.domtbl --cut_ga --cpu 0 models/fn3.hmm seqs/7LESS_DROME.fa 
+# Current dir:     /software/team301/mmhm/tests/data
+# Date:            Tue Dec  8 14:52:30 2026
+# [ok]

@@ -1,0 +1,19 @@
+# Golden cases: HMMER 3.4's tables for these runs are in golden/<name>.tbl (and .domtbl for hmmsearch).
+# Columns: name, program, options (paths are relative to tests/data). Regenerate with ./regen.sh.
+p01_globins4	hmmsearch	models/globins4.hmm seqs/globins45.fa
+p02_fn3_7less	hmmsearch	models/fn3.hmm seqs/7LESS_DROME.fa
+p03_pkinase_7less	hmmsearch	models/Pkinase.hmm seqs/7LESS_DROME.fa
+p04_mixed	hmmsearch	models/mixed_protein.hmm seqs/mixed_protein.fa
+p05_mixed_max	hmmsearch	--max models/mixed_protein.hmm seqs/mixed_protein.fa
+p06_mixed_E1000	hmmsearch	-E 1000 --domE 1000 models/mixed_protein.hmm seqs/mixed_protein.fa
+p07_mixed_Z	hmmsearch	-Z 1000 --domZ 100 models/mixed_protein.hmm seqs/mixed_protein.fa
+p08_mixed_T	hmmsearch	-T 20 --domT 10 models/mixed_protein.hmm seqs/mixed_protein.fa
+p09_fn3_cutga	hmmsearch	--cut_ga models/fn3.hmm seqs/7LESS_DROME.fa
+p10_pkinase_cuttc	hmmsearch	--cut_tc models/Pkinase.hmm seqs/7LESS_DROME.fa
+d01_made1	nhmmer	models/MADE1.hmm seqs/dna_target.fa
+d02_mixed	nhmmer	models/mixed_dna.hmm seqs/dna_target.fa
+d03_mixed_max	nhmmer	--max models/mixed_dna.hmm seqs/dna_target.fa
+d04_mixed_E100	nhmmer	-E 100 models/mixed_dna.hmm seqs/dna_target.fa
+d05_mixed_Z	nhmmer	-Z 1000 models/mixed_dna.hmm seqs/dna_target.fa
+p11_mixed_max_all	hmmsearch	--max -E 1e6 --domE 1e6 models/mixed_protein.hmm seqs/mixed_protein.fa
+d06_mixed_max_all	nhmmer	--max -E 1e4 models/mixed_dna.hmm seqs/dna_target.fa

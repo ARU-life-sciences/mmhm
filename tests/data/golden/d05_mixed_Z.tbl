@@ -1,0 +1,16 @@
+# target name        accession  query name           accession   hmmfrom hmm to alifrom  ali to envfrom  env to  sq len strand   E-value  score  bias  description of target
+#------------------- ---------- --------------------  ---------- ------- ------- ------- ------- ------- ------- ------- ------ --------- ------ ----- ---------------------
+humanchr1_frag       -          MADE1                DF0000629.2       4      80  302390  302466  302387  302466  330000    +     2.9e-07   38.8   7.4  -
+humanchr1_frag       -          MADE1                DF0000629.2       1      43  174456  174498  174456  174518  330000    +      0.0002   29.8   8.3  -
+humanchr1_frag       -          MADE1                DF0000629.2       1      77  302466  302390  302466  302387  330000    -      0.0003   29.2   6.0  -
+humanchr1_frag       -          MADE1                DF0000629.2      43      80  174493  174456  174513  174456  330000    -       0.019   23.4   7.0  -
+#
+# Program:         nhmmer
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SEARCH
+# Query file:      models/mixed_dna.hmm
+# Target file:     seqs/dna_target.fa
+# Option settings: /software/team301/hmmer-3.4/src/nhmmer -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/d05_mixed_Z.tbl -Z 1000 --cpu 0 models/mixed_dna.hmm seqs/dna_target.fa 
+# Current dir:     /software/team301/mmhm/tests/data
+# Date:            Tue Dec  8 14:52:31 2026
+# [ok]

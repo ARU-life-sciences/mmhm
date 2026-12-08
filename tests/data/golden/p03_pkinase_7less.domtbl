@@ -1,0 +1,14 @@
+#                                                                            --- full sequence --- -------------- this domain -------------   hmm coord   ali coord   env coord
+# target name        accession   tlen query name           accession   qlen   E-value  score  bias   #  of  c-Evalue  i-Evalue  score  bias  from    to  from    to  from    to  acc description of target
+#------------------- ---------- ----- -------------------- ---------- ----- --------- ------ ----- --- --- --------- --------- ------ ----- ----- ----- ----- ----- ----- ----- ---- ---------------------
+7LESS_DROME          -           2554 Pkinase              PF00069.17   260   3.6e-44  137.2   0.0   1   1   5.6e-44   5.6e-44  136.5   0.0     2   256  2210  2479  2209  2482 0.85 P13368 RecName: Full=Protein sevenless;          EC=2.7.10.1;
+#
+# Program:         hmmsearch
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SEARCH
+# Query file:      models/Pkinase.hmm
+# Target file:     seqs/7LESS_DROME.fa
+# Option settings: /software/team301/hmmer-3.4/src/hmmsearch -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p03_pkinase_7less.tbl --domtblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p03_pkinase_7less.domtbl --cpu 0 models/Pkinase.hmm seqs/7LESS_DROME.fa 
+# Current dir:     /software/team301/mmhm/tests/data
+# Date:            Tue Dec  8 14:52:28 2026
+# [ok]
