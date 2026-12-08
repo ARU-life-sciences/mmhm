@@ -6,7 +6,7 @@ use crate::dp::fwdback::{
     BckJob, DpRange, FMatrix, FwdJob, Xf, backward_batch, backward_xf, forward_batch, forward_xf,
     fwd_dd_rest, xc,
 };
-use crate::dp::fwdpair::fwd_dd_rest as fwd_dd_rest_pairs;
+use crate::dp::fwdpair::{Inter, PAIRS, Split};
 use crate::profile::xs;
 use crate::seqfile::read_fasta;
 use crate::{Alphabet, Bg, HmmReader, Mode, OProfile, Profile};
@@ -338,7 +338,7 @@ fn dd_rest_halves() {
                 0 => {
                     let [a, b, ..] = &mut rows[..] else { panic!() };
                     let cur = [[&mut a[..], &mut b[..]]];
-                    fwd_dd_rest_pairs(cur, &tdd8, [v(k[0], k[1])], [xm(k[0], k[1])], check).to_vec()
+                    fwd_dd_pairs(cur, &tdd8, [v(k[0], k[1])], [xm(k[0], k[1])], check).to_vec()
                 }
                 1 => {
                     let [a, b, c, d, ..] = &mut rows[..] else {
@@ -347,7 +347,7 @@ fn dd_rest_halves() {
                     let cur = [[&mut a[..], &mut b[..]], [&mut c[..], &mut d[..]]];
                     let vs = [v(k[0], k[1]), v(k[2], k[3])];
                     let xs = [xm(k[0], k[1]), xm(k[2], k[3])];
-                    fwd_dd_rest_pairs(cur, &tdd8, vs, xs, check).to_vec()
+                    fwd_dd_pairs(cur, &tdd8, vs, xs, check).to_vec()
                 }
                 _ => {
                     let [a, b, c, d, e, f] = &mut rows[..] else {
@@ -360,7 +360,7 @@ fn dd_rest_halves() {
                     ];
                     let vs = [v(k[0], k[1]), v(k[2], k[3]), v(k[4], k[5])];
                     let xs = [xm(k[0], k[1]), xm(k[2], k[3]), xm(k[4], k[5])];
-                    fwd_dd_rest_pairs(cur, &tdd8, vs, xs, check).to_vec()
+                    fwd_dd_pairs(cur, &tdd8, vs, xs, check).to_vec()
                 }
             };
             for (z, x) in got.iter().enumerate() {
@@ -405,7 +405,6 @@ fn dd_val(r: &mut Rand, tdd: bool) -> f32 {
 #[target_feature(enable = "avx2")]
 fn dd_rest_random_avx2() {
     use crate::dp::fwdback::bck_dd_rest;
-    use crate::dp::fwdpair::bck_dd_rest as bck_dd_rest_pairs;
     use crate::oprofile::ots;
     const D: usize = 1;
     const M: usize = 0;
@@ -482,21 +481,21 @@ fn dd_rest_random_avx2() {
         let xev: Vec<F8> = match np {
             1 => {
                 let (f0, b0) = pairs();
-                bck_dd_rest_pairs([b0], &tq8, &tdd8, [vs[0]]);
-                fwd_dd_rest_pairs([f0], &tdd8, [vs[0]], [xm[0]], check).to_vec()
+                bck_dd_pairs([b0], &tq8, &tdd8, [vs[0]]);
+                fwd_dd_pairs([f0], &tdd8, [vs[0]], [xm[0]], check).to_vec()
             }
             2 => {
                 let ((f0, b0), (f1, b1)) = (pairs(), pairs());
-                bck_dd_rest_pairs([b0, b1], &tq8, &tdd8, [vs[0], vs[1]]);
+                bck_dd_pairs([b0, b1], &tq8, &tdd8, [vs[0], vs[1]]);
                 let x = [xm[0], xm[1]];
-                fwd_dd_rest_pairs([f0, f1], &tdd8, [vs[0], vs[1]], x, check).to_vec()
+                fwd_dd_pairs([f0, f1], &tdd8, [vs[0], vs[1]], x, check).to_vec()
             }
             _ => {
                 let ((f0, b0), (f1, b1), (f2, b2)) = (pairs(), pairs(), pairs());
                 let v = [vs[0], vs[1], vs[2]];
-                bck_dd_rest_pairs([b0, b1, b2], &tq8, &tdd8, v);
+                bck_dd_pairs([b0, b1, b2], &tq8, &tdd8, v);
                 let x = [xm[0], xm[1], xm[2]];
-                fwd_dd_rest_pairs([f0, f1, f2], &tdd8, v, x, check).to_vec()
+                fwd_dd_pairs([f0, f1, f2], &tdd8, v, x, check).to_vec()
             }
         };
         let what = format!("trial {trial}: {np} pairs, {nq} segments, check {check}");
@@ -517,4 +516,91 @@ fn dd_rest_random() {
         // SAFETY: AVX2 is present
         unsafe { dd_rest_random_avx2() }
     }
+}
+
+/// Each lane's bits, both halves.
+fn bits8(x: F8) -> [[u32; 4]; 2] {
+    [x.lo(), x.hi()].map(|h| h.to_array().map(f32::to_bits))
+}
+
+/// `cur` (pairs of rows) interleaved, as a [`Pool`](super::Pool) keeps them.
+#[target_feature(enable = "avx2")]
+fn interleave<const P: usize>(cur: &[[&mut [[F4; 3]]; 2]; P], nq: usize) -> Vec<[[F8; 3]; PAIRS]> {
+    let mut ib = vec![[[F8::zero(); 3]; PAIRS]; nq];
+    for (p, [a, b]) in cur.iter().enumerate() {
+        for q in 0..nq {
+            for s in 0..3 {
+                ib[q][p][s] = F8::join(a[q][s], b[q][s]);
+            }
+        }
+    }
+    ib
+}
+
+/// Are the interleaved rows `ib` the rows `cur`, bit for bit?
+fn same_rows<const P: usize>(cur: &[[&mut [[F4; 3]]; 2]; P], ib: &[[[F8; 3]; PAIRS]]) {
+    for (p, [a, b]) in cur.iter().enumerate() {
+        for (q, v) in ib.iter().enumerate() {
+            for s in 0..3 {
+                let want = [a[q][s], b[q][s]].map(|h| h.to_array().map(f32::to_bits));
+                assert_eq!(
+                    bits8(v[p][s]),
+                    want,
+                    "interleaved vs split: pair {p}, q {q}, s {s}"
+                );
+            }
+        }
+    }
+}
+
+/// The paired Forward D passes on `cur`, on both row layouts ([`Split`], whose result is
+/// left in `cur`, and [`Inter`]), which must agree.
+#[target_feature(enable = "avx2")]
+fn fwd_dd_pairs<const P: usize>(
+    mut cur: [[&mut [[F4; 3]]; 2]; P],
+    tdd: &[F8],
+    v: [F8; P],
+    xm: [F8; P],
+    check: bool,
+) -> [F8; P] {
+    let nq = tdd.len();
+    let mut ib = interleave(&cur, nq);
+    let old = ib.clone();
+    let xi = super::fwd_dd_rest(&mut Inter::new(&old, &mut ib), tdd, v, xm, check);
+    let z = vec![[F4::zero(); 3]; nq];
+    let rows = cur.each_mut().map(|[a, b]| [&mut **a, &mut **b]);
+    let xs = super::fwd_dd_rest(
+        &mut Split::new([[&z[..], &z[..]]; P], rows),
+        tdd,
+        v,
+        xm,
+        check,
+    );
+    same_rows(&cur, &ib);
+    for p in 0..P {
+        assert_eq!(
+            bits8(xi[p]),
+            bits8(xs[p]),
+            "sums of E: interleaved vs split"
+        );
+    }
+    xs
+}
+
+/// The paired Backward D passes on `cur`, on both row layouts, which must agree.
+#[target_feature(enable = "avx2")]
+fn bck_dd_pairs<const P: usize>(
+    mut cur: [[&mut [[F4; 3]]; 2]; P],
+    tq: &[[F8; 7]],
+    tdd: &[F8],
+    v: [F8; P],
+) {
+    let nq = tdd.len();
+    let mut ib = interleave(&cur, nq);
+    let old = ib.clone();
+    super::bck_dd_rest(&mut Inter::new(&old, &mut ib), tq, tdd, v);
+    let z = vec![[F4::zero(); 3]; nq];
+    let rows = cur.each_mut().map(|[a, b]| [&mut **a, &mut **b]);
+    super::bck_dd_rest(&mut Split::new([[&z[..], &z[..]]; P], rows), tq, tdd, v);
+    same_rows(&cur, &ib);
 }
