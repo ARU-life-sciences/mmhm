@@ -204,7 +204,7 @@ pub(crate) fn fwd_dd_rest(cur: &mut [[F4; 3]], tdd: &[F4], mut dcv: F4, check: b
 
 /// D->D passes 2-4 of a Backward row, as [`fwd_dd_rest`] (without the early exit).
 #[inline(always)]
-fn bck_dd_rest(cur: &mut [[F4; 3]], tdd: &[F4], mut dcv: F4) {
+pub(crate) fn bck_dd_rest(cur: &mut [[F4; 3]], tdd: &[F4], mut dcv: F4) {
     let nq = tdd.len();
     assert!(cur.len() == nq);
     for _ in 1..4 {
@@ -272,11 +272,27 @@ pub(crate) fn fwd_begin(nq: usize, xf: &Xf, l: usize, mx: &mut FMatrix, full: bo
 #[inline(always)]
 pub(crate) fn fwd_specials(
     xf: &Xf,
-    mut xe: f32,
+    xe: f32,
     x: &mut FwdX,
     cur: &mut [[F4; 3]],
     totscale: &mut f32,
 ) -> [f32; 6] {
+    let (cells, f) = fwd_specials_f(xf, xe, x, totscale);
+    if let Some(f) = f {
+        scale_row(cur, F4::splat(f));
+    }
+    cells
+}
+
+/// [`fwd_specials`] without the scaling of the DP row: returns the row's special cells and
+/// the factor to scale the row by, if it is rescaled.
+#[inline(always)]
+pub(crate) fn fwd_specials_f(
+    xf: &Xf,
+    mut xe: f32,
+    x: &mut FwdX,
+    totscale: &mut f32,
+) -> ([f32; 6], Option<f32>) {
     x.xn = fm(x.xn, xf[xs::N][oxs::LOOP]);
     x.xc = fm(x.xc, xf[xs::C][oxs::LOOP]) + fm(xe, xf[xs::E][oxs::MOVE]);
     x.xj = fm(x.xj, xf[xs::J][oxs::LOOP]) + fm(xe, xf[xs::E][oxs::LOOP]);
@@ -284,17 +300,18 @@ pub(crate) fn fwd_specials(
 
     // sparse rescaling
     let mut scale = 1.0;
+    let mut f = None;
     if xe as f64 > 1.0e4 {
         x.xn = fdiv(x.xn, xe);
         x.xc = fdiv(x.xc, xe);
         x.xj = fdiv(x.xj, xe);
         x.xb = fdiv(x.xb, xe);
-        scale_row(cur, F4::splat(to_f32(1.0 / xe as f64)));
+        f = Some(to_f32(1.0 / xe as f64));
         scale = xe;
         *totscale = to_f32(*totscale as f64 + log(xe as f64));
         xe = 1.0;
     }
-    [xe, x.xn, x.xj, x.xb, x.xc, scale]
+    ([xe, x.xn, x.xj, x.xb, x.xc, scale], f)
 }
 
 /// Forward row `i` (residue `i`'s odds `rv`).
@@ -491,13 +508,31 @@ pub(crate) fn bck_specials(xf: &Xf, xb: f32, x: &mut BckX) -> f32 {
 #[inline(always)]
 pub(crate) fn bck_rescale(
     fwd_scale: f32,
-    mut xb: f32,
-    mut xe: f32,
+    xb: f32,
+    xe: f32,
     x: &mut BckX,
     cur: &mut [[F4; 3]],
     has_own_scales: &mut bool,
     totscale: &mut f32,
 ) -> [f32; 6] {
+    let (cells, f) = bck_rescale_f(fwd_scale, xb, xe, x, has_own_scales, totscale);
+    if let Some(f) = f {
+        scale_row(cur, F4::splat(f));
+    }
+    cells
+}
+
+/// [`bck_rescale`] without the scaling of the DP row: returns the row's special cells and the
+/// factor to scale the row by, if it is rescaled.
+#[inline(always)]
+pub(crate) fn bck_rescale_f(
+    fwd_scale: f32,
+    mut xb: f32,
+    mut xe: f32,
+    x: &mut BckX,
+    has_own_scales: &mut bool,
+    totscale: &mut f32,
+) -> ([f32; 6], Option<f32>) {
     // Forward's scale factors are occasionally not enough [J3/119]
     if xb > 1.0e16 {
         *has_own_scales = true;
@@ -507,16 +542,17 @@ pub(crate) fn bck_rescale(
     } else {
         fwd_scale
     };
+    let mut f = None;
     if s > 1.0 {
         xe = fdiv(xe, s);
         x.xn = fdiv(x.xn, s);
         x.xj = fdiv(x.xj, s);
         xb = fdiv(xb, s);
         x.xc = fdiv(x.xc, s);
-        scale_row(cur, F4::splat(to_f32(1.0 / s as f64)));
+        f = Some(to_f32(1.0 / s as f64));
         *totscale = to_f32(*totscale as f64 + log(s as f64));
     }
-    [xe, x.xn, x.xj, xb, x.xc, s]
+    ([xe, x.xn, x.xj, xb, x.xc, s], f)
 }
 
 /// Backward row `i` < L (`rv`: the odds of residue i+1).

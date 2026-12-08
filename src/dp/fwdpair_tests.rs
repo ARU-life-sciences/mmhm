@@ -294,6 +294,7 @@ fn dd_rest_halves() {
             .collect()
     };
     let tdd = [F4::splat(0.5), F4::splat(0.5)];
+    let tdd8: Vec<F8> = tdd.iter().map(F8::both).collect();
     // stops after pass 2 (lane 1 absorbs the chain), though pass 3 would reach lane 2's zeros
     let stops: Kind = (
         [[0.0, 1e30, 0.0, 0.0], [0.0, 1e30, 0.0, 0.0]],
@@ -337,7 +338,7 @@ fn dd_rest_halves() {
                 0 => {
                     let [a, b, ..] = &mut rows[..] else { panic!() };
                     let cur = [[&mut a[..], &mut b[..]]];
-                    fwd_dd_rest_pairs(cur, &tdd, [v(k[0], k[1])], [xm(k[0], k[1])], check).to_vec()
+                    fwd_dd_rest_pairs(cur, &tdd8, [v(k[0], k[1])], [xm(k[0], k[1])], check).to_vec()
                 }
                 1 => {
                     let [a, b, c, d, ..] = &mut rows[..] else {
@@ -346,7 +347,7 @@ fn dd_rest_halves() {
                     let cur = [[&mut a[..], &mut b[..]], [&mut c[..], &mut d[..]]];
                     let vs = [v(k[0], k[1]), v(k[2], k[3])];
                     let xs = [xm(k[0], k[1]), xm(k[2], k[3])];
-                    fwd_dd_rest_pairs(cur, &tdd, vs, xs, check).to_vec()
+                    fwd_dd_rest_pairs(cur, &tdd8, vs, xs, check).to_vec()
                 }
                 _ => {
                     let [a, b, c, d, e, f] = &mut rows[..] else {
@@ -359,7 +360,7 @@ fn dd_rest_halves() {
                     ];
                     let vs = [v(k[0], k[1]), v(k[2], k[3]), v(k[4], k[5])];
                     let xs = [xm(k[0], k[1]), xm(k[2], k[3]), xm(k[4], k[5])];
-                    fwd_dd_rest_pairs(cur, &tdd, vs, xs, check).to_vec()
+                    fwd_dd_rest_pairs(cur, &tdd8, vs, xs, check).to_vec()
                 }
             };
             for (z, x) in got.iter().enumerate() {
@@ -380,5 +381,140 @@ fn dd_rest_early_exit_per_half() {
     if std::arch::is_x86_feature_detected!("avx2") {
         // SAFETY: AVX2 is present
         unsafe { dd_rest_halves() }
+    }
+}
+
+/// Random values for [`dd_rest_random`]: zero, tiny, near the smallest normal, or ordinary
+/// (not near the smallest normal for transitions).
+fn dd_val(r: &mut Rand, tdd: bool) -> f32 {
+    let u = (r.next() >> 40) as f32 / (1u64 << 24) as f32;
+    match r.below(if tdd { 5 } else { 6 }) {
+        0 => 0.0,
+        1 => 1e-30,
+        2 => 1e-12 * u,
+        3 => u,
+        4 => 1.0,
+        _ => 2e-38 * u,
+    }
+}
+
+/// The D->D passes for pairs against the 4-lane ones on random rows whose chains die out
+/// (become +0) at random points, or never: zero and tiny tDD, zero and tiny D, 1 to 13
+/// segments, one to three pairs, with and without the early exit. Forward's D values and sums
+/// of E, and Backward's D and M values, bit for bit.
+#[target_feature(enable = "avx2")]
+fn dd_rest_random_avx2() {
+    use crate::dp::fwdback::bck_dd_rest;
+    use crate::dp::fwdpair::bck_dd_rest as bck_dd_rest_pairs;
+    use crate::oprofile::ots;
+    const D: usize = 1;
+    const M: usize = 0;
+    let mut r = Rand(0x5eed_dead_c4a1_0001);
+    let f4 = |r: &mut Rand, tdd: bool| F4::from_array(std::array::from_fn(|_| dd_val(r, tdd)));
+    type Rows = Vec<Vec<[F4; 3]>>;
+    let bits = |rows: &Rows| -> Vec<Vec<[[u32; 4]; 3]>> {
+        rows.iter()
+            .map(|r| {
+                r.iter()
+                    .map(|c| c.map(|v| v.to_array().map(f32::to_bits)))
+                    .collect()
+            })
+            .collect()
+    };
+    for trial in 0..6000 {
+        let nq = 1 + r.below(13);
+        let np = 1 + trial % 3;
+        let check = r.below(2) == 0;
+        let tdd: Vec<F4> = (0..nq).map(|_| f4(&mut r, true)).collect();
+        let tq: Vec<[F4; 7]> = (0..nq)
+            .map(|_| std::array::from_fn(|_| f4(&mut r, true)))
+            .collect();
+        let tdd8: Vec<F8> = tdd.iter().map(F8::both).collect();
+        let tq8: Vec<[F8; 7]> = tq.iter().map(|t| t.map(|v| F8::both(&v))).collect();
+        let rows: Rows = (0..2 * np)
+            .map(|_| {
+                (0..nq)
+                    .map(|_| std::array::from_fn(|_| f4(&mut r, false)))
+                    .collect()
+            })
+            .collect();
+        let v0: Vec<F4> = (0..2 * np).map(|_| f4(&mut r, false)).collect();
+        let xm: Vec<F8> = (0..np)
+            .map(|_| F8::join(f4(&mut r, false), f4(&mut r, false)))
+            .collect();
+        let vs: Vec<F8> = (0..np)
+            .map(|p| F8::join(v0[2 * p], v0[2 * p + 1]))
+            .collect();
+        // one problem at a time
+        let (mut fw, mut bw) = (rows.clone(), rows.clone());
+        let mut fx = Vec::new();
+        for (k, row) in fw.iter_mut().enumerate() {
+            fwd_dd_rest(row, &tdd, v0[k], check);
+            let x = if k % 2 == 0 {
+                xm[k / 2].lo()
+            } else {
+                xm[k / 2].hi()
+            };
+            fx.push(
+                row.iter()
+                    .fold(x, |s, c| c[D].plus(s))
+                    .to_array()
+                    .map(f32::to_bits),
+            );
+        }
+        for (k, row) in bw.iter_mut().enumerate() {
+            bck_dd_rest(row, &tdd, v0[k]);
+            let mut dcv = row[0][D].shift_out_zero();
+            for q in (0..nq).rev() {
+                row[q][M] = row[q][M].plus(dcv.mul_ftz_nn(tq[q][ots::MD]));
+                dcv = row[q][D];
+            }
+        }
+        // in pairs
+        let (mut fp, mut bp) = (rows.clone(), rows.clone());
+        let mut fs = fp.iter_mut();
+        let mut bs = bp.iter_mut();
+        let mut pairs = || {
+            let (a, b) = (fs.next().unwrap(), fs.next().unwrap());
+            let (c, d) = (bs.next().unwrap(), bs.next().unwrap());
+            ([&mut a[..], &mut b[..]], [&mut c[..], &mut d[..]])
+        };
+        let xev: Vec<F8> = match np {
+            1 => {
+                let (f0, b0) = pairs();
+                bck_dd_rest_pairs([b0], &tq8, &tdd8, [vs[0]]);
+                fwd_dd_rest_pairs([f0], &tdd8, [vs[0]], [xm[0]], check).to_vec()
+            }
+            2 => {
+                let ((f0, b0), (f1, b1)) = (pairs(), pairs());
+                bck_dd_rest_pairs([b0, b1], &tq8, &tdd8, [vs[0], vs[1]]);
+                let x = [xm[0], xm[1]];
+                fwd_dd_rest_pairs([f0, f1], &tdd8, [vs[0], vs[1]], x, check).to_vec()
+            }
+            _ => {
+                let ((f0, b0), (f1, b1), (f2, b2)) = (pairs(), pairs(), pairs());
+                let v = [vs[0], vs[1], vs[2]];
+                bck_dd_rest_pairs([b0, b1, b2], &tq8, &tdd8, v);
+                let x = [xm[0], xm[1], xm[2]];
+                fwd_dd_rest_pairs([f0, f1, f2], &tdd8, v, x, check).to_vec()
+            }
+        };
+        let what = format!("trial {trial}: {np} pairs, {nq} segments, check {check}");
+        assert_eq!(bits(&fp), bits(&fw), "{what}: Forward rows");
+        assert_eq!(bits(&bp), bits(&bw), "{what}: Backward rows");
+        let got: Vec<[u32; 4]> = xev
+            .iter()
+            .flat_map(|x| [x.lo(), x.hi()])
+            .map(|x| x.to_array().map(f32::to_bits))
+            .collect();
+        assert_eq!(got, fx, "{what}: sums of E");
+    }
+}
+
+#[test]
+fn dd_rest_random() {
+    if std::arch::is_x86_feature_detected!("avx2") {
+        // SAFETY: AVX2 is present
+        unsafe { dd_rest_random_avx2() }
     }
 }

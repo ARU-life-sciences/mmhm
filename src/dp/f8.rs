@@ -83,6 +83,14 @@ impl F8 {
     pub fn movemask(self) -> i32 {
         unsafe { _mm256_movemask_ps(self.0) }
     }
+    /// Are all eight lanes +0 (all bits clear)?
+    #[inline(always)]
+    pub fn is_zero(self) -> bool {
+        unsafe {
+            let v = _mm256_castps_si256(self.0);
+            _mm256_testz_si256(v, v) != 0
+        }
+    }
     /// All-ones lanes in the halves whose flag is set, zero in the others.
     #[inline(always)]
     pub fn halves_mask(a: bool, b: bool) -> F8 {
@@ -141,6 +149,9 @@ mod tests {
         let m = F8::join(F4::splat(2.0), F4::splat(1.0)).gt_mask(F8::splat2(1.0, 1.0));
         assert_eq!(m.movemask(), 0x0f);
         assert_eq!(F8::halves_mask(false, true).movemask(), 0xf0);
+        assert!(F8::zero().is_zero() && F8::halves_mask(false, false).is_zero());
+        assert!(!F8::halves_mask(false, true).is_zero());
+        assert!(!F8::splat2(0.0, -0.0).is_zero() && !F8::splat2(1e-45, 0.0).is_zero());
         assert_eq!(
             F8::halves_mask(true, true).and(m).or(F8::zero()).movemask(),
             0x0f

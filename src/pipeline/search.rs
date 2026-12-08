@@ -79,7 +79,7 @@ struct Pending {
 }
 
 /// Targets past the filters go through Forward and Backward in batches of up to this many
-/// (two at a time, see [`forward_batch`]) ...
+/// (several at a time, see [`forward_batch`]) ...
 const BATCH: usize = 64;
 /// ... or of this many residues in all (a parser matrix keeps every row's special states).
 const BATCH_RES: usize = 1 << 18;
