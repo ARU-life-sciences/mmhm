@@ -3,12 +3,14 @@
 //! with full Forward/Backward, an optimal accuracy alignment and a null2 bias correction.
 
 use crate::dp::decoding::{decoding, domain_decoding};
-use crate::dp::fwdback::{DpRange, FMatrix, backward, forward};
+use crate::dp::fwdback::{
+    BckJob, DpRange, FMatrix, FwdJob, backward, backward_batch, forward, forward_batch,
+};
 use crate::dp::null2::{null2_by_expectation, null2_by_trace};
 use crate::dp::optacc::{oa_trace, optimal_accuracy};
 use crate::dp::stotrace::stochastic_trace;
 use crate::float::{ftz, logf};
-use crate::oprofile::OProfile;
+use crate::oprofile::{OProfile, nqf};
 use crate::profile::Mode;
 use crate::rng::Rng;
 use crate::spensemble::{LinkParams, SpEnsemble};
@@ -38,6 +40,15 @@ pub struct Domain {
     pub tr: Trace,
 }
 
+/// An envelope to rescore, and the multi-domain region it came from (if it did).
+#[derive(Clone, Copy)]
+struct Envelope {
+    i: usize,
+    j: usize,
+    null2_is_done: bool,
+    region: Option<usize>,
+}
+
 /// `P7_DOMAINDEF`: reusable work space, thresholds and the results for one sequence.
 pub struct DomainDef {
     pub mocc: Vec<f32>,
@@ -51,6 +62,8 @@ pub struct DomainDef {
     tr: Trace,
     fwd: FMatrix,
     bck: FMatrix,
+    /// Forward and Backward matrices for envelopes rescored together.
+    envm: Vec<(FMatrix, FMatrix)>,
     pub rt1: f32,
     pub rt2: f32,
     pub rt3: f32,
@@ -82,6 +95,7 @@ impl DomainDef {
             tr: Trace::new(true),
             fwd: FMatrix::new(),
             bck: FMatrix::new(),
+            envm: Vec::new(),
             rt1: 0.25,
             rt2: 0.10,
             rt3: 0.20,
@@ -132,6 +146,7 @@ impl DomainDef {
 
         let mut i: Option<usize> = None;
         let mut triggered = false;
+        let mut envs: Vec<Envelope> = Vec::new();
         for j in 1..=l {
             if !triggered {
                 let d = ftz(self.mocc[j] - ftz(self.btot[j] - self.btot[j - 1]));
@@ -151,25 +166,45 @@ impl DomainDef {
                     let _ = forward(om, &dsq[i0 - 1..j], &mut self.fwd, true);
                     let nc = self.region_trace_ensemble(om, dsq, i0, j);
                     om.reconfig_unihit(save_l);
-                    let mut last_j2 = 0;
                     for d in 0..nc {
-                        let (i2, j2) = (self.sp.sigc[d].i as usize, self.sp.sigc[d].j as usize);
-                        if i2 <= last_j2 {
-                            self.noverlaps += 1;
-                        }
-                        self.nenvelopes += 1;
-                        if self.rescore_isolated_domain(om, dsq, i2, j2, true) {
-                            last_j2 = j2;
-                        }
+                        envs.push(Envelope {
+                            i: self.sp.sigc[d].i as usize,
+                            j: self.sp.sigc[d].j as usize,
+                            null2_is_done: true,
+                            region: Some(self.nclustered),
+                        });
                     }
                     self.sp.reuse();
                     self.tr.reuse();
                 } else {
-                    self.nenvelopes += 1;
-                    self.rescore_isolated_domain(om, dsq, i0, j, false);
+                    envs.push(Envelope {
+                        i: i0,
+                        j,
+                        null2_is_done: false,
+                        region: None,
+                    });
                 }
                 i = None;
                 triggered = false;
+            }
+        }
+        // The envelopes are rescored after all the regions are found (nothing they write is
+        // read by the regions' sampling), and their overlaps counted as HMMER counts them,
+        // within each multi-domain region, against the last envelope that gave a domain.
+        let added = self.rescore_envelopes(om, dsq, &envs);
+        let (mut region, mut last_j2) = (None, 0);
+        for (e, &ok) in envs.iter().zip(&added) {
+            self.nenvelopes += 1;
+            if e.region.is_some() {
+                if e.region != region {
+                    (region, last_j2) = (e.region, 0);
+                }
+                if e.i <= last_j2 {
+                    self.noverlaps += 1;
+                }
+                if ok {
+                    last_j2 = e.j;
+                }
             }
         }
         match save_mode {
@@ -283,21 +318,123 @@ impl DomainDef {
         null2_is_done: bool,
     ) -> bool {
         let sub = &dsq[i - 1..j];
-        let envsc = match forward(om, sub, &mut self.fwd, true) {
+        let (mut fwd, mut bck) = (std::mem::take(&mut self.fwd), std::mem::take(&mut self.bck));
+        let envsc = match forward(om, sub, &mut fwd, true) {
             Ok(s) => s,
             Err(_) => panic!("Forward failed on envelope {i}..{j} (HMMER aborts here)"),
         };
-        if backward(om, sub, &self.fwd, &mut self.bck, true).is_err() {
+        if backward(om, sub, &fwd, &mut bck, true).is_err() {
             panic!("Backward failed on envelope {i}..{j} (HMMER aborts here)");
         }
-        if decoding(om, &self.fwd, &mut self.bck).is_err() {
+        let added = self.envelope_domain(om, dsq, i, j, null2_is_done, envsc, &mut fwd, &mut bck);
+        (self.fwd, self.bck) = (fwd, bck);
+        added
+    }
+
+    /// [`rescore_isolated_domain`](Self::rescore_isolated_domain) on each envelope in turn
+    /// (in `envs` order, as HMMER does them), with their Forward and Backward run several at a
+    /// time ([`forward_batch`]). Whether each added a domain.
+    fn rescore_envelopes(&mut self, om: &OProfile, dsq: &[u8], envs: &[Envelope]) -> Vec<bool> {
+        /// Envelopes per batch, and DP cells ((L+1) * Q) per batch.
+        const ENVS: usize = 6;
+        const CELLS: usize = 1 << 18;
+        let nq = nqf(om.m);
+        let cells = |e: &Envelope| (e.j - e.i + 2) * nq;
+        let mut added = Vec::with_capacity(envs.len());
+        let mut k = 0;
+        while k < envs.len() {
+            let (mut end, mut n) = (k + 1, cells(&envs[k]));
+            while end < envs.len() && end - k < ENVS && n + cells(&envs[end]) <= CELLS {
+                n += cells(&envs[end]);
+                end += 1;
+            }
+            let batch = &envs[k..end];
+            k = end;
+            if batch.len() == 1 {
+                let e = batch[0];
+                added.push(self.rescore_isolated_domain(om, dsq, e.i, e.j, e.null2_is_done));
+                continue;
+            }
+            let mut mats = std::mem::take(&mut self.envm);
+            if mats.len() < batch.len() {
+                mats.resize_with(batch.len(), Default::default);
+            }
+            let mut fj: Vec<FwdJob> = batch
+                .iter()
+                .zip(mats.iter_mut())
+                .map(|(e, (f, _))| FwdJob {
+                    dsq: &dsq[e.i - 1..e.j],
+                    xf: om.xf,
+                    mx: f,
+                    sc: Ok(0.0),
+                })
+                .collect();
+            forward_batch(om, &mut fj, true);
+            let fsc: Vec<_> = fj.iter().map(|jb| jb.sc).collect();
+            drop(fj);
+            let mut bj: Vec<BckJob> = batch
+                .iter()
+                .zip(mats.iter_mut())
+                .map(|(e, (f, b))| BckJob {
+                    dsq: &dsq[e.i - 1..e.j],
+                    xf: om.xf,
+                    fwd: &*f,
+                    bck: b,
+                    sc: Ok(0.0),
+                })
+                .collect();
+            backward_batch(om, &mut bj, true);
+            let bsc: Vec<_> = bj.iter().map(|jb| jb.sc).collect();
+            drop(bj);
+            for (e, ((f, b), (fs, bs))) in
+                batch.iter().zip(mats.iter_mut().zip(fsc.iter().zip(&bsc)))
+            {
+                let (i, j) = (e.i, e.j);
+                let Ok(envsc) = *fs else {
+                    panic!("Forward failed on envelope {i}..{j} (HMMER aborts here)");
+                };
+                if bs.is_err() {
+                    panic!("Backward failed on envelope {i}..{j} (HMMER aborts here)");
+                }
+                added.push(self.envelope_domain(om, dsq, i, j, e.null2_is_done, envsc, f, b));
+            }
+            // (each matrix keeps the longest envelope it has held: let long ones go)
+            if mats
+                .iter()
+                .map(|(f, b)| f.dp.len() + b.dp.len())
+                .sum::<usize>()
+                > 12 * CELLS
+            {
+                mats.clear();
+            }
+            self.envm = mats;
+        }
+        added
+    }
+
+    /// The rest of `rescore_isolated_domain` once the envelope's full Forward (`fwd`, score
+    /// `envsc`) and Backward (`bck`) are done: posterior decoding, the optimal accuracy
+    /// alignment, null2, and the domain. False if decoding overflows (no domain).
+    #[allow(clippy::too_many_arguments)]
+    fn envelope_domain(
+        &mut self,
+        om: &OProfile,
+        dsq: &[u8],
+        i: usize,
+        j: usize,
+        null2_is_done: bool,
+        envsc: f32,
+        fwd: &mut FMatrix,
+        bck: &mut FMatrix,
+    ) -> bool {
+        if decoding(om, fwd, bck).is_err() {
             // numeric overflow: taken as repetitive garbage [J3/119-121]
             self.tr.reuse();
             return false;
         }
-        let pp = &self.bck;
-        let oasc = optimal_accuracy(om, pp, &mut self.fwd);
-        oa_trace(om, pp, &self.fwd, &mut self.tr);
+        let pp = &*bck;
+        let oasc = optimal_accuracy(om, pp, fwd);
+        oa_trace(om, pp, fwd, &mut self.tr);
         for v in self.tr.i.iter_mut() {
             if *v > 0 {
                 *v += i as i32 - 1;
