@@ -16,3 +16,6 @@ All inputs come from HMMER 3.4 (BSD-3; `/software/team301/hmmer-3.4`), `tutorial
 hmmsearch) for each. `./regen.sh` regenerates them; it runs every case with `--cpu 0` and with
 `--cpu 4` and warns if the tables differ (on 2026-12-08 none did). The trailer lines `# Option
 settings`, `# Current dir` and `# Date` vary between runs, so comparisons skip those three.
+
+`ref/hmm_dump.tsv` is HMMER 3.4's parse of every fixture model, through pyhmmer and
+`dev/hmm_dump.py`; `tests/hmmfile_ref.rs` checks mmhm against it bit for bit.

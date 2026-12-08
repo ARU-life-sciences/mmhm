@@ -2,6 +2,16 @@
 //!
 //! Fast, pure-Rust searches with HMMER 3 profile HMMs: read HMMER's `.hmm` files, search DNA
 //! (nhmmer/nhmmscan-style, both strands) and protein (hmmsearch/hmmscan-style) sequences, and
-//! write HMMER-compatible `--tblout`/`--domtblout` tables. The scope, and what is deliberately
-//! left out, is in `docs/scope.md`; the plan for the first session is in the hub handover
-//! (`~/hub/handovers/mmhm.md`).
+//! write HMMER-compatible `--tblout`/`--domtblout` tables. The scope is in `docs/scope.md` and
+//! the design, including how results are kept bit-identical to HMMER 3.4, in `docs/design.md`.
+
+pub mod alphabet;
+pub mod error;
+pub mod float;
+pub mod hmm;
+pub mod hmmfile;
+
+pub use alphabet::Alphabet;
+pub use error::{Error, Result};
+pub use hmm::Hmm;
+pub use hmmfile::HmmReader;
