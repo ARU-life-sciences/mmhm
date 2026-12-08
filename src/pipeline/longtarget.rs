@@ -1119,7 +1119,7 @@ pub fn finish(q: &LongQuery, hits: Vec<Hit>, counts: LongCounts) -> LongResult {
     };
     // p7_tophits_ComputeNhmmerEvalues: lnP += log((float) N / (float) W)
     let adj = log(ftz(res_cnt as f64 as f32 / q.max_length as i32 as f32) as f64);
-    let mut v: Vec<(Hit, bool)> = hits
+    let v: Vec<(Hit, bool)> = hits
         .into_iter()
         .map(|mut h| {
             h.lnp += adj;
@@ -1129,8 +1129,11 @@ pub fn finish(q: &LongQuery, hits: Vec<Hit>, counts: LongCounts) -> LongResult {
         })
         .collect();
 
-    // by sequence, strand (+ first), start, then longer first
-    v.sort_by(|(a, _), (b, _)| {
+    // by sequence, strand (+ first), start, then longer first; `found` keeps the order the
+    // hits were found in, which HMMER's sorts start from (th->unsrt)
+    let mut found: Vec<usize> = (0..v.len()).collect();
+    found.sort_by(|&i, &j| {
+        let (a, b) = (&v[i].0, &v[j].0);
         use std::cmp::Ordering::*;
         let key = |h: &Hit| {
             let (s, e) = (h.dcl[0].iali as i64, h.dcl[0].jali as i64);
@@ -1146,9 +1149,17 @@ pub fn finish(q: &LongQuery, hits: Vec<Hit>, counts: LongCounts) -> LongResult {
         }
         ka.1.cmp(&kb.1).then(kb.2.cmp(&ka.2))
     });
+    let mut slots: Vec<Option<(Hit, bool)>> = v.into_iter().map(Some).collect();
+    let mut v: Vec<(Hit, bool)> = found.iter().map(|&i| slots[i].take().unwrap()).collect();
     remove_duplicates(&mut v, th.use_bit_cutoffs);
 
-    // p7_tophits_SortBySortkey: by decreasing sort key, then name, strand (+ first) and start
+    // p7_tophits_SortBySortkey: by decreasing sort key, then name, strand (+ first) and start.
+    // HMMER sorts the hits in the order they were found (glibc's qsort, a stable merge sort
+    // here), so hits that tie on all four (a hit and its duplicate from the next block's
+    // overlap) stay in that order, not the order by position.
+    let mut v: Vec<(usize, (Hit, bool))> = found.into_iter().zip(v).collect();
+    v.sort_by_key(|(i, _)| *i);
+    let mut v: Vec<(Hit, bool)> = v.into_iter().map(|(_, h)| h).collect();
     v.sort_by(|(a, _), (b, _)| {
         use std::cmp::Ordering::*;
         if a.sortkey < b.sortkey {
@@ -1239,4 +1250,38 @@ fn remove_duplicates(v: &mut [(Hit, bool)], using_bit_cutoffs: bool) {
 /// The E-value nhmmer prints: `exp(lnP)`, already over the whole database.
 pub fn evalue(h: &Hit) -> f64 {
     exp(h.lnp)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// HMMER's `p7_tophits_SortBySortkey` starts from the order the hits were found, not from
+    /// the order by position that duplicate removal used: a hit and a longer one from the same
+    /// start (as the next block's overlap finds) tie on sort key, name, strand and start, and
+    /// keep the order they were found in (seen with Dfam TE models on organelles).
+    #[test]
+    fn final_ties_keep_the_order_hits_were_found() {
+        let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+        let hmm = crate::HmmReader::open(data.join("models/MADE1.hmm"))
+            .unwrap()
+            .read_all()
+            .unwrap()
+            .remove(0);
+        let target = data.join("seqs/dna_target.fa");
+        let seqs = crate::seqfile::read_fasta(target.to_str().unwrap(), hmm.alphabet).unwrap();
+        let o = LongOptions::default();
+        let res = nhmmer(&hmm, &seqs, &o).unwrap();
+        let q = LongQuery::new(&hmm, &o).unwrap();
+        let mut short = res.hits[0].clone();
+        short.seqidx = 0;
+        short.dcl[0].iali = 1000;
+        short.dcl[0].jali = 1059;
+        let mut long = short.clone();
+        long.dcl[0].jali = 1060;
+        let out = finish(&q, vec![short, long], res.counts);
+        let ends: Vec<_> = out.hits.iter().map(|h| h.dcl[0].jali).collect();
+        assert_eq!(ends, [1059, 1060]);
+        assert_eq!(out.dup, [true, false], "the shorter is the duplicate");
+    }
 }
