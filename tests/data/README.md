@@ -20,3 +20,11 @@ settings`, `# Current dir` and `# Date` vary between runs, so comparisons skip t
 
 `ref/hmm_dump.tsv` is HMMER 3.4's parse of every fixture model, through pyhmmer and
 `dev/hmm_dump.py`; `tests/hmmfile_ref.rs` checks mmhm against it bit for bit.
+
+`ref/longtarget.tsv` is `p7ref longtarget` (`dev/ref/p7ref_lt.c`, written by
+`dev/ref/regen.sh`) for MADE1 and mixed_dna against `dna_target.fa` (`dev/ref/longtarget_pairs.txt`):
+nhmmer's pipeline block by block on both strands, every stage's windows and scores as raw bits,
+the Forward emissions each block leaves, and the final list after E-values, duplicate removal
+and thresholds (4,691 lines, 22 hits). `tests/longtarget_ref.rs` checks mmhm against it. The
+nhmmer goldens d01-d06 are checked at 1, 3 and 8 threads (`tests/golden.rs`) and through the
+binary at `--cpu 0, 1, 3, 8` (`tests/cli.rs`).

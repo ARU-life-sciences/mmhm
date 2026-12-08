@@ -192,3 +192,68 @@ targets (or two envelopes) at once, one in each 128-bit half of a 256-bit regist
 keeps HMMER's arithmetic, the instruction count per target halves, and the D-chains' latency is
 shared.
 
+## nhmmer
+
+### Stage by stage: `p7ref longtarget` and `p7dump longtarget`
+
+`ref/p7ref_lt.c` (included by `p7ref.c`) runs nhmmer's serial loop over a FASTA file: blocks
+of 256 kb read with `esl_sqio_ReadWindow` (each overlapping the last by the model's
+`max_length`), each block then its reverse complement, with nhmmer's default settings. The
+stages of `p7_Pipeline_LongTarget` are static functions in `p7_pipeline.c`, so they are copied
+into `p7ref_lt.c` with print hooks (FM-index branches removed); every filter and DP routine
+they call is HMMER's own. As a check on the copy, every block also goes through the real
+`p7_Pipeline_LongTarget` on a second copy of the model, and their hits must agree (p7ref exits 3
+otherwise). Per block it prints the SSV threshold and raw SSV windows, the merged windows,
+each merged window's MSV null and filter scores and P-value, the bias filter's score and P,
+the Viterbi threshold and windows (raw, then merged and split), each Viterbi window's Forward
+score and P, every domain (envelope, alignment, model span, envsc, domcorrection, oasc) and
+hit (sequence coordinates, score, lnP, bias), and a checksum of the profile's Forward
+emissions after the block; then the final list after nhmmer's E-values, duplicate removal and
+thresholds. `cargo run --release --example p7dump -- longtarget M.hmm S.fa` prints the same
+from mmhm, so `cmp` checks every stage.
+
+Identical (2026-12-08) for MADE1, mixed_dna (5 models), `dna.hmm` (1) and `rna.hmm`
+(17, RNA) against `dna_target.fa`. `tests/longtarget_ref.rs` keeps MADE1 and mixed_dna
+(`tests/data/ref/longtarget.tsv`).
+
+What had to be matched, beyond the filters themselves:
+- **Forward emission drift.** Domain definition reparameterises the profile for each envelope
+  (null2 from the envelope's composition) and reverts it to emissions captured from the profile
+  at the start of the block (`p7_oprofile_GetFwdEmissionArray`). Capture and rebuild don't
+  round-trip exactly, so every block that rescores an envelope leaves the profile one rounding
+  "generation" on, and later scores depend on how many such blocks came before. The generations
+  reach a fixed point: after one step for the fixture models and dna.hmm/rna.hmm, after 4-15
+  for the 172 TE models (`scores_ref/in/te10.hmm`). mmhm computes the generations up front
+  (`pipeline::longtarget::Generations`), runs the filters on every block at once, scores blocks
+  in order until the fixed point is reached, and then scores the rest at once. Results are
+  therefore the same at any `--cpu`, and the same as nhmmer's serial loop (`--cpu 0`).
+- `--max` keeps F1 at 0.02: `p7_pipeline_Create` sets 0.3, then nhmmer resets it.
+- Window arithmetic in C's types: `P7_HMM_WINDOW` has int64 n, int32 length, int16 k, and
+  `p7_hmmwindow_new` takes uint32/uint16 arguments.
+- Duplicate removal compares each hit's name with its predecessor's but its position with the
+  last hit kept.
+
+### AVX2 window scans
+
+`dp::longtarget::ssv_longtarget_avx2` keeps the SSV row in node order, 32 nodes a vector, each
+node fed by its diagonal predecessor one byte lane down (a permute and an `alignr`), and checks
+the row maximum against the threshold once a row. `vit_longtarget_avx2` is the striped AVX2
+Viterbi filter with nhmmer's trigger: on a row whose maximum reaches the threshold, a window per
+node at that maximum, in the order of HMMER's 8-lane striping. `tests/longtarget_avx2.rs`
+checks both against the node-order versions (which the dumps check against HMMER): 720 scans,
+510,730 SSV and 4,513,323 Viterbi windows. `MMHM_SCALAR=1` selects the node-order scans.
+
+On `dna_target.fa`, one thread, farm22-agentic1: 17 barrnap models 44.5 s with the node-order
+scans, 1.5 s with AVX2 (HMMER 1.6 s); 52 telomere-repeat models 21.1 s, 1.3 s (HMMER 1.2 s).
+
+### End to end on the farm
+
+`/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhmmer_ref/run.sh` (LSF array over
+`cases.txt` there; inputs from `make_inputs.sh`) runs HMMER's nhmmer with `--cpu 0` and a frozen
+mmhm with `--cpu 0` and `--cpu 4` on the same node, and compares `--tblout` apart from the three
+trailer lines. Cases whose options are `dump` compare `p7ref longtarget` with `p7dump
+longtarget` instead. Models: the 17 barrnap models (RNA), the 52 telomere-repeat models of
+tol_telomeres (`shifts/tr_tol/models/library.hmm`), the 172 TE models, and `dna.hmm`. Targets:
+49 organelle contigs (20 mitogenomes and 20 plastomes from plant_organellar_database, 12 Mb),
+Arabidopsis thaliana ddAraThal4.1 (139 Mb) and Ailanthus altissima drAilAlti1.1 (939 Mb).
+
