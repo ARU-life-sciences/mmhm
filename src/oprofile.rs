@@ -398,6 +398,15 @@ impl OProfile {
         }
     }
 
+    /// Replace the Forward match odds (`rfv`, striped) and everything built from them; nhmmer
+    /// reparameterises them for each hit's composition (`p7_oprofile_UpdateFwdEmissionScores`).
+    pub fn set_rfv(&mut self, rfv: &[f32]) {
+        self.rfv.copy_from_slice(rfv);
+        for (v, c) in self.rf4.iter_mut().zip(rfv.as_chunks::<4>().0) {
+            *v = F4::from_array(*c);
+        }
+    }
+
     /// MSV match cost of code `x` at node `k` (1..=M), read from the striped layout.
     #[inline]
     pub fn rb(&self, k: usize, x: usize) -> u8 {

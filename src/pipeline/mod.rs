@@ -1,6 +1,7 @@
 //! The search pipeline (`p7_pipeline.c`): reporting and inclusion thresholds, the filter
 //! P-value cutoffs, and the per-query workspace that [`search`] runs each target through.
 
+pub mod longtarget;
 pub mod search;
 
 use crate::hmm::Hmm;

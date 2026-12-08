@@ -3,7 +3,7 @@
 //! throughout; `exp` is glibc's, as in the C, and its subnormal results are flushed to zero,
 //! as under HMMER's FTZ.
 
-use crate::float::ftz64;
+use crate::float::{ftz64, log};
 
 /// `exp(x)` as HMMER gets it: glibc's, flushed to zero when subnormal.
 #[inline]
@@ -30,6 +30,18 @@ pub fn gumbel_surv(x: f64, mu: f64, lambda: f64) -> f64 {
     } else {
         1.0 - exp(ey)
     }
+}
+
+/// `esl_gumbel_invsurv`: the score x at which P(S > x) = `p` (nhmmer's long-target filters
+/// turn their P-value thresholds into scores with it). For p < 5e-9, `log(-log(1-p))` is
+/// taken as `(p^p - 1) / p`, as Easel does.
+pub fn gumbel_invsurv(p: f64, mu: f64, lambda: f64) -> f64 {
+    let log_part = if p < SMALLX1 {
+        (ftz64(std::hint::black_box(p).powf(p)) - 1.0) / p
+    } else {
+        log(-log(1.0 - p))
+    };
+    ftz64(mu - ftz64(log_part / lambda))
 }
 
 /// `esl_exp_surv`: P(S > x) for an exponential tail starting at `mu`.

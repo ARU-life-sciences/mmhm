@@ -1,10 +1,11 @@
-//! The golden tables: hmmsearch's `--tblout` and `--domtblout` for every case in
-//! `tests/data/cases.tsv`, byte for byte, apart from the three trailer lines that vary
-//! between HMMER runs too (`# Option settings`, `# Current dir`, `# Date`).
+//! The golden tables: hmmsearch's `--tblout` and `--domtblout`, and nhmmer's `--tblout`, for
+//! every case in `tests/data/cases.tsv`, byte for byte, apart from the three trailer lines
+//! that vary between HMMER runs too (`# Option settings`, `# Current dir`, `# Date`).
 
 use std::path::{Path, PathBuf};
 
 use mmhm::HmmReader;
+use mmhm::pipeline::longtarget::{LongOptions, Strands, nhmmer};
 use mmhm::pipeline::search::search;
 use mmhm::pipeline::{Cutoff, Options, Thresh};
 use mmhm::seqfile::read_fasta;
@@ -122,4 +123,88 @@ fn hmmsearch_tables_match_hmmer() {
         "{ncases} cases, {} tables, {nlines} lines identical",
         2 * ncases
     );
+}
+
+/// nhmmer's options as the cases use them; returns (options, model path, target path).
+fn parse_nhmmer(args: &[&str]) -> (LongOptions, String, String) {
+    let mut o = LongOptions::default();
+    let mut pos = Vec::new();
+    let mut it = args.iter();
+    while let Some(&a) = it.next() {
+        let mut val = || it.next().unwrap().parse::<f64>().unwrap();
+        match a {
+            "-E" => o.rep = Thresh::E(val()),
+            "-T" => o.rep = Thresh::T(val()),
+            "--incE" => o.inc = Thresh::E(val()),
+            "-Z" => o.z = Some(val()),
+            "--max" => o.max = true,
+            "--nobias" => o.nobias = true,
+            "--nonull2" => o.nonull2 = true,
+            "--watson" => o.strands = Strands::Top,
+            "--crick" => o.strands = Strands::Bottom,
+            "--w_length" => o.w_length = Some(val() as usize),
+            "--cut_ga" => o.cutoff = Some(Cutoff::Ga),
+            "--cut_tc" => o.cutoff = Some(Cutoff::Tc),
+            "--cut_nc" => o.cutoff = Some(Cutoff::Nc),
+            _ if a.starts_with('-') => panic!("option {a} not handled"),
+            _ => pos.push(a.to_string()),
+        }
+    }
+    assert_eq!(pos.len(), 2);
+    (o, pos[0].clone(), pos[1].clone())
+}
+
+/// nhmmer's `--tblout` for every nhmmer case, on 1, 3 and 8 threads: the hits must not depend
+/// on how the blocks are shared out.
+#[test]
+fn nhmmer_tables_match_hmmer() {
+    let cases = std::fs::read_to_string(data().join("cases.tsv")).unwrap();
+    let mut fails = Vec::new();
+    let (mut ncases, mut nlines) = (0, 0);
+    for line in cases
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty())
+    {
+        let c: Vec<&str> = line.split('\t').collect();
+        if c[1] != "nhmmer" {
+            continue;
+        }
+        let args: Vec<&str> = c[2].split_whitespace().collect();
+        let (opts, qfile, tfile) = parse_nhmmer(&args);
+        let hmms = HmmReader::open(data().join(&qfile))
+            .unwrap()
+            .read_all()
+            .unwrap();
+        let seqs = read_fasta(data().join(&tfile).to_str().unwrap(), hmms[0].alphabet).unwrap();
+        for nt in [1, 3, 8] {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(nt)
+                .build()
+                .unwrap();
+            let mut tbl = Vec::new();
+            for (i, hmm) in hmms.iter().enumerate() {
+                let res = pool.install(|| nhmmer(hmm, &seqs, &opts)).unwrap();
+                let q = Query {
+                    name: &hmm.name,
+                    acc: hmm.acc.as_deref(),
+                };
+                tblout::targets_long(&mut tbl, &q, &res, i == 0).unwrap();
+            }
+            tblout::tail(&mut tbl, "nhmmer", &qfile, &tfile, "-", "-", "-").unwrap();
+            let got = std::str::from_utf8(&tbl).unwrap();
+            if let Some(e) = compare(c[0], "tbl", got, &mut nlines) {
+                fails.push(format!("{nt} threads: {e}"));
+            }
+        }
+        ncases += 1;
+    }
+    assert!(ncases >= 6, "only {ncases} nhmmer cases");
+    assert!(
+        fails.is_empty(),
+        "{} of {} runs differ:\n{}",
+        fails.len(),
+        3 * ncases,
+        fails.join("\n")
+    );
+    eprintln!("{ncases} cases x 3 thread counts, {nlines} lines identical");
 }

@@ -11,6 +11,7 @@ pub mod avx2;
 pub mod decoding;
 pub mod f4;
 pub mod fwdback;
+pub mod longtarget;
 pub mod msv;
 pub mod null2;
 pub mod optacc;
