@@ -420,6 +420,7 @@ unsafe fn vit_lt_avx2(
         let mut xj: i16 = NEG;
         let tsc0 = p.twv.as_ptr();
         let tdd = tsc0.add(7 * nq);
+        let mut at_max: Vec<(usize, usize)> = Vec::new();
         for (r, &x) in dsq.iter().enumerate() {
             let rsc = p.rwv.as_ptr().add(x as usize * nq);
             let mut dcv = neg;
@@ -450,21 +451,25 @@ unsafe fn vit_lt_avx2(
             }
             let xe = hmax(xev);
             if xe >= sc_thresh {
-                // every node at the row's maximum, in the order of HMMER's 8-lane striping
-                let mrow = |k: usize| {
-                    let (q, z) = ((k - 1) % nq, (k - 1) / nq);
-                    let v = &(*dp.as_ptr().add(mm(q))).0;
-                    i16::from_le_bytes([v[2 * z], v[2 * z + 1]])
-                };
-                for q in 0..nq8 {
-                    let mut k = q + 1;
-                    while k <= m {
-                        if mrow(k) == xe {
-                            out.push(Window::new((r + 1) as i64, k as i64, 1, l as i64));
+                // every node at the row's maximum (lane z of vector q is node q + 1 + z Q),
+                // in the order of HMMER's 8-lane striping: by (k - 1) mod Q8, then k
+                let xe_v = _mm256_set1_epi16(xe);
+                for q in 0..nq {
+                    let eq = _mm256_cmpeq_epi16(_mm256_load_si256(d.add(mm(q))), xe_v);
+                    let mut bits = _mm256_movemask_epi8(eq) as u32 & 0x5555_5555;
+                    while bits != 0 {
+                        let k = q + 1 + bits.trailing_zeros() as usize / 2 * nq;
+                        bits &= bits - 1;
+                        if k <= m {
+                            at_max.push(((k - 1) % nq8, k));
                         }
-                        k += nq8;
                     }
                 }
+                at_max.sort_unstable();
+                for &(_, k) in &at_max {
+                    out.push(Window::new((r + 1) as i64, k as i64, 1, l as i64));
+                }
+                at_max.clear();
                 reset(d);
                 continue;
             }
