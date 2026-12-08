@@ -187,8 +187,61 @@ Forward and Backward take 92% of mmhm's time. What has been tried:
 
 The rest of the gap is the FTZ emulation: HMMER gets flush-to-zero from MXCSR for free, mmhm
 spends two instructions per product (a compare and an and-not), and the D->D passes are serial
-chains whose latency that lengthens. Rust can't set MXCSR soundly. The next step is to run two
-targets (or two envelopes) at once, one in each 128-bit half of a 256-bit register: every lane
-keeps HMMER's arithmetic, the instruction count per target halves, and the D-chains' latency is
-shared.
+chains whose latency that lengthens. Rust can't set MXCSR soundly. So mmhm runs several
+problems at once (`src/dp/fwdpair.rs`): two in each 256-bit register, one per 128-bit half,
+each half doing HMMER's 4-lane arithmetic in HMMER's order ([`F8`](../src/dp/f8.rs)), the
+transitions shared and the special states scalar per problem. Every matrix and score is bit for
+bit the single kernel's (`fwdpair_tests.rs`: 2916 seeded pairs against the 4-lane kernels, every
+matrix cell, with rescaling, own scales, overflow/underflow errors and lengths 0-2600; and the D
+passes on crafted and 6000 random row sets). The 4-lane kernels stay as the oracle, as the
+fallback without AVX2 (or with `MMHM_NOPAIR=1`) and for the last problem of a batch.
+
+| change (p25 x prot200 `--max`, one thread)                                | time (s)   |
+|---------------------------------------------------------------------------|------------|
+| 7a7fab1 (agentic1)                                                        | 9.1-9.3    |
+| parsers of targets past the filters in batches of up to 64, two per register (agentic1) | 6.9 |
+| two pairs side by side, their D-chains overlapping (agentic1)             | 6.0        |
+| up to three pairs; problems stream through six slots; Forward's sum of E taken in the D passes, Backward's M += D*tMD folded into its last pass; envelope rescoring batched per sequence (196bfd8, be7c7bf; EPYC 7713) | 5.05 (HMMER 5.6) |
+| D passes stop once every chain is +0 (13-21% of the steps); transitions duplicated into both halves so products read them from memory (69e23d5; EPYC) | 4.8 |
+| parsers' rows interleaved in a pool for the batch, so a pair's vector is one load or store, not two (80a8ab4) | see below |
+
+The last step mattered most on Intel: the kernels there are limited by how many instructions
+the front end can issue, and joining two halves on every read (`vinsertf128`) and splitting
+them on every write (`vextractf128`) cost about a fifth of the main loops' instructions and a
+third of the D passes'. Full matrices (envelopes) keep the split layout, as decoding needs each
+problem's rows.
+
+Same-node timings (one thread, p25 x prot200 `--max`, 3 reps, fb_ref/time_p25.sh):
+
+| node                 | HMMER 3.4 | 7a7fab1 | 69e23d5 | 80a8ab4 |
+|----------------------|-----------|---------|---------|---------|
+| Xeon Gold 6242       | 5.24      | 10.07   | 4.91    | 4.06    |
+| EPYC 7713            | 4.54      | 6.79    | 3.59    | 3.03    |
+
+The nine hmmsearch cases of `search_ref` (fb_ref/run.sh, array job 409557; every table
+IDENTICAL to HMMER's at `--cpu 0` and `--cpu 4`; seconds, HMMER, 7a7fab1 and 80a8ab4 one after
+another on the same node):
+
+| case          | node          | HMMER | 7a7fab1 | 80a8ab4 | 80a8ab4 `--cpu 4` |
+|---------------|---------------|-------|---------|---------|-------------------|
+| max_p1        | EPYC 7713     | 42.5  | 61.3    | 27.5    | 12.5              |
+| max_p2        | EPYC 7713     | 47.8  | 67.4    | 24.5    | 8.2               |
+| max_p3        | EPYC 7713     | 45.9  | 62.6    | 29.2    | 9.7               |
+| max_p4        | Intel Gold    | 41.7  | 80.1    | 34.3    | 12.7              |
+| max_te        | Intel Gold    | 239.3 | 398.2   | 242.6   | 72.8              |
+| pfam_default  | Intel Gold    | 88.2  | 50.9    | 48.2    | 22.2              |
+| pfam_cutga    | Intel Gold    | 91.3  | 51.5    | 49.1    | 23.5              |
+| pfam_nonull2  | Intel Gold    | 191.3 | 102.1   | 92.7    | 45.1              |
+| te_T          | Intel Gold    | 68.9  | 144.7   | 88.8    | 33.9              |
+
+The two te10 cases (models of 150-2400 nodes, long targets) are still not ahead of HMMER on
+Intel: there domain definition outside the paired kernels (posterior decoding, optimal
+accuracy, stochastic traces and null2 of the envelopes, and the regions' full Forward on the
+4-lane kernel) is about 55% of the time (perf on te_T, agentic1).
+
+Tried and dropped: a scaled D-chain with a periodic flush (inexact in a 2^-151 window near the
+smallest normal); an integer-compare flush (no faster, and a signed compare flushes HMMER's
+-NaN); retrying the raw D-chain without flushing (microcode assists, above). An exact early
+exit for Backward's D passes, as Forward's, would differ from HMMER, which always runs all
+three; the +0-chain exit above is exact because adding +0 changes no D.
 
