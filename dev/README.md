@@ -222,8 +222,10 @@ What had to be matched, beyond the filters themselves:
   at the start of the block (`p7_oprofile_GetFwdEmissionArray`). Capture and rebuild don't
   round-trip exactly, so every block that rescores an envelope leaves the profile one rounding
   "generation" on, and later scores depend on how many such blocks came before. The generations
-  reach a fixed point: after one step for the fixture models and dna.hmm/rna.hmm, after 4-15
-  for the 172 TE models (`scores_ref/in/te10.hmm`). mmhm computes the generations up front
+  reach a fixed point: for every DNA/RNA model tried at once or after one step
+  (`examples/lt_gens.rs`: 40 Dfam TE models 0 steps, 52 telomere-repeat models 0 or 1,
+  barrnap's 17 models 1, mixed_dna 0 or 1); the same code on protein emissions (the 172 TE
+  protein models of `scores_ref/in/te10.hmm`, in C) takes 4-15. mmhm computes the generations up front
   (`pipeline::longtarget::Generations`), runs the filters on every block at once, scores blocks
   in order until the fixed point is reached, and then scores the rest at once. Results are
   therefore the same at any `--cpu`, and the same as nhmmer's serial loop (`--cpu 0`).

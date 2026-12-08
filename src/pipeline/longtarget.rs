@@ -14,8 +14,8 @@
 //! emissions rebuilt from those captured at the start of the block, which differ in their last
 //! bits (see [`crate::domaindef::Reparam`]). After `g` blocks with a rescored envelope the
 //! profile holds generation `g` of the emissions, until the generations reach a fixed point
-//! (after 1 to about 15 for the models tried). So blocks are scored in order until the fixed
-//! point is reached, then all at once.
+//! (at once or after one step for the DNA models tried). So blocks are scored in order until
+//! the fixed point is reached, then all at once.
 
 use std::f64::consts::LN_2;
 
