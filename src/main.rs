@@ -587,8 +587,9 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
         return Err(format!("--tformat {f}: only fasta targets are read"));
     }
     let opts = a.options()?;
+    let nt = threads(a.cpu);
     rayon::ThreadPoolBuilder::new()
-        .num_threads(threads(a.cpu))
+        .num_threads(nt)
         .build_global()
         .map_err(|e| e.to_string())?;
 
@@ -600,53 +601,73 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
         .transpose()?;
     let io_err = |e: io::Error| format!("write failed: {e}");
 
+    // Queries are searched a batch at a time, all of a batch at once, each over all its blocks
+    // at once (so short targets, such as organelle genomes, still keep every thread busy).
     let mut reader = HmmReader::open(&a.queryfile).map_err(|e| e.to_string())?;
     let mut seqs = None;
     let mut abc = None;
     let mut nquery = 0;
-    while let Some(hmm) = reader.read().map_err(|e| format!("{}: {e}", a.queryfile))? {
-        let want = if a.dna {
-            Some(mmhm::Alphabet::Dna)
-        } else if a.rna {
-            Some(mmhm::Alphabet::Rna)
-        } else {
-            abc
-        };
-        if !hmm.alphabet.is_nucleic() || want.is_some_and(|w| w != hmm.alphabet) {
-            return Err(format!("Error reading hmm from file {} (10)", a.queryfile));
+    let mut done = false;
+    while !done {
+        let mut batch = Vec::new();
+        while batch.len() < 2 * nt {
+            let Some(hmm) = reader.read().map_err(|e| format!("{}: {e}", a.queryfile))? else {
+                done = true;
+                break;
+            };
+            let want = if a.dna {
+                Some(mmhm::Alphabet::Dna)
+            } else if a.rna {
+                Some(mmhm::Alphabet::Rna)
+            } else {
+                abc
+            };
+            if !hmm.alphabet.is_nucleic() || want.is_some_and(|w| w != hmm.alphabet) {
+                return Err(format!("Error reading hmm from file {} (10)", a.queryfile));
+            }
+            abc = Some(hmm.alphabet);
+            batch.push(hmm);
         }
-        abc = Some(hmm.alphabet);
+        if batch.is_empty() {
+            break;
+        }
         if seqs.is_none() {
-            seqs = Some(read_fasta(&a.seqfile, hmm.alphabet).map_err(|e| e.to_string())?);
+            seqs = Some(read_fasta(&a.seqfile, batch[0].alphabet).map_err(|e| e.to_string())?);
         }
         let seqs = seqs.as_deref().unwrap();
-        let res = longtarget::nhmmer(&hmm, seqs, &opts).map_err(|e| e.to_string())?;
-        nquery += 1;
-        let q = Query {
-            name: &hmm.name,
-            acc: hmm.acc.as_deref(),
-        };
-        if let Some(t) = &mut tbl {
-            tblout::targets_long(t, &q, &res, nquery == 1).map_err(io_err)?;
+        let results: Vec<_> = batch
+            .par_iter()
+            .map(|h| longtarget::nhmmer(h, seqs, &opts).map_err(|e| e.to_string()))
+            .collect();
+        for (hmm, res) in batch.iter().zip(results) {
+            let res = res?;
+            nquery += 1;
+            let q = Query {
+                name: &hmm.name,
+                acc: hmm.acc.as_deref(),
+            };
+            if let Some(t) = &mut tbl {
+                tblout::targets_long(t, &q, &res, nquery == 1).map_err(io_err)?;
+            }
+            let c = &res.counts;
+            writeln!(
+                out,
+                "{}\tM={}\tW={}\ttargets={}\tresidues={}\tpast_ssv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\thits={}\treported={}\tincluded={}",
+                hmm.name,
+                hmm.m,
+                res.max_length,
+                c.nseqs,
+                c.nres,
+                c.past_msv,
+                c.past_bias,
+                c.past_vit,
+                c.past_fwd,
+                c.n_hits,
+                res.nreported,
+                res.nincluded
+            )
+            .map_err(io_err)?;
         }
-        let c = &res.counts;
-        writeln!(
-            out,
-            "{}\tM={}\tW={}\ttargets={}\tresidues={}\tpast_ssv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\thits={}\treported={}\tincluded={}",
-            hmm.name,
-            hmm.m,
-            res.max_length,
-            c.nseqs,
-            c.nres,
-            c.past_msv,
-            c.past_bias,
-            c.past_vit,
-            c.past_fwd,
-            c.n_hits,
-            res.nreported,
-            res.nincluded
-        )
-        .map_err(io_err)?;
     }
 
     let cmdline = std::env::args().collect::<Vec<_>>().join(" ") + " ";

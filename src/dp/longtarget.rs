@@ -8,6 +8,7 @@
 //! row, including which model position HMMER's striped code finds first when several hold the
 //! row's maximum (its order is by striped vector, then lane, at SSE width).
 
+use crate::dp::avx2::V32;
 use crate::float::{ftz, log};
 use crate::oprofile::{OProfile, nqb, nqf, nqw, ots, oxs};
 use crate::profile::xs;
@@ -121,6 +122,19 @@ impl ScoreData {
     #[inline]
     fn cost(&self, k: usize, x: u8) -> i32 {
         self.ssv[k * self.kp + x as usize] as i32
+    }
+
+    /// The costs by residue in 32-node chunks for the AVX2 SSV scan: chunk `c` of residue `x`
+    /// at `[x * nc + c]` holds nodes `32c + 1 ..= 32c + 32`, 255 past M.
+    pub fn ssv_rows(&self) -> Vec<V32> {
+        let nc = self.m.div_ceil(32).max(1);
+        let mut v = vec![V32([255; 32]); self.kp * nc];
+        for x in 0..self.kp {
+            for k in 1..=self.m {
+                v[x * nc + (k - 1) / 32].0[(k - 1) % 32] = self.ssv[k * self.kp + x];
+            }
+        }
+        v
     }
 }
 
@@ -258,6 +272,243 @@ pub fn ssv_longtarget_scalar(
 /// `p7_ViterbiFilter_longtarget`, node order: append a length-1 window at every (row, node)
 /// holding a row's maximum when that maximum reaches `sc_thresh`, then restart the DP. `om` is
 /// configured (local multihit) for the window's length model.
+/// [`ssv_longtarget_scalar`] on AVX2 (same windows, bit for bit): the DP row in node order,
+/// 32 nodes a vector, each node fed by its diagonal predecessor one byte lane down. `rows`
+/// is [`ScoreData::ssv_rows`] and `dp` a reusable buffer.
+pub fn ssv_longtarget_avx2(
+    om: &OProfile,
+    sd: &ScoreData,
+    rows: &[V32],
+    dsq: &[u8],
+    sc_thresh: u8,
+    dp: &mut Vec<V32>,
+    out: &mut Vec<Window>,
+) {
+    assert!(crate::dp::avx2::available());
+    // SAFETY: AVX2 is available (checked above)
+    unsafe { ssv_lt_avx2(om, sd, rows, dsq, sc_thresh, dp, out) }
+}
+
+#[target_feature(enable = "avx2")]
+unsafe fn ssv_lt_avx2(
+    om: &OProfile,
+    sd: &ScoreData,
+    rows: &[V32],
+    dsq: &[u8],
+    sc_thresh: u8,
+    dp: &mut Vec<V32>,
+    out: &mut Vec<Window>,
+) {
+    use std::arch::x86_64::*;
+    // SAFETY: AVX2 is enabled; every pointer is into `rows` (nc chunks per residue) or `dp`
+    // (nc chunks), within bounds
+    unsafe {
+        let m = om.m;
+        let l = dsq.len();
+        let nc = m.div_ceil(32).max(1);
+        assert_eq!(rows.len(), sd.kp * nc);
+        dp.clear();
+        dp.resize(nc, V32([0; 32]));
+        let xb = om.base_b.saturating_sub(om.tjb_b.wrapping_add(om.tbm_b));
+        let (xbv, biasv) = (
+            _mm256_set1_epi8(xb as i8),
+            _mm256_set1_epi8(om.bias_b as i8),
+        );
+        let tv = _mm256_set1_epi8(sc_thresh as i8);
+        let zero = _mm256_setzero_si256();
+        let p = dp.as_mut_ptr() as *mut __m256i;
+        let mut i = 1;
+        while i <= l {
+            let cost = rows.as_ptr().add(dsq[i - 1] as usize * nc) as *const __m256i;
+            let mut acc = zero;
+            // descending, so that each chunk still sees the previous row's chunk below it
+            let mut cur = _mm256_load_si256(p.add(nc - 1));
+            for c in (0..nc).rev() {
+                let below = if c > 0 {
+                    _mm256_load_si256(p.add(c - 1))
+                } else {
+                    zero
+                };
+                // [below[31], cur[0..31]]: each node's diagonal predecessor
+                let t = _mm256_permute2x128_si256::<0x03>(cur, below);
+                let prev = _mm256_alignr_epi8::<15>(cur, t);
+                let v = _mm256_subs_epu8(
+                    _mm256_adds_epu8(_mm256_max_epu8(prev, xbv), biasv),
+                    _mm256_load_si256(cost.add(c)),
+                );
+                _mm256_store_si256(p.add(c), v);
+                acc = _mm256_max_epu8(acc, v);
+                cur = below;
+            }
+            if _mm256_movemask_epi8(_mm256_cmpeq_epi8(_mm256_max_epu8(acc, tv), acc)) != 0 {
+                let row = |k: usize| dp[(k - 1) / 32].0[(k - 1) % 32];
+                let xe = (1..=m).map(row).max().unwrap();
+                let end = ssv_pick(m, row, xe);
+                dp.iter_mut().for_each(|v| v.0 = [0; 32]);
+                let (w, resume) = ssv_seed(om, sd, dsq, i, end, xe as i32);
+                out.push(w);
+                i = resume;
+            }
+            i += 1;
+        }
+    }
+}
+
+/// [`vit_longtarget_scalar`] on AVX2 (same windows, bit for bit), striped 16 words wide as
+/// [`crate::dp::avx2`]'s Viterbi filter. `p` is built from the same model; `om` gives the
+/// special transitions for the window's length. `dp` is a reusable buffer.
+pub fn vit_longtarget_avx2(
+    om: &OProfile,
+    p: &crate::dp::avx2::Avx2Profile,
+    dsq: &[u8],
+    sc_thresh: i16,
+    dp: &mut Vec<V32>,
+    out: &mut Vec<Window>,
+) {
+    assert!(crate::dp::avx2::available() && p.m == om.m);
+    // SAFETY: AVX2 is available (checked above)
+    unsafe { vit_lt_avx2(om, p, dsq, sc_thresh, dp, out) }
+}
+
+#[target_feature(enable = "avx2")]
+unsafe fn vit_lt_avx2(
+    om: &OProfile,
+    p: &crate::dp::avx2::Avx2Profile,
+    dsq: &[u8],
+    sc_thresh: i16,
+    dp: &mut Vec<V32>,
+    out: &mut Vec<Window>,
+) {
+    use std::arch::x86_64::*;
+    const NEG: i16 = -32768;
+    // SAFETY: AVX2 is enabled; every pointer is into `dp` (3 Q vectors), `p.twv` (8 Q) or
+    // `p.rwv` (Q per residue), within bounds
+    unsafe {
+        let ld = |v: *const V32| _mm256_load_si256(v as *const __m256i);
+        // words up one lane, -32768 into lane 0
+        let neg_lane0 = _mm256_setr_epi16(NEG, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        let shift_neg = |v: __m256i| {
+            let t = _mm256_permute2x128_si256::<0x08>(v, v);
+            _mm256_or_si256(_mm256_alignr_epi8::<14>(v, t), neg_lane0)
+        };
+        let hmax = |v: __m256i| {
+            let m = _mm_max_epi16(_mm256_castsi256_si128(v), _mm256_extracti128_si256::<1>(v));
+            let m = _mm_max_epi16(m, _mm_srli_si128::<8>(m));
+            let m = _mm_max_epi16(m, _mm_srli_si128::<4>(m));
+            let m = _mm_max_epi16(m, _mm_srli_si128::<2>(m));
+            _mm_cvtsi128_si32(m) as i16
+        };
+        let (m, l, nq) = (om.m, dsq.len(), p.qw);
+        let nq8 = nqw(m);
+        dp.clear();
+        dp.resize(3 * nq, V32([0; 32]));
+        let d = dp.as_mut_ptr() as *mut __m256i;
+        let neg = _mm256_set1_epi16(NEG);
+        let reset = |d: *mut __m256i| {
+            for v in 0..3 * nq {
+                _mm256_store_si256(d.add(v), neg);
+            }
+        };
+        reset(d);
+        let mm = |q: usize| 3 * q;
+        let dd = |q: usize| 3 * q + 1;
+        let ii = |q: usize| 3 * q + 2;
+        let xw = &om.xw;
+        let wrap = |v: i32| v as i16;
+        let mut xn: i16 = om.base_w;
+        let mut xb: i16 = wrap(xn as i32 + xw[xs::N][oxs::MOVE] as i32);
+        let mut xj: i16 = NEG;
+        let tsc0 = p.twv.as_ptr();
+        let tdd = tsc0.add(7 * nq);
+        for (r, &x) in dsq.iter().enumerate() {
+            let rsc = p.rwv.as_ptr().add(x as usize * nq);
+            let mut dcv = neg;
+            let mut xev = neg;
+            let mut dmaxv = neg;
+            let xbv = _mm256_set1_epi16(xb);
+            let mut mpv = shift_neg(_mm256_load_si256(d.add(mm(nq - 1))));
+            let mut dpv = shift_neg(_mm256_load_si256(d.add(dd(nq - 1))));
+            let mut ipv = shift_neg(_mm256_load_si256(d.add(ii(nq - 1))));
+            for q in 0..nq {
+                let t = tsc0.add(7 * q);
+                let mut sv = _mm256_adds_epi16(xbv, ld(t.add(ots::BM)));
+                sv = _mm256_max_epi16(sv, _mm256_adds_epi16(mpv, ld(t.add(ots::MM))));
+                sv = _mm256_max_epi16(sv, _mm256_adds_epi16(ipv, ld(t.add(ots::IM))));
+                sv = _mm256_max_epi16(sv, _mm256_adds_epi16(dpv, ld(t.add(ots::DM))));
+                sv = _mm256_adds_epi16(sv, ld(rsc.add(q)));
+                xev = _mm256_max_epi16(xev, sv);
+                mpv = _mm256_load_si256(d.add(mm(q)));
+                dpv = _mm256_load_si256(d.add(dd(q)));
+                ipv = _mm256_load_si256(d.add(ii(q)));
+                _mm256_store_si256(d.add(mm(q)), sv);
+                _mm256_store_si256(d.add(dd(q)), dcv);
+                dcv = _mm256_adds_epi16(sv, ld(t.add(ots::MD)));
+                dmaxv = _mm256_max_epi16(dcv, dmaxv);
+                let iv = _mm256_adds_epi16(mpv, ld(t.add(ots::MI)));
+                let iv = _mm256_max_epi16(iv, _mm256_adds_epi16(ipv, ld(t.add(ots::II))));
+                _mm256_store_si256(d.add(ii(q)), iv);
+            }
+            let xe = hmax(xev);
+            if xe >= sc_thresh {
+                // every node at the row's maximum, in the order of HMMER's 8-lane striping
+                let mrow = |k: usize| {
+                    let (q, z) = ((k - 1) % nq, (k - 1) / nq);
+                    let v = &(*dp.as_ptr().add(mm(q))).0;
+                    i16::from_le_bytes([v[2 * z], v[2 * z + 1]])
+                };
+                for q in 0..nq8 {
+                    let mut k = q + 1;
+                    while k <= m {
+                        if mrow(k) == xe {
+                            out.push(Window::new((r + 1) as i64, k as i64, 1, l as i64));
+                        }
+                        k += nq8;
+                    }
+                }
+                reset(d);
+                continue;
+            }
+            xn = wrap(xn as i32 + xw[xs::N][oxs::LOOP] as i32);
+            xj = wrap(
+                (xj as i32 + xw[xs::J][oxs::LOOP] as i32)
+                    .max(xe as i32 + xw[xs::E][oxs::LOOP] as i32),
+            );
+            xb = wrap(
+                (xj as i32 + xw[xs::J][oxs::MOVE] as i32)
+                    .max(xn as i32 + xw[xs::N][oxs::MOVE] as i32),
+            );
+            let dmax = hmax(dmaxv);
+            if dmax as i32 + om.ddbound_w as i32 > xb as i32 {
+                dcv = shift_neg(dcv);
+                for q in 0..nq {
+                    let v = _mm256_max_epi16(dcv, _mm256_load_si256(d.add(dd(q))));
+                    _mm256_store_si256(d.add(dd(q)), v);
+                    dcv = _mm256_adds_epi16(v, ld(tdd.add(q)));
+                }
+                loop {
+                    dcv = shift_neg(dcv);
+                    let mut q = 0;
+                    while q < nq {
+                        let cur = _mm256_load_si256(d.add(dd(q)));
+                        if _mm256_movemask_epi8(_mm256_cmpgt_epi16(dcv, cur)) == 0 {
+                            break;
+                        }
+                        let v = _mm256_max_epi16(dcv, cur);
+                        _mm256_store_si256(d.add(dd(q)), v);
+                        dcv = _mm256_adds_epi16(v, ld(tdd.add(q)));
+                        q += 1;
+                    }
+                    if q < nq {
+                        break;
+                    }
+                }
+            } else {
+                _mm256_store_si256(d.add(dd(0)), shift_neg(dcv));
+            }
+        }
+    }
+}
+
 pub fn vit_longtarget_scalar(om: &OProfile, dsq: &[u8], sc_thresh: i16, out: &mut Vec<Window>) {
     const NEG: i16 = -32768;
     let m = om.m;

@@ -23,6 +23,7 @@ use super::{Cutoff, Options, Thresh, Thresholds};
 use crate::bg::Bg;
 use crate::domaindef::{Domain, DomainDef, Reparam, fwd_emission_array, update_fwd_emissions};
 use crate::dp::Filters;
+use crate::dp::avx2::V32;
 use crate::dp::fwdback::{FMatrix, backward, forward};
 use crate::dp::longtarget::{self as lt, ScoreData, Window};
 use crate::error::{Error, Result};
@@ -399,6 +400,8 @@ pub struct Work {
     fwd: FMatrix,
     bck: FMatrix,
     ddef: DomainDef,
+    ssv_dp: Vec<V32>,
+    vit_dp: Vec<V32>,
 }
 
 /// A query configured for nhmmer: profile, background, score data and thresholds, and the
@@ -414,6 +417,10 @@ pub struct LongQuery<'a> {
     pub sd: ScoreData,
     ssv_thresh: u8,
     invp_f2: f32,
+    /// The SSV costs for the AVX2 scan (None: scalar scan).
+    ssv_rows: Option<Vec<V32>>,
+    /// The model for the AVX2 Viterbi scan (None: scalar scan).
+    vit_prof: Option<crate::dp::avx2::Avx2Profile>,
 }
 
 impl<'a> LongQuery<'a> {
@@ -461,6 +468,8 @@ impl<'a> LongQuery<'a> {
             bg.set_filter(hmm.m, &compo);
         }
         let sd = ScoreData::new(&om);
+        let ssv_rows = (crate::dp::avx2::available() && std::env::var_os("MMHM_SCALAR").is_none())
+            .then(|| sd.ssv_rows());
 
         let (mut om2, mut bg2) = (om.clone(), bg.clone());
         om2.reconfig_msv_length(max_length);
@@ -478,6 +487,9 @@ impl<'a> LongQuery<'a> {
             ev.vit_lambda as f64,
         ));
 
+        let vit_prof = ssv_rows
+            .is_some()
+            .then(|| crate::dp::avx2::Avx2Profile::new(&om));
         let q = LongQuery {
             hmm,
             ev,
@@ -488,6 +500,8 @@ impl<'a> LongQuery<'a> {
             bg,
             sd,
             ssv_thresh,
+            vit_prof,
+            ssv_rows,
             invp_f2,
         };
         Ok(q)
@@ -518,6 +532,8 @@ impl<'a> LongQuery<'a> {
             fwd: FMatrix::new(),
             bck: FMatrix::new(),
             ddef: new_ddef(self.o.seed),
+            ssv_dp: Vec::new(),
+            vit_dp: Vec::new(),
         }
     }
 
@@ -544,7 +560,13 @@ impl<'a> LongQuery<'a> {
         let om = &mut ws.om;
         om.reconfig_msv_length(ml);
         let mut wins = Vec::new();
-        lt::ssv_longtarget_scalar(om, &self.sd, dsq, self.ssv_thresh, &mut wins);
+        match &self.ssv_rows {
+            Some(rows) => {
+                let (sd, t) = (&self.sd, self.ssv_thresh);
+                lt::ssv_longtarget_avx2(om, sd, rows, dsq, t, &mut ws.ssv_dp, &mut wins);
+            }
+            None => lt::ssv_longtarget_scalar(om, &self.sd, dsq, self.ssv_thresh, &mut wins),
+        }
         if let Some(s) = st.as_deref_mut() {
             s.ssv_thresh = self.ssv_thresh;
             s.ssv = wins.clone();
@@ -589,6 +611,7 @@ impl<'a> LongQuery<'a> {
                     usc,
                     &mut out,
                     &mut stage,
+                    &mut ws.vit_dp,
                 );
             }
             if let Some(s) = st.as_deref_mut() {
@@ -610,6 +633,7 @@ impl<'a> LongQuery<'a> {
         usc: f32,
         out: &mut Filtered,
         stage: &mut MsvStage,
+        vit_dp: &mut Vec<V32>,
     ) {
         let (ev, th, ml) = (&self.ev, &self.th, self.max_length);
         let len = sub.len();
@@ -647,7 +671,10 @@ impl<'a> LongQuery<'a> {
         om.reconfig_rest_length(loc);
         let thresh = lt::vit_threshold(om, filtersc, self.invp_f2);
         let mut wins = Vec::new();
-        lt::vit_longtarget_scalar(om, sub, thresh, &mut wins);
+        match &self.vit_prof {
+            Some(p) => lt::vit_longtarget_avx2(om, p, sub, thresh, vit_dp, &mut wins),
+            None => lt::vit_longtarget_scalar(om, sub, thresh, &mut wins),
+        }
         let raw = wins.clone();
         lt::extend_and_merge(&mut wins, &self.sd, ml, 0.5);
         lt::split_long(&mut wins, ml);
