@@ -404,6 +404,27 @@ pub struct Work {
     vit_dp: Vec<V32>,
 }
 
+thread_local! {
+    /// The full matrices of a finished workspace, for the thread's next one. They grow to the
+    /// largest envelope x model, which for an rRNA model is hundreds of MB: allocating and
+    /// zeroing them afresh for every workspace (several per query) cost about 5% of a barrnap
+    /// search in page faults. At most one set waits per thread, so memory stays bounded.
+    static SPARE: std::cell::RefCell<Option<(FMatrix, FMatrix)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+impl Drop for Work {
+    fn drop(&mut self) {
+        let mut m = (FMatrix::new(), FMatrix::new());
+        self.ddef.swap_matrices(&mut m.0, &mut m.1);
+        let _ = SPARE.try_with(|s| {
+            if let Ok(mut s) = s.try_borrow_mut() {
+                s.get_or_insert(m);
+            }
+        });
+    }
+}
+
 /// A query configured for nhmmer: profile, background, score data and thresholds, and the
 /// generations of its Forward emissions.
 pub struct LongQuery<'a> {
@@ -525,13 +546,17 @@ impl<'a> LongQuery<'a> {
     }
 
     pub fn work(&self) -> Work {
+        let mut ddef = new_ddef(self.o.seed);
+        if let Some(mut m) = SPARE.with(|s| s.borrow_mut().take()) {
+            ddef.swap_matrices(&mut m.0, &mut m.1);
+        }
         Work {
             om: self.om.clone(),
             bg: self.bg.clone(),
             filters: Filters::new(&self.om),
             fwd: FMatrix::new(),
             bck: FMatrix::new(),
-            ddef: new_ddef(self.o.seed),
+            ddef,
             ssv_dp: Vec::new(),
             vit_dp: Vec::new(),
         }

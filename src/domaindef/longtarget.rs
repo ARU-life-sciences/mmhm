@@ -156,6 +156,14 @@ impl Reparam<'_> {
 }
 
 impl DomainDef {
+    /// Swaps the full Forward and Backward matrices that envelope rescoring uses with `fwd`
+    /// and `bck`, so a caller can keep them from one workspace to the next. Their contents
+    /// don't matter: every call writes the cells it reads.
+    pub fn swap_matrices(&mut self, fwd: &mut FMatrix, bck: &mut FMatrix) {
+        std::mem::swap(&mut self.fwd, fwd);
+        std::mem::swap(&mut self.bck, bck);
+    }
+
     /// `p7_domaindef_ByPosteriorHeuristics` with `long_target`: `dsq` is the window
     /// (unpadded), `oxf` and `oxb` its Forward and Backward parser matrices. `rp` is `None`
     /// with `--nonull2` (no reparameterisation). `om` is left in the mode and length it came
