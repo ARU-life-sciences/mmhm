@@ -577,6 +577,80 @@ impl NhmmerArgs {
     }
 }
 
+/// nhmmer's check of the target file without `--dna`/`--rna` (`esl_sqfile_GuessAlphabet`):
+/// Easel's guess from the letters among the first 4000 residues of the first sequence must be
+/// DNA or RNA. An assembly that opens with telomeric repeats (no G) can't be guessed, and
+/// HMMER refuses it; so does this.
+fn check_target_alphabet(path: &str) -> Result<(), String> {
+    use std::io::BufRead;
+    let f = File::open(path).map_err(|e| format!("{path}: {e}"))?;
+    let mut ct = [0i64; 26];
+    let (mut nres, mut seen) = (0, false);
+    for line in io::BufReader::new(f).split(b'\n') {
+        let line = line.map_err(|e| format!("{path}: {e}"))?;
+        if line.first() == Some(&b'>') {
+            if seen {
+                break;
+            }
+            seen = true;
+            continue;
+        }
+        for &c in line
+            .iter()
+            .filter(|c| !c.is_ascii_whitespace() && !c.is_ascii_digit())
+        {
+            if nres == 4000 {
+                break;
+            }
+            nres += 1;
+            if c.is_ascii_alphabetic() {
+                ct[(c.to_ascii_uppercase() - b'A') as usize] += 1;
+            }
+        }
+        if nres == 4000 {
+            break;
+        }
+    }
+    let count = |s: &[u8]| {
+        s.iter().fold((0i64, 0), |(n, x), &c| {
+            let v = ct[(c - b'A') as usize];
+            (n + v, x + (v > 0) as i32)
+        })
+    };
+    let n: i64 = ct.iter().sum();
+    let (n1, x1) = count(b"EFIJLOPQZ");
+    let (n2, x2) = count(b"ACG");
+    let (n3, x3) = count(b"DHKMRSVWY");
+    let at = |c: u8| ct[(c - b'A') as usize];
+    let (nt, nu, nx, nn) = (at(b'T'), at(b'U'), at(b'X'), at(b'N'));
+    let (xt, xu, xn) = ((nt > 0) as i32, (nu > 0) as i32, (nn > 0) as i32);
+    let nucleic = if n <= 10 {
+        None
+    } else if n > 2000 && nn == n {
+        Some(true)
+    } else if n1 > 0 {
+        Some(false)
+    } else if ((n - (n2 + nt + nn)) as f64 <= 0.02 * n as f64 && x2 + xt == 4)
+        || ((n - (n2 + nu + nn)) as f64 <= 0.02 * n as f64 && x2 + xu == 4)
+    {
+        Some(true) // DNA, or RNA
+    } else if (n - (n1 + n2 + n3 + nn + nt + nx)) as f64 <= 0.02 * n as f64
+        && n3 > n2
+        && x1 + x2 + x3 + xn + xt >= 15
+    {
+        Some(false)
+    } else {
+        None
+    };
+    match nucleic {
+        None => Err(format!(
+            "Unable to guess alphabet for target sequence database file {path}"
+        )),
+        Some(false) => Err("Invalid alphabet type in target for nhmmer. Expect DNA or RNA.".into()),
+        Some(true) => Ok(()),
+    }
+}
+
 fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
     if a.ali.is_some() || a.dfamtblout.is_some() || a.aliscoresout.is_some() || a.hmmout.is_some() {
         return Err("-A, --dfamtblout, --aliscoresout and --hmmout are not supported".into());
@@ -622,8 +696,15 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
             } else {
                 abc
             };
+            if abc.is_none() && want.is_none() && !hmm.alphabet.is_nucleic() {
+                return Err("Invalid alphabet type in query for nhmmer. Expect DNA or RNA.".into());
+            }
             if !hmm.alphabet.is_nucleic() || want.is_some_and(|w| w != hmm.alphabet) {
                 return Err(format!("Error reading hmm from file {} (10)", a.queryfile));
+            }
+            // As nhmmer: the target file is checked once the first model has been read.
+            if abc.is_none() && !a.dna && !a.rna {
+                check_target_alphabet(&a.seqfile)?;
             }
             abc = Some(hmm.alphabet);
             batch.push(hmm);

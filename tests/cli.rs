@@ -124,7 +124,43 @@ fn nhmmer_errors() {
     let (ok, err) = run(&["nhmmer", "--rna", "-o", "/dev/null", m, s]);
     assert!(!ok && err.contains("Error reading hmm"), "{err}");
     let (ok, err) = run(&["nhmmer", "-o", "/dev/null", "models/globins4.hmm", s]);
-    assert!(!ok && err.contains("Error reading hmm"), "{err}");
+    assert!(
+        !ok && err.contains("Invalid alphabet type in query for nhmmer"),
+        "{err}"
+    );
+    // The target's alphabet is guessed from the first 4000 residues of its first sequence, as
+    // nhmmer does without --dna/--rna (an assembly that opens with telomeric repeats has no G
+    // there, so HMMER refuses it: ddAilAlti1.1 does). Checked against HMMER 3.4 on 2026-12-08.
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let acgt: String = (0..600).map(|i| b"ACGT"[i * 7 % 4] as char).collect();
+    for (name, first, want) in [
+        ("g_at4000.fa", "CCCTAAA".repeat(571) + "GGG" + &acgt, None),
+        (
+            "g_past4000.fa",
+            "CCCTAAA".repeat(572) + "GGG" + &acgt,
+            Some("Unable to guess"),
+        ),
+        ("g_short.fa", "ACGTACGT".into(), Some("Unable to guess")),
+        ("g_rna.fa", "ACGU".repeat(40), None),
+        (
+            "g_amino.fa",
+            "MKVLAAGIVGLLLAQEPRSTWYHK".repeat(20),
+            Some("Invalid alphabet type in target"),
+        ),
+    ] {
+        let path = dir.join(name);
+        std::fs::write(&path, format!(">a\n{first}\n>b\n{acgt}\n")).unwrap();
+        let path = path.to_str().unwrap();
+        let (ok, err) = run(&["nhmmer", "-o", "/dev/null", m, path]);
+        match want {
+            None => assert!(ok, "{name}: {err}"),
+            Some(w) => assert!(!ok && err.contains(w), "{name}: {err}"),
+        }
+        if name == "g_past4000.fa" {
+            let (ok, err) = run(&["nhmmer", "--dna", "-o", "/dev/null", m, path]);
+            assert!(ok, "{name} --dna: {err}");
+        }
+    }
     let (ok, err) = run(&["nhmmer", "--w_length", "3", "-o", "/dev/null", m, s]);
     assert!(!ok && err.contains("Invalid window length"), "{err}");
     let (ok, err) = run(&["nhmmer", "--max", "--F1", "0.1", m, s]);
