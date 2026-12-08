@@ -307,6 +307,38 @@ binary (`mmhm2`), keeping HMMER's tables in `hmmer_tbl/` so they are computed on
 (20 mitogenomes and 20 plastomes from plant_organellar_database, 12 Mb), Arabidopsis thaliana
 ddAraThal4.1 (139 Mb) and Ailanthus altissima drAilAlti1.1 (939 Mb).
 
+Results (2026-12-08; `table.sh` there prints them, `table.sh time` only the runs where HMMER
+and mmhm shared a job and so a node). All 18 table cases that finished are identical at
+`--cpu 0` and `--cpu 4`: 39,980 `--tblout` rows over the barrnap, telomere-repeat, Dfam and
+`dna.hmm` models, on the organelles, Arabidopsis and Ailanthus, with the defaults, `--max`,
+`-E`, `-Z`, `--watson`, `--crick`, `--nonull2`, `--nobias` and `--crick -Z` (binary 2a4046b;
+the Ailanthus case cb8b1db). The three stage dumps are identical: 482,983 lines (telomere
+repeats), 57,659 (barrnap) and 181,049 (Dfam; this one first showed the final-sort ties above).
+Earlier binaries were identical on the same cases, apart from that dump. Still running when
+this was written: the Dfam models and `--max` on Arabidopsis (cases 19 and 21). Same node, one
+thread unless marked (s):
+
+| case | rows | HMMER | mmhm | mmhm `--cpu 4` |
+|------|------|-------|------|----------------|
+| 17 barrnap x organelles | 2,120 | 329 | 494 | 139 |
+| 17 barrnap x organelles `--max` | 2,187 | 564 | 833 | 309 |
+| 52 telomere repeats x organelles | 210 | 38.5 | 27.2 | 11.1 |
+| 52 telomere repeats x organelles `--max` | 430 | 317 | 701 | 272 |
+| 52 telomere repeats x organelles `--nobias` | 278 | 56.3 | 41.1 | 13.0 |
+| 40 Dfam TEs x organelles | 1,308 | 2,274 | 2,353 | 767 |
+| 17 barrnap x Arabidopsis | 22,649 | 974 | 1,023 | 307 |
+| 52 telomere repeats x Arabidopsis | 220 | 506 | 371 | 99 |
+| 52 telomere repeats x Arabidopsis `--crick -Z 100` | 208 | 223 | 153 | 48 |
+| `dna.hmm` x Arabidopsis | 21 | 28.0 | 22.7 | 8.9 |
+| 52 telomere repeats x Ailanthus (939 Mb) `--dna` | 203 | 3,315 | 2,320 | 834 |
+
+These are binary cb8b1db; 2a4046b's Viterbi trigger change makes the `--max` rows faster
+(above). Nodes are shared and differ: the same mmhm binary took 296 s to 494 s on the first row
+on different nodes, so compare within a row only. Memory at `--cpu 4`: 1.1 GB (barrnap,
+organelles), 2.7-2.8 GB (Dfam), 275 MB (Arabidopsis, telomere repeats), 1.9 GB (Ailanthus, the
+whole genome held in memory); HMMER `--cpu 0` 15 MB to
+725 MB.
+
 drAilAlti1.1 opens with telomeric repeats, so the first 4000 residues have no G and HMMER
 can't guess the file's alphabet ("Unable to guess alphabet for target sequence database
 file"); mmhm ran regardless. mmhm now makes Easel's guess the same way and fails alike
