@@ -1,0 +1,135 @@
+//! The mmhm binary against HMMER 3.4's golden tables, at several thread counts, and its errors.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn data() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data")
+}
+
+fn stable(text: &str) -> Vec<String> {
+    text.lines()
+        .filter(|l| {
+            !(l.starts_with("# Option settings:")
+                || l.starts_with("# Current dir:")
+                || l.starts_with("# Date:"))
+        })
+        .map(String::from)
+        .collect()
+}
+
+fn tmpdir(name: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn hmmsearch_cli_matches_golden_at_any_thread_count() {
+    let cases = std::fs::read_to_string(data().join("cases.tsv")).unwrap();
+    let out = tmpdir("cli_golden");
+    let mut n = 0;
+    for line in cases
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty())
+    {
+        let c: Vec<&str> = line.split('\t').collect();
+        if c[1] != "hmmsearch" {
+            continue;
+        }
+        for cpu in ["0", "1", "3", "8"] {
+            let (t, d) = (
+                out.join(format!("{}.{cpu}.tbl", c[0])),
+                out.join(format!("{}.{cpu}.domtbl", c[0])),
+            );
+            let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+                .current_dir(data())
+                .arg("hmmsearch")
+                .args(["--cpu", cpu, "-o", "/dev/null", "--tblout"])
+                .arg(&t)
+                .arg("--domtblout")
+                .arg(&d)
+                .args(c[2].split_whitespace())
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{} --cpu {cpu}: {}",
+                c[0],
+                String::from_utf8_lossy(&r.stderr)
+            );
+            for (got, ext) in [(&t, "tbl"), (&d, "domtbl")] {
+                let want =
+                    std::fs::read_to_string(data().join("golden").join(format!("{}.{ext}", c[0])))
+                        .unwrap();
+                let got = std::fs::read_to_string(got).unwrap();
+                assert_eq!(stable(&got), stable(&want), "{}.{ext} --cpu {cpu}", c[0]);
+                // the trailer keeps HMMER's layout
+                assert!(got.lines().any(|l| l.starts_with("# Option settings: ")));
+                assert!(got.ends_with("# [ok]\n"));
+            }
+            n += 1;
+        }
+    }
+    assert!(n >= 44, "{n} runs");
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+fn run(args: &[&str]) -> (bool, String) {
+    let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+        .current_dir(data())
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        r.status.success(),
+        String::from_utf8_lossy(&r.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn hmmsearch_errors() {
+    // a model without GA lines
+    let (ok, err) = run(&[
+        "hmmsearch",
+        "--cut_ga",
+        "-o",
+        "/dev/null",
+        "models/globins4.hmm",
+        "seqs/globins45.fa",
+    ]);
+    assert!(
+        !ok && err.contains("GA bit thresholds unavailable on model globins4"),
+        "{err}"
+    );
+    let (ok, err) = run(&["hmmsearch", "models/none.hmm", "seqs/globins45.fa"]);
+    assert!(!ok && err.contains("none.hmm"), "{err}");
+    let (ok, err) = run(&["hmmsearch", "models/globins4.hmm", "seqs/none.fa"]);
+    assert!(!ok && err.contains("none.fa"), "{err}");
+    let (ok, err) = run(&[
+        "hmmsearch",
+        "-E",
+        "0",
+        "models/globins4.hmm",
+        "seqs/globins45.fa",
+    ]);
+    assert!(!ok && err.contains("must be > 0"), "{err}");
+    let (ok, err) = run(&[
+        "hmmsearch",
+        "--max",
+        "--F1",
+        "0.1",
+        "models/globins4.hmm",
+        "seqs/globins45.fa",
+    ]);
+    assert!(!ok && err.contains("cannot be used"), "{err}");
+    let (ok, err) = run(&[
+        "hmmsearch",
+        "-A",
+        "x.sto",
+        "models/globins4.hmm",
+        "seqs/globins45.fa",
+    ]);
+    assert!(!ok && err.contains("not supported"), "{err}");
+}

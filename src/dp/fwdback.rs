@@ -94,20 +94,49 @@ const D_: usize = 1;
 const I_: usize = 2;
 
 /// The transition vectors: 7 per segment (`ots` order), then the Q DD vectors.
-fn tvec(om: &OProfile) -> Vec<F4> {
-    om.tfv
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|c| F4::from_array(*c))
-        .collect()
+#[inline(always)]
+pub(crate) fn tvec(om: &OProfile) -> &[F4] {
+    &om.tf4
 }
 
+/// The match odds of residue `x` at segment `q`.
 #[inline(always)]
-fn rvec(om: &OProfile, x: u8, q: usize) -> F4 {
-    let nq = nqf(om.m);
-    let o = (x as usize * nq + q) * 4;
-    F4::from_array(om.rfv[o..o + 4].try_into().unwrap())
+pub(crate) fn rvec(om: &OProfile, x: u8, q: usize) -> F4 {
+    om.rf4[x as usize * nqf(om.m) + q]
+}
+
+/// The per-segment transitions (7 each) and the DD vectors, with their lengths checked once.
+#[inline(always)]
+fn trans(om: &OProfile, nq: usize) -> (&[[F4; 7]], &[F4]) {
+    let (tq, _) = om.tf4[..7 * nq].as_chunks::<7>();
+    let tdd = &om.tf4[7 * nq..8 * nq];
+    (tq, tdd)
+}
+
+/// Residue `x`'s Q match-odds vectors.
+#[inline(always)]
+fn odds(om: &OProfile, x: u8, nq: usize) -> &[F4] {
+    &om.rf4[x as usize * nq..][..nq]
+}
+
+/// Stored rows `a` (read) and `b` (written) of `dp`, as `[M, D, I]` per segment.
+#[inline(always)]
+fn rows2(dp: &mut [F4], nq: usize, a: usize, b: usize) -> (&[[F4; 3]], &mut [[F4; 3]]) {
+    let n3 = 3 * nq;
+    let (ra, rb): (&[F4], &mut [F4]) = if a < b {
+        let (x, y) = dp.split_at_mut(b * n3);
+        (&x[a * n3..][..n3], &mut y[..n3])
+    } else {
+        let (x, y) = dp.split_at_mut(a * n3);
+        (&y[..n3], &mut x[b * n3..][..n3])
+    };
+    (ra.as_chunks::<3>().0, rb.as_chunks_mut::<3>().0)
+}
+
+/// Stored row `r` of `dp`, as `[M, D, I]` per segment.
+#[inline(always)]
+fn row_mut(dp: &mut [F4], nq: usize, r: usize) -> &mut [[F4; 3]] {
+    dp[r * 3 * nq..][..3 * nq].as_chunks_mut::<3>().0
 }
 
 #[inline(always)]
@@ -132,21 +161,91 @@ fn check(v: f32, l: usize) -> Result<(), DpRange> {
     }
 }
 
+// Every value in these matrices, and every parameter, is a non-negative probability or odds
+// ratio, so the products use `mul_ftz_nn`.
+
+/// D->D passes 2-4 of a Forward row (`dcv` from the end of pass 1), with HMMER's early exit
+/// when `check` (M >= 100) and a pass changed nothing.
+///
+/// These chains are latency-bound, and the flush on every product lengthens them. Flushing
+/// each contribution instead of each chain step would give the same values (the chain only
+/// multiplies by tDD <= 1), but it lets subnormal floats into the chain, which x86 handles in
+/// microcode without FTZ: tried on 2026-12-08, it was 20% slower.
+#[inline(always)]
+fn fwd_dd_rest(cur: &mut [[F4; 3]], tdd: &[F4], mut dcv: F4, check: bool) {
+    let nq = tdd.len();
+    assert!(cur.len() == nq);
+    for _ in 1..4 {
+        dcv = dcv.shift_in_zero();
+        let mut cv = F4::zero();
+        for q in 0..nq {
+            let sv = dcv.plus(cur[q][D_]);
+            if check {
+                cv = cv.or(sv.gt_mask(cur[q][D_]));
+            }
+            cur[q][D_] = sv;
+            dcv = dcv.mul_ftz_nn(tdd[q]);
+        }
+        if check && !cv.any_mask() {
+            break;
+        }
+    }
+}
+
+/// D->D passes 2-4 of a Backward row, as [`fwd_dd_rest`] (without the early exit).
+#[inline(always)]
+fn bck_dd_rest(cur: &mut [[F4; 3]], tdd: &[F4], mut dcv: F4) {
+    let nq = tdd.len();
+    assert!(cur.len() == nq);
+    for _ in 1..4 {
+        dcv = dcv.shift_out_zero();
+        for q in (0..nq).rev() {
+            dcv = dcv.mul_ftz_nn(tdd[q]);
+            cur[q][D_] = cur[q][D_].plus(dcv);
+        }
+    }
+}
+
+/// Is AVX there, so the kernels can take VEX encoding (same instructions, same results)?
+#[inline(always)]
+fn has_avx() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        std::arch::is_x86_feature_detected!("avx")
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        false
+    }
+}
+
 /// `forward_engine`: the Forward score in nats.
-#[allow(clippy::needless_range_loop)] // q indexes several arrays, as in HMMER
 pub fn forward(om: &OProfile, dsq: &[u8], mx: &mut FMatrix, full: bool) -> Result<f32, DpRange> {
+    #[cfg(target_arch = "x86_64")]
+    if has_avx() {
+        // SAFETY: AVX is present
+        return unsafe { forward_avx(om, dsq, mx, full) };
+    }
+    forward_impl(om, dsq, mx, full)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx")]
+fn forward_avx(om: &OProfile, dsq: &[u8], mx: &mut FMatrix, full: bool) -> Result<f32, DpRange> {
+    forward_impl(om, dsq, mx, full)
+}
+
+#[allow(clippy::needless_range_loop)] // q indexes several arrays, as in HMMER
+#[inline(always)]
+fn forward_impl(om: &OProfile, dsq: &[u8], mx: &mut FMatrix, full: bool) -> Result<f32, DpRange> {
     let l = dsq.len();
     let nq = nqf(om.m);
     mx.resize(nq, l, full);
-    let tfv = tvec(om);
+    let (tq, tdd) = trans(om, nq);
+    assert!(tq.len() == nq && tdd.len() == nq);
     let xf = &om.xf;
 
-    for q in 0..nq {
-        let a = mx.at(0, q);
-        mx.dp[a + M_] = F4::zero();
-        mx.dp[a + D_] = F4::zero();
-        mx.dp[a + I_] = F4::zero();
-    }
+    row_mut(&mut mx.dp, nq, 0).fill([F4::zero(); 3]);
     let mut xe: f32;
     let mut xn: f32 = 1.0;
     let mut xj: f32 = 0.0;
@@ -157,70 +256,40 @@ pub fn forward(om: &OProfile, dsq: &[u8], mx: &mut FMatrix, full: bool) -> Resul
 
     for i in 1..=l {
         let (pr, cr) = (mx.row(i - 1), mx.row(i));
-        let x = dsq[i - 1];
+        let rv = odds(om, dsq[i - 1], nq);
+        let (prev, cur) = rows2(&mut mx.dp, nq, pr, cr);
+        assert!(prev.len() == nq && cur.len() == nq && rv.len() == nq);
         let mut dcv = F4::zero();
         let mut xev = F4::zero();
         let xbv = F4::splat(xb);
-        let last = mx.at(pr, nq - 1);
-        let mut mpv = mx.dp[last + M_].shift_in_zero();
-        let mut dpv = mx.dp[last + D_].shift_in_zero();
-        let mut ipv = mx.dp[last + I_].shift_in_zero();
+        let mut mpv = prev[nq - 1][M_].shift_in_zero();
+        let mut dpv = prev[nq - 1][D_].shift_in_zero();
+        let mut ipv = prev[nq - 1][I_].shift_in_zero();
         for q in 0..nq {
-            let t = &tfv[q * 7..q * 7 + 7];
-            let mut sv = xbv.mul_ftz(t[ots::BM]);
-            sv = sv.plus(mpv.mul_ftz(t[ots::MM]));
-            sv = sv.plus(ipv.mul_ftz(t[ots::IM]));
-            sv = sv.plus(dpv.mul_ftz(t[ots::DM]));
-            sv = sv.mul_ftz(rvec(om, x, q));
+            let t = &tq[q];
+            let mut sv = xbv.mul_ftz_nn(t[ots::BM]);
+            sv = sv.plus(mpv.mul_ftz_nn(t[ots::MM]));
+            sv = sv.plus(ipv.mul_ftz_nn(t[ots::IM]));
+            sv = sv.plus(dpv.mul_ftz_nn(t[ots::DM]));
+            sv = sv.mul_ftz_nn(rv[q]);
             xev = xev.plus(sv);
-            let p = mx.at(pr, q);
-            mpv = mx.dp[p + M_];
-            dpv = mx.dp[p + D_];
-            ipv = mx.dp[p + I_];
-            let c = mx.at(cr, q);
-            mx.dp[c + M_] = sv;
-            mx.dp[c + D_] = dcv;
-            dcv = sv.mul_ftz(t[ots::MD]);
-            mx.dp[c + I_] = mpv.mul_ftz(t[ots::MI]).plus(ipv.mul_ftz(t[ots::II]));
+            [mpv, dpv, ipv] = prev[q];
+            let iv = mpv.mul_ftz_nn(t[ots::MI]).plus(ipv.mul_ftz_nn(t[ots::II]));
+            cur[q] = [sv, dcv, iv];
+            dcv = sv.mul_ftz_nn(t[ots::MD]);
         }
 
         // D->D paths: one full pass adding M->D and D->D, then up to three more
-        let tdd = &tfv[7 * nq..8 * nq];
         dcv = dcv.shift_in_zero();
-        let c0 = mx.at(cr, 0);
-        mx.dp[c0 + D_] = F4::zero();
+        cur[0][D_] = F4::zero();
         for q in 0..nq {
-            let c = mx.at(cr, q) + D_;
-            mx.dp[c] = dcv.plus(mx.dp[c]);
-            dcv = mx.dp[c].mul_ftz(tdd[q]);
+            let d = dcv.plus(cur[q][D_]);
+            cur[q][D_] = d;
+            dcv = d.mul_ftz_nn(tdd[q]);
         }
-        if om.m < 100 {
-            for _ in 1..4 {
-                dcv = dcv.shift_in_zero();
-                for q in 0..nq {
-                    let c = mx.at(cr, q) + D_;
-                    mx.dp[c] = dcv.plus(mx.dp[c]);
-                    dcv = dcv.mul_ftz(tdd[q]);
-                }
-            }
-        } else {
-            for _ in 1..4 {
-                dcv = dcv.shift_in_zero();
-                let mut changed = false;
-                for q in 0..nq {
-                    let c = mx.at(cr, q) + D_;
-                    let sv = dcv.plus(mx.dp[c]);
-                    changed |= sv.any_gt(mx.dp[c]);
-                    mx.dp[c] = sv;
-                    dcv = dcv.mul_ftz(tdd[q]);
-                }
-                if !changed {
-                    break;
-                }
-            }
-        }
-        for q in 0..nq {
-            xev = mx.dp[mx.at(cr, q) + D_].plus(xev);
+        fwd_dd_rest(cur, tdd, dcv, om.m >= 100);
+        for c in cur.iter() {
+            xev = c[D_].plus(xev);
         }
 
         xe = xev.hsum();
@@ -237,11 +306,10 @@ pub fn forward(om: &OProfile, dsq: &[u8], mx: &mut FMatrix, full: bool) -> Resul
             xj = fdiv(xj, xe);
             xb = fdiv(xb, xe);
             let inv = F4::splat(to_f32(1.0 / xe as f64));
-            for q in 0..nq {
-                let c = mx.at(cr, q);
-                mx.dp[c + M_] = mx.dp[c + M_].mul_ftz(inv);
-                mx.dp[c + D_] = mx.dp[c + D_].mul_ftz(inv);
-                mx.dp[c + I_] = mx.dp[c + I_].mul_ftz(inv);
+            for c in cur.iter_mut() {
+                for v in c.iter_mut() {
+                    *v = v.mul_ftz_nn(inv);
+                }
             }
             scale = xe;
             mx.totscale = to_f32(mx.totscale as f64 + log(xe as f64));
@@ -257,8 +325,36 @@ pub fn forward(om: &OProfile, dsq: &[u8], mx: &mut FMatrix, full: bool) -> Resul
 
 /// `backward_engine`: the Backward score in nats. Uses `fwd`'s scale factors (only its special
 /// rows are read), unless Backward outgrows them and switches to its own (`has_own_scales`).
-#[allow(clippy::needless_range_loop)]
 pub fn backward(
+    om: &OProfile,
+    dsq: &[u8],
+    fwd: &FMatrix,
+    bck: &mut FMatrix,
+    full: bool,
+) -> Result<f32, DpRange> {
+    #[cfg(target_arch = "x86_64")]
+    if has_avx() {
+        // SAFETY: AVX is present
+        return unsafe { backward_avx(om, dsq, fwd, bck, full) };
+    }
+    backward_impl(om, dsq, fwd, bck, full)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx")]
+fn backward_avx(
+    om: &OProfile,
+    dsq: &[u8],
+    fwd: &FMatrix,
+    bck: &mut FMatrix,
+    full: bool,
+) -> Result<f32, DpRange> {
+    backward_impl(om, dsq, fwd, bck, full)
+}
+
+#[allow(clippy::needless_range_loop)]
+#[inline(always)]
+fn backward_impl(
     om: &OProfile,
     dsq: &[u8],
     fwd: &FMatrix,
@@ -272,10 +368,9 @@ pub fn backward(
         "backward needs Forward's rows for the same sequence"
     );
     bck.resize(nq, l, full);
-    let tfv = tvec(om);
+    let (tq, tdd) = trans(om, nq);
+    assert!(tq.len() == nq && tdd.len() == nq);
     let xf = &om.xf;
-    let t = |q: usize, s: usize| tfv[q * 7 + s];
-    let tdd = &tfv[7 * nq..8 * nq];
 
     // row L
     let mut xj: f32 = 0.0;
@@ -285,76 +380,66 @@ pub fn backward(
     let mut xe: f32 = fm(xc, xf[xs::E][oxs::MOVE]);
     let mut xev = F4::splat(xe);
     let cr = bck.row(l);
-    for q in 0..nq {
-        let c = bck.at(cr, q);
-        bck.dp[c + M_] = xev;
-        bck.dp[c + D_] = xev;
-        bck.dp[c + I_] = F4::zero();
-    }
-    let mut dpv = bck.dp[bck.at(cr, nq - 1) + D_].shift_out_zero();
-    let mut dcv = F4::zero();
-    for q in (0..nq).rev() {
-        let c = bck.at(cr, q) + D_;
-        dcv = dpv.mul_ftz(tdd[q]);
-        bck.dp[c] = bck.dp[c].plus(dcv);
-        dpv = bck.dp[c];
-    }
-    for _ in 1..4 {
-        dcv = dcv.shift_out_zero();
+    {
+        let cur = row_mut(&mut bck.dp, nq, cr);
+        assert!(cur.len() == nq);
+        cur.fill([xev, xev, F4::zero()]);
+        let mut dpv = cur[nq - 1][D_].shift_out_zero();
+        let mut dcv = F4::zero();
         for q in (0..nq).rev() {
-            let c = bck.at(cr, q) + D_;
-            dcv = dcv.mul_ftz(tdd[q]);
-            bck.dp[c] = bck.dp[c].plus(dcv);
+            dcv = dpv.mul_ftz_nn(tdd[q]);
+            cur[q][D_] = cur[q][D_].plus(dcv);
+            dpv = cur[q][D_];
         }
-    }
-    dcv = bck.dp[bck.at(cr, 0) + D_].shift_out_zero();
-    for q in (0..nq).rev() {
-        let c = bck.at(cr, q);
-        bck.dp[c + M_] = bck.dp[c + M_].plus(dcv.mul_ftz(t(q, ots::MD)));
-        dcv = bck.dp[c + D_];
-    }
-    let s = fwd.xmx[l][xc::SCALE];
-    if s > 1.0 {
-        xe = fdiv(xe, s);
-        xn = fdiv(xn, s);
-        xc = fdiv(xc, s);
-        xj = fdiv(xj, s);
-        xb = fdiv(xb, s);
-        let inv = F4::splat(to_f32(1.0 / s as f64));
-        for q in 0..nq {
-            let c = bck.at(cr, q);
-            for v in &mut bck.dp[c..c + 3] {
-                *v = v.mul_ftz(inv);
+        bck_dd_rest(cur, tdd, dcv);
+        dcv = cur[0][D_].shift_out_zero();
+        for q in (0..nq).rev() {
+            cur[q][M_] = cur[q][M_].plus(dcv.mul_ftz_nn(tq[q][ots::MD]));
+            dcv = cur[q][D_];
+        }
+        let s = fwd.xmx[l][xc::SCALE];
+        if s > 1.0 {
+            xe = fdiv(xe, s);
+            xn = fdiv(xn, s);
+            xc = fdiv(xc, s);
+            xj = fdiv(xj, s);
+            xb = fdiv(xb, s);
+            let inv = F4::splat(to_f32(1.0 / s as f64));
+            for c in cur.iter_mut() {
+                for v in c.iter_mut() {
+                    *v = v.mul_ftz_nn(inv);
+                }
             }
         }
+        bck.totscale = to_f32(log(s as f64));
+        bck.xmx[l] = [xe, xn, xj, xb, xc, s];
     }
-    bck.totscale = to_f32(log(s as f64));
-    bck.xmx[l] = [xe, xn, xj, xb, xc, s];
 
     // rows L-1..1
-    let shifted = |s: usize| tfv[s].shift_out_zero(); // segment 0's vector, for k+1 of the last segment
+    // segment 0's vectors shifted, for k+1 of the last segment
+    let shifted = |s: usize| tq[0][s].shift_out_zero();
     for i in (1..l).rev() {
         let (cr, pr) = (bck.row(i), bck.row(i + 1));
-        let x = dsq[i]; // residue i+1
+        let rv = odds(om, dsq[i], nq); // residue i+1
+        let (nxt, cur) = rows2(&mut bck.dp, nq, pr, cr);
+        assert!(nxt.len() == nq && cur.len() == nq && rv.len() == nq);
         let mut tmmv = shifted(ots::MM);
         let mut timv = shifted(ots::IM);
         let mut tdmv = shifted(ots::DM);
-        let mut mpv = bck.dp[bck.at(pr, 0) + M_]
-            .mul_ftz(rvec(om, x, 0))
-            .shift_out_zero();
+        let mut mpv = nxt[0][M_].mul_ftz_nn(rv[0]).shift_out_zero();
         let mut xbv = F4::zero();
         for q in (0..nq).rev() {
-            let (c, p) = (bck.at(cr, q), bck.at(pr, q));
-            let ipv = bck.dp[p + I_];
-            bck.dp[c + I_] = ipv.mul_ftz(t(q, ots::II)).plus(mpv.mul_ftz(timv));
-            bck.dp[c + D_] = mpv.mul_ftz(tdmv);
-            let mcv = ipv.mul_ftz(t(q, ots::MI)).plus(mpv.mul_ftz(tmmv));
-            mpv = bck.dp[p + M_].mul_ftz(rvec(om, x, q));
-            bck.dp[c + M_] = mcv;
-            tdmv = t(q, ots::DM);
-            timv = t(q, ots::IM);
-            tmmv = t(q, ots::MM);
-            xbv = xbv.plus(mpv.mul_ftz(t(q, ots::BM)));
+            let t = &tq[q];
+            let ipv = nxt[q][I_];
+            let iv = ipv.mul_ftz_nn(t[ots::II]).plus(mpv.mul_ftz_nn(timv));
+            let dv = mpv.mul_ftz_nn(tdmv);
+            let mcv = ipv.mul_ftz_nn(t[ots::MI]).plus(mpv.mul_ftz_nn(tmmv));
+            mpv = nxt[q][M_].mul_ftz_nn(rv[q]);
+            cur[q] = [mcv, dv, iv];
+            tdmv = t[ots::DM];
+            timv = t[ots::IM];
+            tmmv = t[ots::MM];
+            xbv = xbv.plus(mpv.mul_ftz_nn(t[ots::BM]));
         }
         xb = xbv.hsum();
         xc = fm(xc, xf[xs::C][oxs::LOOP]);
@@ -363,27 +448,19 @@ pub fn backward(
         xe = fm(xc, xf[xs::E][oxs::MOVE]) + fm(xj, xf[xs::E][oxs::LOOP]);
         xev = F4::splat(xe);
 
-        let mut dpv = bck.dp[bck.at(cr, 0) + D_].plus(xev).shift_out_zero();
+        let mut dpv = cur[0][D_].plus(xev).shift_out_zero();
+        let mut dcv = F4::zero();
         for q in (0..nq).rev() {
-            let c = bck.at(cr, q);
-            dcv = dpv.mul_ftz(tdd[q]);
-            bck.dp[c + D_] = bck.dp[c + D_].plus(dcv.plus(xev));
-            dpv = bck.dp[c + D_];
-            bck.dp[c + M_] = bck.dp[c + M_].plus(xev);
+            dcv = dpv.mul_ftz_nn(tdd[q]);
+            cur[q][D_] = cur[q][D_].plus(dcv.plus(xev));
+            dpv = cur[q][D_];
+            cur[q][M_] = cur[q][M_].plus(xev);
         }
-        for _ in 1..4 {
-            dcv = dcv.shift_out_zero();
-            for q in (0..nq).rev() {
-                let c = bck.at(cr, q) + D_;
-                dcv = dcv.mul_ftz(tdd[q]);
-                bck.dp[c] = bck.dp[c].plus(dcv);
-            }
-        }
-        dcv = bck.dp[bck.at(cr, 0) + D_].shift_out_zero();
+        bck_dd_rest(cur, tdd, dcv);
+        dcv = cur[0][D_].shift_out_zero();
         for q in (0..nq).rev() {
-            let c = bck.at(cr, q);
-            bck.dp[c + M_] = bck.dp[c + M_].plus(dcv.mul_ftz(t(q, ots::MD)));
-            dcv = bck.dp[c + D_];
+            cur[q][M_] = cur[q][M_].plus(dcv.mul_ftz_nn(tq[q][ots::MD]));
+            dcv = cur[q][D_];
         }
 
         // Forward's scale factors are occasionally not enough [J3/119]
@@ -402,10 +479,9 @@ pub fn backward(
             xb = fdiv(xb, s);
             xc = fdiv(xc, s);
             let inv = F4::splat(to_f32(1.0 / s as f64));
-            for q in 0..nq {
-                let c = bck.at(cr, q);
-                for v in &mut bck.dp[c..c + 3] {
-                    *v = v.mul_ftz(inv);
+            for c in cur.iter_mut() {
+                for v in c.iter_mut() {
+                    *v = v.mul_ftz_nn(inv);
                 }
             }
             bck.totscale = to_f32(bck.totscale as f64 + log(s as f64));
@@ -415,11 +491,13 @@ pub fn backward(
 
     // row 0: only N and B
     let r1 = bck.row(1);
-    let x = dsq[0];
+    let rv = odds(om, dsq[0], nq);
+    let row1 = row_mut(&mut bck.dp, nq, r1);
+    assert!(row1.len() == nq && rv.len() == nq);
     let mut xbv = F4::zero();
     for q in 0..nq {
-        let mpv = bck.dp[bck.at(r1, q) + M_].mul_ftz(rvec(om, x, q));
-        xbv = xbv.plus(mpv.mul_ftz(t(q, ots::BM)));
+        let mpv = row1[q][M_].mul_ftz_nn(rv[q]);
+        xbv = xbv.plus(mpv.mul_ftz_nn(tq[q][ots::BM]));
     }
     xb = xbv.hsum();
     xn = fm(xb, xf[xs::N][oxs::MOVE]) + fm(xn, xf[xs::N][oxs::LOOP]);

@@ -86,6 +86,37 @@ static void pr_posterior(P7_OPROFILE *om, ESL_SQ *sq, P7_OMX *ox, P7_OMX *oxb, P
   if (st == eslOK) printf("\t%016llx", (unsigned long long) mx_sum(oxB, Q, 0, L)); else printf("\t%d:-", st);
 }
 
+/* Domain definition as the pipeline runs it after the Forward filter: Forward and Backward
+ * parsers, then p7_domaindef_ByPosteriorHeuristics (fresh RNG state per region, seed 42). One
+ * line per pair: counts, nexpected and a wsum of the null2 scores n2sc[0..L]; then per domain
+ * env, ali and hmm coordinates, alignment length, and envsc, domcorrection, oasc as bits. */
+static void pr_domains(P7_OPROFILE *om, P7_BG *bg, ESL_SQ *sq, P7_OMX *ox, P7_OMX *oxb, P7_OMX *fwd,
+                       P7_OMX *bck, P7_DOMAINDEF *ddef)
+{
+  int L = sq->n, st;
+  float sc;
+  p7_bg_SetLength(bg, L);
+  p7_oprofile_ReconfigLength(om, L);
+  printf("%s\t%s\t%d", om->name, sq->name, L);
+  p7_omx_GrowTo(ox, om->M, 0, L);
+  p7_omx_GrowTo(oxb, om->M, 0, L);
+  if (L == 0 || p7_ForwardParser(sq->dsq, L, om, ox, &sc) != eslOK ||
+      p7_BackwardParser(sq->dsq, L, om, ox, oxb, NULL) != eslOK) { printf("\t-\n"); return; }
+  st = p7_domaindef_ByPosteriorHeuristics(sq, NULL, om, ox, oxb, fwd, bck, ddef, bg, FALSE, NULL, NULL, NULL);
+  wsum_t w = {0, 0};
+  ws_f(&w, ddef->n2sc, L + 1);
+  printf("\t%d\t%08x\t%d\t%d\t%d\t%d\t%d\t%016llx", st, fbits(ddef->nexpected), ddef->nregions,
+         ddef->nclustered, ddef->noverlaps, ddef->nenvelopes, ddef->ndom, (unsigned long long) w.h);
+  for (int d = 0; d < ddef->ndom; d++) {
+    P7_DOMAIN *dom = &ddef->dcl[d];
+    printf("\t%d-%d,%d-%d,%d-%d,%d,%08x,%08x,%08x", (int) dom->ienv, (int) dom->jenv, (int) dom->iali,
+           (int) dom->jali, dom->ad->hmmfrom, dom->ad->hmmto, dom->ad->N, fbits(dom->envsc),
+           fbits(dom->domcorrection), fbits(dom->oasc));
+  }
+  printf("\n");
+  p7_domaindef_Reuse(ddef);
+}
+
 static void ws_print(const char *name, const char *sec, wsum_t w)
 { printf("%s\t%s\t%llu\t%016llx\n", name, sec, (unsigned long long) w.n, (unsigned long long) w.h); }
 
@@ -161,9 +192,10 @@ static int open_models(const char *path, P7_HMMFILE **ret_hfp)
 
 int main(int argc, char **argv)
 {
-  if (argc < 3 || (strcmp(argv[1], "profile") && strcmp(argv[1], "scores") && strcmp(argv[1], "bench")) ||
+  if (argc < 3 || (strcmp(argv[1], "profile") && strcmp(argv[1], "scores") && strcmp(argv[1], "bench") &&
+                    strcmp(argv[1], "domains")) ||
       (strcmp(argv[1], "profile") && argc != 4)) {
-    fprintf(stderr, "usage: p7ref profile MODELS.hmm | p7ref scores|bench MODELS.hmm SEQS.fa\n");
+    fprintf(stderr, "usage: p7ref profile MODELS.hmm | p7ref scores|bench|domains MODELS.hmm SEQS.fa\n");
     return 2;
   }
   impl_Init();
@@ -176,6 +208,7 @@ int main(int argc, char **argv)
   P7_HMM *hmm = NULL;
   int scores = strcmp(argv[1], "profile") != 0;
   int bench  = !strcmp(argv[1], "bench");
+  int domains = !strcmp(argv[1], "domains");
   double t_msv = 0, t_vit = 0;
   long   n_pairs = 0, n_msv_pass = 0, n_vit_pass = 0;
   if (open_models(argv[2], &hfp)) return 1;
@@ -237,7 +270,8 @@ int main(int argc, char **argv)
         esl_stopwatch_Destroy(w);
         n_pairs += nseq;
       }
-      for (int i = 0; i < nseq && !bench; i++) {
+      for (int i = 0; i < nseq && domains; i++) pr_domains(om, bg, seqs[i], ox, oxb, oxF, oxB, ddef);
+      for (int i = 0; i < nseq && !bench && !domains; i++) {
         ESL_SQ *sq = seqs[i];
         float nullsc, filtersc, ssv, msv, vit, fwd;
         int sst, mst, vst, fst;

@@ -321,6 +321,69 @@ fn posterior(
     }
 }
 
+/// p7ref's `domains` mode: domain definition as the pipeline runs it after the Forward filter.
+pub fn dump_domains(
+    o: &mut impl Write,
+    hmms: &[Hmm],
+    seqs: &[(String, Vec<u8>)],
+) -> io::Result<()> {
+    for hmm in hmms {
+        let bg = Bg::new(hmm.alphabet);
+        let gm = Profile::config(hmm, &bg, 100, Mode::Local);
+        let mut om = OProfile::convert(&gm);
+        let (mut fwd, mut bck) = (FMatrix::new(), FMatrix::new());
+        let mut ddef = mmhm::domaindef::DomainDef::new(42);
+        for (name, dsq) in seqs {
+            let l = dsq.len();
+            om.reconfig_length(l);
+            write!(o, "{}\t{name}\t{l}", hmm.name)?;
+            if l == 0
+                || forward(&om, dsq, &mut fwd, false).is_err()
+                || backward(&om, dsq, &fwd, &mut bck, false).is_err()
+            {
+                writeln!(o, "\t-")?;
+                continue;
+            }
+            let st = match ddef.by_posterior_heuristics(dsq, &mut om, &fwd, &bck) {
+                Ok(()) => 0,
+                Err(_) => 16,
+            };
+            let w = Ws::new().f(&ddef.n2sc[..=l]);
+            write!(
+                o,
+                "\t{st}\t{}\t{}\t{}\t{}\t{}\t{}\t{:016x}",
+                hex(ddef.nexpected),
+                ddef.nregions,
+                ddef.nclustered,
+                ddef.noverlaps,
+                ddef.nenvelopes,
+                ddef.dcl.len(),
+                w.h
+            )?;
+            for d in &ddef.dcl {
+                let (z1, z2) = d.tr.first_domain_span().unwrap();
+                write!(
+                    o,
+                    "\t{}-{},{}-{},{}-{},{},{},{},{}",
+                    d.ienv,
+                    d.jenv,
+                    d.iali,
+                    d.jali,
+                    d.hmmfrom,
+                    d.hmmto,
+                    z2 - z1 + 1,
+                    hex(d.envsc),
+                    hex(d.domcorrection),
+                    hex(d.oasc)
+                )?;
+            }
+            writeln!(o)?;
+            ddef.reuse();
+        }
+    }
+    Ok(())
+}
+
 /// `status:bits`, or `19:-` when undecided (as p7ref prints them).
 pub fn filter(r: FilterScore) -> String {
     match r.score() {

@@ -34,6 +34,7 @@ fn nq16(m: usize) -> usize {
 }
 
 /// A model's scores in the AVX2 layouts.
+#[derive(Clone)]
 pub struct Avx2Profile {
     pub m: usize,
     /// Byte vectors per row.

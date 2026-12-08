@@ -40,8 +40,11 @@ fn profiles_match_hmmer() {
     }
 }
 
-#[test]
-fn scores_match_hmmer() {
+/// Run `dump` over every model x sequence pair in `dev/ref/score_pairs.txt`.
+/// A dump function of `dev/p7dump_fmt.rs`: models x sequences -> TSV.
+type DumpFn = fn(&mut Vec<u8>, &[mmhm::Hmm], &[(String, Vec<u8>)]) -> std::io::Result<()>;
+
+fn dump_pairs(dump: DumpFn) -> String {
     let pairs = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("dev/ref/score_pairs.txt"),
     )
@@ -57,16 +60,40 @@ fn scores_match_hmmer() {
             data().join("seqs").join(s).to_str().unwrap(),
             hmms[0].alphabet,
         );
-        fmt::dump_scores(&mut got, &hmms, &seqs).unwrap();
+        dump(&mut got, &hmms, &seqs).unwrap();
     }
-    let got = String::from_utf8(got).unwrap();
+    String::from_utf8(got).unwrap()
+}
+
+#[test]
+fn scores_match_hmmer() {
+    let got = dump_pairs(fmt::dump_scores);
     let want = std::fs::read_to_string(data().join("ref/scores.tsv")).unwrap();
     let (g, w) = (lines(&got), lines(&want));
     assert_eq!(g.len(), w.len(), "line count");
-    // mmhm prints the columns it implements so far; HMMER's file has them all
     for (i, (a, b)) in g.iter().zip(&w).enumerate() {
-        let n = a.split('\t').count();
-        let b: Vec<_> = b.split('\t').take(n).collect();
-        assert_eq!(*a, b.join("\t"), "line {} differs from HMMER", i + 1);
+        assert_eq!(a, b, "line {} differs from HMMER", i + 1);
     }
+}
+
+/// Domain definition: regions, stochastic traceback clustering (seed 42), envelopes, optimal
+/// accuracy alignments and null2.
+#[test]
+fn domains_match_hmmer() {
+    let got = dump_pairs(fmt::dump_domains);
+    let want = std::fs::read_to_string(data().join("ref/domains.tsv")).unwrap();
+    let (g, w) = (lines(&got), lines(&want));
+    assert_eq!(g.len(), w.len(), "line count");
+    for (i, (a, b)) in g.iter().zip(&w).enumerate() {
+        assert_eq!(a, b, "line {} differs from HMMER", i + 1);
+    }
+    // the fixtures reach the clustered (multi-domain) path
+    let clustered: usize = w
+        .iter()
+        .filter_map(|l| l.split('\t').nth(6)?.parse::<usize>().ok())
+        .sum();
+    assert!(
+        clustered > 50,
+        "only {clustered} clustered regions in the fixtures"
+    );
 }

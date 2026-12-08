@@ -12,13 +12,20 @@ keywords = ["hmmer", "profile-hmm", "genomics", "bioinformatics"]
 categories = ["science"]
 
 [dependencies]
-# Add as needed, matching the family: mmft (FASTA input), rayon, memchr, memmap2; clap (optional, `cli`).
+# Add as needed, matching the family: mmft (FASTA input), rayon, memchr, memmap2.
+clap = { version = "4.5", features = ["derive", "wrap_help"], optional = true }
 memchr = "2"
 rayon = "1"
 
 [features]
-default = []
-# cli = ["dep:clap"]   the command-line binary, as in mmft/mmst
+default = ["cli"]
+# the mmhm command (the library needs none of this)
+cli = ["dep:clap"]
+
+[[bin]]
+name = "mmhm"
+path = "src/main.rs"
+required-features = ["cli"]
 
 [profile.release]
 lto = "fat"

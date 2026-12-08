@@ -8,3 +8,4 @@ globins4.hmm stress_protein.fa
 fn3.hmm stress_protein.fa
 Pkinase.hmm stress_protein.fa
 AATase.hmm stress_protein.fa
+te_hat42.hmm te_subnormal.fa

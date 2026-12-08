@@ -12,6 +12,9 @@ pub mod decoding;
 pub mod f4;
 pub mod fwdback;
 pub mod msv;
+pub mod null2;
+pub mod optacc;
+pub mod stotrace;
 pub mod vit;
 
 /// Result of a score filter, as HMMER's status code and score.
@@ -42,5 +45,50 @@ impl FilterScore {
             FilterScore::Overflow => Some(f32::INFINITY),
             FilterScore::Undecided => None,
         }
+    }
+}
+
+/// The MSV and Viterbi filters at the widest vector width this CPU has, with their scratch
+/// space: AVX2 where available (unless `MMHM_SCALAR` is set), else node order.
+#[derive(Clone)]
+pub struct Filters {
+    #[cfg(target_arch = "x86_64")]
+    avx2: Option<(avx2::Avx2Profile, Vec<avx2::V32>)>,
+}
+
+impl Filters {
+    /// Builds the vectors for `om`. They don't depend on the target length, so `om` can be
+    /// reconfigured for each target afterwards.
+    pub fn new(om: &crate::OProfile) -> Filters {
+        #[cfg(target_arch = "x86_64")]
+        {
+            let on = avx2::available() && std::env::var_os("MMHM_SCALAR").is_none();
+            Filters {
+                avx2: on.then(|| (avx2::Avx2Profile::new(om), Vec::new())),
+            }
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        {
+            let _ = om;
+            Filters {}
+        }
+    }
+
+    /// `p7_MSVFilter` (SSV first, then MSV if SSV can't decide).
+    pub fn msv(&mut self, om: &crate::OProfile, dsq: &[u8]) -> FilterScore {
+        #[cfg(target_arch = "x86_64")]
+        if let Some((p, dp)) = &mut self.avx2 {
+            return avx2::msv_filter(om, p, dsq, dp);
+        }
+        msv::msv_filter_scalar(om, dsq)
+    }
+
+    /// `p7_ViterbiFilter`.
+    pub fn vit(&mut self, om: &crate::OProfile, dsq: &[u8]) -> FilterScore {
+        #[cfg(target_arch = "x86_64")]
+        if let Some((p, dp)) = &mut self.avx2 {
+            return avx2::vit_filter(om, p, dsq, dp);
+        }
+        vit::vit_filter_scalar(om, dsq)
     }
 }

@@ -64,7 +64,8 @@ arithmetic of its own. `p7dump` writes the same format from mmhm (`p7dump_fmt.rs
     cmp want.tsv got.tsv                              # bytes, Viterbi words, Forward floats,
                                                       # bias-filter HMM, length reconfiguration
     target/p7ref scores MODELS.hmm SEQS.fa            # per model x sequence: see below
-    dev/ref/regen.sh                                  # rewrites tests/data/ref/{profile_dump,scores}.tsv
+    target/p7ref domains MODELS.hmm SEQS.fa           # domain definition, per model x sequence
+    dev/ref/regen.sh                                  # rewrites tests/data/ref/{profile_dump,scores,domains}.tsv
 
 `scores` columns: model, sequence, L, null1 and bias-filter scores (raw bits); SSV, MSV, Viterbi
 and Forward-parser filters as `status:bits` (0 ok, 16 eslERANGE = overflow, 19 eslENORESULT =
@@ -75,7 +76,13 @@ Forward and Backward scores, and bit sums of the full Forward matrix, the full B
 `p7_Decoding(om, fwd, bck, bck)` leaves it. `p7dump` takes the AVX2 filters when the CPU has
 them; `MMHM_SCALAR=1` takes the node-order ones.
 
-`tests/profile_ref.rs` checks the fixtures against those two files (`score_pairs.txt` lists the
+`domains` columns: model, sequence, L, then (when the Forward and Backward parsers succeed) the
+status of `p7_domaindef_ByPosteriorHeuristics`, nexpected (bits), the numbers of regions,
+clustered regions, overlaps, envelopes and domains, a bit sum of null2's per-residue scores, and
+per domain `ienv-jenv,iali-jali,hmmfrom-hmmto,N,envsc,domcorrection,oasc` (N = residues in the
+OA trace's domain; scores as bits). The RNG is Easel's fast one with seed 42, as in hmmsearch.
+
+`tests/profile_ref.rs` checks the fixtures against those files (`score_pairs.txt` lists the
 model x sequence pairs; `seqs/stress_protein.fa` has consensus repeats and long targets).
 `tests/filters_avx2.rs` checks the AVX2 filters against the node-order ones on every fixture
 model with random targets of awkward lengths (around the 32-lane segment and SSV band
@@ -102,3 +109,86 @@ Results:
   | Viterbi           | 17.09, 15.84, 14.04 | 10.22, 10.27, 11.75 |
 
   Same pass counts (94 MSV, 89 Viterbi above 0 nats).
+- 2026-12-08, LSF array 370948 (AVX2 filters): the same 234,200 pairs also identical for the
+  Backward parser (score and whether it took its own scale factors), domain decoding
+  (btot/etot/mocc), full Forward and Backward matrices and posterior decoding. The own-scales path
+  never occurred.
+- 2026-12-08, LSF array 371801 (`domains`): identical for the same 234,200 pairs; HMMER found
+  154,068 regions, 11,354 of them clustered by stochastic traceback, 2,835 overlaps and 156,656
+  domains. mmhm took about twice HMMER's time (p7dump 186, 102, 93, 87 s against p7ref 57, 54,
+  53, 46 s on the four Pfam parts; 562 against 239 s on the TE models), so this path is the
+  next to optimise.
+
+## C's printf: `ref/cfmt_ref.c`, `cfmt_ref.sh`
+
+`src/cfmt.rs` writes `%9.2g`, `%6.1f`, `%5.1f` and `%4.2f` as glibc does. `dev/cfmt_ref.sh`
+prints 200,000 values (E-value magnitudes, two-decimal scores, exact binary ties, random float
+bit patterns) with glibc into `target/cfmt_ref.tsv`;
+`MMHM_CFMT_REF=target/cfmt_ref.tsv cargo test --lib cfmt` compares them all (identical on
+2026-12-08, glibc 2.35).
+
+## hmmsearch end to end
+
+`tests/golden.rs` (library) and `tests/cli.rs` (the binary at `--cpu` 0, 1, 3 and 8) compare the
+`--tblout` and `--domtblout` of the 12 hmmsearch cases in `tests/data/cases.tsv` with HMMER's,
+byte for byte apart from the trailer's `# Option settings`, `# Current dir` and `# Date` lines.
+`# Date` is written in UTC.
+
+At scale, `/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/search_ref/run.sh` (an LSF array
+over `cases.txt` there) runs HMMER's hmmsearch with `--cpu 0` and a frozen mmhm with `--cpu 0` and
+`--cpu 4` on the same node, and compares the two tables the same way.
+
+Cases (`cases.txt`): the four Pfam parts and the 172 TE models against the 200 TE proteins with
+`--max -E 1e6 --domE 1e6` (every pair through domain definition, every hit reported); all of
+Pfam-A (24,736 models) against them with the defaults, with `--cut_ga`, and with `--nonull2
+--nobias -E 100 --domE 100 -Z 1000 --domZ 50`; the TE models with `-T 20 --domT 10 --incT 25
+--incdomT 12 --F1 0.05 --F2 0.01 --F3 1e-4`.
+
+Results:
+- 2026-12-08, LSF array 373031: 7 of 9 cases identical. The TE cases differed on 11 lines:
+  HMMER printed E-value `0` where mmhm printed `1.9e-320`. HMMER runs with FTZ, so a subnormal
+  `exp(lnP)` comes out as zero; mmhm now flushes it too (`evd::evalue`), and
+  `tests/data` case p12 (one TE model, two Dfam peptides) keeps it that way.
+- 2026-12-08, LSF array 375803 (with that fix, and the faster Forward/Backward below): all 9
+  cases identical at `--cpu 0` and `--cpu 4`: 135,322 `--tblout` and 174,878 `--domtblout`
+  rows. Times, one thread, same node per
+  row (nodes are shared, so compare within a row):
+
+  | case                 | HMMER 3.4 (s) | mmhm (s) | mmhm `--cpu 4` (s) |
+  |----------------------|---------------|----------|--------------------|
+  | Pfam-A, defaults     | 84.7          | 47.2     | 21.4               |
+  | Pfam-A, `--cut_ga`   | 117.4         | 62.9     | 31.4               |
+  | Pfam-A, `--nonull2 --nobias` ... | 104.1 | 68.4  | 30.5               |
+  | TE, `-T 20` ... `--F1 0.05` ... | 70.7 | 84.9   | 32.8               |
+  | Pfam part 1, `--max` | 56.0          | 84.2     | 29.8               |
+  | Pfam part 2, `--max` | 40.2          | 60.8     | 17.9               |
+  | Pfam part 3, `--max` | 61.7          | 106.2    | 36.2               |
+  | Pfam part 4, `--max` | 44.9          | 70.1     | 38.7               |
+  | TE models, `--max`   | 209.6         | 282.3    | 92.6               |
+
+  With the usual filters mmhm is about twice as fast as HMMER (its SSV/MSV/Viterbi filters are
+  AVX2); where most pairs reach Forward/Backward (`--max`, TE models with many hits) it is
+  1.2-1.7 times slower. The `--cpu 4` column predates two changes to the binary: models are now
+read one batch ahead on their own thread, and a batch with at least as many queries as threads
+runs one query per thread instead of splitting every query over the targets (248 Pfam models x
+200 proteins on farm22-agentic1: 0.68 s on one thread, 0.21 s on four).
+
+## Forward/Backward speed
+
+On 25 Pfam models x 200 TE proteins with `--max` (farm22-agentic1, one thread; HMMER 5.9-6.4 s),
+Forward and Backward take 92% of mmhm's time. What has been tried:
+
+| change                                                                    | time (s)   |
+|---------------------------------------------------------------------------|------------|
+| 412253f + pipeline                                                        | 12.4-13.2  |
+| transitions and emissions as vectors in `OProfile` (no per-call `tvec`), rows as `[[F4; 3]]` slices so bounds checks go, one instruction less per flush for non-negative products (`mul_ftz_nn`) | 10.4 |
+| + VEX (AVX) encoding by runtime dispatch, vector `or` for the D-pass check | 9.3-9.6 |
+| flushing each D-chain contribution instead of each chain step (exact, as tDD <= 1) | 12.2 (reverted: subnormals in the chain hit x86's microcode assists) |
+
+The rest of the gap is the FTZ emulation: HMMER gets flush-to-zero from MXCSR for free, mmhm
+spends two instructions per product (a compare and an and-not), and the D->D passes are serial
+chains whose latency that lengthens. Rust can't set MXCSR soundly. The next step is to run two
+targets (or two envelopes) at once, one in each 128-bit half of a 256-bit register: every lane
+keeps HMMER's arithmetic, the instruction count per target halves, and the D-chains' latency is
+shared.
+

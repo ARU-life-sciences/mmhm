@@ -3,8 +3,7 @@
 //!
 //!     cargo run --release --example p7dump -- profile MODELS.hmm
 //!     cargo run --release --example p7dump -- scores MODELS.hmm SEQS.fa
-//!
-//! The `scores` columns stop at the stages mmhm implements so far.
+//!     cargo run --release --example p7dump -- domains MODELS.hmm SEQS.fa
 
 use std::io::{self, BufWriter, Write};
 
@@ -15,10 +14,10 @@ mod fmt;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let usage = "usage: p7dump profile MODELS.hmm | p7dump scores MODELS.hmm SEQS.fa";
+    let usage = "usage: p7dump profile MODELS.hmm | p7dump scores|domains MODELS.hmm SEQS.fa";
     let (mode, models) = match args.as_slice() {
         [m, f] if m == "profile" => (m.as_str(), f),
-        [m, f, _] if m == "scores" => (m.as_str(), f),
+        [m, f, _] if m == "scores" || m == "domains" => (m.as_str(), f),
         _ => return Err(usage.into()),
     };
     let hmms = HmmReader::open(models)?.read_all()?;
@@ -33,7 +32,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return Ok(());
         };
         let seqs = fmt::read_fasta(&args[2], first.alphabet);
-        fmt::dump_scores(&mut o, &hmms, &seqs)?;
+        if mode == "scores" {
+            fmt::dump_scores(&mut o, &hmms, &seqs)?;
+        } else {
+            fmt::dump_domains(&mut o, &hmms, &seqs)?;
+        }
     }
     o.flush()?;
     Ok(())

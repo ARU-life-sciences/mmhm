@@ -12,6 +12,7 @@
 //! the byte and word scores; the float layout must stay 4-wide to reproduce HMMER's sums.
 
 use crate::alphabet::Alphabet;
+use crate::dp::f4::F4;
 use crate::float::{expf, ftz, logf};
 use crate::profile::{Mode, Profile, length_probs, ts, xs};
 
@@ -90,6 +91,18 @@ pub struct OProfile {
     pub tfv: Vec<f32>,
     /// `[E, N, J, C][MOVE, LOOP]`.
     pub xf: [[f32; 2]; 4],
+    /// `rfv` as vectors: Q per residue code.
+    pub rf4: Vec<F4>,
+    /// `tfv` as vectors: 7 per segment (`ots` order), then the Q DD vectors.
+    pub tf4: Vec<F4>,
+}
+
+fn to_f4(v: &[f32]) -> Vec<F4> {
+    v.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| F4::from_array(*c))
+        .collect()
 }
 
 /// `biased_byteify`: a score as a biased, saturated byte cost.
@@ -377,6 +390,8 @@ impl OProfile {
             base_w: 12000,
             ddbound_w,
             ncj_roundoff: 0.0,
+            rf4: to_f4(&rfv),
+            tf4: to_f4(&tfv),
             rfv,
             tfv,
             xf,

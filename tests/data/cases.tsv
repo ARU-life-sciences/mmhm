@@ -17,3 +17,4 @@ d04_mixed_E100	nhmmer	-E 100 models/mixed_dna.hmm seqs/dna_target.fa
 d05_mixed_Z	nhmmer	-Z 1000 models/mixed_dna.hmm seqs/dna_target.fa
 p11_mixed_max_all	hmmsearch	--max -E 1e6 --domE 1e6 models/mixed_protein.hmm seqs/mixed_protein.fa
 d06_mixed_max_all	nhmmer	--max -E 1e4 models/mixed_dna.hmm seqs/dna_target.fa
+p12_te_subnormal_evalue	hmmsearch	models/te_hat42.hmm seqs/te_subnormal.fa

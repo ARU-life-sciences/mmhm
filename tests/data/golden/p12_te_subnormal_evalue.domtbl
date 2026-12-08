@@ -1,0 +1,14 @@
+#                                                                                       --- full sequence --- -------------- this domain -------------   hmm coord   ali coord   env coord
+# target name               accession   tlen query name               accession   qlen   E-value  score  bias   #  of  c-Evalue  i-Evalue  score  bias  from    to  from    to  from    to  acc description of target
+#       ------------------- ---------- -----     -------------------- ---------- ----- --------- ------ ----- --- --- --------- --------- ------ ----- ----- ----- ----- ----- ----- ----- ---- ---------------------
+hAT-42_HM_tp#DNA/hAT-Tip100 -           1020 hmm_47763#DNA/hAT-Tip100 -            800         0 1058.6  14.2   1   1         0         0 1058.5  13.3    24   798   211  1018   181  1020 0.95 source=dfam-peptides@4.0
+#
+# Program:         hmmsearch
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SEARCH
+# Query file:      models/te_hat42.hmm
+# Target file:     seqs/te_subnormal.fa
+# Option settings: /software/team301/hmmer-3.4/src/hmmsearch -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/p12_te_subnormal_evalue.tbl --domtblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/p12_te_subnormal_evalue.domtbl --cpu 0 models/te_hat42.hmm seqs/te_subnormal.fa 
+# Current dir:     /software/team301/mmhm/tests/data
+# Date:            Tue Dec  8 17:12:34 2026
+# [ok]

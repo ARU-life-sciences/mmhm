@@ -1,0 +1,399 @@
+//! The mmhm command: HMMER's programs as subcommands, with HMMER's options.
+
+use std::fs::File;
+use std::io::{self, BufWriter, Write};
+use std::process::ExitCode;
+
+use clap::{Args, Parser, Subcommand};
+use mmhm::pipeline::search::{QueryResult, search, search_serial};
+use mmhm::pipeline::{Cutoff, Options, Thresh};
+use mmhm::seqfile::read_fasta;
+use mmhm::tblout::{self, Query};
+use mmhm::{Hmm, HmmReader};
+use rayon::prelude::*;
+
+#[derive(Parser)]
+#[command(
+    name = "mmhm",
+    version,
+    about = "mmhm: profile HMM searches with HMMER 3.4's results",
+    long_about = "mmhm: profile HMM searches with HMMER 3.4's results.\n\n\
+        Each subcommand takes the HMMER program's options and writes its --tblout and \
+        --domtblout byte for byte as HMMER 3.4 does (apart from the trailer's option, \
+        directory and date lines). HMMER's long text report (-o) and alignments (-A) are \
+        not written: -o gets a short per-query summary instead.",
+    arg_required_else_help = true,
+    max_term_width = 100
+)]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Search protein profile(s) against a protein sequence database
+    Hmmsearch(SearchArgs),
+}
+
+#[derive(Args)]
+#[command(arg_required_else_help = true)]
+struct SearchArgs {
+    /// Query profile(s), HMMER3 text format
+    hmmfile: String,
+    /// Target sequences, FASTA
+    seqdb: String,
+
+    /// Write the per-query summary to FILE, not stdout
+    #[arg(short = 'o', value_name = "FILE", help_heading = "Output")]
+    output: Option<String>,
+    /// Save a table of per-sequence hits to FILE
+    #[arg(long, value_name = "FILE", help_heading = "Output")]
+    tblout: Option<String>,
+    /// Save a table of per-domain hits to FILE
+    #[arg(long, value_name = "FILE", help_heading = "Output")]
+    domtblout: Option<String>,
+    /// Not supported (HMMER's multiple alignment of hits)
+    #[arg(short = 'A', value_name = "FILE", help_heading = "Output", hide = true)]
+    ali: Option<String>,
+    /// Not supported (HMMER's Pfam-format table)
+    #[arg(long, value_name = "FILE", help_heading = "Output", hide = true)]
+    pfamtblout: Option<String>,
+    /// Accepted for HMMER compatibility; changes nothing (no text report is written)
+    #[arg(long, help_heading = "Output")]
+    acc: bool,
+    /// Accepted for HMMER compatibility; changes nothing (no alignments are written)
+    #[arg(long, help_heading = "Output")]
+    noali: bool,
+    /// Accepted for HMMER compatibility; changes nothing
+    #[arg(long, help_heading = "Output", conflicts_with = "textw")]
+    notextw: bool,
+    /// Accepted for HMMER compatibility; changes nothing
+    #[arg(long, value_name = "N", help_heading = "Output")]
+    textw: Option<u32>,
+
+    /// Report sequences <= this E-value [default: 10.0]
+    #[arg(short = 'E', value_name = "X", help_heading = "Reporting thresholds",
+          value_parser = positive, conflicts_with_all = ["t", "cut_ga", "cut_nc", "cut_tc"])]
+    e: Option<f64>,
+    /// Report sequences >= this score
+    #[arg(short = 'T', value_name = "X", help_heading = "Reporting thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    t: Option<f64>,
+    /// Report domains <= this E-value [default: 10.0]
+    #[arg(long = "domE", value_name = "X", help_heading = "Reporting thresholds",
+          value_parser = positive, conflicts_with_all = ["dom_t", "cut_ga", "cut_nc", "cut_tc"])]
+    dom_e: Option<f64>,
+    /// Report domains >= this score
+    #[arg(long = "domT", value_name = "X", help_heading = "Reporting thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    dom_t: Option<f64>,
+
+    /// Sequences <= this E-value are significant [default: 0.01]
+    #[arg(long = "incE", value_name = "X", help_heading = "Inclusion thresholds",
+          value_parser = positive, conflicts_with_all = ["inc_t", "cut_ga", "cut_nc", "cut_tc"])]
+    inc_e: Option<f64>,
+    /// Sequences >= this score are significant
+    #[arg(long = "incT", value_name = "X", help_heading = "Inclusion thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    inc_t: Option<f64>,
+    /// Domains <= this E-value are significant [default: 0.01]
+    #[arg(long = "incdomE", value_name = "X", help_heading = "Inclusion thresholds",
+          value_parser = positive, conflicts_with_all = ["incdom_t", "cut_ga", "cut_nc", "cut_tc"])]
+    incdom_e: Option<f64>,
+    /// Domains >= this score are significant
+    #[arg(long = "incdomT", value_name = "X", help_heading = "Inclusion thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    incdom_t: Option<f64>,
+
+    /// Use each profile's GA gathering cutoffs for all thresholds
+    #[arg(long = "cut_ga", help_heading = "Model cutoffs", conflicts_with_all = ["cut_nc", "cut_tc"])]
+    cut_ga: bool,
+    /// Use each profile's NC noise cutoffs for all thresholds
+    #[arg(
+        long = "cut_nc",
+        help_heading = "Model cutoffs",
+        conflicts_with = "cut_tc"
+    )]
+    cut_nc: bool,
+    /// Use each profile's TC trusted cutoffs for all thresholds
+    #[arg(long = "cut_tc", help_heading = "Model cutoffs")]
+    cut_tc: bool,
+
+    /// Turn all heuristic filters off (slower, more sensitive)
+    #[arg(long, help_heading = "Filters", conflicts_with_all = ["f1", "f2", "f3", "nobias"])]
+    max: bool,
+    /// MSV filter threshold: promote hits with P <= F1 [default: 0.02]
+    #[arg(long = "F1", value_name = "X", help_heading = "Filters")]
+    f1: Option<f64>,
+    /// Viterbi filter threshold: promote hits with P <= F2 [default: 1e-3]
+    #[arg(long = "F2", value_name = "X", help_heading = "Filters")]
+    f2: Option<f64>,
+    /// Forward filter threshold: promote hits with P <= F3 [default: 1e-5]
+    #[arg(long = "F3", value_name = "X", help_heading = "Filters")]
+    f3: Option<f64>,
+    /// Turn off the composition bias filter
+    #[arg(long, help_heading = "Filters")]
+    nobias: bool,
+
+    /// Turn off the biased-composition score corrections (null2)
+    #[arg(long, help_heading = "Other")]
+    nonull2: bool,
+    /// Number of comparisons for E-values [default: the number of targets]
+    #[arg(short = 'Z', value_name = "X", help_heading = "Other", value_parser = positive)]
+    z: Option<f64>,
+    /// Number of significant sequences for domain E-values [default: the number reported]
+    #[arg(long = "domZ", value_name = "X", help_heading = "Other", value_parser = positive)]
+    dom_z: Option<f64>,
+    /// Random number seed (0: one arbitrary seed, results not reproducible)
+    #[arg(long, value_name = "N", default_value_t = 42, help_heading = "Other")]
+    seed: u32,
+    /// Target format: only fasta is read
+    #[arg(long, value_name = "S", help_heading = "Other")]
+    tformat: Option<String>,
+    /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)]
+    #[arg(long, value_name = "N", help_heading = "Other")]
+    cpu: Option<usize>,
+}
+
+fn positive(s: &str) -> Result<f64, String> {
+    match s.parse::<f64>() {
+        Ok(x) if x > 0.0 => Ok(x),
+        Ok(_) => Err("must be > 0".into()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+impl SearchArgs {
+    fn options(&self) -> Options {
+        let pick = |e: Option<f64>, t: Option<f64>, d: f64| match (e, t) {
+            (_, Some(t)) => Thresh::T(t),
+            (Some(e), None) => Thresh::E(e),
+            (None, None) => Thresh::E(d),
+        };
+        Options {
+            rep: pick(self.e, self.t, 10.0),
+            domrep: pick(self.dom_e, self.dom_t, 10.0),
+            inc: pick(self.inc_e, self.inc_t, 0.01),
+            incdom: pick(self.incdom_e, self.incdom_t, 0.01),
+            cutoff: if self.cut_ga {
+                Some(Cutoff::Ga)
+            } else if self.cut_nc {
+                Some(Cutoff::Nc)
+            } else if self.cut_tc {
+                Some(Cutoff::Tc)
+            } else {
+                None
+            },
+            z: self.z,
+            dom_z: self.dom_z,
+            max: self.max,
+            f1: self.f1,
+            f2: self.f2,
+            f3: self.f3,
+            nobias: self.nobias,
+            nonull2: self.nonull2,
+            seed: self.seed,
+        }
+    }
+}
+
+fn threads(cpu: Option<usize>) -> usize {
+    match cpu {
+        Some(0) => 1,
+        Some(n) => n,
+        None => std::env::var("LSB_DJOB_NUMPROC")
+            .ok()
+            .and_then(|v| v.trim().parse().ok())
+            .filter(|&n: &usize| n > 0)
+            .unwrap_or_else(|| {
+                std::thread::available_parallelism()
+                    .map_or(1, |n| n.get())
+                    .min(8)
+            }),
+    }
+}
+
+fn create(path: &str, what: &str) -> Result<BufWriter<Box<dyn Write>>, String> {
+    let w: Box<dyn Write> = if path == "-" {
+        Box::new(io::stdout())
+    } else {
+        Box::new(
+            File::create(path)
+                .map_err(|e| format!("failed to open {what} {path} for writing: {e}"))?,
+        )
+    };
+    Ok(BufWriter::new(w))
+}
+
+/// ctime(3)'s layout, in UTC ("Tue Dec  8 14:52:29 2026").
+fn ctime_utc() -> String {
+    let s = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let (days, rem) = (s.div_euclid(86400), s.rem_euclid(86400));
+    // civil_from_days (Howard Hinnant)
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    let wd = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][days.rem_euclid(7) as usize];
+    let mn = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ][(m - 1) as usize];
+    format!(
+        "{wd} {mn} {d:2} {:02}:{:02}:{:02} {y}",
+        rem / 3600,
+        rem / 60 % 60,
+        rem % 60
+    )
+}
+
+fn hmmsearch(a: &SearchArgs) -> Result<(), String> {
+    if a.ali.is_some() || a.pfamtblout.is_some() {
+        return Err("-A and --pfamtblout are not supported".into());
+    }
+    if let Some(f) = &a.tformat
+        && !f.eq_ignore_ascii_case("fasta")
+    {
+        return Err(format!("--tformat {f}: only fasta targets are read"));
+    }
+    let opts = a.options();
+    let nt = threads(a.cpu);
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(nt)
+        .build_global()
+        .map_err(|e| e.to_string())?;
+
+    let mut out = create(a.output.as_deref().unwrap_or("-"), "output file")?;
+    let mut tbl = a
+        .tblout
+        .as_deref()
+        .map(|p| create(p, "tabular per-seq output file"))
+        .transpose()?;
+    let mut dom = a
+        .domtblout
+        .as_deref()
+        .map(|p| create(p, "tabular per-dom output file"))
+        .transpose()?;
+
+    let mut reader = HmmReader::open(&a.hmmfile).map_err(|e| e.to_string())?;
+    let first = reader
+        .read()
+        .map_err(|e| format!("{}: {e}", a.hmmfile))?
+        .ok_or_else(|| format!("{}: no models", a.hmmfile))?;
+    let abc = first.alphabet;
+    let seqs = read_fasta(&a.seqdb, abc).map_err(|e| e.to_string())?;
+
+    let io_err = |e: io::Error| format!("write failed: {e}");
+    // Models are read in batches on their own thread, one batch ahead of the search. A batch
+    // with at least as many queries as threads is searched one query per thread; a smaller one
+    // (a single query, say) is split over the targets instead.
+    let batch_size = (nt * 4).max(1);
+    let hmmfile = a.hmmfile.clone();
+    let (tx, rx) = std::sync::mpsc::sync_channel::<Result<Vec<Hmm>, String>>(1);
+    let reader_thread = std::thread::spawn(move || {
+        let mut pending = Some(first);
+        loop {
+            let mut batch: Vec<Hmm> = pending.take().into_iter().collect();
+            while batch.len() < batch_size {
+                match reader.read() {
+                    Ok(Some(h)) if h.alphabet != abc => {
+                        let _ = tx.send(Err(format!(
+                            "HMM file {hmmfile} contains different alphabets"
+                        )));
+                        return;
+                    }
+                    Ok(Some(h)) => batch.push(h),
+                    Ok(None) => break,
+                    Err(e) => {
+                        let _ = tx.send(Err(format!("{hmmfile}: {e}")));
+                        return;
+                    }
+                }
+            }
+            if batch.is_empty() || tx.send(Ok(batch)).is_err() {
+                return;
+            }
+        }
+    });
+    let mut nquery = 0;
+    for batch in rx {
+        let batch = batch?;
+        let results: Vec<Result<QueryResult, String>> = if batch.len() >= nt {
+            batch
+                .par_iter()
+                .map(|h| search_serial(h, &seqs, &opts).map_err(|e| e.to_string()))
+                .collect()
+        } else {
+            batch
+                .iter()
+                .map(|h| search(h, &seqs, &opts).map_err(|e| e.to_string()))
+                .collect()
+        };
+        for (hmm, res) in batch.iter().zip(results) {
+            let res = res?;
+            nquery += 1;
+            let q = Query {
+                name: &hmm.name,
+                acc: hmm.acc.as_deref(),
+            };
+            if let Some(t) = &mut tbl {
+                tblout::targets(t, &q, &res, nquery == 1).map_err(io_err)?;
+            }
+            if let Some(d) = &mut dom {
+                tblout::domains(d, &q, &res, nquery == 1).map_err(io_err)?;
+            }
+            let c = &res.counts;
+            writeln!(
+                out,
+                "{}\tM={}\ttargets={}\tresidues={}\tpast_msv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\treported={}\tincluded={}",
+                hmm.name,
+                hmm.m,
+                c.nseqs,
+                c.nres,
+                c.n_past_msv,
+                c.n_past_bias,
+                c.n_past_vit,
+                c.n_past_fwd,
+                res.hits.nreported,
+                res.hits.nincluded
+            )
+            .map_err(io_err)?;
+        }
+    }
+    reader_thread
+        .join()
+        .map_err(|_| "model reader thread failed".to_string())?;
+
+    let cmdline = std::env::args().collect::<Vec<_>>().join(" ") + " ";
+    let cwd = std::env::current_dir().map_or("[unknown]".into(), |p| p.display().to_string());
+    let date = ctime_utc();
+    for w in [tbl.as_mut(), dom.as_mut()].into_iter().flatten() {
+        tblout::tail(w, "hmmsearch", &a.hmmfile, &a.seqdb, &cmdline, &cwd, &date)
+            .map_err(io_err)?;
+        w.flush().map_err(io_err)?;
+    }
+    out.flush().map_err(io_err)?;
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    let r = match &cli.cmd {
+        Cmd::Hmmsearch(a) => hmmsearch(a),
+    };
+    match r {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) if e.contains("Broken pipe") => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("mmhm: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}

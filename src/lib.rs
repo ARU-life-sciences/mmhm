@@ -7,13 +7,24 @@
 
 pub mod alphabet;
 pub mod bg;
+pub mod cfmt;
+pub mod domaindef;
 pub mod dp;
 pub mod error;
+pub mod evd;
 pub mod float;
 pub mod hmm;
 pub mod hmmfile;
+pub mod logsum;
 pub mod oprofile;
+pub mod pipeline;
 pub mod profile;
+pub mod rng;
+pub mod seqfile;
+pub mod spensemble;
+pub mod tblout;
+pub mod tophits;
+pub mod trace;
 
 pub use alphabet::Alphabet;
 pub use bg::Bg;

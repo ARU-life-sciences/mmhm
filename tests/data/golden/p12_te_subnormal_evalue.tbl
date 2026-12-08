@@ -1,0 +1,14 @@
+#                                                                          --- full sequence ---- --- best 1 domain ---- --- domain number estimation ----
+# target name               accession  query name               accession    E-value  score  bias   E-value  score  bias   exp reg clu  ov env dom rep inc description of target
+#       ------------------- ----------     -------------------- ---------- --------- ------ ----- --------- ------ -----   --- --- --- --- --- --- --- --- ---------------------
+hAT-42_HM_tp#DNA/hAT-Tip100 -          hmm_47763#DNA/hAT-Tip100 -                  0 1058.6  14.2         0 1058.5  13.3   1.3   1   1   0   1   1   1   1 source=dfam-peptides@4.0
+#
+# Program:         hmmsearch
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SEARCH
+# Query file:      models/te_hat42.hmm
+# Target file:     seqs/te_subnormal.fa
+# Option settings: /software/team301/hmmer-3.4/src/hmmsearch -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/p12_te_subnormal_evalue.tbl --domtblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/p12_te_subnormal_evalue.domtbl --cpu 0 models/te_hat42.hmm seqs/te_subnormal.fa 
+# Current dir:     /software/team301/mmhm/tests/data
+# Date:            Tue Dec  8 17:12:34 2026
+# [ok]
