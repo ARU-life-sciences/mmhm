@@ -32,3 +32,8 @@ inherits = "release"
 panic = "unwind"
 overflow-checks = true
 debug-assertions = true
+
+# tests run the node-order reference DP over real models: optimise them, keeping the overflow
+# checks and debug assertions that dev builds have
+[profile.test]
+opt-level = 3

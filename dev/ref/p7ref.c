@@ -22,6 +22,7 @@
 #include "esl_hmm.h"
 #include "esl_sq.h"
 #include "esl_sqio.h"
+#include "esl_stopwatch.h"
 
 #include "hmmer.h"
 
@@ -32,6 +33,59 @@ static void ws_add(wsum_t *w, uint64_t bits) { w->h += bits * (2 * w->n + 1); w-
 static void ws_f(wsum_t *w, const float *v, int n) { for (int i = 0; i < n; i++) ws_add(w, fbits(v[i])); }
 static void ws_u8(wsum_t *w, const uint8_t *v, int n) { for (int i = 0; i < n; i++) ws_add(w, v[i]); }
 static void ws_i16(wsum_t *w, const int16_t *v, int n) { for (int i = 0; i < n; i++) ws_add(w, (uint16_t) v[i]); }
+/* a filter's status and score; an undecided result (eslENORESULT) leaves the score unset */
+static void pr_filter(int st, float sc)
+{ if (st == eslENORESULT) printf("\t%d:-", st); else printf("\t%d:%08x", st, fbits(sc)); }
+
+/* weighted bit sum of a striped float matrix's rows i0..L (Q*3 vectors each) and special rows
+ * 0..L. Backward's DP row 0 is never written in a release build (only under eslDEBUGLEVEL), so
+ * it is summed from row 1. */
+static uint64_t mx_sum(const P7_OMX *ox, int Q, int i0, int L)
+{
+  wsum_t w = {0, 0};
+  for (int i = i0; i <= L; i++) ws_f(&w, (const float *) ox->dpf[i], Q * p7X_NSCELLS * 4);
+  ws_f(&w, ox->xmx, (L + 1) * p7X_NXCELLS);
+  return w.h;
+}
+
+static void pr_score(int st, float sc)
+{ if (st == eslOK) printf("\t0:%08x", fbits(sc)); else printf("\t%d:-", st); }
+
+/* After a Forward parser pass: the Backward parser and domain decoding, as the pipeline runs
+ * them; then full Forward and Backward on the whole sequence and posterior decoding. Columns:
+ * bck parser score, whether it chose its own scale factors, wsum of btot|etot|mocc, full fwd score, full bck score, and the wsums of
+ * the full fwd matrix, full bck matrix and posterior matrix (as p7_Decoding leaves it). */
+static void pr_posterior(P7_OPROFILE *om, ESL_SQ *sq, P7_OMX *ox, P7_OMX *oxb, P7_OMX *oxF,
+                         P7_OMX *oxB, P7_DOMAINDEF *ddef)
+{
+  int L = sq->n, Q = p7O_NQF(om->M), st;
+  float sc;
+  p7_omx_GrowTo(oxb, om->M, 0, L);
+  st = p7_BackwardParser(sq->dsq, L, om, ox, oxb, &sc);
+  pr_score(st, sc);
+  printf("\t%d", st == eslOK ? oxb->has_own_scales : -1);
+  if (st == eslOK) {
+    wsum_t w = {0, 0};
+    p7_domaindef_GrowTo(ddef, L);
+    st = p7_DomainDecoding(om, ox, oxb, ddef);
+    ws_f(&w, ddef->btot, L + 1); ws_f(&w, ddef->etot, L + 1); ws_f(&w, ddef->mocc, L + 1);
+    if (st == eslOK) printf("\t%016llx", (unsigned long long) w.h); else printf("\t%d:-", st);
+  } else printf("\t-");
+
+  p7_omx_GrowTo(oxF, om->M, L, L);
+  p7_omx_GrowTo(oxB, om->M, L, L);
+  st = p7_Forward(sq->dsq, L, om, oxF, &sc);
+  pr_score(st, sc);
+  if (st != eslOK) { printf("\t-\t-\t-\t-"); return; }
+  st = p7_Backward(sq->dsq, L, om, oxF, oxB, &sc);
+  pr_score(st, sc);
+  printf("\t%016llx", (unsigned long long) mx_sum(oxF, Q, 0, L));
+  if (st != eslOK) { printf("\t-\t-"); return; }
+  printf("\t%016llx", (unsigned long long) mx_sum(oxB, Q, 1, L));
+  st = p7_Decoding(om, oxF, oxB, oxB);
+  if (st == eslOK) printf("\t%016llx", (unsigned long long) mx_sum(oxB, Q, 0, L)); else printf("\t%d:-", st);
+}
+
 static void ws_print(const char *name, const char *sec, wsum_t w)
 { printf("%s\t%s\t%llu\t%016llx\n", name, sec, (unsigned long long) w.n, (unsigned long long) w.h); }
 
@@ -107,18 +161,23 @@ static int open_models(const char *path, P7_HMMFILE **ret_hfp)
 
 int main(int argc, char **argv)
 {
-  if (argc < 3 || (strcmp(argv[1], "profile") && strcmp(argv[1], "scores")) ||
-      (!strcmp(argv[1], "scores") && argc != 4)) {
-    fprintf(stderr, "usage: p7ref profile MODELS.hmm | p7ref scores MODELS.hmm SEQS.fa\n");
+  if (argc < 3 || (strcmp(argv[1], "profile") && strcmp(argv[1], "scores") && strcmp(argv[1], "bench")) ||
+      (strcmp(argv[1], "profile") && argc != 4)) {
+    fprintf(stderr, "usage: p7ref profile MODELS.hmm | p7ref scores|bench MODELS.hmm SEQS.fa\n");
     return 2;
   }
   impl_Init();
   p7_FLogsumInit();
+  esl_exception_SetHandler(&esl_nonfatal_handler);  /* eslERANGE from Forward/Backward is a result */
+  ESL_RANDOMNESS *rng = esl_randomness_CreateFast(42);
 
   P7_HMMFILE *hfp = NULL;
   ESL_ALPHABET *abc = NULL;
   P7_HMM *hmm = NULL;
-  int scores = !strcmp(argv[1], "scores");
+  int scores = strcmp(argv[1], "profile") != 0;
+  int bench  = !strcmp(argv[1], "bench");
+  double t_msv = 0, t_vit = 0;
+  long   n_pairs = 0, n_msv_pass = 0, n_vit_pass = 0;
   if (open_models(argv[2], &hfp)) return 1;
 
   ESL_SQ **seqs = NULL;
@@ -152,8 +211,33 @@ int main(int argc, char **argv)
         esl_sqfile_Close(sqfp);
       }
       P7_OMX *ox = p7_omx_Create(hmm->M, 0, 0);
+      P7_OMX *oxb = p7_omx_Create(hmm->M, 0, 0);
+      P7_OMX *oxF = p7_omx_Create(hmm->M, 0, 0);
+      P7_OMX *oxB = p7_omx_Create(hmm->M, 0, 0);
+      P7_DOMAINDEF *ddef = p7_domaindef_Create(rng);
       p7_bg_SetFilter(bg, om->M, om->compo);
-      for (int i = 0; i < nseq; i++) {
+      if (bench) {
+        /* time the filters alone, as hmmsearch calls them; a pass is score above 0 nats */
+        float sc;
+        ESL_STOPWATCH *w = esl_stopwatch_Create();
+        esl_stopwatch_Start(w);
+        for (int i = 0; i < nseq; i++) {
+          p7_oprofile_ReconfigLength(om, seqs[i]->n);
+          p7_MSVFilter(seqs[i]->dsq, seqs[i]->n, om, ox, &sc);
+          if (sc > 0) n_msv_pass++;
+        }
+        esl_stopwatch_Stop(w); t_msv += w->elapsed;
+        esl_stopwatch_Start(w);
+        for (int i = 0; i < nseq; i++) {
+          p7_oprofile_ReconfigLength(om, seqs[i]->n);
+          p7_ViterbiFilter(seqs[i]->dsq, seqs[i]->n, om, ox, &sc);
+          if (sc > 0) n_vit_pass++;
+        }
+        esl_stopwatch_Stop(w); t_vit += w->elapsed;
+        esl_stopwatch_Destroy(w);
+        n_pairs += nseq;
+      }
+      for (int i = 0; i < nseq && !bench; i++) {
         ESL_SQ *sq = seqs[i];
         float nullsc, filtersc, ssv, msv, vit, fwd;
         int sst, mst, vst, fst;
@@ -166,11 +250,14 @@ int main(int argc, char **argv)
         p7_omx_GrowTo(ox, om->M, 0, sq->n);
         vst = p7_ViterbiFilter(sq->dsq, sq->n, om, ox, &vit);
         fst = p7_ForwardParser(sq->dsq, sq->n, om, ox, &fwd);
-        printf("%s\t%s\t%" PRId64 "\t%08x\t%08x\t%d:%08x\t%d:%08x\t%d:%08x\t%d:%08x\n",
-               hmm->name, sq->name, sq->n, fbits(nullsc), fbits(filtersc),
-               sst, fbits(ssv), mst, fbits(msv), vst, fbits(vit), fst, fbits(fwd));
+        printf("%s\t%s\t%" PRId64 "\t%08x\t%08x", hmm->name, sq->name, sq->n, fbits(nullsc), fbits(filtersc));
+        pr_filter(sst, ssv); pr_filter(mst, msv); pr_filter(vst, vit); pr_filter(fst, fwd);
+        if (fst == eslOK && sq->n > 0) pr_posterior(om, sq, ox, oxb, oxF, oxB, ddef);
+        else printf("\t-\t-\t-\t-\t-\t-\t-\t-\t-");
+        printf("\n");
       }
-      p7_omx_Destroy(ox);
+      p7_omx_Destroy(ox); p7_omx_Destroy(oxb); p7_omx_Destroy(oxF); p7_omx_Destroy(oxB);
+      p7_domaindef_Destroy(ddef);
     }
     p7_oprofile_Destroy(om);
     p7_profile_Destroy(gm);
@@ -178,6 +265,9 @@ int main(int argc, char **argv)
     p7_hmm_Destroy(hmm);
     hmm = NULL;
   }
+  if (bench)
+    printf("hmmer\tpairs %ld\tmsv %.3f s (%ld pass)\tvit %.3f s (%ld pass)\n",
+           n_pairs, t_msv, n_msv_pass, t_vit, n_vit_pass);
   if (status != eslEOF) {
     fprintf(stderr, "p7ref: error reading %s: %s\n", argv[2], hfp->errbuf);
     return 1;

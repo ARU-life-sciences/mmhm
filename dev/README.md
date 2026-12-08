@@ -63,15 +63,42 @@ arithmetic of its own. `p7dump` writes the same format from mmhm (`p7dump_fmt.rs
     cargo run --release --example p7dump -- profile MODELS.hmm > got.tsv   # multihit), MSV/SSV
     cmp want.tsv got.tsv                              # bytes, Viterbi words, Forward floats,
                                                       # bias-filter HMM, length reconfiguration
-    target/p7ref scores MODELS.hmm SEQS.fa            # per model x sequence: null1, bias filter,
-                                                      # then SSV, MSV, Viterbi and Forward filters
+    target/p7ref scores MODELS.hmm SEQS.fa            # per model x sequence: see below
     dev/ref/regen.sh                                  # rewrites tests/data/ref/{profile_dump,scores}.tsv
 
-`tests/profile_ref.rs` checks the fixtures against those two files. mmhm prints the score columns
-it implements so far, and the test compares that many of HMMER's columns.
+`scores` columns: model, sequence, L, null1 and bias-filter scores (raw bits); SSV, MSV, Viterbi
+and Forward-parser filters as `status:bits` (0 ok, 16 eslERANGE = overflow, 19 eslENORESULT =
+SSV undecided); then, after a successful Forward parser, the Backward parser score, whether it
+chose its own scale factors (0/1), a weighted bit sum of domain decoding's btot|etot|mocc, full
+Forward and Backward scores, and bit sums of the full Forward matrix, the full Backward matrix
+(from row 1: HMMER writes row 0 only in debugging builds) and the posterior matrix as
+`p7_Decoding(om, fwd, bck, bck)` leaves it. `p7dump` takes the AVX2 filters when the CPU has
+them; `MMHM_SCALAR=1` takes the node-order ones.
+
+`tests/profile_ref.rs` checks the fixtures against those two files (`score_pairs.txt` lists the
+model x sequence pairs; `seqs/stress_protein.fa` has consensus repeats and long targets).
+`tests/filters_avx2.rs` checks the AVX2 filters against the node-order ones on every fixture
+model with random targets of awkward lengths (around the 32-lane segment and SSV band
+boundaries) and consensus targets that overflow, and requires every outcome to occur.
+
+`target/p7ref bench MODELS SEQS` and `examples/bench_filters.rs` time the MSV (SSV first) and
+Viterbi filters alone on one thread, every model against every sequence.
 
 Results:
 - 2026-12-08, LSF job 368107: profile dumps identical for 26,568 models (584,496 lines): all
   24,736 Pfam-A models, `te_refdb/hmms/te_hmms.hmm` (1,712), LTR_retriever's `TEfam.hmm` (102),
   barrnap's 17 rRNA models (RNA alphabet, M up to about 3,000) and one DNA model. Null1 and
   bias-filter scores match for the 549 fixture model x sequence pairs.
+- 2026-12-08, LSF array 368991 (node-order filters): null1, bias filter, SSV, MSV, Viterbi and
+  Forward parser identical for 234,200 pairs: 990 Pfam-A models (every 25th) and 172 TE models
+  x 200 TE proteins, 17 rRNA and 1 DNA model x 100 TE DNA sequences. Among them 5,544 undecided
+  SSV results, 1,926 MSV and 1,567 Viterbi overflows; no Forward failures.
+- 2026-12-08, LSF job 369858, AMD EPYC 7713, one thread, 990 Pfam models x 200 proteins (198,000
+  pairs), three alternating rounds:
+
+  | filter            | HMMER 3.4 SSE (s)   | mmhm AVX2 (s)       |
+  |-------------------|---------------------|---------------------|
+  | MSV (SSV first)   | 0.969, 0.925, 0.872 | 0.536, 0.528, 0.574 |
+  | Viterbi           | 17.09, 15.84, 14.04 | 10.22, 10.27, 11.75 |
+
+  Same pass counts (94 MSV, 89 Viterbi above 0 nats).

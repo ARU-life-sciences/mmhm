@@ -383,6 +383,44 @@ impl OProfile {
         }
     }
 
+    /// MSV match cost of code `x` at node `k` (1..=M), read from the striped layout.
+    #[inline]
+    pub fn rb(&self, k: usize, x: usize) -> u8 {
+        let nq = nqb(self.m);
+        let (q, z) = ((k - 1) % nq, (k - 1) / nq);
+        self.rbv[(x * nq + q) * 16 + z]
+    }
+
+    /// SSV match score byte of code `x` at node `k`.
+    #[inline]
+    pub fn sb(&self, k: usize, x: usize) -> u8 {
+        let nq = nqb(self.m);
+        let (q, z) = ((k - 1) % nq, (k - 1) / nq);
+        self.sbv[(x * (nq + EXTRA_SB) + q) * 16 + z]
+    }
+
+    /// Viterbi match score of code `x` at node `k`.
+    #[inline]
+    pub fn rw(&self, k: usize, x: usize) -> i16 {
+        let nq = nqw(self.m);
+        let (q, z) = ((k - 1) % nq, (k - 1) / nq);
+        self.rwv[(x * nq + q) * 8 + z]
+    }
+
+    /// Viterbi transition score `t` ([`ots`]) of the striped slot for node `k` (1..=M): `BM`,
+    /// `MM`, `IM` and `DM` are the transitions into node k, `MD`, `MI`, `II` and `DD` those out
+    /// of it; -32768 where the transition doesn't exist.
+    #[inline]
+    pub fn tw(&self, k: usize, t: usize) -> i16 {
+        let nq = nqw(self.m);
+        let (q, z) = ((k - 1) % nq, (k - 1) / nq);
+        if t == ots::DD {
+            self.twv[(7 * nq + q) * 8 + z]
+        } else {
+            self.twv[(q * 7 + t) * 8 + z]
+        }
+    }
+
     /// `p7_oprofile_ReconfigLength`: MSV's NCJ move cost and the other filters' N, C, J
     /// transitions, for a target of length `l`.
     pub fn reconfig_length(&mut self, l: usize) {

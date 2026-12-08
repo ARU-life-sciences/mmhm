@@ -7,6 +7,7 @@
 
 pub mod alphabet;
 pub mod bg;
+pub mod dp;
 pub mod error;
 pub mod float;
 pub mod hmm;

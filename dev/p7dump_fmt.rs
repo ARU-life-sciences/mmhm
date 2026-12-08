@@ -8,6 +8,9 @@ use std::hint::black_box;
 use std::io::{self, Write};
 
 use mmhm::bg::Bg;
+use mmhm::dp::decoding::{decoding, domain_decoding};
+use mmhm::dp::fwdback::{FMatrix, backward, forward};
+use mmhm::dp::{FilterScore, msv, vit};
 use mmhm::oprofile::{EXTRA_SB, OProfile, nqb, nqf, nqw};
 use mmhm::profile::{Mode, Profile};
 use mmhm::{Alphabet, Hmm};
@@ -166,20 +169,162 @@ pub fn read_fasta(path: &str, abc: Alphabet) -> Vec<(String, Vec<u8>)> {
 pub fn dump_scores(o: &mut impl Write, hmms: &[Hmm], seqs: &[(String, Vec<u8>)]) -> io::Result<()> {
     for hmm in hmms {
         let mut bg = Bg::new(hmm.alphabet);
+        let gm = Profile::config(hmm, &bg, 100, Mode::Local);
+        let mut om = OProfile::convert(&gm);
+        let mut fwd = FMatrix::new();
+        let mut m = Mats::default();
+        let mut fv = FilterVecs::new(&om);
         bg.set_filter(hmm.m, &compo(hmm));
         for (name, dsq) in seqs {
             let l = dsq.len();
             bg.set_length(l);
+            om.reconfig_length(l);
             let nullsc = bg.null_one(l);
             let filtersc = bg.filter_score(dsq);
-            writeln!(
+            write!(
                 o,
                 "{}\t{name}\t{l}\t{}\t{}",
                 hmm.name,
                 hex(nullsc),
                 hex(filtersc)
             )?;
+            let [ssv, msv, vit] = filters(&om, dsq, &mut fv);
+            write!(o, "\t{}\t{}\t{}", filter(ssv), filter(msv), filter(vit))?;
+            match forward(&om, dsq, &mut fwd, false) {
+                Ok(sc) => {
+                    write!(o, "\t0:{}", hex(sc))?;
+                    if l > 0 {
+                        posterior(o, &om, dsq, &fwd, &mut m)?;
+                    } else {
+                        write!(o, "{}", "\t-".repeat(9))?;
+                    }
+                }
+                Err(_) => write!(o, "\t16:-{}", "\t-".repeat(9))?,
+            }
+            writeln!(o)?;
         }
     }
     Ok(())
+}
+
+/// The vector filters when the CPU has them (unless `MMHM_SCALAR` is set), else the node-order
+/// versions; `tests/filters_avx2.rs` checks the two agree.
+struct FilterVecs {
+    #[cfg(target_arch = "x86_64")]
+    avx2: Option<(mmhm::dp::avx2::Avx2Profile, Vec<mmhm::dp::avx2::V32>)>,
+}
+
+impl FilterVecs {
+    fn new(om: &OProfile) -> FilterVecs {
+        #[cfg(target_arch = "x86_64")]
+        {
+            use mmhm::dp::avx2;
+            let on = avx2::available() && std::env::var_os("MMHM_SCALAR").is_none();
+            FilterVecs {
+                avx2: on.then(|| (avx2::Avx2Profile::new(om), Vec::new())),
+            }
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        {
+            let _ = om;
+            FilterVecs {}
+        }
+    }
+}
+
+fn filters(om: &OProfile, dsq: &[u8], fv: &mut FilterVecs) -> [FilterScore; 3] {
+    #[cfg(target_arch = "x86_64")]
+    if let Some((p, dp)) = &mut fv.avx2 {
+        use mmhm::dp::avx2;
+        return [
+            avx2::ssv_filter(om, p, dsq),
+            avx2::msv_filter(om, p, dsq, dp),
+            avx2::vit_filter(om, p, dsq, dp),
+        ];
+    }
+    let _ = fv;
+    [
+        msv::ssv_filter_scalar(om, dsq),
+        msv::msv_filter_scalar(om, dsq),
+        vit::vit_filter_scalar(om, dsq),
+    ]
+}
+
+#[derive(Default)]
+struct Mats {
+    bck: FMatrix,
+    full_f: FMatrix,
+    full_b: FMatrix,
+    btot: Vec<f32>,
+    etot: Vec<f32>,
+    mocc: Vec<f32>,
+}
+
+fn score(r: Result<f32, mmhm::dp::fwdback::DpRange>) -> String {
+    match r {
+        Ok(s) => format!("0:{}", hex(s)),
+        Err(_) => "16:-".into(),
+    }
+}
+
+/// Weighted bit sum of a matrix's DP rows i0..=L and special rows 0..=L, as p7ref's `mx_sum`.
+fn mx_sum(mx: &FMatrix, i0: usize) -> String {
+    let mut w = Ws::new();
+    for v in &mx.dp[i0 * mx.q * 3..(mx.l + 1) * mx.q * 3] {
+        w = w.f(&v.to_array());
+    }
+    for x in &mx.xmx[..=mx.l] {
+        w = w.f(x);
+    }
+    format!("{:016x}", w.h)
+}
+
+/// The columns p7ref's `pr_posterior` prints, after a successful Forward parser pass in `fwd`.
+fn posterior(
+    o: &mut impl Write,
+    om: &OProfile,
+    dsq: &[u8],
+    fwd: &FMatrix,
+    m: &mut Mats,
+) -> io::Result<()> {
+    let r = backward(om, dsq, fwd, &mut m.bck, false);
+    let own = if r.is_ok() {
+        m.bck.has_own_scales as i32
+    } else {
+        -1
+    };
+    write!(o, "\t{}\t{own}", score(r))?;
+    if r.is_ok() {
+        let d = domain_decoding(om, fwd, &m.bck, &mut m.btot, &mut m.etot, &mut m.mocc);
+        let w = Ws::new().f(&m.btot).f(&m.etot).f(&m.mocc);
+        match d {
+            Ok(()) => write!(o, "\t{:016x}", w.h)?,
+            Err(_) => write!(o, "\t16:-")?,
+        }
+    } else {
+        write!(o, "\t-")?;
+    }
+    let r = forward(om, dsq, &mut m.full_f, true);
+    write!(o, "\t{}", score(r))?;
+    if r.is_err() {
+        return write!(o, "\t-\t-\t-\t-");
+    }
+    let r = backward(om, dsq, &m.full_f, &mut m.full_b, true);
+    write!(o, "\t{}\t{}", score(r), mx_sum(&m.full_f, 0))?;
+    if r.is_err() {
+        return write!(o, "\t-\t-");
+    }
+    write!(o, "\t{}", mx_sum(&m.full_b, 1))?;
+    match decoding(om, &m.full_f, &mut m.full_b) {
+        Ok(()) => write!(o, "\t{}", mx_sum(&m.full_b, 0)),
+        Err(_) => write!(o, "\t16:-"),
+    }
+}
+
+/// `status:bits`, or `19:-` when undecided (as p7ref prints them).
+pub fn filter(r: FilterScore) -> String {
+    match r.score() {
+        Some(s) => format!("{}:{}", r.status(), hex(s)),
+        None => format!("{}:-", r.status()),
+    }
 }
