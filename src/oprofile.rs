@@ -199,6 +199,84 @@ pub fn sse_expf(x: f32) -> f32 {
     y
 }
 
+/// [`sse_expf`] on four values at once, as `esl_sse_expf` computes them (same operations, each
+/// flushed as under FTZ/DAZ), so every lane is bit for bit the scalar result.
+pub fn sse_expf4(x: [f32; 4]) -> [f32; 4] {
+    #[cfg(target_arch = "x86_64")]
+    // SAFETY: SSE2 is part of the x86_64 baseline.
+    unsafe {
+        expf4::sse_expf4(x)
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    x.map(sse_expf)
+}
+
+#[cfg(target_arch = "x86_64")]
+mod expf4 {
+    use std::arch::x86_64::*;
+
+    /// `r` with subnormals flushed to zero of the same sign.
+    #[inline(always)]
+    unsafe fn ftz(r: __m128) -> __m128 {
+        unsafe {
+            let abs = _mm_castsi128_ps(_mm_set1_epi32(0x7fff_ffff));
+            let tiny = _mm_cmplt_ps(_mm_and_ps(r, abs), _mm_set1_ps(f32::MIN_POSITIVE));
+            _mm_andnot_ps(_mm_and_ps(tiny, abs), r)
+        }
+    }
+
+    #[allow(clippy::excessive_precision)] // the constants as Easel writes them
+    pub unsafe fn sse_expf4(x: [f32; 4]) -> [f32; 4] {
+        unsafe {
+            const P: [f32; 6] = [
+                1.9875691500E-4,
+                1.3981999507E-3,
+                8.3334519073E-3,
+                4.1665795894E-2,
+                1.6666665459E-1,
+                5.0000001201E-1,
+            ];
+            let s = _mm_set1_ps;
+            let x = ftz(_mm_loadu_ps(x.as_ptr()));
+            let maxmask = _mm_cmpgt_ps(x, s(88.3762626647949));
+            let minmask = _mm_cmple_ps(x, s(-88.3762626647949));
+            let mut fx = ftz(_mm_mul_ps(x, s(std::f64::consts::LOG2_E as f32)));
+            fx = ftz(_mm_add_ps(fx, s(0.5)));
+            // floorf
+            let tmp = _mm_cvtepi32_ps(_mm_cvttps_epi32(fx));
+            let one = _mm_and_ps(_mm_cmpgt_ps(tmp, fx), s(1.0));
+            fx = ftz(_mm_sub_ps(tmp, one));
+            let k = _mm_cvttps_epi32(fx);
+            // polynomial for e^f, f in [-0.5, 0.5]
+            let tmp = ftz(_mm_mul_ps(fx, s(0.693359375)));
+            let z = ftz(_mm_mul_ps(fx, s(-2.12194440e-4)));
+            let mut x = ftz(_mm_sub_ps(x, tmp));
+            x = ftz(_mm_sub_ps(x, z));
+            let z = ftz(_mm_mul_ps(x, x));
+            let mut y = s(P[0]);
+            for &p in &P[1..] {
+                y = ftz(_mm_mul_ps(y, x));
+                y = ftz(_mm_add_ps(y, s(p)));
+            }
+            y = ftz(_mm_mul_ps(y, z));
+            y = ftz(_mm_add_ps(y, x));
+            y = ftz(_mm_add_ps(y, s(1.0)));
+            // 2^k built by hand
+            let pow2k =
+                _mm_castsi128_ps(_mm_slli_epi32::<23>(_mm_add_epi32(k, _mm_set1_epi32(127))));
+            y = ftz(_mm_mul_ps(y, ftz(pow2k)));
+            y = _mm_or_ps(
+                _mm_andnot_ps(maxmask, y),
+                _mm_and_ps(maxmask, s(f32::INFINITY)),
+            );
+            y = _mm_andnot_ps(minmask, y);
+            let mut out = [0.0f32; 4];
+            _mm_storeu_ps(out.as_mut_ptr(), y);
+            out
+        }
+    }
+}
+
 impl OProfile {
     /// `p7_oprofile_Convert`.
     pub fn convert(gm: &Profile) -> OProfile {
@@ -398,6 +476,15 @@ impl OProfile {
         }
     }
 
+    /// Replace the Forward match odds (`rfv`, striped) and everything built from them; nhmmer
+    /// reparameterises them for each hit's composition (`p7_oprofile_UpdateFwdEmissionScores`).
+    pub fn set_rfv(&mut self, rfv: &[f32]) {
+        self.rfv.copy_from_slice(rfv);
+        for (v, c) in self.rf4.iter_mut().zip(rfv.as_chunks::<4>().0) {
+            *v = F4::from_array(*c);
+        }
+    }
+
     /// MSV match cost of code `x` at node `k` (1..=M), read from the striped layout.
     #[inline]
     pub fn rb(&self, k: usize, x: usize) -> u8 {
@@ -489,6 +576,60 @@ mod tests {
         assert_eq!(sse_expf(-88.0), 0.0); // 2^-127 * y is subnormal: flushed
         let rel = (sse_expf(-1.0) - (-1.0f32).exp()).abs() / (-1.0f32).exp();
         assert!(rel < 1e-6);
+    }
+
+    /// All 2^32 inputs (a few minutes): `cargo test --release --lib -- --ignored expf4_all`.
+    #[test]
+    #[ignore]
+    fn sse_expf4_all_inputs() {
+        for hi in 0..=u32::MAX >> 2 {
+            let x = [0, 1, 2, 3].map(|z| f32::from_bits(hi << 2 | z));
+            let got = sse_expf4(x);
+            for z in 0..4 {
+                assert_eq!(
+                    got[z].to_bits(),
+                    sse_expf(x[z]).to_bits(),
+                    "{:08x}",
+                    x[z].to_bits()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn sse_expf4_is_sse_expf_in_every_lane() {
+        // every 251st bit pattern (all signs, exponents, NaNs, subnormals), then [-100, 100]
+        // finely and the edges
+        let mut v: Vec<f32> = (0..=u32::MAX).step_by(251).map(f32::from_bits).collect();
+        v.extend((-1_000_000..=1_000_000).map(|i| i as f32 * 1e-4));
+        v.extend([
+            0.0,
+            -0.0,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NAN,
+            88.376_26,
+            -88.376_26,
+            f32::MIN_POSITIVE,
+            -f32::MIN_POSITIVE,
+            f32::MAX,
+            f32::MIN,
+        ]);
+        for c in v.chunks(4) {
+            let mut x = [0.0f32; 4];
+            x[..c.len()].copy_from_slice(c);
+            let got = sse_expf4(x);
+            for z in 0..4 {
+                let want = sse_expf(x[z]);
+                assert_eq!(
+                    got[z].to_bits(),
+                    want.to_bits(),
+                    "expf({:e}) [{:08x}]",
+                    x[z],
+                    x[z].to_bits()
+                );
+            }
+        }
     }
 
     #[test]

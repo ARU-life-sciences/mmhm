@@ -7,6 +7,7 @@
  *   p7ref profile MODELS.hmm         per model: profile, striped profile, bias-filter HMM,
  *                                    then length reconfiguration at several L
  *   p7ref scores  MODELS.hmm SEQS.fa per model x sequence: the filter scores hmmsearch computes
+ *   p7ref longtarget MODELS.hmm SEQS.fa  nhmmer's pipeline stage by stage (see p7ref_lt.c)
  *
  * Output is TSV. Arrays are summarised as count and wsum (sum of bits[i] * (2i+1) mod 2^64,
  * over the array in memory order); scalars are printed as raw bits in hex. Examples/p7dump.rs
@@ -190,12 +191,14 @@ static int open_models(const char *path, P7_HMMFILE **ret_hfp)
   return 0;
 }
 
+#include "p7ref_lt.c"
+
 int main(int argc, char **argv)
 {
   if (argc < 3 || (strcmp(argv[1], "profile") && strcmp(argv[1], "scores") && strcmp(argv[1], "bench") &&
-                    strcmp(argv[1], "domains")) ||
+                    strcmp(argv[1], "domains") && strcmp(argv[1], "longtarget")) ||
       (strcmp(argv[1], "profile") && argc != 4)) {
-    fprintf(stderr, "usage: p7ref profile MODELS.hmm | p7ref scores|bench|domains MODELS.hmm SEQS.fa\n");
+    fprintf(stderr, "usage: p7ref profile MODELS.hmm | p7ref scores|bench|domains|longtarget MODELS.hmm SEQS.fa\n");
     return 2;
   }
   impl_Init();
@@ -218,6 +221,12 @@ int main(int argc, char **argv)
   int status;
 
   while ((status = p7_hmmfile_Read(hfp, &abc, &hmm)) == eslOK) {
+    if (!strcmp(argv[1], "longtarget")) {
+      if (lt_model(hmm, argv[3])) return 1;
+      p7_hmm_Destroy(hmm);
+      hmm = NULL;
+      continue;
+    }
     P7_BG *bg = p7_bg_Create(abc);
     P7_PROFILE *gm = p7_profile_Create(hmm->M, abc);
     P7_OPROFILE *om = p7_oprofile_Create(hmm->M, abc);

@@ -245,3 +245,155 @@ smallest normal); an integer-compare flush (no faster, and a signed compare flus
 exit for Backward's D passes, as Forward's, would differ from HMMER, which always runs all
 three; the +0-chain exit above is exact because adding +0 changes no D.
 
+## nhmmer
+
+### Stage by stage: `p7ref longtarget` and `p7dump longtarget`
+
+`ref/p7ref_lt.c` (included by `p7ref.c`) runs nhmmer's serial loop over a FASTA file: blocks
+of 256 kb read with `esl_sqio_ReadWindow` (each overlapping the last by the model's
+`max_length`), each block then its reverse complement, with nhmmer's default settings. The
+stages of `p7_Pipeline_LongTarget` are static functions in `p7_pipeline.c`, so they are copied
+into `p7ref_lt.c` with print hooks (FM-index branches removed); every filter and DP routine
+they call is HMMER's own. As a check on the copy, every block also goes through the real
+`p7_Pipeline_LongTarget` on a second copy of the model, and their hits must agree (p7ref exits 3
+otherwise). Per block it prints the SSV threshold and raw SSV windows, the merged windows,
+each merged window's MSV null and filter scores and P-value, the bias filter's score and P,
+the Viterbi threshold and windows (raw, then merged and split), each Viterbi window's Forward
+score and P, every domain (envelope, alignment, model span, envsc, domcorrection, oasc) and
+hit (sequence coordinates, score, lnP, bias), and a checksum of the profile's Forward
+emissions after the block; then the final list after nhmmer's E-values, duplicate removal and
+thresholds. `cargo run --release --example p7dump -- longtarget M.hmm S.fa` prints the same
+from mmhm, so `cmp` checks every stage.
+
+Identical (2026-12-08) for MADE1, mixed_dna (5 models), `dna.hmm` (1) and `rna.hmm`
+(17, RNA) against `dna_target.fa`. `tests/longtarget_ref.rs` keeps MADE1 and mixed_dna
+(`tests/data/ref/longtarget.tsv`).
+
+What had to be matched, beyond the filters themselves:
+- **Forward emission drift.** Domain definition reparameterises the profile for each envelope
+  (null2 from the envelope's composition) and reverts it to emissions captured from the profile
+  at the start of the block (`p7_oprofile_GetFwdEmissionArray`). Capture and rebuild don't
+  round-trip exactly, so every block that rescores an envelope leaves the profile one rounding
+  "generation" on, and later scores depend on how many such blocks came before. The generations
+  reach a fixed point: for every DNA/RNA model tried at once or after one step
+  (`examples/lt_gens.rs`: 40 Dfam TE models 0 steps, 52 telomere-repeat models 0 or 1,
+  barrnap's 17 models 1, mixed_dna 0 or 1); the same code on protein emissions (the 172 TE
+  protein models of `scores_ref/in/te10.hmm`, in C) takes 4-15. mmhm computes the generations up front
+  (`pipeline::longtarget::Generations`), runs the filters on every block at once, scores blocks
+  in order until the fixed point is reached, and then scores the rest at once. Results are
+  therefore the same at any `--cpu`, and the same as nhmmer's serial loop (`--cpu 0`).
+- `--max` keeps F1 at 0.02: `p7_pipeline_Create` sets 0.3, then nhmmer resets it.
+- Window arithmetic in C's types: `P7_HMM_WINDOW` has int64 n, int32 length, int16 k, and
+  `p7_hmmwindow_new` takes uint32/uint16 arguments.
+- Duplicate removal compares each hit's name with its predecessor's but its position with the
+  last hit kept.
+- Both of nhmmer's sorts start from the order the hits were found (`th->unsrt`), not from the
+  previous sort, and glibc's `qsort` is a stable merge sort. A hit and a longer one from the
+  same start (the next block's overlap finding it again) tie in the final sort, so they stay
+  in the order found. Duplicates aren't printed, so only the stage dump's final list showed
+  this (40 Dfam TE models on the organelles: 6 of 3,571 final hits swapped). Reproduced on 2
+  models x 2 organelles (`nhmmer_ref/in/tie_copia2.hmm`, `tie_org2.fa`); unit test
+  `final_ties_keep_the_order_hits_were_found`.
+
+### AVX2 window scans
+
+`dp::longtarget::ssv_longtarget_avx2` keeps the SSV row in node order, 32 nodes a vector, each
+node fed by its diagonal predecessor one byte lane down (a permute and an `alignr`), and checks
+the row maximum against the threshold once a row. `vit_longtarget_avx2` is the striped AVX2
+Viterbi filter with nhmmer's trigger: on a row whose maximum reaches the threshold, a window per
+node at that maximum, in the order of HMMER's 8-lane striping. `tests/longtarget_avx2.rs`
+checks both against the node-order versions (which the dumps check against HMMER): 720 scans,
+510,730 SSV and 4,513,323 Viterbi windows. `MMHM_SCALAR=1` selects the node-order scans.
+
+On `dna_target.fa`, one thread, farm22-agentic1: 17 barrnap models 44.5 s with the node-order
+scans, 1.5 s with AVX2 (HMMER 1.6 s); 52 telomere-repeat models 21.1 s, 1.3 s (HMMER 1.2 s).
+
+### Where the time goes, and what was done about it
+
+With the AVX2 scans, what is left depends on the models (perf, one thread, farm22-agentic1):
+- **Telomere-repeat models** (M 123-317) on a genome: SSV 42%, Viterbi 13%, Forward 12%.
+  mmhm is faster than HMMER here (52 models x 5 Mb of Arabidopsis: 12.7 s, HMMER 17.2 s).
+- **rRNA models** (barrnap, M up to 3729) on organelles: Forward and Backward 59%, decoding
+  and optimal accuracy 16%; HMMER spends 57% in the same two. mmhm's Forward/Backward is the
+  FTZ-emulating code that hmmsearch uses (see above), so this is where nhmmer is slower than
+  HMMER (17 models x 2 organelle genomes: 21.5 s, HMMER 17.9 s), and any gain there carries over.
+- **Dfam TE models** (M up to 6560): Viterbi 19%, Forward/Backward 46%; level with HMMER
+  (40 models x 2 organelle genomes: 84.6 s, HMMER 91.9 s).
+- **`--max`** sends every window through domain definition: on the telomere-repeat models
+  the stochastic traceback (`DomainDef::region_trace_ensemble`, 34%) and Forward/Backward
+  (35%) take most of the time, each about twice HMMER's (52 models x 1 Mb: 74.4 s, HMMER
+  50.9 s). The traceback is shared with hmmsearch and was left alone here.
+
+Changes beyond the scans, each keeping tables and dumps identical:
+- Envelope rescoring's full DP matrices (hundreds of MB for an rRNA model) are kept per thread
+  from one workspace to the next instead of being allocated and zeroed for each: minor page
+  faults on the barrnap run 778k -> 286k (HMMER 387k), 24.5 s -> 22.7 s.
+- The Forward emissions rebuilt after each rescored envelope (`update_fwd_emissions`) take
+  `expf` four nodes at a time, as HMMER does (`oprofile::sse_expf4`, equal to the scalar
+  `sse_expf` for all 2^32 inputs): Dfam TE run 90.6 s -> 84.6 s.
+- When a Viterbi row reaches the threshold, the nodes at its maximum are found with vector
+  compares and sorted into HMMER's 8-lane order, instead of a scalar look (with a division)
+  at every node; with `--max` rows trigger every few residues (Viterbi 10.9% -> 1.9% of the
+  time, the 1 Mb run above 81.8 s -> 74.4 s).
+- Once the emissions are at their fixed point, every remaining window of every block is
+  scored at once, not block by block, so blocks with thousands of windows (rDNA arrays,
+  telomeric repeats) don't each hold one thread.
+- Threads: queries are read and searched in batches of 2 x threads, each over all of its
+  blocks at once, so a small target (an organelle) still uses every thread.
+
+Memory: mmhm reads the whole target into memory (139 Mb of Arabidopsis: 275 MB; HMMER reads
+it in blocks, 36 MB), and with large models each thread keeps its own envelope matrices: 40
+Dfam models x 2 organelle genomes take 416 MB on one thread, 1.29 GB on four and 2.35 GB on
+eight (HMMER `--cpu 4`: 704 MB).
+
+### End to end on the farm
+
+`/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhmmer_ref/run.sh` (LSF array over
+`cases.txt` there; inputs from `make_inputs.sh` and `make_te.sh`) runs HMMER's nhmmer with
+`--cpu 0` and a frozen mmhm with `--cpu 0` and `--cpu 4` on the same node, and compares
+`--tblout` apart from the three trailer lines. Cases whose options are `dump` compare `p7ref
+longtarget` with `p7dump longtarget` instead. `run2.sh` does the same for a later frozen
+binary (`mmhm2`), keeping HMMER's tables in `hmmer_tbl/` so they are computed once. Models: the
+17 barrnap models (RNA), the 52 telomere-repeat models of tol_telomeres
+(`shifts/tr_tol/models/library.hmm`), 40 Dfam 4.0 TE consensi of Ricinus communis through
+`hmmbuild --dna` (M 3544 on average, up to 6560), and `dna.hmm`. Targets: 49 organelle contigs
+(20 mitogenomes and 20 plastomes from plant_organellar_database, 12 Mb), Arabidopsis thaliana
+ddAraThal4.1 (139 Mb) and Ailanthus altissima drAilAlti1.1 (939 Mb).
+
+Results (2026-12-08; `table.sh` there prints them, `table.sh time` only the runs where HMMER
+and mmhm shared a job and so a node). All 18 table cases that finished are identical at
+`--cpu 0` and `--cpu 4`: 39,980 `--tblout` rows over the barrnap, telomere-repeat, Dfam and
+`dna.hmm` models, on the organelles, Arabidopsis and Ailanthus, with the defaults, `--max`,
+`-E`, `-Z`, `--watson`, `--crick`, `--nonull2`, `--nobias` and `--crick -Z` (binary 2a4046b;
+the Ailanthus case cb8b1db). The three stage dumps are identical: 482,983 lines (telomere
+repeats), 57,659 (barrnap) and 181,049 (Dfam; this one first showed the final-sort ties above).
+Earlier binaries were identical on the same cases, apart from that dump. Still running when
+this was written: the Dfam models and `--max` on Arabidopsis (cases 19 and 21). Same node, one
+thread unless marked (s):
+
+| case | rows | HMMER | mmhm | mmhm `--cpu 4` |
+|------|------|-------|------|----------------|
+| 17 barrnap x organelles | 2,120 | 329 | 494 | 139 |
+| 17 barrnap x organelles `--max` | 2,187 | 564 | 833 | 309 |
+| 52 telomere repeats x organelles | 210 | 38.5 | 27.2 | 11.1 |
+| 52 telomere repeats x organelles `--max` | 430 | 317 | 701 | 272 |
+| 52 telomere repeats x organelles `--nobias` | 278 | 56.3 | 41.1 | 13.0 |
+| 40 Dfam TEs x organelles | 1,308 | 2,274 | 2,353 | 767 |
+| 17 barrnap x Arabidopsis | 22,649 | 974 | 1,023 | 307 |
+| 52 telomere repeats x Arabidopsis | 220 | 506 | 371 | 99 |
+| 52 telomere repeats x Arabidopsis `--crick -Z 100` | 208 | 223 | 153 | 48 |
+| `dna.hmm` x Arabidopsis | 21 | 28.0 | 22.7 | 8.9 |
+| 52 telomere repeats x Ailanthus (939 Mb) `--dna` | 203 | 3,315 | 2,320 | 834 |
+
+These are binary cb8b1db; 2a4046b's Viterbi trigger change makes the `--max` rows faster
+(above). Nodes are shared and differ: the same mmhm binary took 296 s to 494 s on the first row
+on different nodes, so compare within a row only. Memory at `--cpu 4`: 1.1 GB (barrnap,
+organelles), 2.7-2.8 GB (Dfam), 275 MB (Arabidopsis, telomere repeats), 1.9 GB (Ailanthus, the
+whole genome held in memory); HMMER `--cpu 0` 15 MB to
+725 MB.
+
+drAilAlti1.1 opens with telomeric repeats, so the first 4000 residues have no G and HMMER
+can't guess the file's alphabet ("Unable to guess alphabet for target sequence database
+file"); mmhm ran regardless. mmhm now makes Easel's guess the same way and fails alike
+(`tests/cli.rs` checks the 4000-residue boundary), and that case passes `--dna`.
+

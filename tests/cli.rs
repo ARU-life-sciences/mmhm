@@ -76,6 +76,109 @@ fn hmmsearch_cli_matches_golden_at_any_thread_count() {
     let _ = std::fs::remove_dir_all(&out);
 }
 
+#[test]
+fn nhmmer_cli_matches_golden_at_any_thread_count() {
+    let cases = std::fs::read_to_string(data().join("cases.tsv")).unwrap();
+    let out = tmpdir("cli_golden_nhmmer");
+    let mut n = 0;
+    for line in cases
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty())
+    {
+        let c: Vec<&str> = line.split('\t').collect();
+        if c[1] != "nhmmer" {
+            continue;
+        }
+        for cpu in ["0", "1", "3", "8"] {
+            let t = out.join(format!("{}.{cpu}.tbl", c[0]));
+            let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+                .current_dir(data())
+                .arg("nhmmer")
+                .args(["--cpu", cpu, "-o", "/dev/null", "--tblout"])
+                .arg(&t)
+                .args(c[2].split_whitespace())
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{} --cpu {cpu}: {}",
+                c[0],
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let want = std::fs::read_to_string(data().join("golden").join(format!("{}.tbl", c[0])))
+                .unwrap();
+            let got = std::fs::read_to_string(&t).unwrap();
+            assert_eq!(stable(&got), stable(&want), "{}.tbl --cpu {cpu}", c[0]);
+            assert!(got.lines().any(|l| l.starts_with("# Option settings: ")));
+            assert!(got.ends_with("# [ok]\n"));
+            n += 1;
+        }
+    }
+    assert!(n >= 24, "{n} runs");
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+fn nhmmer_errors() {
+    let (m, s) = ("models/MADE1.hmm", "seqs/dna_target.fa");
+    let (ok, err) = run(&["nhmmer", "--rna", "-o", "/dev/null", m, s]);
+    assert!(!ok && err.contains("Error reading hmm"), "{err}");
+    let (ok, err) = run(&["nhmmer", "-o", "/dev/null", "models/globins4.hmm", s]);
+    assert!(
+        !ok && err.contains("Invalid alphabet type in query for nhmmer"),
+        "{err}"
+    );
+    // The target's alphabet is guessed from the first 4000 residues of its first sequence, as
+    // nhmmer does without --dna/--rna (an assembly that opens with telomeric repeats has no G
+    // there, so HMMER refuses it: ddAilAlti1.1 does). Checked against HMMER 3.4 on 2026-12-08.
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let acgt: String = (0..600).map(|i| b"ACGT"[i * 7 % 4] as char).collect();
+    for (name, first, want) in [
+        ("g_at4000.fa", "CCCTAAA".repeat(571) + "GGG" + &acgt, None),
+        (
+            "g_past4000.fa",
+            "CCCTAAA".repeat(572) + "GGG" + &acgt,
+            Some("Unable to guess"),
+        ),
+        ("g_short.fa", "ACGTACGT".into(), Some("Unable to guess")),
+        ("g_rna.fa", "ACGU".repeat(40), None),
+        (
+            "g_amino.fa",
+            "MKVLAAGIVGLLLAQEPRSTWYHK".repeat(20),
+            Some("Invalid alphabet type in target"),
+        ),
+    ] {
+        let path = dir.join(name);
+        std::fs::write(&path, format!(">a\n{first}\n>b\n{acgt}\n")).unwrap();
+        let path = path.to_str().unwrap();
+        let (ok, err) = run(&["nhmmer", "-o", "/dev/null", m, path]);
+        match want {
+            None => assert!(ok, "{name}: {err}"),
+            Some(w) => assert!(!ok && err.contains(w), "{name}: {err}"),
+        }
+        if name == "g_past4000.fa" {
+            let (ok, err) = run(&["nhmmer", "--dna", "-o", "/dev/null", m, path]);
+            assert!(ok, "{name} --dna: {err}");
+        }
+    }
+    let (ok, err) = run(&["nhmmer", "--w_length", "3", "-o", "/dev/null", m, s]);
+    assert!(!ok && err.contains("Invalid window length"), "{err}");
+    let (ok, err) = run(&["nhmmer", "--max", "--F1", "0.1", m, s]);
+    assert!(!ok && err.contains("cannot be used"), "{err}");
+    let (ok, err) = run(&["nhmmer", "--watson", "--crick", m, s]);
+    assert!(!ok && err.contains("cannot be used"), "{err}");
+    let (ok, err) = run(&["nhmmer", "--block_length", "1000", m, s]);
+    assert!(!ok && err.contains("block_length"), "{err}");
+    let (ok, err) = run(&["nhmmer", "--dfamtblout", "x.tbl", m, s]);
+    assert!(!ok && err.contains("not supported"), "{err}");
+    // as HMMER: MADE1 has no GA line
+    let (ok, err) = run(&["nhmmer", "--cut_ga", "-o", "/dev/null", m, s]);
+    assert!(
+        !ok && err.contains("GA bit thresholds unavailable on model MADE1"),
+        "{err}"
+    );
+}
+
 fn run(args: &[&str]) -> (bool, String) {
     let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
         .current_dir(data())

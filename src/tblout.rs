@@ -257,6 +257,100 @@ pub fn domains(o: &mut impl Write, q: &Query, res: &QueryResult, header: bool) -
     Ok(())
 }
 
+/// `p7_tophits_TabularTargets` for nhmmer (long targets): one line per reported hit, with
+/// its model and sequence coordinates and strand, and the two header lines when `header`.
+/// The widths come from every hit in the list, duplicates and unreported ones included.
+pub fn targets_long(
+    o: &mut impl Write,
+    q: &Query,
+    res: &crate::pipeline::longtarget::LongResult,
+    header: bool,
+) -> io::Result<()> {
+    let hits = &res.hits;
+    let tname = hits.iter().map(|h| h.name.len()).max().unwrap_or(0);
+    let tacc = hits.iter().filter_map(|h| h.acc.as_ref()).map(|a| a.len());
+    let posw = hits
+        .iter()
+        .filter(|h| h.dcl[0].iali > 0)
+        .flat_map(|h| [h.dcl[0].iali, h.dcl[0].jali])
+        .map(|x| x.to_string().len())
+        .max()
+        .unwrap_or(0)
+        .max(7);
+    let w = Widths {
+        qname: q.name.len().max(20),
+        tname: tname.max(20),
+        qacc: q.acc.map_or(10, |a| a.len().max(10)),
+        tacc: tacc.max().unwrap_or(0).max(10),
+    };
+    if header {
+        writeln!(
+            o,
+            "#{} {} {} {} {} {} {} {} {} {} {} {:>6} {:>9} {:>6} {:>5}  {}",
+            l(" target name", w.tname - 1),
+            l("accession", w.tacc),
+            l("query name", w.qname),
+            l("accession", w.qacc),
+            "hmmfrom",
+            "hmm to",
+            r("alifrom", posw),
+            r("ali to", posw),
+            r("envfrom", posw),
+            r("env to", posw),
+            r("sq len", posw),
+            "strand",
+            "  E-value",
+            " score",
+            " bias",
+            "description of target"
+        )?;
+        writeln!(
+            o,
+            "#{} {} {} {} {} {} {} {} {} {} {} {:>6} {:>9} {:>6} {:>5} {}",
+            r("-------------------", w.tname - 1),
+            r("----------", w.tacc),
+            r("--------------------", w.qname),
+            r("----------", w.qacc),
+            "-------",
+            "-------",
+            r("-------", posw),
+            r("-------", posw),
+            r("-------", posw),
+            r("-------", posw),
+            r("-------", posw),
+            "------",
+            "---------",
+            "------",
+            "-----",
+            "---------------------"
+        )?;
+    }
+    for h in hits.iter().filter(|h| h.reported) {
+        let d = &h.dcl[h.best_domain];
+        writeln!(
+            o,
+            "{} {} {} {} {:>7} {:>7} {} {} {} {} {} {:>6} {} {} {}  {}",
+            l(&h.name, w.tname),
+            l(h.acc.as_deref().unwrap_or("-"), w.tacc),
+            l(q.name, w.qname),
+            l(qacc(q), w.qacc),
+            d.hmmfrom,
+            d.hmmto,
+            r(&d.iali.to_string(), posw),
+            r(&d.jali.to_string(), posw),
+            r(&d.ienv.to_string(), posw),
+            r(&d.jenv.to_string(), posw),
+            r(&h.l.to_string(), posw),
+            if d.iali < d.jali { "   +  " } else { "   -  " },
+            g(evalue(h.lnp, 1.0), 9, 2),
+            f(h.score as f64, 6, 1),
+            f(d.dombias as f64 * LOG2R, 5, 1),
+            h.desc.as_deref().unwrap_or("-")
+        )?;
+    }
+    Ok(())
+}
+
 /// `p7_tophits_TabularTail`. `options` is the command line as it should be recorded.
 pub fn tail(
     o: &mut impl Write,

@@ -15,6 +15,7 @@ pub(crate) mod f8;
 pub mod fwdback;
 #[cfg(target_arch = "x86_64")]
 pub(crate) mod fwdpair;
+pub mod longtarget;
 pub mod msv;
 pub mod null2;
 pub mod optacc;

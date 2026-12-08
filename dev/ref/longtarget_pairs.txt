@@ -1,0 +1,2 @@
+MADE1.hmm dna_target.fa
+mixed_dna.hmm dna_target.fa

@@ -5,6 +5,7 @@ use std::io::{self, BufWriter, Write};
 use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
+use mmhm::pipeline::longtarget::{self, BLOCK_LENGTH, LongOptions, Strands};
 use mmhm::pipeline::search::{QueryResult, search, search_serial};
 use mmhm::pipeline::{Cutoff, Options, Thresh};
 use mmhm::seqfile::read_fasta;
@@ -34,6 +35,146 @@ struct Cli {
 enum Cmd {
     /// Search protein profile(s) against a protein sequence database
     Hmmsearch(SearchArgs),
+    /// Search DNA/RNA profile(s) against a DNA/RNA sequence database, both strands
+    Nhmmer(NhmmerArgs),
+}
+
+#[derive(Args)]
+#[command(arg_required_else_help = true)]
+struct NhmmerArgs {
+    /// Query profile(s), HMMER3 text format (DNA or RNA)
+    queryfile: String,
+    /// Target sequences, FASTA
+    seqfile: String,
+
+    /// Write the per-query summary to FILE, not stdout
+    #[arg(short = 'o', value_name = "FILE", help_heading = "Output")]
+    output: Option<String>,
+    /// Save a table of hits to FILE
+    #[arg(long, value_name = "FILE", help_heading = "Output")]
+    tblout: Option<String>,
+    /// Not supported (HMMER's multiple alignment of hits)
+    #[arg(short = 'A', value_name = "FILE", help_heading = "Output", hide = true)]
+    ali: Option<String>,
+    /// Not supported (HMMER's Dfam-format table)
+    #[arg(long, value_name = "FILE", help_heading = "Output", hide = true)]
+    dfamtblout: Option<String>,
+    /// Not supported
+    #[arg(long, value_name = "FILE", help_heading = "Output", hide = true)]
+    aliscoresout: Option<String>,
+    /// Not supported
+    #[arg(long, value_name = "FILE", help_heading = "Output", hide = true)]
+    hmmout: Option<String>,
+    /// Accepted for HMMER compatibility; changes nothing (no text report is written)
+    #[arg(long, help_heading = "Output")]
+    acc: bool,
+    /// Accepted for HMMER compatibility; changes nothing (no alignments are written)
+    #[arg(long, help_heading = "Output")]
+    noali: bool,
+    /// Accepted for HMMER compatibility; changes nothing
+    #[arg(long, help_heading = "Output", conflicts_with = "textw")]
+    notextw: bool,
+    /// Accepted for HMMER compatibility; changes nothing
+    #[arg(long, value_name = "N", help_heading = "Output")]
+    textw: Option<u32>,
+
+    /// Report hits <= this E-value [default: 10.0]
+    #[arg(short = 'E', value_name = "X", help_heading = "Reporting thresholds",
+          value_parser = positive, conflicts_with_all = ["t", "cut_ga", "cut_nc", "cut_tc"])]
+    e: Option<f64>,
+    /// Report hits >= this score
+    #[arg(short = 'T', value_name = "X", help_heading = "Reporting thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    t: Option<f64>,
+    /// Hits <= this E-value are significant [default: 0.01]
+    #[arg(long = "incE", value_name = "X", help_heading = "Inclusion thresholds",
+          value_parser = positive, conflicts_with_all = ["inc_t", "cut_ga", "cut_nc", "cut_tc"])]
+    inc_e: Option<f64>,
+    /// Hits >= this score are significant
+    #[arg(long = "incT", value_name = "X", help_heading = "Inclusion thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    inc_t: Option<f64>,
+
+    /// Use each profile's GA gathering cutoffs for all thresholds
+    #[arg(long = "cut_ga", help_heading = "Model cutoffs", conflicts_with_all = ["cut_nc", "cut_tc"])]
+    cut_ga: bool,
+    /// Use each profile's NC noise cutoffs for all thresholds
+    #[arg(
+        long = "cut_nc",
+        help_heading = "Model cutoffs",
+        conflicts_with = "cut_tc"
+    )]
+    cut_nc: bool,
+    /// Use each profile's TC trusted cutoffs for all thresholds
+    #[arg(long = "cut_tc", help_heading = "Model cutoffs")]
+    cut_tc: bool,
+
+    /// Turn the Viterbi, Forward and bias filters off (slower, more sensitive; SSV stays on)
+    #[arg(long, help_heading = "Filters", conflicts_with_all = ["f1", "f2", "f3", "nobias"])]
+    max: bool,
+    /// SSV filter threshold: promote hits with P <= F1 [default: 0.02]
+    #[arg(long = "F1", value_name = "X", help_heading = "Filters")]
+    f1: Option<f64>,
+    /// Viterbi filter threshold: promote hits with P <= F2 [default: 3e-3]
+    #[arg(long = "F2", value_name = "X", help_heading = "Filters")]
+    f2: Option<f64>,
+    /// Forward filter threshold: promote hits with P <= F3 [default: 3e-5]
+    #[arg(long = "F3", value_name = "X", help_heading = "Filters")]
+    f3: Option<f64>,
+    /// Turn off the composition bias filter
+    #[arg(long, help_heading = "Filters")]
+    nobias: bool,
+    /// Window length for the SSV filter's bias correction
+    #[arg(long = "B1", value_name = "N", default_value_t = 110, hide = true,
+          conflicts_with_all = ["max", "nobias"])]
+    b1: usize,
+    /// Window length for the Viterbi filter's bias correction
+    #[arg(long = "B2", value_name = "N", default_value_t = 240, hide = true,
+          conflicts_with_all = ["max", "nobias"])]
+    b2: usize,
+    /// Window length for the Forward filter's bias correction
+    #[arg(long = "B3", value_name = "N", default_value_t = 1000, hide = true,
+          conflicts_with_all = ["max", "nobias"])]
+    b3: usize,
+
+    /// The query is DNA
+    #[arg(long, help_heading = "Alphabet", conflicts_with = "rna")]
+    dna: bool,
+    /// The query is RNA
+    #[arg(long, help_heading = "Alphabet")]
+    rna: bool,
+
+    /// Only search the top strand
+    #[arg(long, help_heading = "Other", conflicts_with = "crick")]
+    watson: bool,
+    /// Only search the bottom strand
+    #[arg(long, help_heading = "Other")]
+    crick: bool,
+    /// Turn off the biased-composition score corrections (null2)
+    #[arg(long, help_heading = "Other")]
+    nonull2: bool,
+    /// Database size in Mb for E-values [default: the residues searched]
+    #[arg(short = 'Z', value_name = "X", help_heading = "Other", value_parser = positive)]
+    z: Option<f64>,
+    /// Random number seed (0: one arbitrary seed, results not reproducible)
+    #[arg(long, value_name = "N", default_value_t = 42, help_heading = "Other")]
+    seed: u32,
+    /// Tail mass at which the window length is set
+    #[arg(long = "w_beta", value_name = "X", help_heading = "Other")]
+    w_beta: Option<f64>,
+    /// Window length: about the longest hit expected
+    #[arg(long = "w_length", value_name = "N", help_heading = "Other")]
+    w_length: Option<i64>,
+    /// Length of the blocks targets are searched in
+    #[arg(long = "block_length", value_name = "N", help_heading = "Other",
+          value_parser = clap::value_parser!(u64).range(50000..))]
+    block_length: Option<u64>,
+    /// Target format: only fasta is read
+    #[arg(long, value_name = "S", help_heading = "Other")]
+    tformat: Option<String>,
+    /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)]
+    #[arg(long, value_name = "N", help_heading = "Other")]
+    cpu: Option<usize>,
 }
 
 #[derive(Args)]
@@ -383,10 +524,257 @@ fn hmmsearch(a: &SearchArgs) -> Result<(), String> {
     Ok(())
 }
 
+impl NhmmerArgs {
+    fn options(&self) -> Result<LongOptions, String> {
+        let pick = |e: Option<f64>, t: Option<f64>, d: f64| match (e, t) {
+            (_, Some(t)) => Thresh::T(t),
+            (Some(e), None) => Thresh::E(e),
+            (None, None) => Thresh::E(d),
+        };
+        if let Some(b) = self.w_beta
+            && !(0.0..=1.0).contains(&b)
+        {
+            return Err("Invalid window-length beta value".into());
+        }
+        let w_length = match self.w_length {
+            Some(w) if w < 4 => return Err("Invalid window length value".into()),
+            w => w.map(|w| w as usize),
+        };
+        Ok(LongOptions {
+            rep: pick(self.e, self.t, 10.0),
+            inc: pick(self.inc_e, self.inc_t, 0.01),
+            cutoff: if self.cut_ga {
+                Some(Cutoff::Ga)
+            } else if self.cut_nc {
+                Some(Cutoff::Nc)
+            } else if self.cut_tc {
+                Some(Cutoff::Tc)
+            } else {
+                None
+            },
+            z: self.z,
+            max: self.max,
+            f1: self.f1,
+            f2: self.f2,
+            f3: self.f3,
+            nobias: self.nobias,
+            nonull2: self.nonull2,
+            seed: self.seed,
+            w_length,
+            w_beta: self.w_beta,
+            strands: if self.watson {
+                Strands::Top
+            } else if self.crick {
+                Strands::Bottom
+            } else {
+                Strands::Both
+            },
+            block_length: self.block_length.map_or(BLOCK_LENGTH, |b| b as usize),
+            b1: self.b1,
+            b2: self.b2,
+            b3: self.b3,
+        })
+    }
+}
+
+/// nhmmer's check of the target file without `--dna`/`--rna` (`esl_sqfile_GuessAlphabet`):
+/// Easel's guess from the letters among the first 4000 residues of the first sequence must be
+/// DNA or RNA. An assembly that opens with telomeric repeats (no G) can't be guessed, and
+/// HMMER refuses it; so does this.
+fn check_target_alphabet(path: &str) -> Result<(), String> {
+    use std::io::BufRead;
+    let f = File::open(path).map_err(|e| format!("{path}: {e}"))?;
+    let mut ct = [0i64; 26];
+    let (mut nres, mut seen) = (0, false);
+    for line in io::BufReader::new(f).split(b'\n') {
+        let line = line.map_err(|e| format!("{path}: {e}"))?;
+        if line.first() == Some(&b'>') {
+            if seen {
+                break;
+            }
+            seen = true;
+            continue;
+        }
+        for &c in line
+            .iter()
+            .filter(|c| !c.is_ascii_whitespace() && !c.is_ascii_digit())
+        {
+            if nres == 4000 {
+                break;
+            }
+            nres += 1;
+            if c.is_ascii_alphabetic() {
+                ct[(c.to_ascii_uppercase() - b'A') as usize] += 1;
+            }
+        }
+        if nres == 4000 {
+            break;
+        }
+    }
+    let count = |s: &[u8]| {
+        s.iter().fold((0i64, 0), |(n, x), &c| {
+            let v = ct[(c - b'A') as usize];
+            (n + v, x + (v > 0) as i32)
+        })
+    };
+    let n: i64 = ct.iter().sum();
+    let (n1, x1) = count(b"EFIJLOPQZ");
+    let (n2, x2) = count(b"ACG");
+    let (n3, x3) = count(b"DHKMRSVWY");
+    let at = |c: u8| ct[(c - b'A') as usize];
+    let (nt, nu, nx, nn) = (at(b'T'), at(b'U'), at(b'X'), at(b'N'));
+    let (xt, xu, xn) = ((nt > 0) as i32, (nu > 0) as i32, (nn > 0) as i32);
+    let nucleic = if n <= 10 {
+        None
+    } else if n > 2000 && nn == n {
+        Some(true)
+    } else if n1 > 0 {
+        Some(false)
+    } else if ((n - (n2 + nt + nn)) as f64 <= 0.02 * n as f64 && x2 + xt == 4)
+        || ((n - (n2 + nu + nn)) as f64 <= 0.02 * n as f64 && x2 + xu == 4)
+    {
+        Some(true) // DNA, or RNA
+    } else if (n - (n1 + n2 + n3 + nn + nt + nx)) as f64 <= 0.02 * n as f64
+        && n3 > n2
+        && x1 + x2 + x3 + xn + xt >= 15
+    {
+        Some(false)
+    } else {
+        None
+    };
+    match nucleic {
+        None => Err(format!(
+            "Unable to guess alphabet for target sequence database file {path}"
+        )),
+        Some(false) => Err("Invalid alphabet type in target for nhmmer. Expect DNA or RNA.".into()),
+        Some(true) => Ok(()),
+    }
+}
+
+fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
+    if a.ali.is_some() || a.dfamtblout.is_some() || a.aliscoresout.is_some() || a.hmmout.is_some() {
+        return Err("-A, --dfamtblout, --aliscoresout and --hmmout are not supported".into());
+    }
+    if let Some(f) = &a.tformat
+        && !f.eq_ignore_ascii_case("fasta")
+    {
+        return Err(format!("--tformat {f}: only fasta targets are read"));
+    }
+    let opts = a.options()?;
+    let nt = threads(a.cpu);
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(nt)
+        .build_global()
+        .map_err(|e| e.to_string())?;
+
+    let mut out = create(a.output.as_deref().unwrap_or("-"), "output file")?;
+    let mut tbl = a
+        .tblout
+        .as_deref()
+        .map(|p| create(p, "tabular per-seq output file"))
+        .transpose()?;
+    let io_err = |e: io::Error| format!("write failed: {e}");
+
+    // Queries are searched a batch at a time, all of a batch at once, each over all its blocks
+    // at once (so short targets, such as organelle genomes, still keep every thread busy).
+    let mut reader = HmmReader::open(&a.queryfile).map_err(|e| e.to_string())?;
+    let mut seqs = None;
+    let mut abc = None;
+    let mut nquery = 0;
+    let mut done = false;
+    while !done {
+        let mut batch = Vec::new();
+        while batch.len() < 2 * nt {
+            let Some(hmm) = reader.read().map_err(|e| format!("{}: {e}", a.queryfile))? else {
+                done = true;
+                break;
+            };
+            let want = if a.dna {
+                Some(mmhm::Alphabet::Dna)
+            } else if a.rna {
+                Some(mmhm::Alphabet::Rna)
+            } else {
+                abc
+            };
+            if abc.is_none() && want.is_none() && !hmm.alphabet.is_nucleic() {
+                return Err("Invalid alphabet type in query for nhmmer. Expect DNA or RNA.".into());
+            }
+            if !hmm.alphabet.is_nucleic() || want.is_some_and(|w| w != hmm.alphabet) {
+                return Err(format!("Error reading hmm from file {} (10)", a.queryfile));
+            }
+            // As nhmmer: the target file is checked once the first model has been read.
+            if abc.is_none() && !a.dna && !a.rna {
+                check_target_alphabet(&a.seqfile)?;
+            }
+            abc = Some(hmm.alphabet);
+            batch.push(hmm);
+        }
+        if batch.is_empty() {
+            break;
+        }
+        if seqs.is_none() {
+            seqs = Some(read_fasta(&a.seqfile, batch[0].alphabet).map_err(|e| e.to_string())?);
+        }
+        let seqs = seqs.as_deref().unwrap();
+        let results: Vec<_> = batch
+            .par_iter()
+            .map(|h| longtarget::nhmmer(h, seqs, &opts).map_err(|e| e.to_string()))
+            .collect();
+        for (hmm, res) in batch.iter().zip(results) {
+            let res = res?;
+            nquery += 1;
+            let q = Query {
+                name: &hmm.name,
+                acc: hmm.acc.as_deref(),
+            };
+            if let Some(t) = &mut tbl {
+                tblout::targets_long(t, &q, &res, nquery == 1).map_err(io_err)?;
+            }
+            let c = &res.counts;
+            writeln!(
+                out,
+                "{}\tM={}\tW={}\ttargets={}\tresidues={}\tpast_ssv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\thits={}\treported={}\tincluded={}",
+                hmm.name,
+                hmm.m,
+                res.max_length,
+                c.nseqs,
+                c.nres,
+                c.past_msv,
+                c.past_bias,
+                c.past_vit,
+                c.past_fwd,
+                c.n_hits,
+                res.nreported,
+                res.nincluded
+            )
+            .map_err(io_err)?;
+        }
+    }
+
+    let cmdline = std::env::args().collect::<Vec<_>>().join(" ") + " ";
+    let cwd = std::env::current_dir().map_or("[unknown]".into(), |p| p.display().to_string());
+    if let Some(w) = tbl.as_mut() {
+        tblout::tail(
+            w,
+            "nhmmer",
+            &a.queryfile,
+            &a.seqfile,
+            &cmdline,
+            &cwd,
+            &ctime_utc(),
+        )
+        .map_err(io_err)?;
+        w.flush().map_err(io_err)?;
+    }
+    out.flush().map_err(io_err)?;
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let r = match &cli.cmd {
         Cmd::Hmmsearch(a) => hmmsearch(a),
+        Cmd::Nhmmer(a) => nhmmer(a),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,

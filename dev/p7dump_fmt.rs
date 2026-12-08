@@ -391,3 +391,171 @@ pub fn filter(r: FilterScore) -> String {
         None => format!("{}:-", r.status()),
     }
 }
+
+/// nhmmer's pipeline stage by stage, as `p7ref longtarget` prints it (see `dev/ref/p7ref_lt.c`):
+/// every block in nhmmer's serial order, with the default options.
+pub fn dump_longtarget(o: &mut impl Write, hmms: &[Hmm], path: &str) -> io::Result<()> {
+    use mmhm::pipeline::longtarget::{LongCounts, LongOptions, LongQuery, Stages, calls, finish};
+    let opts = LongOptions::default();
+    for hmm in hmms {
+        let seqs = mmhm::seqfile::read_fasta(path, hmm.alphabet).unwrap();
+        let q = LongQuery::new(hmm, &opts).unwrap();
+        writeln!(o, "model\t{}\t{}\t{}", hmm.name, hmm.m, q.max_length)?;
+        let mut gens = q.generations();
+        let mut g0 = 0;
+        let mut ws = q.work();
+        let mut rc = Vec::new();
+        let mut all = Vec::new();
+        let mut counts = LongCounts::default();
+        for c in calls(&seqs, q.max_length, opts.block_length, opts.strands) {
+            counts.nres += c.w() as u64;
+            let dsq = q.block(&seqs, &c, &mut rc);
+            let pre = format!(
+                "{}\t{}\t{}\t{}",
+                hmm.name,
+                seqs[c.seq].name,
+                if c.bottom { '-' } else { '+' },
+                c.start
+            );
+            let mut st = Stages::default();
+            let jobs = q.filter_call(&mut ws, dsq, Some(&mut st)).jobs;
+            let mut hits = Vec::new();
+            if !jobs.is_empty() {
+                let g = gens.get(g0);
+                let seqidx = c.seq;
+                let s = q
+                    .score_call(
+                        &mut ws,
+                        g,
+                        &seqs,
+                        &c,
+                        seqidx,
+                        dsq,
+                        &jobs,
+                        &mut hits,
+                        Some(&mut st),
+                    )
+                    .unwrap();
+                g0 += s.rescored as usize;
+            }
+            if !dsq.is_empty() {
+                write!(o, "ssv\t{pre}\t{}\t{}", st.ssv_thresh, st.ssv.len())?;
+                for w in &st.ssv {
+                    write!(o, "\t{}:{}:{}", w.n, w.k, w.length)?;
+                }
+                writeln!(o)?;
+            }
+            if !st.ssv.is_empty() {
+                write!(o, "mwin\t{pre}\t{}", st.merged.len())?;
+                for w in &st.merged {
+                    write!(o, "\t{}:{}", w.n, w.length)?;
+                }
+                writeln!(o)?;
+            }
+            let (mut fwds, mut hit) = (st.fwd.iter(), hits.iter());
+            for m in &st.msv {
+                writeln!(
+                    o,
+                    "msv\t{pre}\t{}\t{}\t{}\t{}\t{}\t{}",
+                    m.w.n,
+                    m.w.length,
+                    hex(m.nullsc),
+                    hex(m.usc),
+                    hex(m.p),
+                    m.pass as u8
+                )?;
+                if let Some((f, p, pass)) = m.bias {
+                    writeln!(
+                        o,
+                        "bias\t{pre}\t{}\t{}\t{}\t{:016x}\t{}",
+                        m.w.n,
+                        m.w.length,
+                        hex(f),
+                        p.to_bits(),
+                        pass as u8
+                    )?;
+                }
+                let Some(v) = &m.vit else { continue };
+                write!(
+                    o,
+                    "vit\t{pre}\t{}\t{}\t{}\t{}\t{}",
+                    m.w.n,
+                    m.w.length,
+                    hex(v.filtersc),
+                    v.thresh,
+                    v.raw.len()
+                )?;
+                for w in &v.raw {
+                    write!(o, "\t{}:{}", w.n, w.k)?;
+                }
+                write!(o, "\t{}", v.windows.len())?;
+                for w in &v.windows {
+                    write!(o, "\t{}:{}", w.n, w.length)?;
+                }
+                writeln!(o)?;
+                for _ in &v.windows {
+                    let f = fwds.next().expect("a Forward stage per Viterbi window");
+                    writeln!(
+                        o,
+                        "fwd\t{pre}\t{}\t{}\t{}\t{:016x}\t{}",
+                        f.start,
+                        f.len,
+                        hex(f.fwdsc),
+                        f.p.to_bits(),
+                        f.pass as u8
+                    )?;
+                    for d in &f.doms {
+                        writeln!(
+                            o,
+                            "dom\t{pre}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+                            d.ienv,
+                            d.jenv,
+                            d.iali,
+                            d.jali,
+                            d.hmmfrom,
+                            d.hmmto,
+                            hex(d.envsc),
+                            hex(d.domcorrection),
+                            hex(d.oasc)
+                        )?;
+                        if d.jali - d.iali + 1 < 8 {
+                            continue;
+                        }
+                        let h = hit.next().expect("a hit per domain");
+                        let d0 = &h.dcl[0];
+                        writeln!(
+                            o,
+                            "hit\t{pre}\t{}\t{}\t{}\t{}\t{}\t{:016x}\t{}\t{}",
+                            d0.ienv,
+                            d0.jenv,
+                            d0.iali,
+                            d0.jali,
+                            hex(h.score),
+                            h.lnp.to_bits(),
+                            hex(d0.dombias),
+                            hex(h.pre_score)
+                        )?;
+                    }
+                }
+            }
+            let w = Ws::new().f(&ws.om.rfv);
+            writeln!(o, "rfv\t{pre}\t{:016x}", w.h)?;
+            all.extend(hits);
+        }
+        let r = finish(&q, all, counts);
+        for (h, dup) in r.hits.iter().zip(&r.dup) {
+            let flags = h.included as u32 | (h.reported as u32) << 1 | (*dup as u32) << 4;
+            writeln!(
+                o,
+                "final\t{}\t{}\t{}\t{}\t{:016x}\t{}",
+                hmm.name,
+                h.name,
+                h.dcl[0].iali,
+                h.dcl[0].jali,
+                h.lnp.to_bits(),
+                flags
+            )?;
+        }
+    }
+    Ok(())
+}
