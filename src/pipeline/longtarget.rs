@@ -772,6 +772,33 @@ impl<'a> LongQuery<'a> {
         })
     }
 
+    /// One window of [`score_call`](Self::score_call), once the emissions are at their fixed
+    /// point (`g.next` is `g.rfv`, which `ws.om` holds) or are never reverted (`--nonull2`),
+    /// so that its hits don't depend on the windows before it. Whether it passed Forward.
+    #[allow(clippy::too_many_arguments)]
+    pub fn score_window(
+        &self,
+        ws: &mut Work,
+        g: Gen,
+        seqs: &[Seq],
+        c: &Call,
+        dsq: &[u8],
+        j: &Job,
+        hits: &mut Vec<Hit>,
+    ) -> Result<bool> {
+        let mut rp = Reparam {
+            abc: self.hmm.alphabet,
+            bgf: &self.bg.f,
+            fwd_em: g.em,
+            revert_rfv: g.next,
+            mm: self.hmm.mm.as_deref(),
+            reverted: false,
+        };
+        let sub = &dsq[j.start - 1..j.start - 1 + j.len];
+        let fs = self.post_viterbi(ws, sub, j.start, &seqs[c.seq], c, c.seq, &mut rp, hits)?;
+        Ok(fs.pass)
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn post_viterbi(
         &self,
@@ -1020,24 +1047,53 @@ pub fn nhmmer(hmm: &Hmm, seqs: &[Seq], o: &LongOptions) -> Result<LongResult> {
             next += 1;
         }
     }
+    // From there on a window's hits don't depend on the windows before it, so every remaining
+    // window is scored at once (a block can hold thousands: rDNA arrays, telomeric repeats).
     let g = gens.get(g0);
-    let rest: Vec<(usize, Vec<Hit>, u64)> = todo[next..]
+    let windows: Vec<(usize, usize)> = todo[next..]
+        .iter()
+        .flat_map(|&i| (0..filtered[i].jobs.len()).map(move |j| (i, j)))
+        .collect();
+    let scored: Vec<(Vec<Hit>, bool)> = windows
         .par_iter()
         .map_init(
-            || (q.work(), Vec::new()),
-            |(ws, rc), &i| {
+            || {
+                let mut ws = q.work();
+                ws.om.set_rfv(g.rfv);
+                (ws, Vec::new(), usize::MAX)
+            },
+            |(ws, rc, in_rc), &(i, j)| {
                 let c = &calls[i];
-                let dsq = q.block(seqs, c, rc);
+                if c.bottom && *in_rc != i {
+                    q.block(seqs, c, rc);
+                    *in_rc = i;
+                }
+                let dsq = if c.bottom {
+                    &rc[..]
+                } else {
+                    &seqs[c.seq].dsq[c.start - 1..c.end]
+                };
                 let mut hits = Vec::new();
-                let jobs = &filtered[i].jobs;
-                let s = q.score_call(ws, g, seqs, c, c.seq, dsq, jobs, &mut hits, None)?;
-                Ok((i, hits, s.past_fwd))
+                let pass = q.score_window(ws, g, seqs, c, dsq, &filtered[i].jobs[j], &mut hits)?;
+                Ok((hits, pass))
             },
         )
         .collect::<Result<_>>()?;
-    for (i, h, f) in rest {
-        per_call[i] = h;
-        counts.past_fwd = counts.past_fwd.wrapping_add(f);
+    // what score_call counts: a window that passed Forward has its overlap with the one before
+    // it taken off, if that one passed too
+    let mut prev = (usize::MAX, false);
+    for (&(i, j), (h, pass)) in windows.iter().zip(scored) {
+        per_call[i].extend(h);
+        if pass {
+            let ovl = if prev == (i, true) {
+                filtered[i].jobs[j].ovl as u64
+            } else {
+                0
+            };
+            let len = filtered[i].jobs[j].len as u64;
+            counts.past_fwd = counts.past_fwd.wrapping_add(len).wrapping_sub(ovl);
+        }
+        prev = (i, pass);
     }
 
     let hits: Vec<Hit> = per_call.into_iter().flatten().collect();
