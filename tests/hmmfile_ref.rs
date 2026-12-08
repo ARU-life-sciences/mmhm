@@ -23,9 +23,14 @@ fn fixtures_parse_bit_identically_to_hmmer() {
     let want = std::fs::read_to_string(data.join("ref/hmm_dump.tsv")).unwrap();
     let mut got = Vec::new();
     for f in FILES {
-        for h in mmhm::HmmReader::open(data.join("models").join(f)).unwrap() {
-            got.push(fmt::dump_line(&h.unwrap()));
-        }
+        let path = data.join("models").join(f);
+        let all = mmhm::HmmReader::open(&path).unwrap().read_all().unwrap();
+        let one_by_one: Vec<_> = mmhm::HmmReader::open(&path)
+            .unwrap()
+            .collect::<mmhm::Result<_>>()
+            .unwrap();
+        assert_eq!(all, one_by_one, "{f}: read_all and the iterator differ");
+        got.extend(all.iter().map(fmt::dump_line));
     }
     let want: Vec<&str> = want.lines().collect();
     assert_eq!(got.len(), want.len(), "number of models");

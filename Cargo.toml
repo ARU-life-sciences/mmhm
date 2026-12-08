@@ -13,6 +13,8 @@ categories = ["science"]
 
 [dependencies]
 # Add as needed, matching the family: mmft (FASTA input), rayon, memchr, memmap2; clap (optional, `cli`).
+memchr = "2"
+rayon = "1"
 
 [features]
 default = []
