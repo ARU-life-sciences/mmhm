@@ -48,7 +48,9 @@ their tables equal the defaults'), `--watson`, `--crick`, `--nonull2`, `-T`/`--i
 `regen.sh` presses a copy of each in its temp dir, laid out as this directory so the tables
 record the same paths, and runs the scan cases there (`./regen.sh HMMER_SRC '^s'` regenerates
 just these; on a node whose /tmp is full, point `TMPDIR` elsewhere). No pressed file is kept.
-`tests/golden.rs` checks them through the library at 1, 3 and 8 threads (and the windows scored
-one at a time against the batches); `tests/cli.rs` through the binary at `--cpu 0, 1, 3, 8`,
+`tests/golden.rs` checks them through the library at 1, 3 and 8 threads, and every way of
+scheduling the windows (batched, one at a time) against whole calls scored in HMMER's order
+(`nhmmscan_schedules_match_whole_calls`: five settings at `-E 1e4`, 1,634 hits, counts
+included); `tests/cli.rs` through the binary at `--cpu 0, 1, 3, 8`,
 from stdin, and the errors (window options out of range, a protein database, a model without
 MAXL, `--cut_tc` on a model without TC).
