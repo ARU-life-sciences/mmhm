@@ -8,6 +8,7 @@ use crate::oprofile::{OProfile, nqf};
 use crate::trace::{St, Trace};
 
 /// Expected state usage: M and I per segment, and N, C, J (as frequencies after `finish`).
+/// `i` empty: no I usage (a trace counts its I residues with M).
 struct Usage {
     m: Vec<F4>,
     i: Vec<F4>,
@@ -31,13 +32,28 @@ impl Usage {
         let abc = om.abc;
         let (k, kp) = (abc.k(), abc.kp());
         let mut null2 = vec![0f32; kp];
-        for (x, out) in null2.iter_mut().enumerate().take(k) {
-            let mut sv = F4::zero();
-            for q in 0..self.m.len() {
-                sv = sv.plus(self.m[q].mul_ftz(rvec(om, x as u8, q)));
-                sv = sv.plus(self.i[q]); // insert odds implicitly 1.0
+        if self.i.is_empty() {
+            // Only the segments a trace used: every other term is m = +0 times finite odds,
+            // and the sum (never -0: every term is +0 or more) is unchanged by adding +0.
+            let used: Vec<usize> = (0..self.m.len())
+                .filter(|&q| self.m[q].to_array() != [0.0; 4])
+                .collect();
+            for (x, out) in null2.iter_mut().enumerate().take(k) {
+                let mut sv = F4::zero();
+                for &q in &used {
+                    sv = sv.plus(self.m[q].mul_ftz(rvec(om, x as u8, q)));
+                }
+                *out = sv.hsum() + xfactor;
             }
-            *out = sv.hsum() + xfactor;
+        } else {
+            for (x, out) in null2.iter_mut().enumerate().take(k) {
+                let mut sv = F4::zero();
+                for q in 0..self.m.len() {
+                    sv = sv.plus(self.m[q].mul_ftz(rvec(om, x as u8, q)));
+                    sv = sv.plus(self.i[q]); // insert odds implicitly 1.0
+                }
+                *out = sv.hsum() + xfactor;
+            }
         }
         // esl_abc_FAvgScVec: degenerate codes get the mean over the residues they stand for
         for x in k + 1..=kp - 3 {
@@ -108,10 +124,104 @@ pub fn null2_by_trace(om: &OProfile, tr: &Trace, zstart: usize, zend: usize) -> 
     }
     let u = Usage {
         m: m.into_iter().map(F4::from_array).collect(),
-        i: vec![F4::zero(); nq],
+        i: Vec::new(),
         n,
         c,
         j,
     };
     u.finish(om, ld)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dp::fwdback::{FMatrix, forward};
+    use crate::dp::stotrace::stochastic_trace;
+    use crate::rng::Rng;
+    use crate::seqfile::read_fasta;
+    use crate::{Bg, HmmReader, Mode, Profile};
+
+    /// `p7_Null2_ByTrace` as written before the sums skipped unused segments: every segment,
+    /// and the zero I usage added in.
+    fn by_trace_all(om: &OProfile, tr: &Trace, zstart: usize, zend: usize) -> Vec<f32> {
+        let nq = nqf(om.m);
+        let mut m = vec![[0f32; 4]; nq];
+        let (mut n, mut c, mut j) = (0f32, 0f32, 0f32);
+        let mut ld = 0usize;
+        for z in zstart..=zend {
+            if tr.i[z] == 0 {
+                continue;
+            }
+            ld += 1;
+            if tr.k[z] > 0 {
+                let k = tr.k[z] as usize;
+                m[(k - 1) % nq][(k - 1) / nq] += 1.0;
+            } else {
+                match tr.st[z] {
+                    St::N => n += 1.0,
+                    St::C => c += 1.0,
+                    St::J => j += 1.0,
+                    _ => {}
+                }
+            }
+        }
+        let u = Usage {
+            m: m.into_iter().map(F4::from_array).collect(),
+            i: vec![F4::zero(); nq],
+            n,
+            c,
+            j,
+        };
+        u.finish(om, ld)
+    }
+
+    /// The sums over used segments give the full sums' bits, on sampled traces of real
+    /// targets (whole traces and each domain).
+    #[test]
+    fn by_trace_skips_unused_segments_exactly() {
+        let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+        let mut rng = Rng::new(7);
+        let mut n = 0;
+        for (mp, sp) in [
+            ("models/globins4.hmm", "seqs/globins45.fa"),
+            ("models/Pkinase.hmm", "seqs/7LESS_DROME.fa"),
+            ("models/te_hat42.hmm", "seqs/te_subnormal.fa"),
+            ("models/MADE1.hmm", "seqs/dna_target.fa"),
+        ] {
+            for hmm in HmmReader::open(data.join(mp)).unwrap().read_all().unwrap() {
+                let bg = Bg::new(hmm.alphabet);
+                let gm = Profile::config(&hmm, &bg, 100, Mode::Local);
+                let mut om = OProfile::convert(&gm);
+                let seqs = read_fasta(data.join(sp).to_str().unwrap(), hmm.alphabet).unwrap();
+                for s in seqs.iter().take(6) {
+                    let dsq = &s.dsq[..s.dsq.len().min(800)];
+                    om.reconfig_multihit(dsq.len());
+                    let mut fwd = FMatrix::new();
+                    if forward(&om, dsq, &mut fwd, true).is_err() {
+                        continue;
+                    }
+                    for _ in 0..5 {
+                        let mut tr = Trace::new(false);
+                        stochastic_trace(&mut rng, &om, &fwd, &mut tr);
+                        tr.index();
+                        let mut spans = vec![(0, tr.st.len() - 1)];
+                        spans.extend((0..tr.ndom).map(|d| (tr.tfrom[d], tr.tto[d])));
+                        for (a, b) in spans {
+                            let want = by_trace_all(&om, &tr, a, b);
+                            let got = null2_by_trace(&om, &tr, a, b);
+                            assert_eq!(
+                                want.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+                                got.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+                                "{} {}",
+                                hmm.name,
+                                s.name
+                            );
+                            n += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(n > 100, "{n}");
+    }
 }
