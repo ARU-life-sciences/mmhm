@@ -184,6 +184,16 @@ impl DomainDef {
         std::mem::swap(&mut self.bck, bck);
     }
 
+    /// The length of a window's longest region (0 if none): every envelope and region
+    /// Forward of its domain definition fits in that many rows plus one.
+    pub fn longest_region(r: &LongRegions) -> usize {
+        r.regions
+            .iter()
+            .map(|&(i, j, _)| j + 1 - i)
+            .max()
+            .unwrap_or(0)
+    }
+
     /// Swaps the matrices of envelopes rescored together with `envm`, as
     /// [`swap_matrices`](Self::swap_matrices) does the full ones.
     pub fn swap_envm(&mut self, envm: &mut Vec<(FMatrix, FMatrix)>) {

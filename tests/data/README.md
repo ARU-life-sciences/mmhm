@@ -49,7 +49,9 @@ their tables equal the defaults'), `--watson`, `--crick`, `--nonull2`, `-T`/`--i
 record the same paths, and runs the scan cases there (`./regen.sh HMMER_SRC '^ns'` regenerates
 just these; on a node whose /tmp is full, point `TMPDIR` elsewhere). No pressed file is kept.
 `tests/golden.rs` checks them through the library at 1, 3 and 8 threads, and every way of
-scheduling the windows (batched, one at a time) against whole calls scored in HMMER's order
+scheduling the windows (batched, one at a time, and batched on 8 threads with no memory budget
+for domain definition's matrices, so that the threads take turns with one set) against whole
+calls scored in HMMER's order
 (`nhmmscan_schedules_match_whole_calls`: five settings at `-E 1e4`, 1,634 hits, counts
 included); `tests/cli.rs` through the binary at `--cpu 0, 1, 3, 8`,
 from stdin, and the errors (window options out of range, a protein database, a model without
