@@ -211,6 +211,17 @@ pub fn sse_expf4(x: [f32; 4]) -> [f32; 4] {
     x.map(sse_expf)
 }
 
+/// [`sse_expf`] of every value, in place, four at a time ([`sse_expf4`]).
+pub fn sse_expf_all(v: &mut [f32]) {
+    let (quads, rest) = v.as_chunks_mut::<4>();
+    for w in quads {
+        *w = sse_expf4(*w);
+    }
+    for x in rest {
+        *x = sse_expf(*x);
+    }
+}
+
 #[cfg(target_arch = "x86_64")]
 mod expf4 {
     use std::arch::x86_64::*;
@@ -405,7 +416,7 @@ impl OProfile {
                     } else {
                         f32::NEG_INFINITY
                     };
-                    rfv[(x * nq + q) * 4 + z] = sse_expf(sc);
+                    rfv[(x * nq + q) * 4 + z] = sc;
                 }
             }
         }
@@ -422,7 +433,7 @@ impl OProfile {
                     } else {
                         f32::NEG_INFINITY
                     };
-                    tfv[j * 4 + z] = sse_expf(sc);
+                    tfv[j * 4 + z] = sc;
                 }
                 j += 1;
             }
@@ -436,10 +447,12 @@ impl OProfile {
                 } else {
                     f32::NEG_INFINITY
                 };
-                tfv[j * 4 + z] = sse_expf(sc);
+                tfv[j * 4 + z] = sc;
             }
             j += 1;
         }
+        sse_expf_all(&mut rfv);
+        sse_expf_all(&mut tfv);
         let mut xf = [[0f32; 2]; 4];
         for s in 0..4 {
             xf[s][oxs::LOOP] = expf(gm.xsc[s][xs::LOOP]);
