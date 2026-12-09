@@ -198,12 +198,11 @@ impl<'a> ScanDb<'a> {
         let ncalls = seqs.len() * nm * ns;
 
         // 1. the filters of every call, the costliest first
-        let mut order: Vec<usize> = (0..ncalls).filter(|&ci| !lay.dsq(ci).is_empty()).collect();
-        order.sort_by_key(|&ci| {
-            std::cmp::Reverse(lay.dsq(ci).len() as u64 * self.models[lay.model(ci)].q.hmm.m as u64)
-        });
-        let done: Vec<(usize, Filtered, bool)> = order
-            .par_iter()
+        let live: Vec<usize> = (0..ncalls).filter(|&ci| !lay.dsq(ci).is_empty()).collect();
+        let call_cost =
+            |&ci: &usize| lay.dsq(ci).len() as u64 * self.models[lay.model(ci)].q.hmm.m as u64;
+        let done: Vec<(usize, Filtered, bool)> = costliest_first(&live, call_cost)
+            .par_bridge()
             .map_init(
                 || None,
                 |cache: &mut Option<(usize, State, Work)>, &ci| {
@@ -240,8 +239,13 @@ impl<'a> ScanDb<'a> {
                 && (0..ns).any(|k| !filtered[p * ns + k].jobs.is_empty())
         };
         let serial: Vec<usize> = (0..npairs).filter(|&p| needs_serial(p)).collect();
-        let serial_out: Vec<(usize, PairOut)> = serial
-            .par_iter()
+        let pair_cost = |p: usize| -> u64 {
+            (0..ns)
+                .map(|k| window_cost(&self.models[p % nm], &filtered[p * ns + k].jobs))
+                .sum()
+        };
+        let serial_out: Vec<(usize, PairOut)> = costliest_first(&serial, |&p| pair_cost(p))
+            .par_bridge()
             .map(|&p| (p, self.score_pair_serial(p, &lay, &filtered, whole)))
             .collect();
         let mut pairs: Vec<PairOut> = (0..npairs).map(|_| PairOut::new(ns)).collect();
@@ -275,16 +279,43 @@ impl<'a> ScanDb<'a> {
                 v.extend((d.from..filtered[ci].jobs.len()).map(|j| (ci, j)));
             }
         }
+        // up to WINDOW_BATCH windows a batch, fewer for a big model (no more than TASK_COST),
+        // so that one model's windows spread over the threads; the costliest batches first
         let bsz = if batch { WINDOW_BATCH } else { 1 };
-        let tasks: Vec<Batch> = groups
-            .iter()
-            .flat_map(|(&(m, st), v)| v.chunks(bsz).map(move |c| (m, st, c)))
-            .collect();
-        let scored: Vec<Result<Vec<WinOut>>> = tasks
-            .par_iter()
+        let mut tasks: Vec<Batch> = Vec::new();
+        for (&(m, st), v) in &groups {
+            let sm = &self.models[m];
+            let mut rest = &v[..];
+            while !rest.is_empty() {
+                let mut n = 1;
+                let mut cost = window_cost(sm, &[filtered[rest[0].0].jobs[rest[0].1]]);
+                while n < rest.len().min(bsz) {
+                    let (ci, j) = rest[n];
+                    let c = window_cost(sm, &[filtered[ci].jobs[j]]);
+                    if cost + c > TASK_COST {
+                        break;
+                    }
+                    cost += c;
+                    n += 1;
+                }
+                tasks.push((m, st, &rest[..n]));
+                rest = &rest[n..];
+            }
+        }
+        let ids: Vec<usize> = (0..tasks.len()).collect();
+        let task_cost = |&t: &usize| {
+            let (m, _, chunk) = tasks[t];
+            chunk
+                .iter()
+                .map(|&(ci, j)| window_cost(&self.models[m], &[filtered[ci].jobs[j]]))
+                .sum::<u64>()
+        };
+        let mut scored: Vec<(usize, Result<Vec<WinOut>>)> = costliest_first(&ids, task_cost)
+            .par_bridge()
             .map_init(
                 || None,
-                |cache: &mut Option<(usize, State, Work)>, &(m, st, chunk)| {
+                |cache: &mut Option<(usize, State, Work)>, &t| {
+                    let (m, st, chunk) = tasks[t];
                     let sm = &self.models[m];
                     let gn = gen_state(&sm.gens, st);
                     let ws = work_for(cache, m, st, || sm.q.work(), |ws| ws.om.set_rfv(gn.rfv));
@@ -295,23 +326,26 @@ impl<'a> ScanDb<'a> {
                         .map(|(&(ci, j), c)| (c, lay.dsq(ci), &filtered[ci].jobs[j]))
                         .collect();
                     let mut out = Vec::with_capacity(wins.len());
-                    if batch {
-                        sm.q.score_windows(ws, gn, seqs, &wins, &mut out)?;
+                    let r = if batch {
+                        sm.q.score_windows(ws, gn, seqs, &wins, &mut out)
                     } else {
-                        for (c, dsq, job) in wins {
+                        wins.into_iter().try_for_each(|(c, dsq, job)| {
                             let mut hits = Vec::new();
                             let pass = sm.q.score_window(ws, gn, seqs, c, dsq, job, &mut hits)?;
                             out.push((hits, pass));
-                        }
-                    }
-                    Ok(out)
+                            Ok(())
+                        })
+                    };
+                    (t, r.map(|_| out))
                 },
             )
             .collect();
-        // every window's hits, by call and job, or the error its batch failed with
+        scored.sort_unstable_by_key(|&(t, _)| t);
+        // every window's hits, by call and job, or the error its batch failed with (taken in
+        // batch order, whatever order they ran in)
         let mut win: Vec<Vec<Option<WinOut>>> =
             filtered.iter().map(|f| vec![None; f.jobs.len()]).collect();
-        for ((_, _, chunk), r) in tasks.iter().zip(scored) {
+        for ((_, _, chunk), (_, r)) in tasks.iter().zip(scored) {
             match r {
                 Ok(v) => {
                     for (&(ci, j), x) in chunk.iter().zip(v) {
@@ -651,6 +685,28 @@ impl<'s> Layout<'s> {
             &self.seqs[s].dsq
         }
     }
+}
+
+/// The most work (window residues times model length) in one batch of windows: a window of a
+/// big model is about this much (9,000 residues of an M = 5,800 oatkDB family is 5 x 10^7),
+/// a small model's batch stays at WINDOW_BATCH windows.
+const TASK_COST: u64 = 1 << 25;
+
+/// The work in scoring windows `jobs` of model `sm`: residues times model length.
+fn window_cost(sm: &ScanModel, jobs: &[Job]) -> u64 {
+    jobs.iter().map(|j| j.len as u64).sum::<u64>() * sm.q.hmm.m as u64
+}
+
+/// `items` in the order the workers should take them, costliest first: for `par_bridge`,
+/// whose workers take one item at a time, in this order (greedy longest-first scheduling;
+/// `par_iter` would give one thread a block of the costliest).
+fn costliest_first<T>(items: &[T], cost: impl Fn(&T) -> u64) -> std::vec::IntoIter<&T> {
+    let mut v: Vec<(u64, &T)> = items.iter().map(|x| (cost(x), x)).collect();
+    v.sort_by_key(|&(c, _)| std::cmp::Reverse(c));
+    v.into_iter()
+        .map(|(_, x)| x)
+        .collect::<Vec<_>>()
+        .into_iter()
 }
 
 /// How [`ScanDb::search_with`] scores the windows that pass the filters.
