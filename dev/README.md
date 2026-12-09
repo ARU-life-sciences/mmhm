@@ -395,6 +395,24 @@ regions and the envelopes too big to pair), Backward 5,916, Viterbi 3,943, decod
 accuracy 3,456, traces 3,067, and rebuilding the Forward emissions 906. Forward and Backward are
 where nhmmer is still behind, for the reason given under "Forward/Backward speed".
 
+Same node, one thread, HMMER 3.4, the round's start (a6adc5d) and its end (df3ffbd), one after
+another in one job (`opt_dd/bigtime.sh`, array 472007, EPYC 7713; every table identical to
+HMMER's). Seconds, and peak RSS in MB:
+
+| case                          | HMMER  | a6adc5d | df3ffbd | RSS HMMER / a6adc5d / df3ffbd |
+|-------------------------------|--------|---------|---------|-------------------------------|
+| te_T (hmmsearch)              | 59.5   | 49.3    | 43.9    | 117 / 274 / 359               |
+| max_te (hmmsearch)            | 168.1  | 161.8   | 151.8   | 145 / 203 / 333               |
+| barrnap x organelles          | 261.1  | 266.3   | 191.5   | 293 / 304 / 651               |
+| tr52 x organelles `--max`     | 267.7  | 362.1   | 355.0   | 29 / 57 / 97                  |
+| barrnap x Arabidopsis         | 1031.7 | 860.7   | 684.4   | 366 / 479 / 796               |
+| Dfam (40) x organelles        | 1462.5 | 1528.7  | 1173.7  | 725 / 852 / 1220              |
+
+The telomere-repeat models with `--max` are still a third slower than HMMER: their time is in
+the trace ensembles and in Forward/Backward on small models, where the flush emulation costs
+most. Peak memory roughly doubles on the rRNA and Dfam cases (8 windows' parser matrices and
+the envelope batches per thread).
+
 Memory: mmhm reads the whole target into memory (139 Mb of Arabidopsis: 275 MB; HMMER reads
 it in blocks, 36 MB), and with large models each thread keeps its own envelope matrices: 40
 Dfam models x 2 organelle genomes take 416 MB on one thread, 1.29 GB on four and 2.35 GB on
