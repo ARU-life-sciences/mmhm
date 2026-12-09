@@ -1,0 +1,65 @@
+#                                                               --- full sequence ---- --- best 1 domain ---- --- domain number estimation ----
+# target name        accession  query name           accession    E-value  score  bias   E-value  score  bias   exp reg clu  ov env dom rep inc description of target
+#------------------- ---------- -------------------- ---------- --------- ------ ----- --------- ------ -----   --- --- --- --- --- --- --- --- ---------------------
+globins4             -          MYG_ESCGI            -            1.9e-65  215.6   2.9   2.2e-65  215.4   2.9   1.0   1   0   0   1   1   1   1 -
+globins4             -          MYG_HORSE            -            1.2e-62  206.5   1.2   1.4e-62  206.3   1.2   1.0   1   0   0   1   1   1   1 -
+globins4             -          MYG_PROGU            -            2.4e-59  195.8   0.3   2.6e-59  195.7   0.3   1.0   1   0   0   1   1   1   1 -
+globins4             -          MYG_SAISC            -            4.3e-59  195.0   1.1   4.8e-59  194.8   1.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          MYG_LYCPI            -            2.2e-59  195.9   1.7   2.5e-59  195.8   1.7   1.0   1   0   0   1   1   1   1 -
+globins4             -          MYG_MOUSE            -            6.3e-57  187.9   0.3     7e-57  187.8   0.3   1.0   1   0   0   1   1   1   1 -
+globins4             -          MYG_MUSAN            -            2.2e-36  121.3   0.4   2.5e-36  121.1   0.4   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_AILME            -            2.8e-55  182.6   0.2   3.1e-55  182.5   0.2   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_PROLO            -            7.2e-53  174.8   0.1     8e-53  174.6   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_PAGLA            -            1.8e-53  176.7   0.7     2e-53  176.6   0.7   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_MACFA            -            3.4e-59  195.3   0.6   3.7e-59  195.2   0.6   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_MACSI            -            8.3e-59  194.0   0.5   9.2e-59  193.9   0.5   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_PONPY            -            5.7e-61  201.1   1.3   6.3e-61  200.9   1.3   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA2_GALCR           -              1e-57  190.5   0.9   1.1e-57  190.4   0.9   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_MESAU            -            3.6e-56  185.5   0.4     4e-56  185.3   0.4   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA2_BOSMU           -            4.5e-56  185.2   0.7     5e-56  185.0   0.7   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_ERIEU            -            5.8e-53  175.1   0.1   6.4e-53  174.9   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_FRAPO            -            6.8e-49  161.9   0.5   7.5e-49  161.7   0.5   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_PHACO            -              1e-48  161.3   0.4   1.1e-48  161.2   0.4   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_TRIOC            -            2.5e-47  156.8   0.4   2.7e-47  156.7   0.4   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_ANSSE            -            1.9e-47  157.2   0.5   2.1e-47  157.1   0.5   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA_COLLI            -            5.3e-47  155.7   0.3   5.9e-47  155.6   0.3   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBAD_CHLME           -            2.2e-47  157.0   0.4   2.5e-47  156.8   0.4   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBAD_PASMO           -            1.1e-47  157.9   0.1   1.3e-47  157.8   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBAZ_HORSE           -            5.4e-50  165.5   0.2   5.9e-50  165.3   0.2   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBA4_SALIR           -              1e-41  138.6   0.1   1.1e-41  138.5   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_ORNAN            -            3.6e-55  182.2   0.0     4e-55  182.1   0.0   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_TACAC            -            3.7e-57  188.7   0.3   4.1e-57  188.6   0.3   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBE_PONPY            -            1.3e-56  187.0   0.5   1.4e-56  186.8   0.5   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_SPECI            -            4.3e-60  198.2   1.1   4.8e-60  198.1   1.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_SPETO            -              3e-59  195.5   0.7   3.3e-59  195.3   0.7   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_EQUHE            -            7.4e-58  191.0   0.1   8.2e-58  190.8   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_SUNMU            -            4.9e-59  194.8   0.1   5.4e-59  194.7   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_CALAR            -            1.6e-63  209.3   0.2   1.8e-63  209.2   0.2   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_MANSP            -            2.5e-64  211.9   0.1   2.8e-64  211.8   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_URSMA            -            6.2e-62  204.2   0.1   6.8e-62  204.1   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_RABIT            -            2.2e-61  202.4   0.5   2.4e-61  202.3   0.5   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_TUPGL            -            1.4e-55  183.6   0.0   1.5e-55  183.5   0.0   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_TRIIN            -            7.8e-59  194.1   0.1   8.6e-59  194.0   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_COLLI            -            3.9e-55  182.1   0.1   4.3e-55  182.0   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB_LARRI            -            6.5e-54  178.2   0.1   7.2e-54  178.0   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB1_VAREX           -            7.7e-50  164.9   0.1   8.5e-50  164.8   0.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB2_XENTR           -            2.3e-46  153.6   1.1   2.5e-46  153.5   1.1   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBBL_RANCA           -            4.5e-47  156.0   0.3     5e-47  155.8   0.3   1.0   1   0   0   1   1   1   1 -
+globins4             -          HBB2_TRICR           -              1e-34  115.8   0.0   1.2e-34  115.7   0.0   1.0   1   0   0   1   1   1   1 -
+fn3                  PF00041.13 7LESS_DROME          -            1.9e-54  178.0   0.4   1.2e-13   47.2   0.9   9.4   9   1   0   9   9   8   6 Fibronectin type III domain
+Pkinase              PF00069.17 7LESS_DROME          -            3.6e-41  137.2   0.0   5.6e-41  136.5   0.0   1.3   1   0   0   1   1   1   1 Protein kinase domain
+globins4             -          HBB_HUMAN            -            8.8e-66  216.7   0.0   9.8e-66  216.5   0.0   1.0   1   0   0   1   1   1   1 -
+test                 -          test1                -            1.1e-21   72.1   0.1   1.1e-21   72.1   0.1   1.0   1   0   0   1   1   1   1 -
+test                 -          test2                -            7.3e-12   40.6   6.1   1.5e-11   39.6   6.1   1.5   1   1   0   1   1   1   1 -
+test                 -          test3                -            1.8e-12   42.6   6.2   5.1e-12   41.2   6.2   1.7   1   1   0   1   1   1   1 -
+test                 -          test4                -            2.5e-21   70.9   0.1   2.7e-21   70.8   0.1   1.0   1   0   0   1   1   1   1 -
+#
+# Program:         hmmscan
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SCAN
+# Query file:      seqs/mixed_protein.fa
+# Target file:     models/mixed_protein.hmm
+# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s05_mixed_Z.0.tbl --domtblout out/s05_mixed_Z.0.domtbl -Z 1000 --domZ 100 --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
+# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.r08SBTHiBx
+# Date:            Wed Dec  9 11:53:05 2026
+# [ok]

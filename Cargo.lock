@@ -193,6 +193,7 @@ dependencies = [
  "memchr",
  "mm-io",
  "rayon",
+ "xxhash-rust",
 ]
 
 [[package]]

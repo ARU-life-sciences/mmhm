@@ -3,6 +3,7 @@
 
 pub mod longtarget;
 pub mod ltstream;
+pub mod scan;
 pub mod search;
 
 use crate::hmm::Hmm;

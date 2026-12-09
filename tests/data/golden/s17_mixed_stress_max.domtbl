@@ -1,0 +1,220 @@
+#                                                                            --- full sequence --- -------------- this domain -------------   hmm coord   ali coord   env coord
+# target name        accession   tlen query name           accession   qlen   E-value  score  bias   #  of  c-Evalue  i-Evalue  score  bias  from    to  from    to  from    to  acc description of target
+#------------------- ---------- ----- -------------------- ---------- ----- --------- ------ ----- --- --- --------- --------- ------ ----- ----- ----- ----- ----- ----- ----- ---- ---------------------
+globins4             -            149 globins4_cons        -            149   5.7e-75  239.7   8.0   1   1   3.2e-75   6.3e-75  239.5   8.0     1   149     1   149     1   149 0.99 -
+Pkinase              PF00069.17   260 globins4_cons        -            149      0.35   -0.8   0.1   1   1      0.17      0.34   -0.7   0.1   218   218    76    76    14   146 0.64 Protein kinase domain
+RRM_1                PF00076.13    71 globins4_cons        -            149      0.71   -0.9   1.0   1   2       2.9       5.8   -3.9   0.0    11    17    52    58    48    61 0.80 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+RRM_1                PF00076.13    71 globins4_cons        -            149      0.71   -0.9   1.0   2   2       2.3       4.6   -3.5   0.0    54    62    75    83    71    91 0.63 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3    143 globins4_cons        -            149       2.2   -2.0   0.0   1   1       1.5       3.1   -2.5   0.0    78    84    34    40     6    80 0.60 Caudal like protein activation region
+globins4             -            149 globins4_x5_linked   -            935         0 1140.8  71.9   1   5   1.3e-73   5.3e-73  233.3   8.0     1   149    41   189    41   189 0.99 -
+globins4             -            149 globins4_x5_linked   -            935         0 1140.8  71.9   2   5   1.3e-73   5.3e-73  233.3   8.0     1   149   220   368   220   368 0.99 -
+globins4             -            149 globins4_x5_linked   -            935         0 1140.8  71.9   3   5   1.3e-73   5.3e-73  233.3   8.0     1   149   399   547   399   547 0.99 -
+globins4             -            149 globins4_x5_linked   -            935         0 1140.8  71.9   4   5   1.3e-73   5.3e-73  233.3   8.0     1   149   578   726   578   726 0.99 -
+globins4             -            149 globins4_x5_linked   -            935         0 1140.8  71.9   5   5   1.3e-73   5.3e-73  233.3   8.0     1   149   757   905   757   905 0.99 -
+Pkinase              PF00069.17   260 globins4_x5_linked   -            935      0.28   -0.5   0.0   1   1      0.53       2.1   -3.4   0.0   230   253   700   733   651   740 0.66 Protein kinase domain
+globins4             -            149 globins4_half_x3     -            567    2e-237  766.8  54.9   1   6   3.2e-38   6.5e-38  119.4   0.4     1    75     1    75     1    84 0.97 -
+globins4             -            149 globins4_half_x3     -            567    2e-237  766.8  54.9   2   6   9.8e-48     2e-47  150.3   4.7    47   149    87   189    85   189 0.99 -
+globins4             -            149 globins4_half_x3     -            567    2e-237  766.8  54.9   3   6   8.4e-38   1.7e-37  118.1   1.3     1    74   190   263   190   270 0.97 -
+globins4             -            149 globins4_half_x3     -            567    2e-237  766.8  54.9   4   6   2.4e-46   4.9e-46  145.8   5.4    48   149   277   378   267   378 0.97 -
+globins4             -            149 globins4_half_x3     -            567    2e-237  766.8  54.9   5   6   1.1e-37   2.2e-37  117.7   1.4     1    74   379   452   379   458 0.97 -
+globins4             -            149 globins4_half_x3     -            567    2e-237  766.8  54.9   6   6   7.7e-46   1.5e-45  144.2   5.2    50   149   468   567   456   567 0.98 -
+RRM_1                PF00076.13    71 globins4_half_x3     -            567      0.27    0.4   0.0   1   1         3         6   -3.9   0.0    53    68   256   271   255   272 0.83 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+test                 -             20 globins4_half_x3     -            567      0.97   -1.6   0.3   1   1         3         6   -4.1   0.3     5     7    87    89    87    90 0.86 -
+fn3                  PF00041.13    86 globins4_half_x3     -            567       1.5   -1.5   0.2   1   2         4         8   -4.6   0.0    33    46   187   203   186   213 0.59 Fibronectin type III domain
+fn3                  PF00041.13    86 globins4_half_x3     -            567       1.5   -1.5   0.2   2   2         4         8   -4.6   0.0    33    46   376   392   375   402 0.59 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_cons             -             86   2.4e-42  132.5   2.3   1   1   1.3e-42   2.6e-42  132.3   2.3     1    86     1    86     1    86 0.99 Fibronectin type III domain
+XYPPX                PF02162.8      5 fn3_cons             -             86      0.68    0.6   0.3   1   1       2.4       4.7   -1.9   0.3     3     4    23    24    23    25 0.79 XYPPX repeat
+Caudal_act           PF04731.3    143 fn3_cons             -             86      0.74   -0.4   0.1   1   2       0.5      0.99   -0.9   0.1    92    92    26    26     1    61 0.59 Caudal like protein activation region
+Caudal_act           PF04731.3    143 fn3_cons             -             86      0.74   -0.4   0.1   2   2      0.66       1.3   -1.3   0.0    57   139    46    55    22    82 0.66 Caudal like protein activation region
+Pkinase              PF00069.17   260 fn3_cons             -             86       2.4   -3.5   0.0   1   2         4         8   -5.4   0.0   155   155    12    12     3    25 0.52 Protein kinase domain
+Pkinase              PF00069.17   260 fn3_cons             -             86       2.4   -3.5   0.0   2   2       3.1       6.1   -4.9   0.0    46    46    47    47    32    64 0.59 Protein kinase domain
+fn3                  PF00041.13    86 fn3_x5_linked        -            620  8.3e-190  605.0  41.7   1   5     1e-40   2.8e-40  125.8   2.3     1    86    41   126    41   126 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x5_linked        -            620  8.3e-190  605.0  41.7   2   5     1e-40   2.8e-40  125.8   2.3     1    86   157   242   157   242 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x5_linked        -            620  8.3e-190  605.0  41.7   3   5     1e-40   2.8e-40  125.8   2.3     1    86   273   358   273   358 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x5_linked        -            620  8.3e-190  605.0  41.7   4   5     1e-40   2.8e-40  125.8   2.3     1    86   389   474   389   474 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x5_linked        -            620  8.3e-190  605.0  41.7   5   5     1e-40   2.8e-40  125.8   2.3     1    86   505   590   505   590 0.99 Fibronectin type III domain
+Caudal_act           PF04731.3    143 fn3_x5_linked        -            620      0.81   -0.6   1.5   1   2       1.8       4.8   -3.1   0.1    60    92    36    66    34    67 0.63 Caudal like protein activation region
+Caudal_act           PF04731.3    143 fn3_x5_linked        -            620      0.81   -0.6   1.5   2   2         2       5.3   -3.2   0.2    49    92   256   298   246   299 0.55 Caudal like protein activation region
+test                 -             20 fn3_x5_linked        -            620       1.2   -1.9   0.7   1   1         2       5.3   -3.9   0.7    18    20   250   252   249   252 0.92 -
+fn3                  PF00041.13    86 fn3_half_x3          -            348  3.7e-126  401.1  30.7   1   6   1.1e-19   2.9e-19   58.5   0.3     1    45     1    45     1    53 0.94 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_half_x3          -            348  3.7e-126  401.1  30.7   2   6   5.6e-27   1.5e-26   81.8   1.0    26    86    56   116    48   116 0.95 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_half_x3          -            348  3.7e-126  401.1  30.7   3   6   1.6e-19   4.3e-19   57.9   0.2     1    45   117   161   117   173 0.93 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_half_x3          -            348  3.7e-126  401.1  30.7   4   6   6.9e-27   1.8e-26   81.5   0.6    27    86   173   232   168   232 0.96 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_half_x3          -            348  3.7e-126  401.1  30.7   5   6     6e-20   1.6e-19   59.3   0.5     1    47   233   280   233   288 0.92 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_half_x3          -            348  3.7e-126  401.1  30.7   6   6   2.5e-27   6.6e-27   83.0   0.9    20    86   279   348   277   348 0.92 Fibronectin type III domain
+RRM_1                PF00076.13    71 fn3_half_x3          -            348      0.55   -0.6   0.0   1   1      0.72       1.9   -2.3   0.0    18    33    54    69    52    74 0.74 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3    143 fn3_half_x3          -            348       0.6   -0.2   0.8   1   2       1.3       3.6   -2.7   0.1    63    91   112   141    99   143 0.54 Caudal like protein activation region
+Caudal_act           PF04731.3    143 fn3_half_x3          -            348       0.6   -0.2   0.8   2   2       1.2       3.3   -2.6   0.1    63    91   228   257   213   259 0.54 Caudal like protein activation region
+Pkinase              PF00069.17   260 Pkinase_cons         -            260  1.5e-117  380.6   1.9   1   1  8.5e-118  1.7e-117  380.4   1.9     1   260     1   260     1   260 1.00 Protein kinase domain
+globins4             -            149 Pkinase_cons         -            260      0.49   -0.2   0.2   1   1       1.1       2.2   -2.4   0.2    36    36    34    34    11    67 0.54 -
+RRM_1                PF00076.13    71 Pkinase_cons         -            260       1.3   -1.7   3.4   1   3      0.38      0.77   -1.0   0.1    21    39    22    40    12    46 0.71 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+RRM_1                PF00076.13    71 Pkinase_cons         -            260       1.3   -1.7   3.4   2   3       2.1       4.1   -3.4   0.1    14    27    84    97    83   102 0.69 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+RRM_1                PF00076.13    71 Pkinase_cons         -            260       1.3   -1.7   3.4   3   3       2.7       5.4   -3.8   0.1    12    21   230   239   228   240 0.79 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+fn3                  PF00041.13    86 Pkinase_cons         -            260       1.4   -1.4   0.0   1   1         4         8   -3.9   0.0    40    50    33    43    17    50 0.49 Fibronectin type III domain
+Pkinase              PF00069.17   260 Pkinase_x5_linked    -           1490         0 1848.3  39.0   1   5    3e-116  1.2e-115  374.4   1.9     1   260    41   300    41   300 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x5_linked    -           1490         0 1848.3  39.0   2   5    3e-116  1.2e-115  374.4   1.9     1   260   331   590   331   590 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x5_linked    -           1490         0 1848.3  39.0   3   5    3e-116  1.2e-115  374.4   1.9     1   260   621   880   621   880 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x5_linked    -           1490         0 1848.3  39.0   4   5    3e-116  1.2e-115  374.4   1.9     1   260   911  1170   911  1170 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x5_linked    -           1490         0 1848.3  39.0   5   5    3e-116  1.2e-115  374.4   1.9     1   260  1201  1460  1201  1460 1.00 Protein kinase domain
+RRM_1                PF00076.13    71 Pkinase_x5_linked    -           1490     0.076    2.2   0.0   1   1       0.7       2.8   -2.8   0.0    10    30   329   350   327   371 0.58 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17   260 Pkinase_half_x3      -            957         0 1296.6  34.9   1   6   2.2e-58   8.8e-58  184.7   4.0     1   134     1   134     1   140 0.97 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_half_x3      -            957         0 1296.6  34.9   2   6   1.2e-79   4.9e-79  254.4   0.1    82   260   141   319   134   319 0.98 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_half_x3      -            957         0 1296.6  34.9   3   6     1e-58   4.1e-58  185.8   2.0     1   132   320   451   320   454 0.98 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_half_x3      -            957         0 1296.6  34.9   4   6   1.2e-78   4.7e-78  251.2   0.0    87   260   465   638   460   638 0.99 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_half_x3      -            957         0 1296.6  34.9   5   6   1.3e-58   5.3e-58  185.5   3.4     1   132   639   770   639   775 0.98 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_half_x3      -            957         0 1296.6  34.9   6   6   3.4e-79   1.4e-78  252.9   0.1    84   260   781   957   770   957 0.98 Protein kinase domain
+RRM_1                PF00076.13    71 Pkinase_half_x3      -            957         8   -5.2   6.9   1   3       1.7         7   -4.1   0.2    21    39    22    40    21    42 0.73 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+RRM_1                PF00076.13    71 Pkinase_half_x3      -            957         8   -5.2   6.9   2   3       1.5       6.1   -3.9   0.2    21    39   341   359   337   361 0.74 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+RRM_1                PF00076.13    71 Pkinase_half_x3      -            957         8   -5.2   6.9   3   3       1.5       6.1   -3.9   0.2    21    39   660   678   656   680 0.74 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+RRM_1                PF00076.13    71 AATase_cons          -            500      0.24    0.6   0.0   1   1       1.1       2.2   -2.5   0.0    15    33   309   327   308   332 0.77 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+globins4             -            149 AATase_cons          -            500      0.28    0.6   0.3   1   2       1.7       3.4   -3.0   0.0    96   114   114   132    83   135 0.67 -
+globins4             -            149 AATase_cons          -            500      0.28    0.6   0.3   2   2      0.58       1.2   -1.5   0.1    92   133   263   302   250   316 0.68 -
+Pkinase              PF00069.17   260 AATase_cons          -            500      0.32   -0.6   0.3   1   2       1.5       2.9   -3.8   0.0   210   239    84   111    65   130 0.50 Protein kinase domain
+Pkinase              PF00069.17   260 AATase_cons          -            500      0.32   -0.6   0.3   2   2      0.55       1.1   -2.4   0.1   213   226   258   270   232   303 0.40 Protein kinase domain
+Caudal_act           PF04731.3    143 AATase_cons          -            500       2.5   -2.1   0.0   1   1         4         8   -4.8   0.0    23    34    17    28     9    37 0.70 Caudal like protein activation region
+globins4             -            149 AATase_half_x3       -           1797       2.4   -2.4   3.2   1   3         1         8   -4.4   0.1    94   130   364   398   354   410 0.62 -
+globins4             -            149 AATase_half_x3       -           1797       2.4   -2.4   3.2   2   3         1         8   -4.4   0.1    94   130   963   997   953  1009 0.62 -
+globins4             -            149 AATase_half_x3       -           1797       2.4   -2.4   3.2   3   3         1         8   -4.4   0.1    94   130  1562  1596  1552  1608 0.62 -
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8   1  30  1.2e-115  9.9e-115  371.4   1.9     1   260     1   260     1   260 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8   2  30  1.2e-115  9.9e-115  371.4   1.9     1   260   261   520   261   520 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8   3  30  1.2e-115  9.9e-115  371.4   1.9     1   260   521   780   521   780 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8   4  30  1.2e-115  9.9e-115  371.4   1.9     1   260   781  1040   781  1040 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8   5  30  1.2e-115  9.9e-115  371.4   1.9     1   260  1041  1300  1041  1300 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8   6  30  1.2e-115  9.9e-115  371.4   1.9     1   260  1301  1560  1301  1560 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8   7  30  1.2e-115  9.9e-115  371.4   1.9     1   260  1561  1820  1561  1820 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8   8  30  1.2e-115  9.9e-115  371.4   1.9     1   260  1821  2080  1821  2080 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8   9  30  1.2e-115  9.9e-115  371.4   1.9     1   260  2081  2340  2081  2340 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  10  30  1.2e-115  9.9e-115  371.4   1.9     1   260  2341  2600  2341  2600 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  11  30  1.2e-115  9.9e-115  371.4   1.9     1   260  2601  2860  2601  2860 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  12  30  1.2e-115  9.9e-115  371.4   1.9     1   260  2861  3120  2861  3120 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  13  30  1.2e-115  9.9e-115  371.4   1.9     1   260  3121  3380  3121  3380 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  14  30  1.2e-115  9.9e-115  371.4   1.9     1   260  3381  3640  3381  3640 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  15  30  1.2e-115  9.9e-115  371.4   1.9     1   260  3641  3900  3641  3900 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  16  30  1.2e-115  9.9e-115  371.4   1.9     1   260  3901  4160  3901  4160 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  17  30  1.2e-115  9.9e-115  371.4   1.9     1   260  4161  4420  4161  4420 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  18  30  1.2e-115  9.9e-115  371.4   1.9     1   260  4421  4680  4421  4680 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  19  30  1.2e-115  9.9e-115  371.4   1.9     1   260  4681  4940  4681  4940 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  20  30  1.2e-115  9.9e-115  371.4   1.9     1   260  4941  5200  4941  5200 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  21  30  1.2e-115  9.9e-115  371.4   1.9     1   260  5201  5460  5201  5460 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  22  30  1.2e-115  9.9e-115  371.4   1.9     1   260  5461  5720  5461  5720 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  23  30  1.2e-115  9.9e-115  371.4   1.9     1   260  5721  5980  5721  5980 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  24  30  1.2e-115  9.9e-115  371.4   1.9     1   260  5981  6240  5981  6240 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  25  30  1.2e-115  9.9e-115  371.4   1.9     1   260  6241  6500  6241  6500 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  26  30  1.2e-115  9.9e-115  371.4   1.9     1   260  6501  6760  6501  6760 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  27  30  1.2e-115  9.9e-115  371.4   1.9     1   260  6761  7020  6761  7020 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  28  30  1.2e-115  9.9e-115  371.4   1.9     1   260  7021  7280  7021  7280 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  29  30  1.2e-115  9.9e-115  371.4   1.9     1   260  7281  7540  7281  7540 1.00 Protein kinase domain
+Pkinase              PF00069.17   260 Pkinase_x30          -           7800         0 10966.1 273.8  30  30  1.2e-115  9.9e-115  371.4   1.9     1   260  7541  7800  7541  7800 1.00 Protein kinase domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9   1  40   2.9e-40   2.3e-39  122.9   2.3     1    86     1    86     1    86 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9   2  40   2.9e-40   2.3e-39  122.9   2.3     1    86    87   172    87   172 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9   3  40   2.9e-40   2.3e-39  122.9   2.3     1    86   173   258   173   258 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9   4  40   2.9e-40   2.3e-39  122.9   2.3     1    86   259   344   259   344 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9   5  40   2.9e-40   2.3e-39  122.9   2.3     1    86   345   430   345   430 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9   6  40   2.9e-40   2.3e-39  122.9   2.3     1    86   431   516   431   516 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9   7  40   2.9e-40   2.3e-39  122.9   2.3     1    86   517   602   517   602 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9   8  40   2.9e-40   2.3e-39  122.9   2.3     1    86   603   688   603   688 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9   9  40   2.9e-40   2.3e-39  122.9   2.3     1    86   689   774   689   774 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  10  40   2.9e-40   2.3e-39  122.9   2.3     1    86   775   860   775   860 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  11  40   2.9e-40   2.3e-39  122.9   2.3     1    86   861   946   861   946 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  12  40   2.9e-40   2.3e-39  122.9   2.3     1    86   947  1032   947  1032 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  13  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1033  1118  1033  1118 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  14  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1119  1204  1119  1204 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  15  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1205  1290  1205  1290 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  16  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1291  1376  1291  1376 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  17  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1377  1462  1377  1462 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  18  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1463  1548  1463  1548 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  19  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1549  1634  1549  1634 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  20  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1635  1720  1635  1720 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  21  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1721  1806  1721  1806 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  22  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1807  1892  1807  1892 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  23  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1893  1978  1893  1978 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  24  40   2.9e-40   2.3e-39  122.9   2.3     1    86  1979  2064  1979  2064 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  25  40   2.9e-40   2.3e-39  122.9   2.3     1    86  2065  2150  2065  2150 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  26  40   2.9e-40   2.3e-39  122.9   2.3     1    86  2151  2236  2151  2236 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  27  40   2.9e-40   2.3e-39  122.9   2.3     1    86  2237  2322  2237  2322 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  28  40   2.9e-40   2.3e-39  122.9   2.3     1    86  2323  2408  2323  2408 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  29  40   2.9e-40   2.3e-39  122.9   2.3     1    86  2409  2494  2409  2494 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  30  40   2.9e-40   2.3e-39  122.9   2.3     1    86  2495  2580  2495  2580 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  31  40   2.9e-40   2.3e-39  122.9   2.3     1    86  2581  2666  2581  2666 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  32  40   2.9e-40   2.3e-39  122.9   2.3     1    86  2667  2752  2667  2752 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  33  40   2.9e-40   2.3e-39  122.9   2.3     1    86  2753  2838  2753  2838 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  34  40   2.9e-40   2.3e-39  122.9   2.3     1    86  2839  2924  2839  2924 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  35  40   2.9e-40   2.3e-39  122.9   2.3     1    86  2925  3010  2925  3010 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  36  40   2.9e-40   2.3e-39  122.9   2.3     1    86  3011  3096  3011  3096 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  37  40   2.9e-40   2.3e-39  122.9   2.3     1    86  3097  3182  3097  3182 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  38  40   2.9e-40   2.3e-39  122.9   2.3     1    86  3183  3268  3183  3268 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  39  40   2.9e-40   2.3e-39  122.9   2.3     1    86  3269  3354  3269  3354 0.99 Fibronectin type III domain
+fn3                  PF00041.13    86 fn3_x40              -           3440         0 4673.6 389.9  40  40   2.9e-40   2.3e-39  122.9   2.3     1    86  3355  3440  3355  3440 0.99 Fibronectin type III domain
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1   1  60     1e-72   8.2e-72  229.4   8.0     1   149     1   149     1   149 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1   2  60     1e-72   8.2e-72  229.4   8.0     1   149   150   298   150   298 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1   3  60     1e-72   8.2e-72  229.4   8.0     1   149   299   447   299   447 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1   4  60     1e-72   8.2e-72  229.4   8.0     1   149   448   596   448   596 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1   5  60     1e-72   8.2e-72  229.4   8.0     1   149   597   745   597   745 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1   6  60     1e-72   8.2e-72  229.4   8.0     1   149   746   894   746   894 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1   7  60     1e-72   8.2e-72  229.4   8.0     1   149   895  1043   895  1043 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1   8  60     1e-72   8.2e-72  229.4   8.0     1   149  1044  1192  1044  1192 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1   9  60     1e-72   8.2e-72  229.4   8.0     1   149  1193  1341  1193  1341 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  10  60     1e-72   8.2e-72  229.4   8.0     1   149  1342  1490  1342  1490 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  11  60     1e-72   8.2e-72  229.4   8.0     1   149  1491  1639  1491  1639 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  12  60     1e-72   8.2e-72  229.4   8.0     1   149  1640  1788  1640  1788 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  13  60     1e-72   8.2e-72  229.4   8.0     1   149  1789  1937  1789  1937 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  14  60     1e-72   8.2e-72  229.4   8.0     1   149  1938  2086  1938  2086 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  15  60     1e-72   8.2e-72  229.4   8.0     1   149  2087  2235  2087  2235 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  16  60     1e-72   8.2e-72  229.4   8.0     1   149  2236  2384  2236  2384 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  17  60     1e-72   8.2e-72  229.4   8.0     1   149  2385  2533  2385  2533 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  18  60     1e-72   8.2e-72  229.4   8.0     1   149  2534  2682  2534  2682 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  19  60     1e-72   8.2e-72  229.4   8.0     1   149  2683  2831  2683  2831 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  20  60     1e-72   8.2e-72  229.4   8.0     1   149  2832  2980  2832  2980 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  21  60     1e-72   8.2e-72  229.4   8.0     1   149  2981  3129  2981  3129 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  22  60     1e-72   8.2e-72  229.4   8.0     1   149  3130  3278  3130  3278 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  23  60     1e-72   8.2e-72  229.4   8.0     1   149  3279  3427  3279  3427 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  24  60     1e-72   8.2e-72  229.4   8.0     1   149  3428  3576  3428  3576 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  25  60     1e-72   8.2e-72  229.4   8.0     1   149  3577  3725  3577  3725 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  26  60     1e-72   8.2e-72  229.4   8.0     1   149  3726  3874  3726  3874 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  27  60     1e-72   8.2e-72  229.4   8.0     1   149  3875  4023  3875  4023 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  28  60     1e-72   8.2e-72  229.4   8.0     1   149  4024  4172  4024  4172 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  29  60     1e-72   8.2e-72  229.4   8.0     1   149  4173  4321  4173  4321 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  30  60     1e-72   8.2e-72  229.4   8.0     1   149  4322  4470  4322  4470 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  31  60     1e-72   8.2e-72  229.4   8.0     1   149  4471  4619  4471  4619 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  32  60     1e-72   8.2e-72  229.4   8.0     1   149  4620  4768  4620  4768 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  33  60     1e-72   8.2e-72  229.4   8.0     1   149  4769  4917  4769  4917 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  34  60     1e-72   8.2e-72  229.4   8.0     1   149  4918  5066  4918  5066 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  35  60     1e-72   8.2e-72  229.4   8.0     1   149  5067  5215  5067  5215 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  36  60     1e-72   8.2e-72  229.4   8.0     1   149  5216  5364  5216  5364 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  37  60     1e-72   8.2e-72  229.4   8.0     1   149  5365  5513  5365  5513 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  38  60     1e-72   8.2e-72  229.4   8.0     1   149  5514  5662  5514  5662 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  39  60     1e-72   8.2e-72  229.4   8.0     1   149  5663  5811  5663  5811 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  40  60     1e-72   8.2e-72  229.4   8.0     1   149  5812  5960  5812  5960 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  41  60     1e-72   8.2e-72  229.4   8.0     1   149  5961  6109  5961  6109 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  42  60     1e-72   8.2e-72  229.4   8.0     1   149  6110  6258  6110  6258 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  43  60     1e-72   8.2e-72  229.4   8.0     1   149  6259  6407  6259  6407 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  44  60     1e-72   8.2e-72  229.4   8.0     1   149  6408  6556  6408  6556 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  45  60     1e-72   8.2e-72  229.4   8.0     1   149  6557  6705  6557  6705 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  46  60     1e-72   8.2e-72  229.4   8.0     1   149  6706  6854  6706  6854 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  47  60     1e-72   8.2e-72  229.4   8.0     1   149  6855  7003  6855  7003 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  48  60     1e-72   8.2e-72  229.4   8.0     1   149  7004  7152  7004  7152 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  49  60     1e-72   8.2e-72  229.4   8.0     1   149  7153  7301  7153  7301 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  50  60     1e-72   8.2e-72  229.4   8.0     1   149  7302  7450  7302  7450 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  51  60     1e-72   8.2e-72  229.4   8.0     1   149  7451  7599  7451  7599 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  52  60     1e-72   8.2e-72  229.4   8.0     1   149  7600  7748  7600  7748 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  53  60     1e-72   8.2e-72  229.4   8.0     1   149  7749  7897  7749  7897 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  54  60     1e-72   8.2e-72  229.4   8.0     1   149  7898  8046  7898  8046 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  55  60     1e-72   8.2e-72  229.4   8.0     1   149  8047  8195  8047  8195 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  56  60     1e-72   8.2e-72  229.4   8.0     1   149  8196  8344  8196  8344 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  57  60     1e-72   8.2e-72  229.4   8.0     1   149  8345  8493  8345  8493 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  58  60     1e-72   8.2e-72  229.4   8.0     1   149  8494  8642  8494  8642 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  59  60     1e-72   8.2e-72  229.4   8.0     1   149  8643  8791  8643  8791 0.99 -
+globins4             -            149 globins4_x60         -           8940         0 13381.6 951.1  60  60     1e-72   8.2e-72  229.4   8.0     1   149  8792  8940  8792  8940 0.99 -
+test                 -             20 random_3000          -           3000      0.27    0.2   0.1   1   1      0.71       1.9   -2.5   0.1    15    19  2331  2335  2330  2335 0.88 -
+Caudal_act           PF04731.3    143 random_3000          -           3000      0.81   -0.6   0.2   1   1         3         8   -4.2   0.2    34    54   808   829   803   831 0.67 Caudal like protein activation region
+XYPPX                PF02162.8      5 random_3000          -           3000       3.9   -1.7   1.9   1   1         3         8   -5.9   1.9     3     5  1357  1359  1357  1359 0.93 XYPPX repeat
+#
+# Program:         hmmscan
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SCAN
+# Query file:      seqs/stress_protein.fa
+# Target file:     models/mixed_protein.hmm
+# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s17_mixed_stress_max.0.tbl --domtblout out/s17_mixed_stress_max.0.domtbl --max --cpu 0 models/mixed_protein.hmm seqs/stress_protein.fa 
+# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.r08SBTHiBx
+# Date:            Wed Dec  9 11:53:13 2026
+# [ok]

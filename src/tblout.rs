@@ -373,6 +373,31 @@ pub fn tail(
     writeln!(o, "# [ok]")
 }
 
+/// `p7_tophits_TabularTail` for hmmscan (`p7_SCAN_MODELS`): the query file is the sequence
+/// file and the target file the model database. hmmscan's tables are [`targets`] and
+/// [`domains`] of hits whose targets are models (`Hit::l` the model's length, `Hit::m` the
+/// sequence's: see `pipeline::scan`).
+pub fn tail_scan(
+    o: &mut impl Write,
+    program: &str,
+    qfile: &str,
+    tfile: &str,
+    options: &str,
+    cwd: &str,
+    date: &str,
+) -> io::Result<()> {
+    writeln!(o, "#")?;
+    writeln!(o, "# Program:         {program}")?;
+    writeln!(o, "# Version:         3.4 (Aug 2023)")?;
+    writeln!(o, "# Pipeline mode:   SCAN")?;
+    writeln!(o, "# Query file:      {qfile}")?;
+    writeln!(o, "# Target file:     {tfile}")?;
+    writeln!(o, "# Option settings: {options}")?;
+    writeln!(o, "# Current dir:     {cwd}")?;
+    writeln!(o, "# Date:            {date}")?;
+    writeln!(o, "# [ok]")
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

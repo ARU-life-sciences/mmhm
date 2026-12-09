@@ -1,0 +1,10 @@
+#                                                                            --- full sequence --- -------------- this domain -------------   hmm coord   ali coord   env coord
+# target name        accession   tlen query name           accession   qlen   E-value  score  bias   #  of  c-Evalue  i-Evalue  score  bias  from    to  from    to  from    to  acc description of target
+#------------------- ---------- ----- -------------------- ---------- ----- --------- ------ ----- --- --- --------- --------- ------ ----- ----- ----- ----- ----- ----- ----- ---- ---------------------
+fn3                  PF00041.13    86 7LESS_DROME          -           2554   1.5e-56  178.0   0.4   1   6   2.6e-14     1e-13   40.7   0.0     2    84   439   520   437   521 0.95 Fibronectin type III domain
+fn3                  PF00041.13    86 7LESS_DROME          -           2554   1.5e-56  178.0   0.4   2   6   4.1e-06   1.6e-05   14.4   0.0    13    85   836   913   826   914 0.73 Fibronectin type III domain
+fn3                  PF00041.13    86 7LESS_DROME          -           2554   1.5e-56  178.0   0.4   3   6   3.4e-09   1.3e-08   24.3   0.0    14    80  1313  1380  1304  1386 0.82 Fibronectin type III domain
+fn3                  PF00041.13    86 7LESS_DROME          -           2554   1.5e-56  178.0   0.4   4   6   2.3e-16   9.4e-16   47.2   0.9     1    85  1799  1890  1799  1891 0.91 Fibronectin type III domain
+fn3                  PF00041.13    86 7LESS_DROME          -           2554   1.5e-56  178.0   0.4   5   6   3.7e-07   1.5e-06   17.8   0.0     6    74  1904  1966  1901  1976 0.90 Fibronectin type III domain
+fn3                  PF00041.13    86 7LESS_DROME          -           2554   1.5e-56  178.0   0.4   6   6   1.3e-05   5.3e-05   12.8   0.0     1    86  1993  2107  1993  2107 0.89 Fibronectin type III domain
+Pkinase              PF00069.17   260 7LESS_DROME          -           2554   2.9e-43  137.2   0.0   1   1   1.1e-43   4.5e-43  136.5   0.0     2   256  2210  2479  2209  2482 0.85 Protein kinase domain

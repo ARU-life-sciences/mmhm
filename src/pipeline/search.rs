@@ -10,8 +10,8 @@ use crate::evd::{exp_logsurv, exp_surv, gumbel_surv};
 use crate::float::{ftz, log, to_f32};
 use crate::hmm::{EvParams, Hmm};
 use crate::logsum::flogsum;
-use crate::oprofile::OProfile;
-use crate::profile::{Mode, Profile};
+use crate::oprofile::{OProfile, oxs};
+use crate::profile::{Mode, Profile, xs};
 use crate::seqfile::Seq;
 use crate::tophits::{Hit, TopHits};
 
@@ -59,12 +59,84 @@ pub struct Searcher<'a> {
     bg: Bg,
     om: OProfile,
     filters: Filters,
+    w: Work,
+}
+
+/// The per-thread part of the pipeline: the parser matrices, domain definition, and the hits
+/// and stage counts so far. hmmsearch has one per [`Searcher`]; hmmscan one per thread, used
+/// with each model of the database in turn ([`super::scan`]).
+pub(crate) struct Work {
     /// Forward and Backward parser matrices, one pair per target of a batch.
     mats: Vec<(FMatrix, FMatrix)>,
     ddef: DomainDef,
     seed: u32,
-    pub hits: Vec<Hit>,
-    pub counts: Counts,
+    pub(crate) hits: Vec<Hit>,
+    /// hmmscan: for each hit, the place (`k`) of its query sequence in the slice searched.
+    pub(crate) hit_k: Vec<usize>,
+    /// The stage counts: one in all, or (hmmscan) one per sequence of the slice searched.
+    pub(crate) counts: Vec<Counts>,
+    /// What each target's length set last ([`Model::set_length`]), by place in the slice.
+    lens: Vec<LenConf>,
+}
+
+/// A profile's length-dependent parameters for a target length, and the null score
+/// (`key`: the length and the profile constants they depend on).
+#[derive(Clone, Copy)]
+struct LenConf {
+    key: [u64; 4],
+    nullsc: f32,
+    tjb_b: u8,
+    /// N, C, J: (move, loop) probabilities, and move word scores.
+    xf: [[f32; 2]; 3],
+    xw: [i16; 3],
+}
+
+impl Work {
+    pub(crate) fn new(seed: u32) -> Work {
+        Work {
+            mats: Vec::new(),
+            ddef: new_ddef(seed),
+            seed,
+            hits: Vec::new(),
+            hit_k: Vec::new(),
+            counts: vec![Counts::default()],
+            lens: Vec::new(),
+        }
+    }
+
+    fn cnt(&mut self, k: usize) -> &mut Counts {
+        let i = if self.counts.len() == 1 { 0 } else { k };
+        &mut self.counts[i]
+    }
+}
+
+/// One configured model as the pipeline uses it, borrowed: its striped profile and filter
+/// vectors (length-configured for each target in turn), the background (with the model's bias
+/// filter), E-value parameters and thresholds.
+pub(crate) struct Model<'m> {
+    pub(crate) om: &'m mut OProfile,
+    pub(crate) filters: &'m mut Filters,
+    pub(crate) bg: &'m mut Bg,
+    pub(crate) ev: EvParams,
+    pub(crate) th: &'m Thresholds,
+    pub(crate) name: &'m str,
+    pub(crate) m: usize,
+    /// hmmscan (`p7_SCAN_MODELS`): the model is the target. `None`: hmmsearch.
+    pub(crate) scan: Option<ScanSide<'m>>,
+}
+
+/// What changes when the model is the target (hmmscan): the hits carry the model's name,
+/// accession, description and length (as the target's) and the sequence's length (as the
+/// query's); Z, unless set, counts the models so far; and a model without the cutoffs asked
+/// for fails once a sequence passes its bias filter (`p7_pli_NewModelThresholds`, which
+/// hmmscan calls there).
+pub(crate) struct ScanSide<'m> {
+    /// The model's place in the database, from 0.
+    pub(crate) idx: usize,
+    pub(crate) acc: Option<&'m str>,
+    pub(crate) desc: Option<&'m str>,
+    /// `Some("GA")` (or TC, NC): the model lacks the cutoffs every threshold is taken from.
+    pub(crate) missing_cutoff: Option<&'static str>,
 }
 
 /// A target that passed the filters, waiting for Forward: its place in the slice being searched
@@ -112,11 +184,7 @@ impl<'a> Searcher<'a> {
             bg,
             filters: Filters::new(&om),
             om,
-            mats: Vec::new(),
-            ddef: new_ddef(opts.seed),
-            seed: opts.seed,
-            hits: Vec::new(),
-            counts: Counts::default(),
+            w: Work::new(opts.seed),
         })
     }
 
@@ -130,12 +198,35 @@ impl<'a> Searcher<'a> {
             bg: self.bg.clone(),
             om: self.om.clone(),
             filters: self.filters.clone(),
-            mats: Vec::new(),
-            ddef: new_ddef(self.seed),
-            seed: self.seed,
-            hits: Vec::new(),
-            counts: Counts::default(),
+            w: Work::new(self.w.seed),
         }
+    }
+
+    /// The model and the workspace, borrowed apart.
+    fn split(&mut self) -> (Model<'_>, &mut Work) {
+        (
+            Model {
+                om: &mut self.om,
+                filters: &mut self.filters,
+                bg: &mut self.bg,
+                ev: self.ev,
+                th: &self.th,
+                name: &self.hmm.name,
+                m: self.hmm.m,
+                scan: None,
+            },
+            &mut self.w,
+        )
+    }
+
+    /// The hits so far, in the order found.
+    pub fn hits(&self) -> &[Hit] {
+        &self.w.hits
+    }
+
+    /// The stage counts so far.
+    pub fn counts(&self) -> Counts {
+        self.w.counts[0]
     }
 
     /// `p7_pli_NewSeq`, `p7_bg_SetLength`, `p7_oprofile_ReconfigLength` and `p7_Pipeline` for
@@ -143,10 +234,14 @@ impl<'a> Searcher<'a> {
     /// list is decided with Z = the targets read so far (seqidx + 1) unless `-Z` was given,
     /// as in HMMER's serial loop; the final thresholds use the whole database.
     pub fn add(&mut self, sq: &Seq, seqidx: usize) -> Result<()> {
-        if let Some(p) = self.filter(sq, 0, seqidx)? {
-            self.run_batch(std::slice::from_ref(sq), &[p])?;
-        }
-        Ok(())
+        let (mut m, w) = self.split();
+        let one = std::slice::from_ref(sq);
+        let r = match m.filter(w, sq, 0, seqidx) {
+            Ok(Some(p)) => m.run_batch(w, one, &[p]),
+            Ok(None) => Ok(()),
+            Err(e) => Err((0, e)),
+        };
+        r.map_err(|(_, e)| e)
     }
 
     /// [`add`](Self::add) for each of `seqs` in turn, the first being target `first` of the
@@ -154,15 +249,37 @@ impl<'a> Searcher<'a> {
     /// run on two of them at once; then each is finished in order, so the hits, counts and
     /// errors are those of adding the targets one by one.
     pub fn add_all(&mut self, seqs: &[Seq], first: usize) -> Result<()> {
+        let (mut m, w) = self.split();
+        m.add_all(w, seqs, first).map_err(|(_, e)| e)
+    }
+
+    /// Sort and threshold the hits once every target has been seen (`p7_tophits_SortBySortkey`,
+    /// `p7_tophits_Threshold`).
+    pub fn finish(self) -> QueryResult {
+        finish(&self.th, self.w.hits, self.w.counts[0])
+    }
+}
+
+impl Model<'_> {
+    /// [`Searcher::add_all`] with this model and workspace. hmmscan passes a block of query
+    /// sequences: then `first` is unused (Z counts models), and the hits go to `w.hits` with
+    /// their sequence's place in `w.hit_k`. A failure comes with the place (`k`) of the
+    /// sequence it is for; the sequences before it were all done.
+    pub(crate) fn add_all(
+        &mut self,
+        w: &mut Work,
+        seqs: &[Seq],
+        first: usize,
+    ) -> std::result::Result<(), (usize, Error)> {
         let mut batch: Vec<Pending> = Vec::new();
         let mut res = 0;
         for (k, sq) in seqs.iter().enumerate() {
-            match self.filter(sq, k, first + k) {
+            match self.filter(w, sq, k, first + k) {
                 Ok(Some(p)) => {
                     batch.push(p);
                     res += sq.dsq.len();
                     if batch.len() >= BATCH || res >= BATCH_RES {
-                        self.run_batch(seqs, &batch)?;
+                        self.run_batch(w, seqs, &batch)?;
                         batch.clear();
                         res = 0;
                     }
@@ -170,23 +287,71 @@ impl<'a> Searcher<'a> {
                 Ok(None) => {}
                 Err(e) => {
                     // the targets before this one come first, with any error of theirs
-                    self.run_batch(seqs, &batch)?;
-                    return Err(e);
+                    self.run_batch(w, seqs, &batch)?;
+                    return Err((k, e));
                 }
             }
         }
-        self.run_batch(seqs, &batch)
+        self.run_batch(w, seqs, &batch)
+    }
+
+    /// `p7_oprofile_ReconfigLength(om, n)`, and `p7_bg_NullOne` (after `p7_bg_SetLength(bg,
+    /// n)`): the null score. Both depend only on `n` and on constants the same in every model
+    /// (the byte and word scales, and `nj`, multihit), so they are worked out once for target
+    /// `k` of the slice and kept in `w`: hmmscan then sets them for each model with no logs.
+    fn set_length(&mut self, w: &mut Work, k: usize, n: usize) -> f32 {
+        let om = &mut *self.om;
+        let key = [
+            n as u64,
+            om.scale_b.to_bits() as u64,
+            om.scale_w.to_bits() as u64,
+            om.nj.to_bits() as u64,
+        ];
+        // (only the N, C and J transitions are the length's: E's stays as it is)
+        const NCJ: [usize; 3] = [xs::N, xs::C, xs::J];
+        if let Some(c) = w.lens.get(k).filter(|c| c.key == key) {
+            for (i, s) in NCJ.into_iter().enumerate() {
+                om.xf[s] = c.xf[i];
+                om.xw[s][oxs::MOVE] = c.xw[i];
+            }
+            (om.tjb_b, om.l) = (c.tjb_b, n);
+            return c.nullsc;
+        }
+        om.reconfig_length(n);
+        let c = LenConf {
+            key,
+            nullsc: self.bg.null_one(n),
+            tjb_b: om.tjb_b,
+            xf: NCJ.map(|s| om.xf[s]),
+            xw: NCJ.map(|s| om.xw[s][oxs::MOVE]),
+        };
+        if w.lens.len() <= k {
+            w.lens.resize(k + 1, c);
+        }
+        w.lens[k] = c;
+        c.nullsc
     }
 
     /// The filters (MSV, bias, Viterbi) for target `sq`, which is `seqs[k]` of the slice being
     /// searched: `Some` if it goes on to Forward.
-    fn filter(&mut self, sq: &Seq, k: usize, seqidx: usize) -> Result<Option<Pending>> {
-        self.counts.nseqs += 1;
-        self.counts.nres += sq.dsq.len() as u64;
+    fn filter(
+        &mut self,
+        w: &mut Work,
+        sq: &Seq,
+        k: usize,
+        seqidx: usize,
+    ) -> Result<Option<Pending>> {
+        let c = w.cnt(k);
+        c.nseqs += 1;
+        // (hmmscan: the model is the target, so count its nodes)
+        c.nres += match self.scan {
+            Some(_) => self.m,
+            None => sq.dsq.len(),
+        } as u64;
         let dsq = &sq.dsq[..];
         let n = dsq.len();
         self.bg.set_length(n);
-        self.om.reconfig_length(n);
+        let nullsc = self.set_length(w, k, n);
         if n == 0 {
             return Ok(None);
         }
@@ -198,10 +363,9 @@ impl<'a> Searcher<'a> {
             ));
         }
         let ev = self.ev;
-        let th = &self.th;
+        let th = self.th;
 
-        let nullsc = self.bg.null_one(n);
-        let usc = self.filters.msv(&self.om, dsq).score().unwrap();
+        let usc = self.filters.msv(self.om, dsq).score().unwrap();
         let mut p = gumbel_surv(
             bits(usc, nullsc) as f64,
             ev.msv_mu as f64,
@@ -210,7 +374,7 @@ impl<'a> Searcher<'a> {
         if p > th.f1 {
             return Ok(None);
         }
-        self.counts.n_past_msv += 1;
+        w.cnt(k).n_past_msv += 1;
 
         let filtersc = if th.do_biasfilter {
             let f = self.bg.filter_score(dsq);
@@ -222,10 +386,22 @@ impl<'a> Searcher<'a> {
         } else {
             nullsc
         };
-        self.counts.n_past_bias += 1;
+        w.cnt(k).n_past_bias += 1;
+
+        // hmmscan reads the rest of the model now, and takes its cutoffs
+        if let Some(ScanSide {
+            missing_cutoff: Some(what),
+            ..
+        }) = self.scan
+        {
+            return Err(Error::Input(format!(
+                "{what} bit thresholds unavailable on model {}",
+                self.name
+            )));
+        }
 
         if p > th.f2 {
-            let vfsc = self.filters.vit(&self.om, dsq).score().unwrap();
+            let vfsc = self.filters.vit(self.om, dsq).score().unwrap();
             p = gumbel_surv(
                 bits(vfsc, filtersc) as f64,
                 ev.vit_mu as f64,
@@ -235,7 +411,7 @@ impl<'a> Searcher<'a> {
                 return Ok(None);
             }
         }
-        self.counts.n_past_vit += 1;
+        w.cnt(k).n_past_vit += 1;
         Ok(Some(Pending {
             k,
             seqidx,
@@ -248,12 +424,17 @@ impl<'a> Searcher<'a> {
     /// Forward and Backward parsers for a batch of targets past the filters (`seqs[p.k]` for
     /// each `p`), then the rest of the pipeline for each, in order. The first failure in that
     /// order is the error, as it would be one target at a time.
-    fn run_batch(&mut self, seqs: &[Seq], batch: &[Pending]) -> Result<()> {
+    fn run_batch(
+        &mut self,
+        w: &mut Work,
+        seqs: &[Seq],
+        batch: &[Pending],
+    ) -> std::result::Result<(), (usize, Error)> {
         let nb = batch.len();
         if nb == 0 {
             return Ok(());
         }
-        let mut mats = std::mem::take(&mut self.mats);
+        let mut mats = std::mem::take(&mut w.mats);
         if mats.len() < nb {
             mats.resize_with(nb, Default::default);
         }
@@ -268,7 +449,7 @@ impl<'a> Searcher<'a> {
                 sc: Ok(0.0),
             })
             .collect();
-        forward_batch(&self.om, &mut fjobs, false);
+        forward_batch(self.om, &mut fjobs, false);
         let fsc: Vec<std::result::Result<f32, DpRange>> = fjobs.iter().map(|j| j.sc).collect();
         drop(fjobs);
 
@@ -304,7 +485,7 @@ impl<'a> Searcher<'a> {
                 sc: Ok(0.0),
             })
             .collect();
-        backward_batch(&self.om, &mut bjobs, false);
+        backward_batch(self.om, &mut bjobs, false);
         let mut bsc = bjobs.iter().map(|j| j.sc);
         let bsc: Vec<Option<std::result::Result<f32, DpRange>>> = pass
             .iter()
@@ -315,23 +496,23 @@ impl<'a> Searcher<'a> {
         let mut out = Ok(());
         for (b, p) in batch.iter().enumerate() {
             let sq = &seqs[p.k];
-            let name = || (self.hmm.name.as_str(), sq.name.as_str());
+            let name = || (self.name, sq.name.as_str());
             if b == stop {
-                out = Err(range_err("Forward", name().0, name().1));
+                out = Err((p.k, range_err("Forward", name().0, name().1)));
                 break;
             }
             if !pass[b] {
                 continue;
             }
-            self.counts.n_past_fwd += 1;
+            w.cnt(p.k).n_past_fwd += 1;
             let (Ok(fwdsc), Some(Ok(_))) = (fsc[b], bsc[b]) else {
-                out = Err(range_err("Backward", name().0, name().1));
+                out = Err((p.k, range_err("Backward", name().0, name().1)));
                 break;
             };
             self.om.reconfig_length(sq.dsq.len());
             let (f, bk) = &mats[b];
-            if let Err(e) = self.finish_target(sq, p, fwdsc, f, bk) {
-                out = Err(e);
+            if let Err(e) = self.finish_target(w, sq, p, fwdsc, f, bk) {
+                out = Err((p.k, e));
                 break;
             }
         }
@@ -344,7 +525,7 @@ impl<'a> Searcher<'a> {
         {
             mats.clear();
         }
-        self.mats = mats;
+        w.mats = mats;
         out
     }
 
@@ -352,6 +533,7 @@ impl<'a> Searcher<'a> {
     /// `fwd`, `bck`), and its hit.
     fn finish_target(
         &mut self,
+        w: &mut Work,
         sq: &Seq,
         pd: &Pending,
         fwdsc: f32,
@@ -362,17 +544,17 @@ impl<'a> Searcher<'a> {
         let n = dsq.len();
         let (seqidx, nullsc) = (pd.seqidx, pd.nullsc);
         let ev = self.ev;
-        let name = || (self.hmm.name.as_str(), sq.name.as_str());
-        self.ddef.reuse();
-        self.ddef
-            .by_posterior_heuristics(dsq, &mut self.om, fwd, bck)
+        let name = || (self.name, sq.name.as_str());
+        w.ddef.reuse();
+        w.ddef
+            .by_posterior_heuristics(dsq, self.om, fwd, bck)
             .map_err(|_| range_err("domain definition", name().0, name().1))?;
-        let dd = &self.ddef;
+        let dd = &w.ddef;
         if dd.nregions == 0 || dd.nenvelopes == 0 || dd.dcl.is_empty() {
             return Ok(());
         }
 
-        let th = &self.th;
+        let th = self.th;
         let log_omega = log(self.bg.omega as f64);
         let mut seqbias = if th.do_null2 {
             let s = fsum(&dd.n2sc[..=n]);
@@ -417,6 +599,8 @@ impl<'a> Searcher<'a> {
 
         let (tau, lambda) = (ev.fwd_tau as f64, ev.fwd_lambda as f64);
         let lnp = exp_logsurv(seq_score as f64, tau, lambda);
+        // (hmmscan: the models so far)
+        let seqidx = self.scan.as_ref().map_or(seqidx, |s| s.idx);
         let z = th.z.unwrap_or((seqidx + 1) as f64);
         if !th.target_reportable(seq_score, lnp, z) {
             return Ok(());
@@ -429,7 +613,7 @@ impl<'a> Searcher<'a> {
             dd.noverlaps,
             dd.nenvelopes,
         );
-        let mut dcl = std::mem::take(&mut self.ddef.dcl);
+        let mut dcl = std::mem::take(&mut w.ddef.dcl);
         let mut best = 0;
         for i in 0..dcl.len() {
             let d = &mut dcl[i];
@@ -446,13 +630,30 @@ impl<'a> Searcher<'a> {
                 best = i;
             }
         }
+        // the target's name, accession, description and length, and the query's length
+        let (name, acc, desc, l, m) = match &self.scan {
+            None => (
+                sq.name.clone(),
+                None,
+                (!sq.desc.is_empty()).then(|| sq.desc.clone()),
+                n,
+                self.m,
+            ),
+            Some(s) => (
+                self.name.to_string(),
+                s.acc.map(str::to_string),
+                s.desc.map(str::to_string),
+                self.m,
+                n,
+            ),
+        };
         let mut hit = Hit {
-            name: sq.name.clone(),
-            acc: None,
-            desc: (!sq.desc.is_empty()).then(|| sq.desc.clone()),
+            name,
+            acc,
+            desc,
             seqidx,
-            l: n,
-            m: self.hmm.m,
+            l,
+            m,
             sortkey: if th.inc_by_e() {
                 -lnp
             } else {
@@ -490,18 +691,17 @@ impl<'a> Searcher<'a> {
                 }
             }
         }
-        self.hits.push(hit);
+        if self.scan.is_some() {
+            w.hit_k.push(pd.k);
+        }
+        w.hits.push(hit);
         Ok(())
-    }
-
-    /// Sort and threshold the hits once every target has been seen (`p7_tophits_SortBySortkey`,
-    /// `p7_tophits_Threshold`).
-    pub fn finish(self) -> QueryResult {
-        finish(&self.th, self.hits, self.counts)
     }
 }
 
-fn finish(th: &Thresholds, hits: Vec<Hit>, counts: Counts) -> QueryResult {
+/// `p7_tophits_SortBySortkey` and `p7_tophits_Threshold` on a query's hits, with Z the number
+/// of targets unless `-Z` set it.
+pub(crate) fn finish(th: &Thresholds, hits: Vec<Hit>, counts: Counts) -> QueryResult {
     let z = th.z.unwrap_or(counts.nseqs as f64);
     let mut hits = TopHits {
         hits,
@@ -555,7 +755,7 @@ pub fn search(hmm: &Hmm, seqs: &[Seq], opts: &Options) -> Result<QueryResult> {
         .map(|(c, part)| {
             let mut w = base.worker();
             w.add_all(part, c * chunk)?;
-            Ok((w.hits, w.counts))
+            Ok((w.w.hits, w.w.counts[0]))
         })
         .collect::<Result<Vec<_>>>()?;
     let mut hits = Vec::new();

@@ -1,0 +1,307 @@
+#                                                               --- full sequence ---- --- best 1 domain ---- --- domain number estimation ----
+# target name        accession  query name           accession    E-value  score  bias   E-value  score  bias   exp reg clu  ov env dom rep inc description of target
+#------------------- ---------- -------------------- ---------- --------- ------ ----- --------- ------ -----   --- --- --- --- --- --- --- --- ---------------------
+globins4             -          MYG_ESCGI            -            1.6e-67  215.6   2.9   1.7e-67  215.4   2.9   1.0   1   0   0   1   1   1   1 -
+Pkinase              PF00069.17 MYG_ESCGI            -               0.34   -0.7   0.1      0.57   -1.5   0.1   1.2   1   1   0   1   1   1   0 Protein kinase domain
+test                 -          MYG_ESCGI            -                0.6   -0.9   0.1       2.1   -2.7   0.1   1.4   1   0   0   1   1   1   0 -
+RRM_1                PF00076.13 MYG_ESCGI            -               0.66   -0.8   0.1       3.9   -3.3   0.1   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  MYG_ESCGI            -               0.94   -0.8   0.0       1.6   -1.5   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+globins4             -          MYG_HORSE            -            9.8e-65  206.5   1.2   1.1e-64  206.3   1.2   1.0   1   0   0   1   1   1   1 -
+Pkinase              PF00069.17 MYG_HORSE            -               0.37   -0.9   0.1      0.41   -1.0   0.1   1.2   1   1   0   1   1   1   0 Protein kinase domain
+test                 -          MYG_HORSE            -               0.58   -0.9   0.1       2.1   -2.7   0.1   1.4   1   0   0   1   1   1   0 -
+Caudal_act           PF04731.3  MYG_HORSE            -                1.2   -1.2   0.0       2.9   -2.4   0.0   1.2   1   1   0   1   1   1   0 Caudal like protein activation region
+globins4             -          MYG_PROGU            -            1.9e-61  195.8   0.3   2.1e-61  195.7   0.3   1.0   1   0   0   1   1   1   1 -
+Pkinase              PF00069.17 MYG_PROGU            -                0.3   -0.6   0.1      0.32   -0.6   0.1   1.2   1   1   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  MYG_PROGU            -               0.36    0.6   0.0      0.47    0.2   0.0   1.3   1   0   0   1   1   1   0 Caudal like protein activation region
+test                 -          MYG_PROGU            -               0.61   -1.0   0.1       2.2   -2.7   0.1   1.3   1   0   0   1   1   1   0 -
+RRM_1                PF00076.13 MYG_PROGU            -               0.96   -1.3   0.0         6   -3.9   0.0   1.3   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+globins4             -          MYG_SAISC            -            3.4e-61  195.0   1.1   3.8e-61  194.8   1.1   1.0   1   0   0   1   1   1   1 -
+Pkinase              PF00069.17 MYG_SAISC            -               0.27   -0.4   0.1      0.66   -1.7   0.0   1.2   1   1   1   2   2   2   0 Protein kinase domain
+test                 -          MYG_SAISC            -               0.85   -1.4   0.2       2.9   -3.1   0.2   1.3   1   0   0   1   1   1   0 -
+Caudal_act           PF04731.3  MYG_SAISC            -                1.1   -1.0   0.0       1.7   -1.6   0.0   1.3   1   1   0   1   1   1   0 Caudal like protein activation region
+globins4             -          MYG_LYCPI            -            1.8e-61  195.9   1.7     2e-61  195.8   1.7   1.0   1   0   0   1   1   1   1 -
+Pkinase              PF00069.17 MYG_LYCPI            -               0.26   -0.4   0.1      0.27   -0.4   0.1   1.2   1   1   0   1   1   1   0 Protein kinase domain
+RRM_1                PF00076.13 MYG_LYCPI            -               0.46   -0.3   0.1       2.7   -2.8   0.1   1.5   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+test                 -          MYG_LYCPI            -               0.69   -1.1   0.1       2.1   -2.7   0.1   1.3   1   0   0   1   1   1   0 -
+Caudal_act           PF04731.3  MYG_LYCPI            -                1.2   -1.1   0.0       1.8   -1.7   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+globins4             -          MYG_MOUSE            -            5.1e-59  187.9   0.3   5.6e-59  187.8   0.3   1.0   1   0   0   1   1   1   1 -
+Pkinase              PF00069.17 MYG_MOUSE            -               0.43   -1.1   0.1      0.63   -1.6   0.0   1.2   1   1   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  MYG_MOUSE            -                1.7   -1.6   0.0       3.2   -2.5   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+globins4             -          MYG_MUSAN            -            1.8e-38  121.3   0.4     2e-38  121.1   0.4   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 MYG_MUSAN            -               0.27    0.4   0.0      0.62   -0.7   0.0   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 MYG_MUSAN            -               0.81   -2.0   0.0      0.82   -2.0   0.0   1.1   1   1   0   1   1   1   0 Protein kinase domain
+test                 -          MYG_MUSAN            -                1.2   -1.9   0.2         8   -4.6   0.2   1.3   1   0   0   1   1   1   0 -
+fn3                  PF00041.13 MYG_MUSAN            -                1.4   -1.4   0.0         8   -4.1   0.0   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+Caudal_act           PF04731.3  MYG_MUSAN            -                1.5   -1.4   0.0       1.8   -1.7   0.0   1.2   1   1   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  MYG_MUSAN            -                  8  -12.8  13.2         8   -3.5   0.4   1.7   3   0   0   3   3   3   0 XYPPX repeat
+globins4             -          HBA_AILME            -            2.2e-57  182.6   0.2   2.5e-57  182.5   0.2   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBA_AILME            -               0.25    0.5   0.0      0.77   -1.0   0.0   1.6   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  HBA_AILME            -               0.51    0.1   0.1         1   -0.9   0.1   1.4   1   1   1   2   2   2   0 Caudal like protein activation region
+fn3                  PF00041.13 HBA_AILME            -                1.5   -1.5   0.0         8   -4.0   0.0   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+globins4             -          HBA_PROLO            -            5.7e-55  174.8   0.1   6.4e-55  174.6   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBA_PROLO            -               0.32    0.2   0.0      0.75   -1.0   0.0   1.5   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  HBA_PROLO            -               0.71   -0.4   0.1       1.4   -1.4   0.1   1.3   2   1   0   2   2   2   0 Caudal like protein activation region
+fn3                  PF00041.13 HBA_PROLO            -                1.4   -1.4   0.0       6.5   -3.5   0.0   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+globins4             -          HBA_PAGLA            -            1.4e-55  176.7   0.7   1.6e-55  176.6   0.7   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBA_PAGLA            -               0.23    0.7   0.0       1.1   -1.5   0.0   1.6   2   1   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  HBA_PAGLA            -               0.64   -0.2   0.1       1.3   -1.2   0.0   1.4   2   1   0   2   2   2   0 Caudal like protein activation region
+fn3                  PF00041.13 HBA_PAGLA            -                1.3   -1.4   0.0       6.5   -3.5   0.0   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+globins4             -          HBA_MACFA            -            2.7e-61  195.3   0.6     3e-61  195.2   0.6   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBA_MACFA            -               0.27    0.4   0.0         1   -1.4   0.0   1.5   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  HBA_MACFA            -                0.3    0.8   0.0      0.44    0.3   0.0   1.3   1   0   0   1   1   1   0 Caudal like protein activation region
+test                 -          HBA_MACFA            -               0.68   -1.1   0.0       5.1   -3.9   0.0   1.4   1   0   0   1   1   1   0 -
+Pkinase              PF00069.17 HBA_MACFA            -                1.6   -2.9   0.0       3.6   -4.1   0.0   1.1   1   0   0   1   1   1   0 Protein kinase domain
+XYPPX                PF02162.8  HBA_MACFA            -                2.5   -1.1   0.3         8   -4.0   0.3   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBA_MACSI            -            6.6e-61  194.0   0.5   7.3e-61  193.9   0.5   1.0   1   0   0   1   1   1   1 -
+Caudal_act           PF04731.3  HBA_MACSI            -              0.079    2.7   0.0      0.12    2.2   0.0   1.3   1   0   0   1   1   1   0 Caudal like protein activation region
+RRM_1                PF00076.13 HBA_MACSI            -               0.26    0.4   0.0         1   -1.4   0.0   1.5   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+test                 -          HBA_MACSI            -               0.67   -1.1   0.0       5.1   -3.9   0.0   1.4   1   0   0   1   1   1   0 -
+Pkinase              PF00069.17 HBA_MACSI            -                1.6   -2.9   0.0       3.7   -4.1   0.0   1.1   1   0   0   1   1   1   0 Protein kinase domain
+XYPPX                PF02162.8  HBA_MACSI            -                2.6   -1.1   0.3         8   -4.0   0.3   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBA_PONPY            -            4.6e-63  201.1   1.3     5e-63  200.9   1.3   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBA_PONPY            -               0.27    0.4   0.0       1.3   -1.8   0.0   1.5   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  HBA_PONPY            -               0.28    0.9   0.1      0.52    0.0   0.1   1.4   1   1   1   2   2   2   0 Caudal like protein activation region
+Pkinase              PF00069.17 HBA_PONPY            -                1.5   -2.8   0.0       2.5   -3.6   0.0   1.1   1   1   0   1   1   1   0 Protein kinase domain
+test                 -          HBA_PONPY            -                1.5   -2.2   0.3         8   -5.3   0.3   1.2   1   0   0   1   1   1   0 -
+globins4             -          HBA2_GALCR           -            8.1e-60  190.5   0.9   8.9e-60  190.4   0.9   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBA2_GALCR           -               0.17    1.0   0.0       0.9   -1.3   0.0   1.6   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  HBA2_GALCR           -               0.33    0.7   0.2      0.54   -0.0   0.1   1.5   2   1   0   2   2   2   0 Caudal like protein activation region
+globins4             -          HBA_MESAU            -            2.9e-58  185.5   0.4   3.2e-58  185.3   0.4   1.0   1   0   0   1   1   1   1 -
+Caudal_act           PF04731.3  HBA_MESAU            -              0.085    2.6   0.1      0.28    0.9   0.0   1.7   2   0   0   2   2   2   0 Caudal like protein activation region
+RRM_1                PF00076.13 HBA_MESAU            -               0.59   -0.7   0.0       3.9   -3.3   0.0   1.4   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+XYPPX                PF02162.8  HBA_MESAU            -                2.5   -1.1   0.4         8   -3.4   0.4   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBA2_BOSMU           -            3.6e-58  185.2   0.7     4e-58  185.0   0.7   1.0   1   0   0   1   1   1   1 -
+Caudal_act           PF04731.3  HBA2_BOSMU           -               0.04    3.7   0.2     0.086    2.6   0.1   1.6   2   0   0   2   2   2   0 Caudal like protein activation region
+RRM_1                PF00076.13 HBA2_BOSMU           -                0.4   -0.1   0.0      0.84   -1.2   0.0   1.3   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+globins4             -          HBA_ERIEU            -            4.6e-55  175.1   0.1   5.1e-55  174.9   0.1   1.0   1   0   0   1   1   1   1 -
+Caudal_act           PF04731.3  HBA_ERIEU            -               0.13    2.0   0.1      0.18    1.5   0.1   1.6   1   1   0   1   1   1   0 Caudal like protein activation region
+RRM_1                PF00076.13 HBA_ERIEU            -               0.56   -0.6   0.0       2.4   -2.6   0.0   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+fn3                  PF00041.13 HBA_ERIEU            -                1.5   -1.5   0.0       6.4   -3.5   0.0   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+globins4             -          HBA_FRAPO            -            5.4e-51  161.9   0.5     6e-51  161.7   0.5   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBA_FRAPO            -              0.081    2.1   0.0      0.12    1.5   0.0   1.5   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  HBA_FRAPO            -                  1   -0.9   0.0       1.7   -1.6   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBA_FRAPO            -                  2   -0.8   0.1         8   -2.7   0.1   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBA_PHACO            -            8.2e-51  161.3   0.4   9.1e-51  161.2   0.4   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBA_PHACO            -               0.14    1.3   0.0      0.23    0.6   0.0   1.4   1   1   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  HBA_PHACO            -                  1   -0.9   0.0       1.8   -1.7   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+Pkinase              PF00069.17 HBA_PHACO            -                  1   -2.3   0.0       1.4   -2.7   0.0   1.1   1   0   0   1   1   1   0 Protein kinase domain
+XYPPX                PF02162.8  HBA_PHACO            -                2.1   -0.9   0.1         8   -2.7   0.1   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBA_TRIOC            -              2e-49  156.8   0.4   2.2e-49  156.7   0.4   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBA_TRIOC            -              0.063    2.4   0.0      0.11    1.7   0.0   1.5   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+XYPPX                PF02162.8  HBA_TRIOC            -               0.12    2.7   0.2      0.25    1.8   0.2   1.5   1   0   0   1   1   1   0 XYPPX repeat
+Pkinase              PF00069.17 HBA_TRIOC            -                1.1   -2.4   0.0       2.3   -3.5   0.0   1.1   1   1   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  HBA_TRIOC            -                1.3   -1.3   0.0         2   -1.9   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+globins4             -          HBA_ANSSE            -            1.5e-49  157.2   0.5   1.7e-49  157.1   0.5   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBA_ANSSE            -              0.038    3.1   0.0     0.099    1.8   0.0   1.7   1   1   1   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  HBA_ANSSE            -               0.72   -0.4   0.0      0.97   -0.8   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+fn3                  PF00041.13 HBA_ANSSE            -                1.7   -1.6   0.0       4.8   -3.1   0.0   1.2   1   0   0   1   1   1   0 Fibronectin type III domain
+XYPPX                PF02162.8  HBA_ANSSE            -                2.7   -1.2   0.3         8   -4.0   0.3   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBA_COLLI            -            4.3e-49  155.7   0.3   4.7e-49  155.6   0.3   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBA_COLLI            -              0.045    2.9   0.0     0.096    1.9   0.0   1.6   1   1   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBA_COLLI            -                1.8   -3.1   0.0       5.3   -4.7   0.0   1.1   1   1   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  HBA_COLLI            -                2.7   -2.3   0.0       4.7   -3.1   0.0   1.1   1   1   0   1   1   1   0 Caudal like protein activation region
+globins4             -          HBAD_CHLME           -            1.8e-49  157.0   0.4     2e-49  156.8   0.4   1.0   1   0   0   1   1   1   1 -
+Caudal_act           PF04731.3  HBAD_CHLME           -               0.57   -0.1   0.0       1.3   -1.2   0.0   1.3   1   1   0   1   1   1   0 Caudal like protein activation region
+RRM_1                PF00076.13 HBAD_CHLME           -               0.62   -0.7   0.0       3.6   -3.2   0.0   1.4   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+test                 -          HBAD_CHLME           -               0.69   -1.1   0.2       3.4   -3.3   0.2   1.4   1   0   0   1   1   1   0 -
+fn3                  PF00041.13 HBAD_CHLME           -                0.9   -0.8   0.0       2.8   -2.4   0.0   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+Pkinase              PF00069.17 HBAD_CHLME           -                1.3   -2.6   0.0       1.2   -2.5   0.0   1.1   1   1   0   1   1   1   0 Protein kinase domain
+XYPPX                PF02162.8  HBAD_CHLME           -                1.5   -0.4   0.3         8   -2.6   0.3   1.5   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBAD_PASMO           -            9.1e-50  157.9   0.1     1e-49  157.8   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBAD_PASMO           -               0.29    0.3   0.0         1   -1.5   0.0   1.5   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBAD_PASMO           -               0.37   -0.8   0.0      0.64   -1.6   0.0   1.1   1   1   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  HBAD_PASMO           -                0.4    0.4   0.0       0.6   -0.2   0.0   1.3   1   0   0   1   1   1   0 Caudal like protein activation region
+fn3                  PF00041.13 HBAD_PASMO           -               0.52   -0.0   0.0      0.97   -0.9   0.0   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+XYPPX                PF02162.8  HBAD_PASMO           -                1.8   -0.7   0.1         8   -2.7   0.1   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBAZ_HORSE           -            4.3e-52  165.5   0.2   4.7e-52  165.3   0.2   1.0   1   0   0   1   1   1   1 -
+Caudal_act           PF04731.3  HBAZ_HORSE           -              0.069    2.9   0.0      0.11    2.2   0.0   1.3   1   0   0   1   1   1   0 Caudal like protein activation region
+RRM_1                PF00076.13 HBAZ_HORSE           -              0.088    2.0   0.0      0.17    1.0   0.0   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBAZ_HORSE           -                1.3   -2.7   0.0       1.3   -2.6   0.0   1.1   1   1   0   1   1   1   0 Protein kinase domain
+fn3                  PF00041.13 HBAZ_HORSE           -                1.7   -1.7   0.0       4.4   -3.0   0.0   1.2   1   0   0   1   1   1   0 Fibronectin type III domain
+XYPPX                PF02162.8  HBAZ_HORSE           -                  8   -3.7   3.8         8   -2.6   0.3   1.6   2   0   0   2   2   2   0 XYPPX repeat
+globins4             -          HBA4_SALIR           -              8e-44  138.6   0.1   8.9e-44  138.5   0.1   1.0   1   0   0   1   1   1   1 -
+Caudal_act           PF04731.3  HBA4_SALIR           -               0.53    0.0   0.0      0.75   -0.5   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+test                 -          HBA4_SALIR           -               0.68   -1.1   0.2       7.3   -4.4   0.2   1.4   1   0   0   1   1   1   0 -
+XYPPX                PF02162.8  HBA4_SALIR           -                1.1   -0.1   0.3         8   -2.6   0.3   1.6   1   0   0   1   1   1   0 XYPPX repeat
+Pkinase              PF00069.17 HBA4_SALIR           -                1.2   -2.5   0.0       1.5   -2.8   0.0   1.1   1   1   0   1   1   1   0 Protein kinase domain
+fn3                  PF00041.13 HBA4_SALIR           -                1.3   -1.3   0.0       3.4   -2.7   0.0   1.2   1   0   0   1   1   1   0 Fibronectin type III domain
+globins4             -          HBB_ORNAN            -            2.9e-57  182.2   0.0   3.2e-57  182.1   0.0   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_ORNAN            -               0.14    1.4   0.1      0.31    0.2   0.1   1.6   1   1   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  HBB_ORNAN            -                1.7   -1.6   0.0       4.3   -2.9   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBB_ORNAN            -                3.5   -1.5   0.4         8   -3.5   0.4   1.3   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBB_TACAC            -            2.9e-59  188.7   0.3   3.2e-59  188.6   0.3   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_TACAC            -               0.01    5.0   0.0      0.02    4.0   0.0   1.6   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+test                 -          HBB_TACAC            -               0.87   -1.4   0.0         6   -4.1   0.0   1.3   1   0   0   1   1   1   0 -
+Caudal_act           PF04731.3  HBB_TACAC            -                1.7   -1.6   0.0       4.6   -3.0   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBB_TACAC            -                4.1   -1.7   0.4         8   -3.5   0.4   1.3   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBE_PONPY            -              1e-58  187.0   0.5   1.1e-58  186.8   0.5   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBE_PONPY            -               0.41   -0.2   0.0       1.4   -1.9   0.0   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBE_PONPY            -                1.6   -2.9   0.0       2.3   -3.5   0.0   1.1   1   1   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  HBE_PONPY            -                2.5   -2.2   0.0         8   -4.9   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBE_PONPY            -                3.5   -1.5   0.4         8   -3.5   0.4   1.3   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBB_SPECI            -            3.5e-62  198.2   1.1   3.8e-62  198.1   1.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_SPECI            -               0.22    0.7   0.0       0.5   -0.5   0.0   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+test                 -          HBB_SPECI            -               0.85   -1.4   0.4       5.3   -3.9   0.4   1.4   1   0   0   1   1   1   0 -
+Pkinase              PF00069.17 HBB_SPECI            -               0.92   -2.2   0.0         3   -3.9   0.0   1.2   1   1   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  HBB_SPECI            -                1.9   -1.8   0.0         8   -4.7   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBB_SPECI            -                3.7   -1.6   0.4         8   -3.5   0.4   1.3   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBB_SPETO            -            2.4e-61  195.5   0.7   2.7e-61  195.3   0.7   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_SPETO            -               0.21    0.7   0.0       0.5   -0.5   0.0   1.5   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+test                 -          HBB_SPETO            -               0.85   -1.4   0.4       5.3   -3.9   0.4   1.4   1   0   0   1   1   1   0 -
+Pkinase              PF00069.17 HBB_SPETO            -               0.96   -2.2   0.0       3.6   -4.1   0.0   1.1   1   1   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  HBB_SPETO            -                2.1   -1.9   0.0         8   -4.6   0.0   1.2   2   0   0   2   2   2   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBB_SPETO            -                3.8   -1.6   0.4         8   -3.5   0.4   1.3   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBB_EQUHE            -            5.9e-60  191.0   0.1   6.6e-60  190.8   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_EQUHE            -               0.75   -1.0   0.1       5.5   -3.8   0.0   1.4   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+test                 -          HBB_EQUHE            -               0.77   -1.3   0.0       4.2   -3.6   0.0   1.3   1   0   0   1   1   1   0 -
+Pkinase              PF00069.17 HBB_EQUHE            -                1.4   -2.8   0.1       4.2   -4.3   0.1   1.1   1   0   0   1   1   1   0 Protein kinase domain
+XYPPX                PF02162.8  HBB_EQUHE            -                3.1   -1.3   0.4         8   -3.5   0.4   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBB_SUNMU            -            3.9e-61  194.8   0.1   4.3e-61  194.7   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_SUNMU            -               0.24    0.6   0.0      0.64   -0.8   0.0   1.5   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBB_SUNMU            -                1.7   -3.0   0.0         8   -5.9   0.0   1.1   1   0   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  HBB_SUNMU            -                2.8   -2.3   0.0         8   -4.6   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBB_SUNMU            -                  8   -6.9   6.7         8   -3.5   0.4   1.5   2   0   0   2   2   2   0 XYPPX repeat
+globins4             -          HBB_CALAR            -            1.3e-65  209.3   0.2   1.5e-65  209.2   0.2   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_CALAR            -                0.4   -0.2   0.0      0.98   -1.4   0.0   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBB_CALAR            -                1.6   -2.9   0.0       4.5   -4.4   0.0   1.1   1   0   0   1   1   1   0 Protein kinase domain
+XYPPX                PF02162.8  HBB_CALAR            -                2.9   -1.3   0.4         8   -3.5   0.4   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBB_MANSP            -              2e-66  211.9   0.1   2.2e-66  211.8   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_MANSP            -               0.83   -1.1   0.0       3.1   -3.0   0.0   1.3   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+fn3                  PF00041.13 HBB_MANSP            -                1.6   -1.6   0.0       7.7   -3.8   0.0   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+Pkinase              PF00069.17 HBB_MANSP            -                1.7   -3.0   0.0       4.9   -4.5   0.0   1.1   1   0   0   1   1   1   0 Protein kinase domain
+XYPPX                PF02162.8  HBB_MANSP            -                  8   -4.8   4.4         8   -3.5   0.4   1.5   2   0   0   2   2   2   0 XYPPX repeat
+globins4             -          HBB_URSMA            -            4.9e-64  204.2   0.1   5.4e-64  204.1   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_URSMA            -               0.12    1.5   0.0      0.26    0.5   0.0   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBB_URSMA            -                1.5   -2.9   0.0       4.9   -4.5   0.0   1.1   1   0   0   1   1   1   0 Protein kinase domain
+fn3                  PF00041.13 HBB_URSMA            -                2.4   -2.2   0.0         8   -4.8   0.0   1.2   1   0   0   1   1   1   0 Fibronectin type III domain
+XYPPX                PF02162.8  HBB_URSMA            -                  8   -5.1   4.4         8   -3.5   0.4   1.4   2   0   0   2   2   2   0 XYPPX repeat
+globins4             -          HBB_RABIT            -            1.8e-63  202.4   0.5   1.9e-63  202.3   0.5   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_RABIT            -              0.029    3.5   0.0     0.058    2.6   0.0   1.5   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBB_RABIT            -                1.2   -2.5   0.0       2.6   -3.6   0.0   1.1   1   0   0   1   1   1   0 Protein kinase domain
+fn3                  PF00041.13 HBB_RABIT            -                1.9   -1.8   0.0         8   -4.8   0.0   1.2   1   0   0   1   1   1   0 Fibronectin type III domain
+Caudal_act           PF04731.3  HBB_RABIT            -                2.5   -2.2   0.0         8   -4.2   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBB_RABIT            -                  8   -5.0   4.4         8   -3.5   0.4   1.4   2   0   0   2   2   2   0 XYPPX repeat
+globins4             -          HBB_TUPGL            -            1.1e-57  183.6   0.0   1.2e-57  183.5   0.0   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_TUPGL            -               0.84   -1.2   0.0       3.5   -3.2   0.0   1.3   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBB_TUPGL            -                1.3   -2.7   0.0         3   -3.8   0.0   1.1   2   0   0   2   2   2   0 Protein kinase domain
+fn3                  PF00041.13 HBB_TUPGL            -                  2   -1.9   0.0         8   -4.4   0.0   1.2   1   0   0   1   1   1   0 Fibronectin type III domain
+Caudal_act           PF04731.3  HBB_TUPGL            -                2.2   -2.0   0.0       5.6   -3.3   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBB_TUPGL            -                  8   -5.0   4.4         8   -3.5   0.4   1.4   2   0   0   2   2   2   0 XYPPX repeat
+globins4             -          HBB_TRIIN            -            6.2e-61  194.1   0.1   6.9e-61  194.0   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_TRIIN            -              0.025    3.7   0.0      0.06    2.5   0.0   1.6   1   1   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBB_TRIIN            -                1.1   -2.4   0.0       2.5   -3.6   0.0   1.1   2   0   0   2   2   2   0 Protein kinase domain
+Caudal_act           PF04731.3  HBB_TRIIN            -                1.7   -1.6   0.0       4.1   -2.9   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBB_TRIIN            -                2.8   -1.2   0.4         8   -3.5   0.4   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBB_COLLI            -            3.1e-57  182.1   0.1   3.4e-57  182.0   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_COLLI            -              0.089    2.0   0.0      0.22    0.7   0.0   1.5   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+fn3                  PF00041.13 HBB_COLLI            -                2.3   -2.1   0.1         8   -4.5   0.1   1.2   1   0   0   1   1   1   0 Fibronectin type III domain
+Caudal_act           PF04731.3  HBB_COLLI            -                2.8   -2.3   0.0         8   -4.1   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBB_COLLI            -                3.5   -1.5   0.4         8   -3.5   0.4   1.3   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBB_LARRI            -            5.2e-56  178.2   0.1   5.8e-56  178.0   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_LARRI            -               0.56   -0.6   0.1       3.1   -3.0   0.0   1.4   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBB_LARRI            -                1.1   -2.4   0.0       2.1   -3.3   0.0   1.1   1   0   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  HBB_LARRI            -                2.5   -2.2   0.0         8   -4.3   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBB_LARRI            -                3.2   -1.4   0.4         8   -3.5   0.4   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBB1_VAREX           -            6.2e-52  164.9   0.1   6.8e-52  164.8   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB1_VAREX           -               0.43   -0.2   0.1       1.3   -1.8   0.0   1.4   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  HBB1_VAREX           -                1.7   -1.7   0.1         7   -3.6   0.0   1.2   2   0   0   2   2   2   0 Caudal like protein activation region
+Pkinase              PF00069.17 HBB1_VAREX           -                1.8   -3.1   0.0       5.2   -4.6   0.0   1.1   1   0   0   1   1   1   0 Protein kinase domain
+XYPPX                PF02162.8  HBB1_VAREX           -                  3   -1.3   0.4         8   -3.5   0.4   1.4   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          HBB2_XENTR           -            1.9e-48  153.6   1.1     2e-48  153.5   1.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB2_XENTR           -              0.095    1.9   0.0      0.19    0.9   0.0   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+test                 -          HBB2_XENTR           -               0.54   -0.8   0.3       1.8   -2.4   0.3   1.4   1   0   0   1   1   1   0 -
+fn3                  PF00041.13 HBB2_XENTR           -                1.2   -1.2   0.0         8   -4.1   0.0   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+XYPPX                PF02162.8  HBB2_XENTR           -                  8   -5.0   4.4         8   -3.5   0.4   1.4   2   0   0   2   2   2   0 XYPPX repeat
+globins4             -          HBBL_RANCA           -            3.6e-49  156.0   0.3     4e-49  155.8   0.3   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBBL_RANCA           -                0.4   -0.1   0.0       1.2   -1.7   0.0   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+test                 -          HBBL_RANCA           -               0.59   -0.9   0.1       2.2   -2.7   0.1   1.4   1   0   0   1   1   1   0 -
+fn3                  PF00041.13 HBBL_RANCA           -                1.1   -1.0   0.1       2.6   -2.3   0.1   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+Caudal_act           PF04731.3  HBBL_RANCA           -                1.7   -1.6   0.0       2.8   -2.3   0.0   1.2   1   1   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBBL_RANCA           -                  8   -4.9   4.4         8   -3.5   0.4   1.5   2   0   0   2   2   2   0 XYPPX repeat
+globins4             -          HBB2_TRICR           -            8.4e-37  115.8   0.0   9.3e-37  115.7   0.0   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB2_TRICR           -              0.029    3.5   0.0     0.058    2.6   0.0   1.6   1   1   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBB2_TRICR           -               0.45   -1.1   0.0      0.78   -1.9   0.0   1.2   1   0   0   1   1   1   0 Protein kinase domain
+test                 -          HBB2_TRICR           -                  1   -1.7   0.7       7.8   -4.5   0.7   1.4   1   0   0   1   1   1   0 -
+fn3                  PF00041.13 HBB2_TRICR           -                3.1   -2.5   0.0         8   -5.0   0.0   1.2   1   0   0   1   1   1   0 Fibronectin type III domain
+fn3                  PF00041.13 7LESS_DROME          -            1.5e-56  178.0   0.4   9.4e-16   47.2   0.9   9.4   9   1   0   9   9   9   7 Fibronectin type III domain
+Pkinase              PF00069.17 7LESS_DROME          -            2.9e-43  137.2   0.0   4.5e-43  136.5   0.0   1.3   1   0   0   1   1   1   1 Protein kinase domain
+test                 -          7LESS_DROME          -               0.55   -0.8   0.2       7.2   -4.4   0.2   1.5   1   0   0   1   1   1   0 -
+XYPPX                PF02162.8  7LESS_DROME          -                  8   -4.6   7.5       1.8   -0.7   0.6   2.5   2   0   0   2   2   2   0 XYPPX repeat
+globins4             -          HBB_HUMAN            -            7.1e-68  216.7   0.0   7.8e-68  216.5   0.0   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 HBB_HUMAN            -               0.55   -0.6   0.0       1.4   -1.9   0.0   1.3   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 HBB_HUMAN            -                1.8   -3.1   0.0       5.4   -4.7   0.0   1.1   1   0   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  HBB_HUMAN            -                2.8   -2.3   0.0         8   -4.4   0.0   1.2   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  HBB_HUMAN            -                  8   -6.6   6.7         8   -3.5   0.4   1.6   2   0   0   2   2   2   0 XYPPX repeat
+XYPPX                PF02162.8  sp|Q06710|PAX8_HUMAN -                1.2   -0.1   6.3      0.18    2.3   0.6   2.9   2   0   0   2   2   2   0 XYPPX repeat
+RRM_1                PF00076.13 sp|Q06710|PAX8_HUMAN -                1.6   -2.1   0.0         8   -5.1   0.0   1.2   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  sp|Q06710|PAX8_HUMAN -                  8   -8.0  12.3         8   -7.6  10.0   2.0   1   1   0   1   1   1   0 Caudal like protein activation region
+fn3                  PF00041.13 random0              -               0.96   -0.9   0.0       4.8   -3.1   0.0   1.4   1   0   0   1   1   1   0 Fibronectin type III domain
+Caudal_act           PF04731.3  random0              -                1.5   -1.4   0.1         8   -4.1   0.1   1.3   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  random0              -                4.4   -1.8   1.1         8   -5.3   1.1   1.5   1   0   0   1   1   1   0 XYPPX repeat
+Caudal_act           PF04731.3  random1              -                1.7   -1.6   0.0       6.7   -3.5   0.0   1.3   1   0   0   1   1   1   0 Caudal like protein activation region
+globins4             -          random1              -                2.1   -2.3   0.0         8   -5.7   0.0   1.2   1   0   0   1   1   1   0 -
+Caudal_act           PF04731.3  random2              -               0.28    0.9   0.0      0.81   -0.6   0.0   1.5   1   0   0   1   1   1   0 Caudal like protein activation region
+test                 -          random2              -               0.44   -0.5   0.0       1.4   -2.1   0.0   1.4   1   0   0   1   1   1   0 -
+RRM_1                PF00076.13 random2              -               0.59   -0.7   0.0       3.5   -3.1   0.0   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+fn3                  PF00041.13 random3              -               0.66   -0.4   0.1       5.1   -3.2   0.0   1.5   2   0   0   2   2   2   0 Fibronectin type III domain
+RRM_1                PF00076.13 random3              -                0.8   -1.1   0.0         5   -3.7   0.0   1.4   2   0   0   2   2   2   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Caudal_act           PF04731.3  random3              -                1.1   -1.1   0.0         8   -4.5   0.0   1.4   1   0   0   1   1   1   0 Caudal like protein activation region
+test                 -          random3              -                1.2   -1.9   1.7         8   -5.0   1.7   1.6   1   0   0   1   1   1   0 -
+Pkinase              PF00069.17 random4              -               0.88   -2.1   0.0       5.1   -4.6   0.0   1.2   1   0   0   1   1   1   0 Protein kinase domain
+globins4             -          random4              -               0.91   -1.1   0.0         6   -3.8   0.0   1.3   2   0   0   2   2   2   0 -
+fn3                  PF00041.13 random4              -                1.1   -1.1   0.0         8   -4.0   0.0   1.4   1   0   0   1   1   1   0 Fibronectin type III domain
+Caudal_act           PF04731.3  random4              -                1.2   -1.2   0.0         7   -3.6   0.0   1.3   1   0   0   1   1   1   0 Caudal like protein activation region
+RRM_1                PF00076.13 random5              -               0.56   -0.6   0.0       2.5   -2.7   0.0   1.4   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+fn3                  PF00041.13 random5              -               0.77   -0.6   0.0       2.5   -2.2   0.0   1.4   1   0   0   1   1   1   0 Fibronectin type III domain
+XYPPX                PF02162.8  random5              -               0.92    0.2   0.2       5.9   -2.2   0.2   1.7   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          random5              -                  1   -1.2   0.0       6.9   -4.0   0.0   1.3   2   0   0   2   2   2   0 -
+Caudal_act           PF04731.3  random5              -                1.5   -1.5   0.0         8   -3.8   0.0   1.3   1   0   0   1   1   1   0 Caudal like protein activation region
+fn3                  PF00041.13 random6              -               0.21    1.2   0.0      0.65   -0.3   0.0   1.6   1   0   0   1   1   1   0 Fibronectin type III domain
+Caudal_act           PF04731.3  random6              -                  1   -0.9   0.0         8   -4.1   0.0   1.4   1   0   0   1   1   1   0 Caudal like protein activation region
+Pkinase              PF00069.17 random6              -                  1   -2.3   0.0       4.1   -4.3   0.0   1.2   1   0   0   1   1   1   0 Protein kinase domain
+RRM_1                PF00076.13 random6              -                1.1   -1.5   0.0       7.7   -4.2   0.0   1.3   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+XYPPX                PF02162.8  random6              -                2.5   -1.1   0.7         8   -4.7   0.7   1.5   1   0   0   1   1   1   0 XYPPX repeat
+fn3                  PF00041.13 random7              -              0.014    5.0   0.0     0.058    3.0   0.0   1.9   2   0   0   2   2   2   0 Fibronectin type III domain
+Caudal_act           PF04731.3  random7              -               0.36    0.6   0.0      0.81   -0.6   0.0   1.4   1   0   0   1   1   1   0 Caudal like protein activation region
+globins4             -          random7              -               0.66   -0.7   0.0       1.6   -1.9   0.0   1.3   1   0   0   1   1   1   0 -
+fn3                  PF00041.13 random8              -                1.3   -1.3   0.0       5.9   -3.4   0.0   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+Caudal_act           PF04731.3  random8              -                1.4   -1.3   0.0         8   -3.9   0.0   1.3   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  random8              -                1.7   -0.6   0.1         8   -3.9   0.1   1.6   1   0   0   1   1   1   0 XYPPX repeat
+fn3                  PF00041.13 random9              -                1.5   -1.5   0.0         8   -4.0   0.0   1.3   1   0   0   1   1   1   0 Fibronectin type III domain
+globins4             -          random9              -                1.6   -1.9   0.0         8   -4.9   0.0   1.2   1   0   0   1   1   1   0 -
+test                 -          test1                -            8.4e-24   72.1   0.1   8.7e-24   72.1   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 test1                -               0.42   -0.2   0.0      0.32    0.2   0.0   1.1   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 test1                -                1.1   -2.4   0.0      0.84   -2.0   0.0   1.0   1   0   0   1   1   1   0 Protein kinase domain
+XYPPX                PF02162.8  test1                -                1.2   -0.2   0.3         2   -0.8   0.3   1.2   1   0   0   1   1   1   0 XYPPX repeat
+Caudal_act           PF04731.3  test1                -                1.3   -1.2   0.0         1   -0.9   0.0   1.0   1   0   0   1   1   1   0 Caudal like protein activation region
+globins4             -          test1                -                2.1   -2.3   0.0       1.6   -1.9   0.0   1.0   1   1   0   1   1   1   0 -
+fn3                  PF00041.13 test1                -                2.2   -2.1   0.0       1.7   -1.6   0.0   1.1   1   1   0   1   1   1   0 Fibronectin type III domain
+test                 -          test2                -            5.9e-14   40.6   6.1   1.2e-13   39.6   6.1   1.5   1   1   0   1   1   1   1 -
+RRM_1                PF00076.13 test2                -               0.54   -0.5   0.0      0.52   -0.5   0.0   1.1   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+XYPPX                PF02162.8  test2                -                1.7   -0.6   0.3       2.8   -1.2   0.3   1.2   1   0   0   1   1   1   0 XYPPX repeat
+Caudal_act           PF04731.3  test2                -                2.3   -2.0   0.0       1.8   -1.7   0.0   1.0   1   0   0   1   1   1   0 Caudal like protein activation region
+globins4             -          test2                -                3.5   -3.0   0.0       2.6   -2.6   0.0   1.0   1   1   0   1   1   1   0 -
+test                 -          test3                -            1.5e-14   42.6   6.2     4e-14   41.2   6.2   1.7   1   1   0   1   1   1   1 -
+RRM_1                PF00076.13 test3                -                1.8   -2.3   0.0       1.4   -1.9   0.0   1.1   1   1   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 test3                -                1.9   -3.2   0.0       1.5   -2.9   0.0   1.0   1   1   0   1   1   1   0 Protein kinase domain
+XYPPX                PF02162.8  test3                -                  2   -0.8   0.3       3.3   -1.4   0.3   1.2   1   0   0   1   1   1   0 XYPPX repeat
+Caudal_act           PF04731.3  test3                -                2.8   -2.3   0.0       2.2   -2.0   0.0   1.0   1   0   0   1   1   1   0 Caudal like protein activation region
+globins4             -          test3                -                4.2   -3.2   0.0         3   -2.8   0.0   1.0   1   1   0   1   1   1   0 -
+fn3                  PF00041.13 test3                -                4.8   -3.1   0.0         4   -2.9   0.0   1.1   1   1   0   1   1   1   0 Fibronectin type III domain
+test                 -          test4                -              2e-23   70.9   0.1   2.2e-23   70.8   0.1   1.0   1   0   0   1   1   1   1 -
+RRM_1                PF00076.13 test4                -               0.59   -0.7   0.0      0.54   -0.5   0.0   1.1   1   0   0   1   1   1   0 RNA recognition motif. (a.k.a. RRM, RBD, or RNP domain)
+Pkinase              PF00069.17 test4                -                1.2   -2.5   0.0      0.94   -2.2   0.0   1.0   1   0   0   1   1   1   0 Protein kinase domain
+Caudal_act           PF04731.3  test4                -                1.6   -1.6   0.0       1.4   -1.4   0.0   1.0   1   0   0   1   1   1   0 Caudal like protein activation region
+XYPPX                PF02162.8  test4                -                1.8   -0.7   0.3         3   -1.3   0.3   1.2   1   0   0   1   1   1   0 XYPPX repeat
+globins4             -          test4                -                2.6   -2.6   0.0       2.6   -2.6   0.0   1.0   1   1   0   1   1   1   0 -
+fn3                  PF00041.13 test4                -                2.9   -2.4   0.0       2.5   -2.2   0.0   1.1   1   1   0   1   1   1   0 Fibronectin type III domain
+#
+# Program:         hmmscan
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SCAN
+# Query file:      seqs/mixed_protein.fa
+# Target file:     models/mixed_protein.hmm
+# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s06_mixed_max.0.tbl --domtblout out/s06_mixed_max.0.domtbl --max --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
+# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.r08SBTHiBx
+# Date:            Wed Dec  9 11:53:05 2026
+# [ok]
