@@ -1109,4 +1109,4 @@ pub(crate) unsafe fn backward_batch_avx2(om: &OProfile, jobs: &mut [BckJob], ful
 
 #[cfg(test)]
 #[path = "fwdpair_tests.rs"]
-mod tests;
+pub(crate) mod tests;

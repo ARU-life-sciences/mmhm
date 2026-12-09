@@ -11,13 +11,13 @@
 
 use super::{Domain, DomainDef};
 use crate::alphabet::Alphabet;
-use crate::dp::decoding::{decoding, domain_decoding};
+use crate::dp::decoding::domain_decoding;
 use crate::dp::f4::F4;
 use crate::dp::fwdback::{
     BckJob, DpRange, FMatrix, FwdJob, Xf, backward_batch, backward_with, forward, forward_batch,
     forward_with,
 };
-use crate::dp::optacc::{oa_trace, optimal_accuracy};
+use crate::dp::optacc::{decoding_optacc, oa_trace};
 use crate::float::{ftz, log, to_f32};
 use crate::oprofile::{OProfile, nqf, sse_expf4};
 use crate::profile::Mode;
@@ -535,10 +535,9 @@ impl DomainDef {
         bck: &mut FMatrix,
     ) -> Option<Aligned> {
         self.tr.reuse();
-        if decoding(om, fwd, bck).is_err() {
+        let Ok(oasc) = decoding_optacc(om, fwd, bck) else {
             return None;
-        }
-        let oasc = optimal_accuracy(om, bck, fwd);
+        };
         oa_trace(om, bck, fwd, &mut self.tr);
         for v in self.tr.i.iter_mut() {
             if *v > 0 {
@@ -622,9 +621,9 @@ impl DomainDef {
 }
 
 /// Envelopes per batch, and DP cells ((L+1) * Q) per batch, for nhmmer's rescoring: larger
-/// than hmmsearch's, as nhmmer's envelopes are longer (a matrix pair of a full batch is 96 MB).
+/// than hmmsearch's, as nhmmer's envelopes are longer (a full batch's matrices are 96 MB).
 const LONG_ENVS: usize = 6;
-const LONG_CELLS: usize = 1 << 21;
+const LONG_CELLS: usize = 1 << 20;
 
 /// Puts the batch matrices back, unless together they have grown past what a few batches
 /// need (each keeps the longest envelope it has held).

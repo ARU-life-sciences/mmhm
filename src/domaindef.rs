@@ -2,12 +2,12 @@
 //! multi-domain regions split by clustering stochastic tracebacks, and each envelope rescored
 //! with full Forward/Backward, an optimal accuracy alignment and a null2 bias correction.
 
-use crate::dp::decoding::{decoding, domain_decoding};
+use crate::dp::decoding::domain_decoding;
 use crate::dp::fwdback::{
     BckJob, DpRange, FMatrix, FwdJob, backward, backward_batch, forward, forward_batch,
 };
 use crate::dp::null2::{null2_by_expectation, null2_by_trace};
-use crate::dp::optacc::{oa_trace, optimal_accuracy};
+use crate::dp::optacc::{decoding_optacc, oa_trace};
 use crate::dp::stotrace::stochastic_trace;
 use crate::float::{ftz, logf};
 use crate::oprofile::{OProfile, nqf};
@@ -429,13 +429,12 @@ impl DomainDef {
         fwd: &mut FMatrix,
         bck: &mut FMatrix,
     ) -> bool {
-        if decoding(om, fwd, bck).is_err() {
+        let Ok(oasc) = decoding_optacc(om, fwd, bck) else {
             // numeric overflow: taken as repetitive garbage [J3/119-121]
             self.tr.reuse();
             return false;
-        }
+        };
         let pp = &*bck;
-        let oasc = optimal_accuracy(om, pp, fwd);
         oa_trace(om, pp, fwd, &mut self.tr);
         for v in self.tr.i.iter_mut() {
             if *v > 0 {

@@ -2,7 +2,8 @@
 //! probability of its residues, from a posterior matrix, and its traceback.
 
 use crate::dp::f4::F4;
-use crate::dp::fwdback::{FMatrix, tvec, xc};
+use crate::dp::fwdback::{DpRange, FMatrix, tvec, xc};
+use crate::float::{ftz, to_f32};
 use crate::oprofile::{OProfile, nqf, ots, oxs};
 use crate::profile::xs;
 use crate::trace::{St, Trace};
@@ -25,7 +26,6 @@ pub fn optimal_accuracy(om: &OProfile, pp: &FMatrix, ox: &mut FMatrix) -> f32 {
     assert!(pp.full && pp.q == nq);
     ox.resize(nq, l, true); // (keeps the scale column, which HMMER leaves as it was)
     let tfv = tvec(om);
-    let xf = &om.xf;
     let inf = F4::splat(f32::NEG_INFINITY);
     for q in 0..nq {
         let c = ox.at(0, q);
@@ -86,42 +86,172 @@ pub fn optimal_accuracy(om: &OProfile, pp: &FMatrix, ox: &mut FMatrix) -> f32 {
         for q in 0..nq {
             xev = xev.max(ox.dp[ox.at(i, q) + D_]);
         }
-        let e = xev.hmax();
-        let (prev, ppx) = (ox.xmx[i - 1], pp.xmx[i]);
-        let on = |s: usize, t: usize| xf[s][t] != 0.0;
-        let j = fmax(
-            if on(xs::J, oxs::LOOP) {
-                prev[xc::J] + ppx[xc::J]
-            } else {
-                0.0
-            },
-            if on(xs::E, oxs::LOOP) { e } else { 0.0 },
-        );
-        let c = fmax(
-            if on(xs::C, oxs::LOOP) {
-                prev[xc::C] + ppx[xc::C]
-            } else {
-                0.0
-            },
-            if on(xs::E, oxs::MOVE) { e } else { 0.0 },
-        );
-        let n = if on(xs::N, oxs::LOOP) {
-            prev[xc::N] + ppx[xc::N]
-        } else {
-            0.0
-        };
-        let b = fmax(
-            if on(xs::N, oxs::MOVE) { n } else { 0.0 },
-            if on(xs::J, oxs::MOVE) { j } else { 0.0 },
-        );
-        let x = &mut ox.xmx[i];
-        x[xc::E] = e;
-        x[xc::J] = j;
-        x[xc::C] = c;
-        x[xc::N] = n;
-        x[xc::B] = b;
+        let prev = ox.xmx[i - 1];
+        oa_specials(om, xev.hmax(), &prev, &pp.xmx[i], &mut ox.xmx[i]);
     }
     ox.xmx[l][xc::C]
+}
+
+/// [`decoding`](crate::dp::decoding::decoding) of `bck` (with `fwd`), then
+/// [`optimal_accuracy`] of the posteriors into `fwd`, in one pass over the rows: each row's
+/// posteriors are made as its alignment row needs them, while Forward's row is still in cache,
+/// instead of in a pass of their own. Leaves both matrices, and returns the score, as the two
+/// would; `Err` where decoding would fail (the alignment is then meaningless).
+///
+/// Both passes are limited by memory traffic on large envelopes (an rRNA model's matrices
+/// run to hundreds of MB): together they read Forward's matrix and the posteriors once
+/// fewer.
+pub fn decoding_optacc(
+    om: &OProfile,
+    fwd: &mut FMatrix,
+    bck: &mut FMatrix,
+) -> Result<f32, DpRange> {
+    let l = fwd.l;
+    let nq = nqf(om.m);
+    assert!(fwd.full && bck.full && bck.l == l && bck.q == nq && fwd.q == nq);
+    let fm = |a: f32, b: f32| ftz(a * b);
+    let xf = &om.xf;
+    let n3 = 3 * nq;
+    // decoding's row 0
+    let mut sp: f32 = to_f32(1.0 / bck.xmx[0][xc::N] as f64);
+    bck.dp[..n3].fill(F4::zero());
+    for v in &mut bck.xmx[0][..5] {
+        *v = 0.0;
+    }
+    // Forward's special cells of the row before, which the alignment overwrites
+    let mut fprev = fwd.xmx[0];
+    // the alignment's row 0
+    fwd.resize(nq, l, true);
+    let tfv = tvec(om);
+    let inf = F4::splat(f32::NEG_INFINITY);
+    fwd.dp[..n3].fill(inf);
+    {
+        let x0 = &mut fwd.xmx[0];
+        x0[xc::E] = f32::NEG_INFINITY;
+        x0[xc::N] = 0.0;
+        x0[xc::J] = f32::NEG_INFINITY;
+        x0[xc::B] = 0.0;
+        x0[xc::C] = f32::NEG_INFINITY;
+    }
+    let (tq, _) = tfv[..7 * nq].as_chunks::<7>();
+    let tdd = &tfv[7 * nq..8 * nq];
+    for i in 1..=l {
+        // decoding of row i
+        let totr = F4::splat(fm(sp, fwd.xmx[i][xc::SCALE]));
+        {
+            let b = &mut bck.xmx[i];
+            let post =
+                |s: usize, t: usize, b: &[f32; 6]| fm(fm(fm(fprev[s], b[s]), xf[t][oxs::LOOP]), sp);
+            let (n, j, c) = (
+                post(xc::N, xs::N, b),
+                post(xc::J, xs::J, b),
+                post(xc::C, xs::C, b),
+            );
+            b[xc::E] = 0.0;
+            b[xc::N] = n;
+            b[xc::J] = j;
+            b[xc::C] = c;
+            b[xc::B] = 0.0;
+        }
+        if bck.has_own_scales {
+            sp = fm(sp, ftz(fwd.xmx[i][xc::SCALE] / bck.xmx[i][xc::SCALE]));
+        }
+        fprev = fwd.xmx[i];
+        // the alignment's row i, from its row i-1 and the posteriors of row i (made here)
+        let (before, rest) = fwd.dp.split_at_mut(i * n3);
+        let (prev, _) = before[(i - 1) * n3..].as_chunks::<3>();
+        let (cur, _) = rest[..n3].as_chunks_mut::<3>();
+        let (pp, _) = bck.dp[i * n3..(i + 1) * n3].as_chunks_mut::<3>();
+        let mut dcv = inf;
+        let mut xev = inf;
+        let xbv = F4::splat(fwd.xmx[i - 1][xc::B]);
+        let mut mpv = prev[nq - 1][M_].shift_in(inf);
+        let mut dpv = prev[nq - 1][D_].shift_in(inf);
+        let mut ipv = prev[nq - 1][I_].shift_in(inf);
+        for q in 0..nq {
+            let t = &tq[q];
+            let pm = cur[q][M_].mul_ftz(pp[q][M_]).mul_ftz(totr);
+            let pi = cur[q][I_].mul_ftz(pp[q][I_]).mul_ftz(totr);
+            pp[q] = [pm, F4::zero(), pi];
+            let mut sv = t[ots::BM].gt0_and(xbv);
+            sv = sv.max(t[ots::MM].gt0_and(mpv));
+            sv = sv.max(t[ots::IM].gt0_and(ipv));
+            sv = sv.max(t[ots::DM].gt0_and(dpv));
+            sv = sv.plus(pm);
+            xev = xev.max(sv);
+            [mpv, dpv, ipv] = prev[q];
+            let dnext = t[ots::MD].gt0_and(sv);
+            let mut iv = t[ots::MI].gt0_and(mpv);
+            iv = iv.max(t[ots::II].gt0_and(ipv));
+            cur[q] = [sv, dcv, iv.plus(pi)];
+            dcv = dnext;
+        }
+        dcv = dcv.shift_in(inf);
+        for q in 0..nq {
+            cur[q][D_] = dcv.max(cur[q][D_]);
+            dcv = tdd[q].gt0_and(cur[q][D_]);
+        }
+        for _ in 1..4 {
+            dcv = dcv.shift_in(inf);
+            for q in 0..nq {
+                cur[q][D_] = dcv.max(cur[q][D_]);
+                dcv = tdd[q].gt0_and(dcv);
+            }
+        }
+        for c in cur.iter() {
+            xev = xev.max(c[D_]);
+        }
+        oa_specials(
+            om,
+            xev.hmax(),
+            &fwd.xmx[i - 1].clone(),
+            &bck.xmx[i],
+            &mut fwd.xmx[i],
+        );
+    }
+    if sp.is_infinite() {
+        Err(DpRange::Overflow)
+    } else {
+        Ok(fwd.xmx[l][xc::C])
+    }
+}
+
+/// The alignment's special cells of row i, from its E (`e`), its specials of row i-1 (`prev`)
+/// and the posteriors of the special states of row i (`ppx`).
+#[inline(always)]
+fn oa_specials(om: &OProfile, e: f32, prev: &[f32; 6], ppx: &[f32; 6], x: &mut [f32; 6]) {
+    let xf = &om.xf;
+    let on = |s: usize, t: usize| xf[s][t] != 0.0;
+    let j = fmax(
+        if on(xs::J, oxs::LOOP) {
+            prev[xc::J] + ppx[xc::J]
+        } else {
+            0.0
+        },
+        if on(xs::E, oxs::LOOP) { e } else { 0.0 },
+    );
+    let c = fmax(
+        if on(xs::C, oxs::LOOP) {
+            prev[xc::C] + ppx[xc::C]
+        } else {
+            0.0
+        },
+        if on(xs::E, oxs::MOVE) { e } else { 0.0 },
+    );
+    let n = if on(xs::N, oxs::LOOP) {
+        prev[xc::N] + ppx[xc::N]
+    } else {
+        0.0
+    };
+    let b = fmax(
+        if on(xs::N, oxs::MOVE) { n } else { 0.0 },
+        if on(xs::J, oxs::MOVE) { j } else { 0.0 },
+    );
+    x[xc::E] = e;
+    x[xc::J] = j;
+    x[xc::C] = c;
+    x[xc::N] = n;
+    x[xc::B] = b;
 }
 
 struct Ctx<'a> {
@@ -348,4 +478,101 @@ pub fn oa_trace(om: &OProfile, pp: &FMatrix, ox: &FMatrix, tr: &mut Trace) {
     tr.m = om.m;
     tr.l = ox.l;
     tr.reverse();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dp::decoding::decoding;
+    use crate::dp::fwdback::{backward_xf, forward_xf};
+    use crate::dp::fwdpair::tests::{Rand, random_seq};
+    use crate::seqfile::read_fasta;
+    use crate::{Bg, HmmReader, Mode, Profile};
+
+    fn data(p: &str) -> String {
+        let d = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+        d.join(p).to_str().unwrap().to_string()
+    }
+
+    fn bits(m: &FMatrix) -> (Vec<[u32; 4]>, Vec<[u32; 6]>) {
+        let n = (m.l + 1) * 3 * m.q;
+        (
+            m.dp[..n]
+                .iter()
+                .map(|v| v.to_array().map(f32::to_bits))
+                .collect(),
+            m.xmx[..=m.l].iter().map(|x| x.map(f32::to_bits)).collect(),
+        )
+    }
+
+    /// The fused pass leaves both matrices and the score as decoding then optimal accuracy
+    /// do, bit for bit: real and random targets, unihit and multihit, special transitions that
+    /// overflow decoding, and Backward with its own scale factors.
+    #[test]
+    fn fused_decoding_and_alignment_match_separate() {
+        let mut rng = Rand(0x0a0c_c0de_5eed_0001);
+        let (mut n, mut overflow, mut own) = (0, 0, 0);
+        for (mpath, spath) in [
+            ("models/globins4.hmm", "seqs/globins45.fa"),
+            ("models/fn3.hmm", "seqs/stress_protein.fa"),
+            ("models/te_hat42.hmm", "seqs/te_subnormal.fa"),
+            ("models/MADE1.hmm", "seqs/dna_target.fa"),
+            ("models/mixed_dna.hmm", "seqs/dna_target.fa"),
+            ("models/Pkinase.hmm", "seqs/7LESS_DROME.fa"),
+            ("models/RRM_1.3e.hmm", "seqs/mixed_protein.fa"),
+            ("models/AATase.hmm", "seqs/mixed_protein.fa"),
+        ] {
+            for hmm in HmmReader::open(data(mpath)).unwrap().read_all().unwrap() {
+                let bg = Bg::new(hmm.alphabet);
+                let gm = Profile::config(&hmm, &bg, 100, Mode::Local);
+                let mut om = OProfile::convert(&gm);
+                let mut seqs: Vec<Vec<u8>> = read_fasta(&data(spath), hmm.alphabet)
+                    .unwrap()
+                    .into_iter()
+                    .map(|s| s.dsq[..s.dsq.len().min(700)].to_vec())
+                    .take(8)
+                    .collect();
+                for l in [1, 2, 5, 40, 300] {
+                    seqs.push(random_seq(&mut rng, hmm.alphabet, l));
+                }
+                for dsq in &seqs {
+                    for unihit in [false, true] {
+                        if unihit {
+                            om.reconfig_unihit(dsq.len());
+                        } else {
+                            om.reconfig_multihit(dsq.len());
+                        }
+                        let mut xf = om.xf;
+                        if rng.below(6) == 0 {
+                            xf[crate::profile::xs::N] = [1e-25, 1.0];
+                        }
+                        let (mut f, mut b) = (FMatrix::new(), FMatrix::new());
+                        if forward_xf(&om, &xf, dsq, &mut f, true).is_err()
+                            || backward_xf(&om, &xf, dsq, &f, &mut b, true).is_err()
+                        {
+                            continue;
+                        }
+                        own += b.has_own_scales as usize;
+                        let (mut f2, mut b2) = (f.clone(), b.clone());
+                        let want =
+                            decoding(&om, &f, &mut b).map(|_| optimal_accuracy(&om, &b, &mut f));
+                        let got = decoding_optacc(&om, &mut f2, &mut b2);
+                        let what = format!("{} L={} unihit {unihit}", hmm.name, dsq.len());
+                        match (want, got) {
+                            (Ok(a), Ok(c)) => {
+                                assert_eq!(a.to_bits(), c.to_bits(), "{what}: score");
+                                assert_eq!(bits(&b), bits(&b2), "{what}: posteriors");
+                                assert_eq!(bits(&f), bits(&f2), "{what}: alignment matrix");
+                            }
+                            (Err(_), Err(_)) => overflow += 1,
+                            (a, c) => panic!("{what}: {a:?} vs {c:?}"),
+                        }
+                        n += 1;
+                    }
+                }
+            }
+        }
+        assert!(n > 100 && own > 0, "{n} cases, {own} with own scales");
+        eprintln!("{n} cases, {overflow} overflowed, {own} with Backward's own scales");
+    }
 }
