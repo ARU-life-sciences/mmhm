@@ -596,3 +596,111 @@ the per-thread allocator arenas come to about what the genome took (216-365 MB).
 per-thread figures (TE models in hmmsearch, rRNA models in nhmmer: 4.1 GB at 16 threads for
 barrnap x organelles, HMMER `--cpu 0` 292 MB) are the Forward/Backward and domain-definition
 matrices each thread keeps for models of thousands of nodes; they are as before.
+
+## hmmscan
+
+`mmhm hmmscan [options] <hmmdb> <seqfile>` is HMMER's `p7_SCAN_MODELS` pipeline: the queries
+are sequences, the targets models, and `--tblout`/`--domtblout` are byte for byte HMMER 3.4's
+(apart from the trailer's option/dir/date lines and, by default, the `#mm` provenance line).
+`-A` and `--pfamtblout` are refused, as in mmhm hmmsearch; `--qformat` takes only `fasta`.
+
+### What HMMER does with the pressed files, and what mmhm does instead
+
+HMMER reads the pressed database (`.h3m/.h3f/.h3p/.h3i`) once per query: for each model,
+`p7_pli_NewModel` (models seen + 1 is the pipeline's Z unless `-Z`; the bias filter takes the
+model's composition, `p7_bg_SetFilter(M, compo)`), the length set to the query's, MSV and the
+bias filter on the `.h3f` part, and only then the rest of the profile (`.h3p`) and
+`p7_pli_NewModelThresholds`. mmhm reads none of these files and writes none: it parses the
+`.hmm` text once, configures every model (`Profile::config` at L = 100, where hmmpress uses
+400: every length-dependent value is set again per query) and keeps it in memory; the queries
+are streamed in blocks of 512 (or 128 k residues). What depends on the pressing is kept:
+
+- a database hmmpress would refuse (a parse error anywhere, models of two alphabets, no models)
+  fails before any output;
+- with `--cut_ga/tc/nc`, a model without that cutoff fails only when a query passes its bias
+  filter ("GA bit thresholds unavailable on model X"): the queries before it are written, no
+  trailer (case s19);
+- the pipeline's Z for model i is i + 1 (what `p7_pli_TargetReportable` sees), the final
+  threshold's the number of models; with a cutoff, hits are flagged by their own model's
+  cutoffs as they are found and `p7_tophits_Threshold` only counts;
+- `--domtblout`'s tlen is the model's M and qlen the query's length.
+
+### The pipeline core
+
+`pipeline/search.rs` is split so both programs share it: `Model` (the configured side: striped
+profile, filters, E-value parameters, thresholds, name, and for hmmscan the model's index,
+accession, description and missing cutoff) and `Work` (one thread's matrices, domain
+definition, hits and per-target counts). hmmsearch is unchanged (all its goldens pass); hmmscan
+(`pipeline/scan.rs`) holds a `ScanModel` per model and a `Work` + `Bg` per thread.
+
+Per block, the models are cut into runs of consecutive models of about equal nodes, 32 runs per
+thread (`TASKS_PER_THREAD`); a task is one run against the whole block, model by model (the
+model's vectors stay in cache across the queries). Runs are joined in model order, so hits,
+ties and errors come out as in HMMER's loop: the first query that fails wins, and its error is
+the first model's. A database with fewer models than 4 per thread is copied (while the copies
+fit in 1 GiB) and the block split between the copies.
+
+### Speed and memory, and what was done about them
+
+- Loading: the reader parses the next 512 models while the pool configures the batch before.
+  Pfam-A (1.88 GB text, 24,736 models): 26.6 s -> 19.0 s on one thread, 9.9 s -> 4-6 s on
+  eight (farm22-agentic1, shared). Parsing (`probs_into`, 19 %) and configuring (`convert`,
+  `config`, `expf`, the AVX2 profile: 36 %) are spread evenly over the threads (perf).
+- Memory: a striped profile carries arrays the protein pipeline never reads; a `ScanModel`
+  drops the float Forward parameters (`rfv`, `tfv`: the kernels read `rf4`, `tf4`) and, when the
+  filters have AVX2 vectors of their own, the byte and word scores. Pfam-A held whole: 2.82 GB
+  -> 1.52 GB (HMMER: 13 MB, as it reads the pressed files per query).
+- Length: `p7_oprofile_ReconfigLength` and `p7_bg_NullOne` depend only on the query's length
+  and constants every model shares (scales, `nj`), so `Model::set_length` works them out once
+  per query (keyed on all of them) and copies them into each model (no logs per model).
+- Scheduling: with 8 runs per thread a few models with many hits held up each block (Pfam-A x
+  2,000 ORFs at `--cpu 16`: 8.9 s; 32 runs: 5.3 s; 128: 5.9 s; blocks of 4,096 queries: 5.1 s
+  with more memory). A bug found on the way: `chunk_bounds` stopped cutting when nearly as many
+  runs as models were asked for, so 248 models ran as one task (regression test
+  `chunk_bounds_gives_the_runs_asked_for`).
+- Not done: a binary cache of the configured models. Loading is a quarter of a one-thread
+  Pfam-A run over 200 proteins and half or more of a 16-thread one (farm table below); a cache (1.5 GB to read back)
+  would remove most of that, but it means writing files the user didn't ask for next to the
+  database, so it is left for a decision (an explicit `mmhm hmmpress`-like step would do).
+
+### Farm checks and timings
+
+In `/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/scan_ref/`, `run2.sh BIN` (an LSF array
+over `cases.txt`) runs HMMER 3.4's hmmscan at `--cpu 0` on the database pressed there, then the
+frozen mmhm loading the database alone (an empty query file) and searching at `--cpu` 0, 4 and
+16, all on one node with `MM_NO_PROVENANCE=1`, and compares `--tblout` and `--domtblout` byte for
+byte apart from the trailer's option/dir/date lines; `table.sh mmhm_scan_v3` summarises it.
+Queries: 200 TE proteins (`prot200.fa`), 2,000 and 20,000 Prodigal ORFs sampled from a nettle
+assembly's proteins (with `*` and Prodigal headers), 110 plant TERT regions.
+
+- LSF 560015 (bce9c91, the first binary): cases 1-10 identical at all three thread counts (60
+  comparisons).
+- LSF 565423 (52d80f5, the final binary; EPYC 7713, 16 slots): cases 1-10 identical at all three
+  thread counts, 60 comparisons, 39,902 `--tblout` and 54,695 `--domtblout` rows. Case 11
+  (20,000 ORFs x Pfam-A, LSF 565425, long queue) was still waiting for a node when this was
+  written; `table.sh mmhm_scan_v3` reports it.
+
+Seconds / peak MB (one node per row; nodes are shared, so compare within a row; "load" is
+mmhm's loading alone, at 1 / 4 / 16 threads):
+
+| case | rows tbl / dom | HMMER `--cpu 0` | mmhm 1 | mmhm 4 | mmhm 16 | load (s) |
+|------|----------------|-----------------|--------|--------|---------|----------|
+| Pfam-A x 200 proteins, defaults | 1,396 / 1,994 | 208.0 / 14 | 39.0 / 1,481 | 10.2 / 1,521 | 4.3 / 1,646 | 9.7 / 3.4 / 2.1 |
+| ditto, `--cut_ga` | 620 / 600 | 249.4 / 13 | 46.6 / 1,481 | 12.2 / 1,523 | 5.8 / 1,645 | 12.1 / 4.5 / 3.9 |
+| ditto, `-E 100 --domE 100` | 1,477 / 2,228 | 175.7 / 13 | 35.9 / 1,481 | 9.7 / 1,526 | 4.5 / 1,642 | 10.5 / 3.4 / 2.3 |
+| ditto, `-Z 1000 --domZ 50 --nonull2 --nobias` | 5,648 / 11,420 | 239.1 / 36 | 59.3 / 1,538 | 18.8 / 1,663 | 6.7 / 1,998 | 17.9 / 4.0 / 3.0 |
+| Pfam part 1 (248 models), `--max -E 1e6 --domE 1e6` | 25,175 / 30,435 | 43.2 / 19 | 26.6 / 130 | 7.0 / 191 | 3.0 / 392 | 0.3 / 0.1 / 0.1 |
+| Pfam-A x 2,000 ORFs, defaults | 1,977 / 3,117 | 848.4 / 15 | 52.1 / 1,481 | 12.9 / 1,507 | 5.7 / 1,652 | 13.0 / 3.8 / 2.6 |
+| ditto, `--cut_ga` | 479 / 509 | 917.8 / 14 | 50.2 / 1,481 | 13.2 / 1,506 | 7.2 / 1,653 | 11.3 / 3.5 / 3.5 |
+| ditto, `-E 1e-5 --domE 1e-5` | 494 / 560 | 868.5 / 16 | 42.9 / 1,481 | 12.0 / 1,509 | 5.2 / 1,652 | 9.7 / 3.5 / 1.9 |
+| Pfam-A x 110 TERT regions | 350 / 575 | 109.1 / 6 | 25.4 / 1,481 | 8.5 / 1,483 | 5.0 / 1,485 | 13.5 / 4.6 / 4.3 |
+| 172 TE models x 200 proteins, `-T 20 --domT 10 --incT 25 --incdomT 12` | 2,286 / 3,257 | 82.7 / 129 | 55.3 / 399 | 16.8 / 1,104 | 6.5 / 2,876 | 0.9 / 0.3 / 0.3 |
+
+On one thread mmhm is 4-5 times faster than HMMER against Pfam-A with 200 proteins and 16-20
+times with 2,000 ORFs (HMMER reads the pressed database again for every query), and 1.5-1.6
+times on the `--max` and TE cases, where Forward/Backward dominate. Against Pfam-A, loading is
+a quarter of a one-thread run and half or more of a 16-thread one. The first binary (bce9c91,
+before the memory, loading and scheduling changes) took 42.5 / 12.1 / 7.3 s and 2.75-2.91 GB on the Pfam-A
+defaults row and 58.0 / 15.5 / 9.3 s on the 2,000 ORFs. Memory is the database (1.48 GB for
+Pfam-A) plus each thread's matrices: the TE models' thousands of nodes make those large (2.9 GB
+at 16 threads), as in hmmsearch.
