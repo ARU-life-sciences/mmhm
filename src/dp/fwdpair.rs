@@ -21,7 +21,7 @@ use crate::dp::f4::F4;
 use crate::dp::f8::F8;
 use crate::dp::fwdback::{
     BckJob, BckX, D_, FMatrix, FwdJob, FwdX, I_, M_, Xf, bck_begin, bck_end, bck_rescale_f,
-    bck_row, bck_specials, fwd_begin, fwd_end, fwd_row, fwd_specials_f, odds, row_mut, rows2,
+    bck_row, bck_specials, fwd_begin, fwd_end, fwd_row, fwd_specials_f, odds_in, row_mut, rows2,
     trans, xc,
 };
 use crate::oprofile::{OProfile, nqf, ots};
@@ -211,7 +211,7 @@ pub(crate) struct FSp<'a> {
 fn fsp<'a>(om: &'a OProfile, nq: usize, job: &'a mut FwdJob, i: usize, x: &'a mut FwdX) -> FSp<'a> {
     let FMatrix { xmx, totscale, .. } = &mut *job.mx;
     FSp {
-        rv: odds(om, job.dsq[i - 1], nq),
+        rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i - 1], nq),
         xf: &job.xf,
         xmx: &mut xmx[i],
         totscale,
@@ -235,7 +235,7 @@ fn fsplit<'a>(
     } = &mut *job.mx;
     let (prev, cur) = rows2(dp, nq, pr, cr);
     let sp = FSp {
-        rv: odds(om, job.dsq[i - 1], nq),
+        rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i - 1], nq),
         xf: &job.xf,
         xmx: &mut xmx[i],
         totscale,
@@ -421,7 +421,7 @@ fn bsp<'a>(om: &'a OProfile, nq: usize, job: &'a mut BckJob, i: usize, x: &'a mu
         ..
     } = &mut *job.bck;
     BSp {
-        rv: odds(om, job.dsq[i], nq),
+        rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i], nq),
         xf: &job.xf,
         fwd_scale: job.fwd.xmx[i][xc::SCALE],
         xmx: &mut xmx[i],
@@ -451,7 +451,7 @@ fn bsplit<'a>(
     } = &mut *job.bck;
     let (nxt, cur) = rows2(dp, nq, pr, cr);
     let sp = BSp {
-        rv: odds(om, job.dsq[i], nq),
+        rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i], nq),
         xf: &job.xf,
         fwd_scale: job.fwd.xmx[i][xc::SCALE],
         xmx: &mut xmx[i],
@@ -906,7 +906,7 @@ pub(crate) unsafe fn forward_batch_avx2(om: &OProfile, jobs: &mut [FwdJob], full
                     pool.unload(0, 0, row_mut(&mut jb.mx.dp, nq, r));
                 }
                 for i in s.i..=l {
-                    let rv = odds(om, jb.dsq[i - 1], nq);
+                    let rv = odds_in(jb.rf.unwrap_or(&om.rf4), jb.dsq[i - 1], nq);
                     fwd_row(tq, tdd, rv, check, &jb.xf, jb.mx, i, &mut s.x);
                 }
                 jb.sc = fwd_end(&jb.xf, jb.mx, &s.x, l);
@@ -951,7 +951,14 @@ fn bck_take(
         let l = jb.dsq.len();
         let x = bck_begin(tq, tdd, &jb.xf, l, jb.fwd, jb.bck, full);
         if l == 1 {
-            jb.sc = bck_end(tq, odds(om, jb.dsq[0], nq), &jb.xf, jb.bck, &x, l);
+            jb.sc = bck_end(
+                tq,
+                odds_in(jb.rf.unwrap_or(&om.rf4), jb.dsq[0], nq),
+                &jb.xf,
+                jb.bck,
+                &x,
+                l,
+            );
         } else {
             return Some(Slot {
                 job: k,
@@ -1059,10 +1066,17 @@ pub(crate) unsafe fn backward_batch_avx2(om: &OProfile, jobs: &mut [BckJob], ful
                     pool.unload(0, 0, row_mut(&mut jb.bck.dp, nq, r));
                 }
                 for i in (1..=s.i).rev() {
-                    let rv = odds(om, jb.dsq[i], nq);
+                    let rv = odds_in(jb.rf.unwrap_or(&om.rf4), jb.dsq[i], nq);
                     bck_row(tq, tdd, rv, &jb.xf, jb.fwd, jb.bck, i, &mut s.x);
                 }
-                jb.sc = bck_end(tq, odds(om, jb.dsq[0], nq), &jb.xf, jb.bck, &s.x, l);
+                jb.sc = bck_end(
+                    tq,
+                    odds_in(jb.rf.unwrap_or(&om.rf4), jb.dsq[0], nq),
+                    &jb.xf,
+                    jb.bck,
+                    &s.x,
+                    l,
+                );
                 slots[0] = None;
                 continue;
             }
@@ -1079,7 +1093,14 @@ pub(crate) unsafe fn backward_batch_avx2(om: &OProfile, jobs: &mut [BckJob], ful
                     pool.unload(0, k, row_mut(&mut jb.bck.dp, nq, r1));
                     pool.unload(1, k, row_mut(&mut jb.bck.dp, nq, r2));
                 }
-                jb.sc = bck_end(tq, odds(om, jb.dsq[0], nq), &jb.xf, jb.bck, &s.x, l);
+                jb.sc = bck_end(
+                    tq,
+                    odds_in(jb.rf.unwrap_or(&om.rf4), jb.dsq[0], nq),
+                    &jb.xf,
+                    jb.bck,
+                    &s.x,
+                    l,
+                );
                 *slot = None;
             }
         }

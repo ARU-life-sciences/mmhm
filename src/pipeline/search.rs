@@ -263,6 +263,7 @@ impl<'a> Searcher<'a> {
             .map(|(p, (f, _))| FwdJob {
                 dsq: &seqs[p.k].dsq,
                 xf: p.xf,
+                rf: None,
                 mx: f,
                 sc: Ok(0.0),
             })
@@ -297,6 +298,7 @@ impl<'a> Searcher<'a> {
             .map(|((p, (f, bk)), _)| BckJob {
                 dsq: &seqs[p.k].dsq,
                 xf: p.xf,
+                rf: None,
                 fwd: &*f,
                 bck: bk,
                 sc: Ok(0.0),

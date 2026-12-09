@@ -365,6 +365,7 @@ impl DomainDef {
                 .map(|(e, (f, _))| FwdJob {
                     dsq: &dsq[e.i - 1..e.j],
                     xf: om.xf,
+                    rf: None,
                     mx: f,
                     sc: Ok(0.0),
                 })
@@ -378,6 +379,7 @@ impl DomainDef {
                 .map(|(e, (f, b))| BckJob {
                     dsq: &dsq[e.i - 1..e.j],
                     xf: om.xf,
+                    rf: None,
                     fwd: &*f,
                     bck: b,
                     sc: Ok(0.0),

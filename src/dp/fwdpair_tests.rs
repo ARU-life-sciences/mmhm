@@ -3,8 +3,8 @@
 use crate::dp::f4::F4;
 use crate::dp::f8::F8;
 use crate::dp::fwdback::{
-    BckJob, DpRange, FMatrix, FwdJob, Xf, backward_batch, backward_xf, forward_batch, forward_xf,
-    fwd_dd_rest, xc,
+    BckJob, DpRange, FMatrix, FwdJob, Xf, backward_batch, backward_with, forward_batch,
+    forward_with, fwd_dd_rest, xc,
 };
 use crate::dp::fwdpair::{Inter, PAIRS, Split};
 use crate::profile::xs;
@@ -71,11 +71,13 @@ fn bits(r: Result<f32, DpRange>) -> Result<u32, DpRange> {
 }
 
 /// A target and the special transitions it runs with (`xf_fwd` for Forward, `xf_bck` for
-/// Backward: different ones can make Backward outgrow Forward's scale factors).
+/// Backward: different ones can make Backward outgrow Forward's scale factors), and its own
+/// match odds if it has them (as nhmmer's reparameterised envelopes).
 struct Case {
     dsq: Vec<u8>,
     xf_fwd: Xf,
     xf_bck: Xf,
+    rf: Option<Vec<F4>>,
 }
 
 #[derive(Default, Debug)]
@@ -85,6 +87,7 @@ struct Seen {
     own_scales: usize,
     errors: [usize; 3],
     short: usize,
+    own_rf: usize,
 }
 
 /// Runs every case alone, then in batches of several sizes (in shuffled orders), and compares
@@ -96,11 +99,16 @@ fn check_batches(om: &OProfile, cases: &[Case], rng: &mut Rand, seen: &mut Seen)
         let mut fsc = Vec::new();
         let mut bsc = Vec::new();
         for (k, c) in cases.iter().enumerate() {
-            fsc.push(bits(forward_xf(om, &c.xf_fwd, &c.dsq, &mut fs[k], full)));
+            let rf = c.rf.as_deref().unwrap_or(&om.rf4);
+            fsc.push(bits(forward_with(
+                om, rf, &c.xf_fwd, &c.dsq, &mut fs[k], full,
+            )));
             bsc.push(if c.dsq.is_empty() {
                 Ok(0)
             } else {
-                bits(backward_xf(om, &c.xf_bck, &c.dsq, &fs[k], &mut bs[k], full))
+                bits(backward_with(
+                    om, rf, &c.xf_bck, &c.dsq, &fs[k], &mut bs[k], full,
+                ))
             });
         }
         for k in 0..cases.len() {
@@ -132,6 +140,7 @@ fn check_batches(om: &OProfile, cases: &[Case], rng: &mut Rand, seen: &mut Seen)
                     .map(|(&k, mx)| FwdJob {
                         dsq: &cases[k].dsq,
                         xf: cases[k].xf_fwd,
+                        rf: cases[k].rf.as_deref(),
                         mx,
                         sc: Ok(-1.0),
                     })
@@ -155,6 +164,7 @@ fn check_batches(om: &OProfile, cases: &[Case], rng: &mut Rand, seen: &mut Seen)
                     .map(|(&n, bck)| BckJob {
                         dsq: &cases[chunk[n]].dsq,
                         xf: cases[chunk[n]].xf_bck,
+                        rf: cases[chunk[n]].rf.as_deref(),
                         fwd: &f2[n],
                         bck,
                         sc: Ok(-1.0),
@@ -262,10 +272,25 @@ fn paired_kernels_match_single() {
                         2 => xf_fwd[xs::N] = [1e-25, xf[xs::N][1]],
                         _ => {}
                     }
+                    // own match odds for one target in three: the model's, each scaled by 1/4
+                    // to 4 (or zero now and then)
+                    let rf = (rng.below(3) == 0).then(|| {
+                        seen.own_rf += 1;
+                        om.rf4
+                            .iter()
+                            .map(|v| {
+                                F4::from_array(v.to_array().map(|x| match rng.below(16) {
+                                    0 => 0.0,
+                                    k => x * (k as f32 / 4.0),
+                                }))
+                            })
+                            .collect()
+                    });
                     cases.push(Case {
                         dsq,
                         xf_fwd,
                         xf_bck,
+                        rf,
                     });
                 }
                 check_batches(&om, &cases, &mut rng, &mut seen);
@@ -275,7 +300,7 @@ fn paired_kernels_match_single() {
     eprintln!("{seen:?}");
     assert!(seen.pairs > 1000, "{seen:?}");
     assert!(
-        seen.rescaled > 50 && seen.own_scales > 5 && seen.short > 50,
+        seen.rescaled > 50 && seen.own_scales > 5 && seen.short > 50 && seen.own_rf > 100,
         "{seen:?}"
     );
     assert!(seen.errors.iter().all(|&n| n > 0), "{seen:?}");

@@ -123,10 +123,10 @@ pub(crate) fn trans(om: &OProfile, nq: usize) -> (&[[F4; 7]], &[F4]) {
     (tq, tdd)
 }
 
-/// Residue `x`'s Q match-odds vectors.
+/// Residue `x`'s Q match-odds vectors in the emission table `rf` (laid out as `om.rf4`).
 #[inline(always)]
-pub(crate) fn odds(om: &OProfile, x: u8, nq: usize) -> &[F4] {
-    &om.rf4[x as usize * nq..][..nq]
+pub(crate) fn odds_in(rf: &[F4], x: u8, nq: usize) -> &[F4] {
+    &rf[x as usize * nq..][..nq]
 }
 
 /// Stored rows `a` (read) and `b` (written) of `dp`, as `[M, D, I]` per segment.
@@ -388,29 +388,45 @@ pub fn forward_xf(
     mx: &mut FMatrix,
     full: bool,
 ) -> Result<f32, DpRange> {
+    forward_with(om, &om.rf4, xf, dsq, mx, full)
+}
+
+/// [`forward`] with the match odds `rf` (laid out as `om.rf4`) and the special transitions
+/// `xf` in place of `om`'s.
+pub fn forward_with(
+    om: &OProfile,
+    rf: &[F4],
+    xf: &Xf,
+    dsq: &[u8],
+    mx: &mut FMatrix,
+    full: bool,
+) -> Result<f32, DpRange> {
+    assert_eq!(rf.len(), om.rf4.len());
     #[cfg(target_arch = "x86_64")]
     if has_avx() {
         // SAFETY: AVX is present
-        return unsafe { forward_avx(om, xf, dsq, mx, full) };
+        return unsafe { forward_avx(om, rf, xf, dsq, mx, full) };
     }
-    forward_impl(om, xf, dsq, mx, full)
+    forward_impl(om, rf, xf, dsq, mx, full)
 }
 
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx")]
 fn forward_avx(
     om: &OProfile,
+    rf: &[F4],
     xf: &Xf,
     dsq: &[u8],
     mx: &mut FMatrix,
     full: bool,
 ) -> Result<f32, DpRange> {
-    forward_impl(om, xf, dsq, mx, full)
+    forward_impl(om, rf, xf, dsq, mx, full)
 }
 
 #[inline(always)]
 pub(crate) fn forward_impl(
     om: &OProfile,
+    rf: &[F4],
     xf: &Xf,
     dsq: &[u8],
     mx: &mut FMatrix,
@@ -421,7 +437,7 @@ pub(crate) fn forward_impl(
     let (tq, tdd) = trans(om, nq);
     let mut x = fwd_begin(nq, xf, l, mx, full);
     for i in 1..=l {
-        let rv = odds(om, dsq[i - 1], nq);
+        let rv = odds_in(rf, dsq[i - 1], nq);
         fwd_row(tq, tdd, rv, om.m >= 100, xf, mx, i, &mut x);
     }
     fwd_end(xf, mx, &x, l)
@@ -671,30 +687,47 @@ pub fn backward_xf(
     bck: &mut FMatrix,
     full: bool,
 ) -> Result<f32, DpRange> {
-    #[cfg(target_arch = "x86_64")]
-    if has_avx() {
-        // SAFETY: AVX is present
-        return unsafe { backward_avx(om, xf, dsq, fwd, bck, full) };
-    }
-    backward_impl(om, xf, dsq, fwd, bck, full)
+    backward_with(om, &om.rf4, xf, dsq, fwd, bck, full)
 }
 
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx")]
-fn backward_avx(
+/// [`backward`] with the match odds `rf` (laid out as `om.rf4`) and the special transitions
+/// `xf` in place of `om`'s.
+pub fn backward_with(
     om: &OProfile,
+    rf: &[F4],
     xf: &Xf,
     dsq: &[u8],
     fwd: &FMatrix,
     bck: &mut FMatrix,
     full: bool,
 ) -> Result<f32, DpRange> {
-    backward_impl(om, xf, dsq, fwd, bck, full)
+    assert_eq!(rf.len(), om.rf4.len());
+    #[cfg(target_arch = "x86_64")]
+    if has_avx() {
+        // SAFETY: AVX is present
+        return unsafe { backward_avx(om, rf, xf, dsq, fwd, bck, full) };
+    }
+    backward_impl(om, rf, xf, dsq, fwd, bck, full)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx")]
+fn backward_avx(
+    om: &OProfile,
+    rf: &[F4],
+    xf: &Xf,
+    dsq: &[u8],
+    fwd: &FMatrix,
+    bck: &mut FMatrix,
+    full: bool,
+) -> Result<f32, DpRange> {
+    backward_impl(om, rf, xf, dsq, fwd, bck, full)
 }
 
 #[inline(always)]
 pub(crate) fn backward_impl(
     om: &OProfile,
+    rf: &[F4],
     xf: &Xf,
     dsq: &[u8],
     fwd: &FMatrix,
@@ -706,20 +739,22 @@ pub(crate) fn backward_impl(
     let (tq, tdd) = trans(om, nq);
     let mut x = bck_begin(tq, tdd, xf, l, fwd, bck, full);
     for i in (1..l).rev() {
-        let rv = odds(om, dsq[i], nq); // residue i+1
+        let rv = odds_in(rf, dsq[i], nq); // residue i+1
         bck_row(tq, tdd, rv, xf, fwd, bck, i, &mut x);
     }
-    bck_end(tq, odds(om, dsq[0], nq), xf, bck, &x, l)
+    bck_end(tq, odds_in(rf, dsq[0], nq), xf, bck, &x, l)
 }
 
 // ---------------------------------------------------------------------------------------------
 // Batches
 
-/// One Forward problem of a batch: a sequence, its own special transitions (target length),
-/// its matrix, and where its score goes.
+/// One Forward problem of a batch: a sequence, its own special transitions (target length)
+/// and, if it has them, its own match odds (laid out as `om.rf4`; `None`: the model's), its
+/// matrix, and where its score goes.
 pub struct FwdJob<'a> {
     pub dsq: &'a [u8],
     pub xf: Xf,
+    pub rf: Option<&'a [F4]>,
     pub mx: &'a mut FMatrix,
     pub sc: Result<f32, DpRange>,
 }
@@ -728,6 +763,7 @@ pub struct FwdJob<'a> {
 pub struct BckJob<'a> {
     pub dsq: &'a [u8],
     pub xf: Xf,
+    pub rf: Option<&'a [F4]>,
     pub fwd: &'a FMatrix,
     pub bck: &'a mut FMatrix,
     pub sc: Result<f32, DpRange>,
@@ -754,7 +790,7 @@ pub fn forward_batch(om: &OProfile, jobs: &mut [FwdJob], full: bool) {
         return;
     }
     for j in jobs.iter_mut() {
-        j.sc = forward_xf(om, &j.xf, j.dsq, j.mx, full);
+        j.sc = forward_with(om, j.rf.unwrap_or(&om.rf4), &j.xf, j.dsq, j.mx, full);
     }
 }
 
@@ -767,6 +803,14 @@ pub fn backward_batch(om: &OProfile, jobs: &mut [BckJob], full: bool) {
         return;
     }
     for j in jobs.iter_mut() {
-        j.sc = backward_xf(om, &j.xf, j.dsq, j.fwd, j.bck, full);
+        j.sc = backward_with(
+            om,
+            j.rf.unwrap_or(&om.rf4),
+            &j.xf,
+            j.dsq,
+            j.fwd,
+            j.bck,
+            full,
+        );
     }
 }

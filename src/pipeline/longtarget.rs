@@ -24,7 +24,9 @@ use crate::bg::Bg;
 use crate::domaindef::{Domain, DomainDef, Reparam, fwd_emission_array, update_fwd_emissions};
 use crate::dp::Filters;
 use crate::dp::avx2::V32;
-use crate::dp::fwdback::{FMatrix, backward, forward};
+use crate::dp::fwdback::{
+    BckJob, FMatrix, FwdJob, backward, backward_batch, forward, forward_batch,
+};
 use crate::dp::longtarget::{self as lt, ScoreData, Window};
 use crate::error::{Error, Result};
 use crate::evd::{exp, exp_logsurv, exp_surv, gumbel_invsurv, gumbel_surv};
@@ -399,6 +401,9 @@ pub struct Work {
     filters: Filters,
     fwd: FMatrix,
     bck: FMatrix,
+    /// Parser matrices for a batch of windows ([`LongQuery::score_windows`]).
+    fwds: Vec<FMatrix>,
+    bcks: Vec<FMatrix>,
     ddef: DomainDef,
     ssv_dp: Vec<V32>,
     vit_dp: Vec<V32>,
@@ -556,6 +561,8 @@ impl<'a> LongQuery<'a> {
             filters: Filters::new(&self.om),
             fwd: FMatrix::new(),
             bck: FMatrix::new(),
+            fwds: Vec::new(),
+            bcks: Vec::new(),
             ddef,
             ssv_dp: Vec::new(),
             vit_dp: Vec::new(),
@@ -799,6 +806,161 @@ impl<'a> LongQuery<'a> {
         Ok(fs.pass)
     }
 
+    /// [`score_window`](Self::score_window) on several windows (each with its block's call
+    /// and residues), their parser Forward and Backward in batches ([`forward_batch`], two
+    /// per 256-bit register): each window's hits, and whether it passed Forward, as
+    /// `score_window` gives them (and the same first error).
+    pub fn score_windows(
+        &self,
+        ws: &mut Work,
+        g: Gen,
+        seqs: &[Seq],
+        wins: &[(&Call, &[u8], &Job)],
+        out: &mut Vec<(Vec<Hit>, bool)>,
+    ) -> Result<()> {
+        let n = wins.len();
+        if ws.fwds.len() < n {
+            ws.fwds.resize_with(n, FMatrix::new);
+            ws.bcks.resize_with(n, FMatrix::new);
+        }
+        let subs: Vec<&[u8]> = wins
+            .iter()
+            .map(|(_, dsq, j)| &dsq[j.start - 1..j.start - 1 + j.len])
+            .collect();
+        let filtersc: Vec<f32> = subs
+            .iter()
+            .map(|sub| self.fwd_filtersc(&mut ws.bg, sub))
+            .collect();
+        let xf: Vec<_> = subs
+            .iter()
+            .map(|sub| {
+                ws.om.reconfig_rest_length(sub.len());
+                ws.om.xf
+            })
+            .collect();
+        let mut fj: Vec<FwdJob> = subs
+            .iter()
+            .zip(&xf)
+            .zip(ws.fwds.iter_mut())
+            .map(|((&dsq, &xf), mx)| FwdJob {
+                dsq,
+                xf,
+                rf: None,
+                mx,
+                sc: Ok(0.0),
+            })
+            .collect();
+        forward_batch(&ws.om, &mut fj, false);
+        let fsc: Vec<_> = fj.iter().map(|j| j.sc).collect();
+        drop(fj);
+        let stages: Vec<Option<FwdStage>> = (0..n)
+            .map(|w| {
+                let sc = fsc[w].ok()?;
+                Some(self.fwd_stage(wins[w].2.start, subs[w].len(), sc, filtersc[w]))
+            })
+            .collect();
+        let passed: Vec<usize> = (0..n)
+            .filter(|&w| stages[w].as_ref().is_some_and(|s| s.pass))
+            .collect();
+        let mut bj: Vec<BckJob> = passed
+            .iter()
+            .zip(ws.bcks.iter_mut())
+            .map(|(&w, bck)| BckJob {
+                dsq: subs[w],
+                xf: xf[w],
+                rf: None,
+                fwd: &ws.fwds[w],
+                bck,
+                sc: Ok(0.0),
+            })
+            .collect();
+        backward_batch(&ws.om, &mut bj, false);
+        let bsc: Vec<_> = bj.iter().map(|j| j.sc).collect();
+        drop(bj);
+        let mut b = 0;
+        for w in 0..n {
+            let (c, _, job) = wins[w];
+            let sq = &seqs[c.seq];
+            let mut hits = Vec::new();
+            let Some(fs) = &stages[w] else {
+                return Err(self.range("Forward", sq));
+            };
+            if fs.pass {
+                bsc[b].map_err(|_| self.range("Backward", sq))?;
+                let mut rp = Reparam {
+                    abc: self.hmm.alphabet,
+                    bgf: &self.bg.f,
+                    fwd_em: g.em,
+                    revert_rfv: g.next,
+                    mm: self.hmm.mm.as_deref(),
+                    reverted: false,
+                };
+                ws.om.reconfig_rest_length(subs[w].len());
+                let (fwd, bck) = (&ws.fwds[w], &ws.bcks[b]);
+                self.domains(
+                    &mut ws.om,
+                    &mut ws.bg,
+                    &mut ws.ddef,
+                    fwd,
+                    bck,
+                    subs[w],
+                    job.start,
+                    sq,
+                    c,
+                    c.seq,
+                    &mut rp,
+                    &mut hits,
+                )?;
+                b += 1;
+            }
+            out.push((hits, fs.pass));
+        }
+        Ok(())
+    }
+
+    /// The error HMMER's `eslERANGE` becomes.
+    fn range(&self, what: &str, sq: &Seq) -> Error {
+        Error::Input(format!(
+            "{what} failed (numeric range) for model {}, target {}",
+            self.hmm.name, sq.name
+        ))
+    }
+
+    /// The window's filter score for the Forward filter (null model at the window's length,
+    /// plus its share of the bias).
+    fn fwd_filtersc(&self, bg: &mut Bg, sub: &[u8]) -> f32 {
+        let len = sub.len();
+        let f3_l = len.min(self.o.b3);
+        bg.set_length(len);
+        let nullsc = bg.null_one(len);
+        let bias = if self.th.do_biasfilter {
+            ftz(bg.filter_score(sub) - nullsc)
+        } else {
+            0.0
+        };
+        let r = if f3_l > len {
+            1.0
+        } else {
+            ftz(f3_l as f32 / len as f32) as f64
+        };
+        to_f32(nullsc as f64 + bias as f64 * r)
+    }
+
+    /// The Forward filter's verdict on a window.
+    fn fwd_stage(&self, start: usize, len: usize, fwdsc: f32, filtersc: f32) -> FwdStage {
+        let ev = &self.ev;
+        let seq_score = to_f32(ftz(fwdsc - filtersc) as f64 / LOG2);
+        let p = exp_surv(seq_score as f64, ev.fwd_tau as f64, ev.fwd_lambda as f64);
+        FwdStage {
+            start,
+            len,
+            fwdsc,
+            p,
+            pass: p <= self.th.f3,
+            doms: Vec::new(),
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn post_viterbi(
         &self,
@@ -811,55 +973,62 @@ impl<'a> LongQuery<'a> {
         rp: &mut Reparam,
         hits: &mut Vec<Hit>,
     ) -> Result<FwdStage> {
-        let (ev, th, ml) = (&self.ev, &self.th, self.max_length);
         let len = sub.len();
-        let f3_l = len.min(self.o.b3);
-        let (tau, lambda) = (ev.fwd_tau as f64, ev.fwd_lambda as f64);
-        ws.bg.set_length(len);
-        let nullsc = ws.bg.null_one(len);
-        let bias = if th.do_biasfilter {
-            ftz(ws.bg.filter_score(sub) - nullsc)
-        } else {
-            0.0
-        };
+        let filtersc = self.fwd_filtersc(&mut ws.bg, sub);
         ws.om.reconfig_rest_length(len);
-        let range = |what: &str| {
-            Error::Input(format!(
-                "{what} failed (numeric range) for model {}, target {}",
-                self.hmm.name, sq.name
-            ))
-        };
-        let fwdsc = forward(&ws.om, sub, &mut ws.fwd, false).map_err(|_| range("Forward"))?;
-        let r = if f3_l > len {
-            1.0
-        } else {
-            ftz(f3_l as f32 / len as f32) as f64
-        };
-        let filtersc = to_f32(nullsc as f64 + bias as f64 * r);
-        let seq_score = to_f32(ftz(fwdsc - filtersc) as f64 / LOG2);
-        let p = exp_surv(seq_score as f64, tau, lambda);
-        let mut fs = FwdStage {
-            start: window_start,
-            len,
-            fwdsc,
-            p,
-            pass: p <= th.f3,
-            doms: Vec::new(),
-        };
-        if p > th.f3 {
+        let fwdsc =
+            forward(&ws.om, sub, &mut ws.fwd, false).map_err(|_| self.range("Forward", sq))?;
+        let mut fs = self.fwd_stage(window_start, len, fwdsc, filtersc);
+        if !fs.pass {
             return Ok(fs);
         }
-        backward(&ws.om, sub, &ws.fwd, &mut ws.bck, false).map_err(|_| range("Backward"))?;
-        ws.ddef.reuse();
+        backward(&ws.om, sub, &ws.fwd, &mut ws.bck, false)
+            .map_err(|_| self.range("Backward", sq))?;
+        let (fwd, bck) = (&ws.fwd, &ws.bck);
+        fs.doms = self.domains(
+            &mut ws.om,
+            &mut ws.bg,
+            &mut ws.ddef,
+            fwd,
+            bck,
+            sub,
+            window_start,
+            sq,
+            c,
+            seqidx,
+            rp,
+            hits,
+        )?;
+        Ok(fs)
+    }
+
+    /// Domain definition on a window that passed Forward (`oxf`, `oxb` its parser matrices,
+    /// `om` at its length) and its hits: the domains as found (for the stage dumps).
+    #[allow(clippy::too_many_arguments)]
+    fn domains(
+        &self,
+        om: &mut OProfile,
+        bg: &mut Bg,
+        ddef: &mut DomainDef,
+        oxf: &FMatrix,
+        oxb: &FMatrix,
+        sub: &[u8],
+        window_start: usize,
+        sq: &Seq,
+        c: &Call,
+        seqidx: usize,
+        rp: &mut Reparam,
+        hits: &mut Vec<Hit>,
+    ) -> Result<Vec<Domain>> {
+        let (ev, th, ml) = (&self.ev, &self.th, self.max_length);
+        let (tau, lambda) = (ev.fwd_tau as f64, ev.fwd_lambda as f64);
+        ddef.reuse();
         let rp = th.do_null2.then_some(rp);
-        ws.ddef
-            .by_posterior_heuristics_long(sub, &mut ws.om, &ws.fwd, &ws.bck, rp)
-            .map_err(|_| range("domain definition"))?;
-        let dd = &ws.ddef;
-        if dd.nregions == 0 || dd.nenvelopes == 0 {
-            return Ok(fs);
+        ddef.by_posterior_heuristics_long(sub, om, oxf, oxb, rp)
+            .map_err(|_| self.range("domain definition", sq))?;
+        if ddef.nregions == 0 || ddef.nenvelopes == 0 {
+            return Ok(Vec::new());
         }
-        fs.doms = dd.dcl.clone();
 
         let mli = ml as i64;
         let seq_start = if c.bottom { c.end } else { c.start } as i64;
@@ -871,7 +1040,7 @@ impl<'a> LongQuery<'a> {
                 (x as i64 + seq_start + ws0 - 2) as usize
             }
         };
-        for d in &ws.ddef.dcl {
+        for d in &ddef.dcl {
             let env_len = (d.jenv - d.ienv + 1) as i64;
             let ali_len = (d.jali - d.iali + 1) as i64;
             if ali_len < 8 {
@@ -886,8 +1055,8 @@ impl<'a> LongQuery<'a> {
             let lr = log(ftz(mli as i32 as f32 / (mli + 2) as i32 as f32) as f64);
             bitscore = to_f32(bitscore as f64 + (mli.max(env_len) - ali_len) as f64 * lr);
             let l2 = ml.max(env_len as usize);
-            ws.bg.set_length(l2);
-            let nullsc = ws.bg.null_one(l2);
+            bg.set_length(l2);
+            let nullsc = bg.null_one(l2);
             let dom_score = to_f32(ftz(bitscore - nullsc) as f64 / LOG2);
             let dom_lnp = exp_logsurv(dom_score as f64, tau, lambda);
             let pre_score = to_f32(bitscore as f64 / LOG2);
@@ -939,7 +1108,7 @@ impl<'a> LongQuery<'a> {
             }
             hits.push(hit);
         }
-        Ok(fs)
+        Ok(ddef.dcl.clone())
     }
 }
 
@@ -984,9 +1153,26 @@ pub struct LongResult {
     pub counts: LongCounts,
 }
 
+/// Windows per batch once the emissions are at their fixed point: their parsers run on the
+/// paired kernels (several slots, refilled as windows finish).
+const WINDOW_BATCH: usize = 8;
+
+/// Whether windows are scored in batches; `MMHM_NOPAIR` scores them one at a time (for
+/// comparisons).
+fn pair_windows() -> bool {
+    static OK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OK.get_or_init(|| std::env::var_os("MMHM_NOPAIR").is_none())
+}
+
 /// Searches one query against every target on the current rayon pool, giving what nhmmer's
 /// serial loop (`--cpu 0`) gives, whatever the number of threads.
 pub fn nhmmer(hmm: &Hmm, seqs: &[Seq], o: &LongOptions) -> Result<LongResult> {
+    nhmmer_with(hmm, seqs, o, pair_windows())
+}
+
+/// [`nhmmer`], with the windows past the fixed point scored in batches (`batch`) or one at a
+/// time.
+fn nhmmer_with(hmm: &Hmm, seqs: &[Seq], o: &LongOptions, batch: bool) -> Result<LongResult> {
     use rayon::prelude::*;
     let q = LongQuery::new(hmm, o)?;
     let calls = calls(seqs, q.max_length, o.block_length, o.strands);
@@ -1054,31 +1240,52 @@ pub fn nhmmer(hmm: &Hmm, seqs: &[Seq], o: &LongOptions) -> Result<LongResult> {
         .iter()
         .flat_map(|&i| (0..filtered[i].jobs.len()).map(move |j| (i, j)))
         .collect();
-    let scored: Vec<(Vec<Hit>, bool)> = windows
-        .par_iter()
+    // in batches, for the paired parser kernels
+    let scored: Vec<Vec<(Vec<Hit>, bool)>> = windows
+        .par_chunks(WINDOW_BATCH)
         .map_init(
             || {
                 let mut ws = q.work();
                 ws.om.set_rfv(g.rfv);
-                (ws, Vec::new(), usize::MAX)
+                (ws, Vec::<(usize, Vec<u8>)>::new())
             },
-            |(ws, rc, in_rc), &(i, j)| {
-                let c = &calls[i];
-                if c.bottom && *in_rc != i {
-                    q.block(seqs, c, rc);
-                    *in_rc = i;
+            |(ws, rcs), chunk| {
+                // the bottom-strand blocks this batch needs, reverse complemented
+                rcs.retain(|(k, _)| chunk.iter().any(|&(i, _)| i == *k));
+                for &(i, _) in chunk {
+                    if calls[i].bottom && !rcs.iter().any(|(k, _)| *k == i) {
+                        let mut rc = Vec::new();
+                        q.block(seqs, &calls[i], &mut rc);
+                        rcs.push((i, rc));
+                    }
                 }
-                let dsq = if c.bottom {
-                    &rc[..]
+                let wins: Vec<(&Call, &[u8], &Job)> = chunk
+                    .iter()
+                    .map(|&(i, j)| {
+                        let c = &calls[i];
+                        let dsq = if c.bottom {
+                            &rcs.iter().find(|(k, _)| *k == i).unwrap().1[..]
+                        } else {
+                            &seqs[c.seq].dsq[c.start - 1..c.end]
+                        };
+                        (c, dsq, &filtered[i].jobs[j])
+                    })
+                    .collect();
+                let mut out = Vec::with_capacity(wins.len());
+                if batch {
+                    q.score_windows(ws, g, seqs, &wins, &mut out)?;
                 } else {
-                    &seqs[c.seq].dsq[c.start - 1..c.end]
-                };
-                let mut hits = Vec::new();
-                let pass = q.score_window(ws, g, seqs, c, dsq, &filtered[i].jobs[j], &mut hits)?;
-                Ok((hits, pass))
+                    for (c, dsq, j) in wins {
+                        let mut hits = Vec::new();
+                        let pass = q.score_window(ws, g, seqs, c, dsq, j, &mut hits)?;
+                        out.push((hits, pass));
+                    }
+                }
+                Ok(out)
             },
         )
         .collect::<Result<_>>()?;
+    let scored = scored.into_iter().flatten();
     // what score_call counts: a window that passed Forward has its overlap with the one before
     // it taken off, if that one passed too
     let mut prev = (usize::MAX, false);
@@ -1283,5 +1490,44 @@ mod tests {
         let ends: Vec<_> = out.hits.iter().map(|h| h.dcl[0].jali).collect();
         assert_eq!(ends, [1059, 1060]);
         assert_eq!(out.dup, [true, false], "the shorter is the duplicate");
+    }
+
+    /// Windows scored in batches (parsers on the paired kernels) give every hit, field and
+    /// count that scoring them one at a time gives, with and without `--max` and null2.
+    #[test]
+    fn batched_windows_match_single() {
+        let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+        let target = data.join("seqs/dna_target.fa");
+        let mut nwin = 0;
+        for model in ["models/MADE1.hmm", "models/mixed_dna.hmm"] {
+            let hmms = crate::HmmReader::open(data.join(model))
+                .unwrap()
+                .read_all()
+                .unwrap();
+            let seqs =
+                crate::seqfile::read_fasta(target.to_str().unwrap(), hmms[0].alphabet).unwrap();
+            for (max, nonull2) in [(false, false), (true, false), (true, true)] {
+                let o = LongOptions {
+                    max,
+                    nonull2,
+                    rep: Thresh::E(1e4),
+                    ..LongOptions::default()
+                };
+                for hmm in &hmms {
+                    let a = nhmmer_with(hmm, &seqs, &o, false).unwrap();
+                    let b = nhmmer_with(hmm, &seqs, &o, true).unwrap();
+                    let what = format!("{} max {max} nonull2 {nonull2}", hmm.name);
+                    assert_eq!(format!("{:?}", a.hits), format!("{:?}", b.hits), "{what}");
+                    assert_eq!(a.dup, b.dup, "{what}");
+                    assert_eq!(
+                        format!("{:?}", a.counts),
+                        format!("{:?}", b.counts),
+                        "{what}"
+                    );
+                    nwin += a.counts.past_fwd;
+                }
+            }
+        }
+        assert!(nwin > 0);
     }
 }
