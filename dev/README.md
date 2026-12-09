@@ -277,6 +277,12 @@ microcode assist, so computing without flushes and redoing the rows that underfl
 most rows. Only running the kernels with MXCSR's FTZ/DAZ bits set, as HMMER does, would close
 this gap, and that has so far been ruled out as unsound in Rust.
 
+Decided 2026-12-09: mmhm keeps the software flush. Switching MXCSR around the kernels in unsafe
+Rust would be undefined behaviour (Rust and LLVM assume the default floating-point mode, and may
+fold, move or inline float operations across the switch), and a C kernel through FFI (sound) was
+not wanted either. The gain would have been about 20-30% on Forward/Backward-heavy runs, where
+mmhm is already faster than HMMER apart from `--max` on short models.
+
 ## nhmmer
 
 ### Stage by stage: `p7ref longtarget` and `p7dump longtarget`
