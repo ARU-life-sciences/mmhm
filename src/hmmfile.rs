@@ -159,6 +159,61 @@ impl<R: Read> HmmReader<R> {
     }
 }
 
+impl<R: Read> HmmReader<R> {
+    /// Read up to `n` more models into `out` (fewer only at the end of the file), parsing them
+    /// in parallel on rayon's thread pool. They come in file order; on an error, `out` holds
+    /// the models before it, as [`read`](Self::read) one at a time would have given them.
+    /// A short batch leaves what follows its last model (trailing text, or a model cut off)
+    /// for the next call, so the file is done only when a call adds no model.
+    pub fn read_batch(&mut self, n: usize, out: &mut Vec<Hmm>) -> Result<()> {
+        let cache = exp_cache();
+        // complete models, as offsets from `pos` (which `fill` may move)
+        let mut rel: Vec<(usize, usize)> = Vec::new();
+        let mut p = self.pos;
+        loop {
+            while rel.len() < n {
+                match model_end(&self.buf[..self.end], p, self.eof) {
+                    Some(e) => {
+                        rel.push((p - self.pos, e - self.pos));
+                        p = e;
+                    }
+                    None => break,
+                }
+            }
+            if rel.len() >= n || self.eof {
+                break;
+            }
+            let off = p - self.pos;
+            self.fill()?;
+            p = self.pos + off;
+        }
+        if rel.is_empty() {
+            // the end: whitespace, or a model without its closing //
+            if n > 0
+                && let Some(h) = self.read()?
+            {
+                out.push(h);
+            }
+            return Ok(());
+        }
+        let base = self.pos;
+        let data = &self.buf;
+        let parsed: Vec<ParseResult> = if rel.len() == 1 {
+            vec![parse_model(&data[base + rel[0].0..base + rel[0].1], cache)]
+        } else {
+            rel.par_iter()
+                .map(|&(s, e)| parse_model(&data[base + s..base + e], cache))
+                .collect()
+        };
+        self.pos = base + rel[rel.len() - 1].1;
+        out.reserve(parsed.len());
+        for r in parsed {
+            out.push(self.accept(r)?);
+        }
+        Ok(())
+    }
+}
+
 impl<R: Read + Send> HmmReader<R> {
     /// Read every remaining model. Batches of models are parsed in parallel on rayon's thread
     /// pool while the next batch is read. The models come back in file order, and the first
@@ -1304,6 +1359,56 @@ HMM          A        C        G        T
                 .read_all()
                 .unwrap();
             assert_eq!(got, want, "step {step}");
+        }
+    }
+
+    /// `read_batch`, in any batch size and over short reads, gives the models `read` gives, and
+    /// on a broken model the ones before it, then the error.
+    #[test]
+    fn batches_match_one_at_a_time() {
+        let many: String = (0..23)
+            .map(|i| TINY.replace("NAME  tiny", &format!("NAME  m{i}")))
+            .collect();
+        let want = read_str(&many).unwrap();
+        for step in [1, 13, 4096] {
+            for n in [1, 2, 5, 23, 24, 100] {
+                let mut r = HmmReader::new(Trickle(many.as_bytes(), step));
+                let mut got = Vec::new();
+                loop {
+                    let before = got.len();
+                    r.read_batch(n, &mut got).unwrap();
+                    assert!(got.len() - before <= n);
+                    if got.len() - before < n {
+                        break;
+                    }
+                }
+                assert_eq!(got, want, "step {step} n {n}");
+            }
+        }
+        // model 6 (from 0) is cut short: models 0-5, then the same error as `read` gives
+        let cut = many.find("NAME  m6").unwrap() + 200;
+        let broken = format!("{}\n", &many[..cut]);
+        let mut serial = HmmReader::new(broken.as_bytes());
+        let mut ok = Vec::new();
+        let err = loop {
+            match serial.read() {
+                Ok(Some(h)) => ok.push(h),
+                Ok(None) => panic!("no error"),
+                Err(e) => break e.to_string(),
+            }
+        };
+        assert_eq!(ok.len(), 6);
+        for n in [1, 4, 100] {
+            let mut r = HmmReader::new(broken.as_bytes());
+            let mut got = Vec::new();
+            let e = loop {
+                match r.read_batch(n, &mut got) {
+                    Ok(()) => {}
+                    Err(e) => break e.to_string(),
+                }
+            };
+            assert_eq!(got, ok, "n {n}");
+            assert_eq!(e, err, "n {n}");
         }
     }
 }

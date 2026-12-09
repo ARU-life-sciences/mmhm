@@ -8,7 +8,8 @@ use std::path::Path;
 
 use mmhm::bg::Bg;
 use mmhm::dp::avx2::{self, Avx2Profile};
-use mmhm::dp::longtarget::{self as lt, ScoreData};
+use mmhm::dp::longtarget::{self as lt, ScoreData, SsvParams};
+use mmhm::dp::ssvlt::{self, SsvRows};
 use mmhm::oprofile::OProfile;
 use mmhm::profile::{Mode, Profile};
 use mmhm::{Hmm, HmmReader};
@@ -84,7 +85,8 @@ fn avx2_window_scans_match_node_order() {
         let gm = Profile::config(&hmm, &bg, 100, Mode::Local);
         let om0 = OProfile::convert(&gm);
         let sd = ScoreData::new(&om0);
-        let rows = sd.ssv_rows();
+        let widths = vector_widths();
+        let rows: Vec<SsvRows> = widths.iter().map(|&w| SsvRows::new(&sd, w)).collect();
         let p = Avx2Profile::new(&om0);
         let (mut sdp, mut vdp) = (Vec::new(), Vec::new());
         for len in [1, 7, 31, 32, 33, 500, 4000, 30_000] {
@@ -92,10 +94,18 @@ fn avx2_window_scans_match_node_order() {
             let mut om = om0.clone();
             om.reconfig_msv_length(len.max(1));
             for thresh in [255u8, 200, 160, 130, 110, 90, 60, 1] {
-                let (mut a, mut b) = (Vec::new(), Vec::new());
+                let mut a = Vec::new();
                 lt::ssv_longtarget_scalar(&om, &sd, &dsq, thresh, &mut a);
-                lt::ssv_longtarget_avx2(&om, &sd, &rows, &dsq, thresh, &mut sdp, &mut b);
-                assert_eq!(a, b, "SSV {} len {len} thresh {thresh}", hmm.name);
+                let sp = SsvParams::new(&om);
+                for r in &rows {
+                    let mut b = Vec::new();
+                    ssvlt::ssv_scan(&sp, &sd, r, &dsq, thresh, &mut sdp, &mut b);
+                    assert_eq!(
+                        a, b,
+                        "SSV {} {} lanes, len {len} thresh {thresh}",
+                        hmm.name, r.lanes
+                    );
+                }
                 nssv += a.len();
                 ncases += 1;
             }
@@ -115,4 +125,111 @@ fn avx2_window_scans_match_node_order() {
         "{nssv} SSV, {nvit} Viterbi windows"
     );
     eprintln!("{ncases} scans identical: {nssv} SSV and {nvit} Viterbi windows");
+}
+
+/// The vector widths this CPU has: 32 (AVX2) and, where available, 64 (AVX-512).
+fn vector_widths() -> Vec<usize> {
+    let mut w = vec![32];
+    if ssvlt::avx512_available() {
+        w.push(64);
+    } else {
+        eprintln!("no AVX-512: the 64-lane scans are not tested here");
+    }
+    w
+}
+
+/// Random SSV costs for any model length (every register-resident and in-memory row size of
+/// both widths), a consensus that scores well, and targets with mutated copies of it: the
+/// striped scans against the node-order one.
+#[test]
+fn striped_ssv_scans_match_node_order_at_every_size() {
+    if !avx2::available() {
+        eprintln!("no AVX2: skipped");
+        return;
+    }
+    let mut rng = Rng(0x2545F4914F6CDD1D);
+    let widths = vector_widths();
+    let kp = 18;
+    let (mut nwin, mut ncases) = (0usize, 0usize);
+    let mut dp = Vec::new();
+    let mut sizes: Vec<usize> = (1..=70).collect();
+    sizes.extend([
+        95, 96, 97, 127, 128, 129, 191, 255, 256, 257, 300, 319, 320, 321, 383, 640,
+    ]);
+    sizes.extend([641, 700, 767, 768, 769, 1000, 1535, 1536, 1537, 1600, 2500]);
+    for &m in &sizes {
+        let cons: Vec<u8> = (0..m).map(|_| rng.below(4) as u8).collect();
+        let mut ssv = vec![0u8; (m + 1) * kp];
+        for k in 1..=m {
+            for x in 0..kp {
+                ssv[k * kp + x] = if x == cons[k - 1] as usize {
+                    rng.below(6) as u8
+                } else if x < 4 {
+                    (14 + rng.below(30)) as u8
+                } else {
+                    (8 + rng.below(12)) as u8
+                };
+            }
+        }
+        let sd = ScoreData {
+            m,
+            kp,
+            ssv,
+            prefix: vec![0.0; m + 1],
+            suffix: vec![0.0; m + 1],
+        };
+        let rows: Vec<SsvRows> = widths.iter().map(|&w| SsvRows::new(&sd, w)).collect();
+        for (base, tjb, tbm, bias) in [(190u8, 3u8, 14u8, 11u8), (190, 0, 4, 9), (100, 70, 40, 20)]
+        {
+            let p = SsvParams {
+                m,
+                base,
+                tjb,
+                tbm,
+                bias,
+            };
+            let len = [5usize, 40, 3000][rng.below(3)];
+            let mut dsq = Vec::with_capacity(len);
+            while dsq.len() < len {
+                if rng.below(40) == 0 {
+                    let s = rng.below(m);
+                    let e = (s + 10 + rng.below(m)).min(m);
+                    for &c in &cons[s..e] {
+                        dsq.push(if rng.below(12) == 0 {
+                            rng.below(kp) as u8
+                        } else {
+                            c
+                        });
+                    }
+                } else {
+                    dsq.push(if rng.below(50) == 0 {
+                        rng.below(kp) as u8
+                    } else {
+                        rng.below(4) as u8
+                    });
+                }
+            }
+            dsq.truncate(len);
+            for thresh in [255u8, 220, 200, 180, 160, 140, 128, 127, 100, 60, 1, 0] {
+                let mut a = Vec::new();
+                lt::ssv_scan_scalar(&p, &sd, &dsq, thresh, &mut a);
+                for r in &rows {
+                    let mut b = Vec::new();
+                    ssvlt::ssv_scan(&p, &sd, r, &dsq, thresh, &mut dp, &mut b);
+                    assert_eq!(
+                        a, b,
+                        "M {m} lanes {} len {len} thresh {thresh} {p:?}",
+                        r.lanes
+                    );
+                }
+                nwin += a.len();
+                ncases += 1;
+            }
+        }
+    }
+    assert!(nwin > 10_000, "{nwin} windows");
+    eprintln!(
+        "{ncases} striped scans identical ({} widths), {nwin} windows",
+        widths.len()
+    );
 }

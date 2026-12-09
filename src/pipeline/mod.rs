@@ -2,6 +2,7 @@
 //! P-value cutoffs, and the per-query workspace that [`search`] runs each target through.
 
 pub mod longtarget;
+pub mod ltstream;
 pub mod search;
 
 use crate::hmm::Hmm;

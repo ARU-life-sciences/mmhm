@@ -5,7 +5,8 @@ use std::io::{self, BufWriter, Write};
 use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
-use mmhm::pipeline::longtarget::{self, BLOCK_LENGTH, LongOptions, Strands};
+use mmhm::pipeline::longtarget::{BLOCK_LENGTH, LongOptions, Strands};
+use mmhm::pipeline::ltstream;
 use mmhm::pipeline::search::{QueryResult, search, search_serial};
 use mmhm::pipeline::{Cutoff, Options, Thresh};
 use mmhm::seqfile::read_fasta;
@@ -432,85 +433,148 @@ fn hmmsearch(a: &SearchArgs) -> Result<(), String> {
     let seqs = read_fasta(&a.seqdb, abc).map_err(|e| e.to_string())?;
 
     let io_err = |e: io::Error| format!("write failed: {e}");
-    // Models are read in batches on their own thread, one batch ahead of the search. A batch
-    // with at least as many queries as threads is searched one query per thread; a smaller one
-    // (a single query, say) is split over the targets instead.
-    let batch_size = (nt * 4).max(1);
+    // Models are read on their own thread, a batch ahead, parsed in parallel on the pool.
+    let batch_size = (nt * 2).max(4);
     let hmmfile = a.hmmfile.clone();
     let (tx, rx) = std::sync::mpsc::sync_channel::<Result<Vec<Hmm>, String>>(1);
     let reader_thread = std::thread::spawn(move || {
-        let mut pending = Some(first);
+        let mut batch = vec![first];
         loop {
-            let mut batch: Vec<Hmm> = pending.take().into_iter().collect();
-            while batch.len() < batch_size {
-                match reader.read() {
-                    Ok(Some(h)) if h.alphabet != abc => {
-                        let _ = tx.send(Err(format!(
-                            "HMM file {hmmfile} contains different alphabets"
-                        )));
-                        return;
-                    }
-                    Ok(Some(h)) => batch.push(h),
-                    Ok(None) => break,
-                    Err(e) => {
-                        let _ = tx.send(Err(format!("{hmmfile}: {e}")));
-                        return;
-                    }
+            let before = batch.len();
+            let r = reader.read_batch(batch_size - before, &mut batch);
+            // a short batch is the end of the file, but what follows its last model (a broken
+            // one, say) is only read by the next call: the file ends when a call adds nothing
+            let eof = r.is_ok() && batch.len() == before;
+            // a model of another alphabet ends the file as an error, after the ones before it
+            let bad = batch.iter().position(|h| h.alphabet != abc);
+            let err = match (bad, r) {
+                (Some(i), _) => {
+                    batch.truncate(i);
+                    Some(format!("HMM file {hmmfile} contains different alphabets"))
                 }
+                (None, Err(e)) => Some(format!("{hmmfile}: {e}")),
+                (None, Ok(())) => None,
+            };
+            let last = err.is_some() || eof;
+            if !batch.is_empty() && tx.send(Ok(std::mem::take(&mut batch))).is_err() {
+                return;
             }
-            if batch.is_empty() || tx.send(Ok(batch)).is_err() {
+            if let Some(e) = err {
+                let _ = tx.send(Err(e));
+            }
+            if last {
                 return;
             }
         }
     });
+
     let mut nquery = 0;
-    for batch in rx {
-        let batch = batch?;
-        let results: Vec<Result<QueryResult, String>> = if batch.len() >= nt {
-            batch
-                .par_iter()
-                .map(|h| search_serial(h, &seqs, &opts).map_err(|e| e.to_string()))
-                .collect()
-        } else {
-            batch
-                .iter()
-                .map(|h| search(h, &seqs, &opts).map_err(|e| e.to_string()))
-                .collect()
+    let mut write = |hmm: &Hmm, res: QueryResult| -> Result<(), String> {
+        nquery += 1;
+        let q = Query {
+            name: &hmm.name,
+            acc: hmm.acc.as_deref(),
         };
-        for (hmm, res) in batch.iter().zip(results) {
-            let res = res?;
-            nquery += 1;
-            let q = Query {
-                name: &hmm.name,
-                acc: hmm.acc.as_deref(),
-            };
-            if let Some(t) = &mut tbl {
-                tblout::targets(t, &q, &res, nquery == 1).map_err(io_err)?;
+        if let Some(t) = &mut tbl {
+            tblout::targets(t, &q, &res, nquery == 1).map_err(io_err)?;
+        }
+        if let Some(d) = &mut dom {
+            tblout::domains(d, &q, &res, nquery == 1).map_err(io_err)?;
+        }
+        let c = &res.counts;
+        writeln!(
+            out,
+            "{}\tM={}\ttargets={}\tresidues={}\tpast_msv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\treported={}\tincluded={}",
+            hmm.name,
+            hmm.m,
+            c.nseqs,
+            c.nres,
+            c.n_past_msv,
+            c.n_past_bias,
+            c.n_past_vit,
+            c.n_past_fwd,
+            res.hits.nreported,
+            res.hits.nincluded
+        )
+        .map_err(io_err)
+    };
+
+    // Fewer queries than threads: each is split over the targets, all at once. Otherwise each
+    // query is one task, searched serially: tasks start as models arrive, at most a few per
+    // thread ahead of the oldest unwritten one, and results are written in file order.
+    let mut queue: std::collections::VecDeque<Hmm> = Default::default();
+    let mut reader_err = None;
+    let mut ended = false;
+    let next_batch = |queue: &mut std::collections::VecDeque<Hmm>,
+                      reader_err: &mut Option<String>,
+                      ended: &mut bool| {
+        if *ended {
+            return;
+        }
+        match rx.recv() {
+            Ok(Ok(b)) => queue.extend(b),
+            Ok(Err(e)) => {
+                *reader_err = Some(e);
+                *ended = true;
             }
-            if let Some(d) = &mut dom {
-                tblout::domains(d, &q, &res, nquery == 1).map_err(io_err)?;
+            Err(_) => *ended = true,
+        }
+    };
+    next_batch(&mut queue, &mut reader_err, &mut ended);
+    if queue.len() < nt {
+        next_batch(&mut queue, &mut reader_err, &mut ended);
+    }
+    let seqs = std::sync::Arc::new(seqs);
+    if ended && queue.len() < nt {
+        let few: Vec<Hmm> = queue.drain(..).collect();
+        let results: Vec<Result<QueryResult, String>> = few
+            .par_iter()
+            .map(|h| search(h, &seqs, &opts).map_err(|e| e.to_string()))
+            .collect();
+        for (hmm, res) in few.iter().zip(results) {
+            write(hmm, res?)?;
+        }
+    } else {
+        let opts = std::sync::Arc::new(opts);
+        type Done = (usize, Hmm, Result<QueryResult, String>);
+        let (dtx, drx) = std::sync::mpsc::channel::<Done>();
+        let ahead = nt * 4;
+        let (mut spawned, mut written) = (0usize, 0usize);
+        let mut ready = std::collections::BTreeMap::new();
+        loop {
+            while spawned < written + ahead {
+                if queue.is_empty() {
+                    if ended {
+                        break;
+                    }
+                    next_batch(&mut queue, &mut reader_err, &mut ended);
+                    continue;
+                }
+                let h = queue.pop_front().unwrap();
+                let (i, seqs, opts, dtx) = (spawned, seqs.clone(), opts.clone(), dtx.clone());
+                rayon::spawn(move || {
+                    let r = search_serial(&h, &seqs, &opts).map_err(|e| e.to_string());
+                    let _ = dtx.send((i, h, r));
+                });
+                spawned += 1;
             }
-            let c = &res.counts;
-            writeln!(
-                out,
-                "{}\tM={}\ttargets={}\tresidues={}\tpast_msv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\treported={}\tincluded={}",
-                hmm.name,
-                hmm.m,
-                c.nseqs,
-                c.nres,
-                c.n_past_msv,
-                c.n_past_bias,
-                c.n_past_vit,
-                c.n_past_fwd,
-                res.hits.nreported,
-                res.hits.nincluded
-            )
-            .map_err(io_err)?;
+            if written == spawned {
+                break;
+            }
+            let (i, h, r) = drx.recv().map_err(|_| "a search task failed".to_string())?;
+            ready.insert(i, (h, r));
+            while let Some((h, r)) = ready.remove(&written) {
+                write(&h, r?)?;
+                written += 1;
+            }
         }
     }
     reader_thread
         .join()
         .map_err(|_| "model reader thread failed".to_string())?;
+    if let Some(e) = reader_err {
+        return Err(e);
+    }
 
     let cmdline = std::env::args().collect::<Vec<_>>().join(" ") + " ";
     let cwd = std::env::current_dir().map_or("[unknown]".into(), |p| p.display().to_string());
@@ -675,19 +739,32 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
         .transpose()?;
     let io_err = |e: io::Error| format!("write failed: {e}");
 
-    // Queries are searched a batch at a time, all of a batch at once, each over all its blocks
-    // at once (so short targets, such as organelle genomes, still keep every thread busy).
+    // Queries are searched a batch at a time, every query of a batch in one pass over the
+    // target, which is read a segment at a time (memory: a few segments, not the genome) while
+    // the one before is searched. Each pass rereads the target (a few seconds a Gb, while the
+    // search goes on), and each query of a pass holds its profiles and Forward emission
+    // generations (about 2 MB for a Dfam model of M 3500), so a pass is 4 queries a thread;
+    // from stdin, which can't be reread, every query is one pass.
+    let per_pass = if a.seqfile == "-" {
+        usize::MAX
+    } else {
+        (4 * nt).max(4)
+    };
     let mut reader = HmmReader::open(&a.queryfile).map_err(|e| e.to_string())?;
-    let mut seqs = None;
     let mut abc = None;
     let mut nquery = 0;
-    let mut done = false;
-    while !done {
+    loop {
         let mut batch = Vec::new();
-        while batch.len() < 2 * nt {
-            let Some(hmm) = reader.read().map_err(|e| format!("{}: {e}", a.queryfile))? else {
-                done = true;
-                break;
+        // a model that can't be read ends the run, after the ones before it (as nhmmer)
+        let mut read_err = None;
+        while batch.len() < per_pass {
+            let hmm = match reader.read() {
+                Ok(Some(h)) => h,
+                Ok(None) => break,
+                Err(e) => {
+                    read_err = Some(format!("{}: {e}", a.queryfile));
+                    break;
+                }
             };
             let want = if a.dna {
                 Some(mmhm::Alphabet::Dna)
@@ -700,7 +777,8 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
                 return Err("Invalid alphabet type in query for nhmmer. Expect DNA or RNA.".into());
             }
             if !hmm.alphabet.is_nucleic() || want.is_some_and(|w| w != hmm.alphabet) {
-                return Err(format!("Error reading hmm from file {} (10)", a.queryfile));
+                read_err = Some(format!("Error reading hmm from file {} (10)", a.queryfile));
+                break;
             }
             // As nhmmer: the target file is checked once the first model has been read.
             if abc.is_none() && !a.dna && !a.rna {
@@ -709,45 +787,45 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
             abc = Some(hmm.alphabet);
             batch.push(hmm);
         }
-        if batch.is_empty() {
-            break;
-        }
-        if seqs.is_none() {
-            seqs = Some(read_fasta(&a.seqfile, batch[0].alphabet).map_err(|e| e.to_string())?);
-        }
-        let seqs = seqs.as_deref().unwrap();
-        let results: Vec<_> = batch
-            .par_iter()
-            .map(|h| longtarget::nhmmer(h, seqs, &opts).map_err(|e| e.to_string()))
-            .collect();
-        for (hmm, res) in batch.iter().zip(results) {
-            let res = res?;
-            nquery += 1;
-            let q = Query {
-                name: &hmm.name,
-                acc: hmm.acc.as_deref(),
-            };
-            if let Some(t) = &mut tbl {
-                tblout::targets_long(t, &q, &res, nquery == 1).map_err(io_err)?;
+        let full = batch.len() == per_pass;
+        if !batch.is_empty() {
+            let results = ltstream::nhmmer_stream(&batch, &a.seqfile, batch[0].alphabet, &opts)
+                .map_err(|e| e.to_string())?;
+            for (hmm, res) in batch.iter().zip(results) {
+                let res = res.map_err(|e| e.to_string())?;
+                nquery += 1;
+                let q = Query {
+                    name: &hmm.name,
+                    acc: hmm.acc.as_deref(),
+                };
+                if let Some(t) = &mut tbl {
+                    tblout::targets_long(t, &q, &res, nquery == 1).map_err(io_err)?;
+                }
+                let c = &res.counts;
+                writeln!(
+                    out,
+                    "{}\tM={}\tW={}\ttargets={}\tresidues={}\tpast_ssv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\thits={}\treported={}\tincluded={}",
+                    hmm.name,
+                    hmm.m,
+                    res.max_length,
+                    c.nseqs,
+                    c.nres,
+                    c.past_msv,
+                    c.past_bias,
+                    c.past_vit,
+                    c.past_fwd,
+                    c.n_hits,
+                    res.nreported,
+                    res.nincluded
+                )
+                .map_err(io_err)?;
             }
-            let c = &res.counts;
-            writeln!(
-                out,
-                "{}\tM={}\tW={}\ttargets={}\tresidues={}\tpast_ssv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\thits={}\treported={}\tincluded={}",
-                hmm.name,
-                hmm.m,
-                res.max_length,
-                c.nseqs,
-                c.nres,
-                c.past_msv,
-                c.past_bias,
-                c.past_vit,
-                c.past_fwd,
-                c.n_hits,
-                res.nreported,
-                res.nincluded
-            )
-            .map_err(io_err)?;
+        }
+        if let Some(e) = read_err {
+            return Err(e);
+        }
+        if !full {
+            break;
         }
     }
 

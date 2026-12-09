@@ -112,9 +112,309 @@ pub fn parse_fasta(text: &[u8], abc: Alphabet) -> std::result::Result<Vec<Seq>, 
     Ok(out)
 }
 
+/// What [`FastaStream::next`] read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// A record starts: the residues that follow are its.
+    Seq { name: String, desc: String },
+    /// Residues of the current record were appended; `last`: the record ended.
+    Residues { last: bool },
+    /// No more records.
+    Eof,
+}
+
+/// Bytes of text read at a time.
+const STREAM_BUF: usize = 1 << 23;
+
+/// A FASTA file read a piece at a time, parsed as [`parse_fasta`] parses it (same records,
+/// residues and errors), so that a genome needn't be held in memory.
+pub struct FastaStream {
+    r: Box<dyn Read + Send>,
+    path: String,
+    abc: Alphabet,
+    buf: Vec<u8>,
+    pos: usize,
+    end: usize,
+    eof: bool,
+    /// Line number of `buf[pos]`.
+    line: usize,
+    /// Inside a record's sequence lines.
+    in_body: bool,
+    /// The byte before `buf[pos]` ended a line (or `pos` is the start of a body).
+    at_line_start: bool,
+    name: String,
+    started: bool,
+}
+
+impl FastaStream {
+    /// Opens a FASTA file (`-` for stdin).
+    pub fn open(path: &str, abc: Alphabet) -> Result<FastaStream> {
+        let r: Box<dyn Read + Send> =
+            if path == "-" {
+                Box::new(std::io::stdin())
+            } else {
+                Box::new(std::fs::File::open(path).map_err(|e| {
+                    Error::Io(std::io::Error::new(e.kind(), format!("{path}: {e}")))
+                })?)
+            };
+        Ok(FastaStream::new(r, path, abc))
+    }
+
+    pub fn new(r: Box<dyn Read + Send>, path: &str, abc: Alphabet) -> FastaStream {
+        FastaStream {
+            r,
+            path: path.to_string(),
+            abc,
+            buf: vec![0; STREAM_BUF],
+            pos: 0,
+            end: 0,
+            eof: false,
+            line: 1,
+            in_body: false,
+            at_line_start: true,
+            name: String::new(),
+            started: false,
+        }
+    }
+
+    fn err(&self, m: String) -> Error {
+        Error::Input(format!("{}: {m}", self.path))
+    }
+
+    /// Moves the unread bytes to the front and reads more; false at the end of the input.
+    fn refill(&mut self) -> Result<bool> {
+        if self.eof {
+            return Ok(false);
+        }
+        if self.pos > 0 {
+            self.buf.copy_within(self.pos..self.end, 0);
+            self.end -= self.pos;
+            self.pos = 0;
+        }
+        if self.end == self.buf.len() {
+            let n = self.buf.len() * 2;
+            self.buf.resize(n, 0);
+        }
+        loop {
+            match self.r.read(&mut self.buf[self.end..]) {
+                Ok(0) => {
+                    self.eof = true;
+                    return Ok(false);
+                }
+                Ok(n) => {
+                    self.end += n;
+                    return Ok(true);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(self.err(e.to_string())),
+            }
+        }
+    }
+
+    /// The byte at `pos + i`, reading more if need be (`None` at the end of the input).
+    fn peek(&mut self, i: usize) -> Result<Option<u8>> {
+        while self.pos + i >= self.end {
+            if !self.refill()? {
+                return Ok(None);
+            }
+        }
+        Ok(Some(self.buf[self.pos + i]))
+    }
+
+    /// The next event. Residues are appended to `out`, from at most `max_text` bytes of text.
+    pub fn next(&mut self, out: &mut Vec<u8>, max_text: usize) -> Result<Event> {
+        if self.in_body {
+            return self.body(out, max_text.max(1));
+        }
+        // whitespace before the first record
+        if !self.started {
+            while let Some(c) = self.peek(0)? {
+                if !is_space(c) {
+                    break;
+                }
+                if c == b'\n' {
+                    self.line += 1;
+                }
+                self.pos += 1;
+            }
+            self.started = true;
+        }
+        let Some(c) = self.peek(0)? else {
+            return Ok(Event::Eof);
+        };
+        if c != b'>' {
+            let (line, c) = (self.line, c as char);
+            return Err(self.err(format!(
+                "line {line}: unexpected char {c:?}; expected FASTA to start with >"
+            )));
+        }
+        // the whole header line, and the newlines after it, in the buffer
+        let mut i = 1;
+        loop {
+            match self.peek(i)? {
+                Some(b'\n' | b'\r') | None => break,
+                Some(_) => i += 1,
+            }
+        }
+        while let Some(b'\n' | b'\r') = self.peek(i)? {
+            i += 1;
+        }
+        let text = &self.buf[self.pos..self.pos + i];
+        let n = text.len();
+        let mut p = 1;
+        while p < n && matches!(text[p], b' ' | b'\t') {
+            p += 1;
+        }
+        let s = p;
+        while p < n && !is_space(text[p]) {
+            p += 1;
+        }
+        if p == s {
+            let line = self.line;
+            return Err(self.err(format!("line {line}: no FASTA name found")));
+        }
+        let name = String::from_utf8_lossy(&text[s..p]).into_owned();
+        while p < n && matches!(text[p], b' ' | b'\t') {
+            p += 1;
+        }
+        let s = p;
+        while p < n && !matches!(text[p], b'\n' | b'\r' | 1) {
+            p += 1;
+        }
+        let desc = String::from_utf8_lossy(&text[s..p]).into_owned();
+        self.line += text.iter().filter(|&&c| c == b'\n').count();
+        self.pos += n;
+        self.in_body = true;
+        self.at_line_start = true;
+        self.name = name.clone();
+        Ok(Event::Seq { name, desc })
+    }
+
+    /// Sequence lines up to a `>` that starts a line.
+    fn body(&mut self, out: &mut Vec<u8>, max_text: usize) -> Result<Event> {
+        if self.pos == self.end && !self.refill()? {
+            self.in_body = false;
+            return Ok(Event::Residues { last: true });
+        }
+        let avail = &self.buf[self.pos..self.end];
+        let lim = avail.len().min(max_text);
+        // the record's end: a '>' at the start of a line
+        let mut e = 0;
+        let mut found = None;
+        while let Some(o) = memchr::memchr(b'>', &avail[e..lim]) {
+            let at = e + o;
+            let starts = if at == 0 {
+                self.at_line_start
+            } else {
+                matches!(avail[at - 1], b'\n' | b'\r')
+            };
+            if starts {
+                found = Some(at);
+                break;
+            }
+            e = at + 1;
+        }
+        let take = found.unwrap_or(lim);
+        let text = &avail[..take];
+        if let Err((i, c)) = self.abc.digitize_fasta(text, out) {
+            let l = self.line + text[..i].iter().filter(|&&c| c == b'\n').count();
+            let name = self.name.clone();
+            return Err(self.err(format!(
+                "line {l}: illegal character {:?} in sequence {name}",
+                c as char
+            )));
+        }
+        self.line += text.iter().filter(|&&c| c == b'\n').count();
+        if take > 0 {
+            self.at_line_start = matches!(text[take - 1], b'\n' | b'\r');
+        }
+        self.pos += take;
+        if found.is_some() {
+            self.in_body = false;
+            return Ok(Event::Residues { last: true });
+        }
+        if self.pos == self.end && !self.refill()? {
+            self.in_body = false;
+            return Ok(Event::Residues { last: true });
+        }
+        Ok(Event::Residues { last: false })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every record and error of `parse_fasta`, read through the stream in small pieces.
+    #[test]
+    fn stream_matches_parse_fasta() {
+        struct Trickle(Vec<u8>, usize, usize);
+        impl Read for Trickle {
+            fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+                let n = self.2.min(buf.len()).min(self.0.len() - self.1);
+                buf[..n].copy_from_slice(&self.0[self.1..self.1 + n]);
+                self.1 += n;
+                Ok(n)
+            }
+        }
+        let texts: Vec<&[u8]> = vec![
+            b"\n>a  first desc  \r\nAC\nDE\n> b\tx\x01junk\nWW\n>c\n",
+            b"\n\n  >x y\n\nACGT>A\nAC\n>z\n>w desc\nA C\nG\n",
+            b">only\nACDEFGHIKLMNPQRSTVWY\nacdef",
+            b">s1\nAAAA\n\n\n>s2 d\n\nCC\n\n>s3",
+            b"",
+            b"   \n\n",
+            b"AC\n",
+            b">x\nA1\n",
+            b">x\nAC\nAC\nA*C\n>y\nWB\n",
+            b"> \nAC\n",
+            b">x\nAC\n>\nAC\n",
+            b">x\nACGT\nAC>GT\n",
+        ];
+        for t in &texts {
+            let want = parse_fasta(t, Alphabet::Amino);
+            for step in [1, 2, 3, 7, 1000] {
+                for max_text in [1, 2, 5, 1 << 20] {
+                    let mut s = FastaStream::new(
+                        Box::new(Trickle(t.to_vec(), 0, step)),
+                        "x",
+                        Alphabet::Amino,
+                    );
+                    s.buf = vec![0; 4];
+                    let mut got = Vec::new();
+                    let r = loop {
+                        let mut dsq = Vec::new();
+                        match s.next(&mut dsq, max_text) {
+                            Ok(Event::Eof) => break Ok(got),
+                            Ok(Event::Seq { name, desc }) => got.push(Seq {
+                                name,
+                                desc,
+                                dsq: Vec::new(),
+                            }),
+                            Ok(Event::Residues { .. }) => {
+                                got.last_mut().unwrap().dsq.extend(dsq);
+                            }
+                            Err(e) => break Err(e.to_string()),
+                        }
+                    };
+                    match (&want, r) {
+                        (Ok(w), Ok(g)) => {
+                            assert_eq!(w.len(), g.len(), "{t:?} step {step}");
+                            for (a, b) in w.iter().zip(&g) {
+                                assert_eq!(
+                                    (&a.name, &a.desc, &a.dsq),
+                                    (&b.name, &b.desc, &b.dsq),
+                                    "{t:?} step {step} max {max_text}"
+                                );
+                            }
+                        }
+                        (Err(w), Err(g)) => assert_eq!(format!("x: {w}"), g, "{t:?} step {step}"),
+                        (w, g) => panic!("{t:?} step {step}: {w:?} vs {g:?}"),
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn easel_headers() {

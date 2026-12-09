@@ -355,6 +355,12 @@ unsafe fn msv_full_avx2(
     }
 }
 
+/// The full MSV filter, AVX2, without SSV first. Call only when [`available`].
+pub fn msv_full(om: &OProfile, p: &Avx2Profile, dsq: &[u8], dp: &mut Vec<V32>) -> FilterScore {
+    // SAFETY: the caller checked AVX2
+    unsafe { msv_full_avx2(om, p, dsq, dp) }
+}
+
 /// `p7_MSVFilter`, AVX2: SSV, then the full filter if SSV can't decide. Call only when
 /// [`available`].
 pub fn msv_filter(om: &OProfile, p: &Avx2Profile, dsq: &[u8], dp: &mut Vec<V32>) -> FilterScore {

@@ -471,3 +471,119 @@ can't guess the file's alphabet ("Unable to guess alphabet for target sequence d
 file"); mmhm ran regardless. mmhm now makes Easel's guess the same way and fails alike
 (`tests/cli.rs` checks the 4000-residue boundary), and that case passes `--dna`.
 
+
+## Threads, memory and filters (round 2, December 2026)
+
+Every change below keeps the tables identical to HMMER 3.4's at any `--cpu`; how that was
+checked is at the end of the section.
+
+### hmmsearch: no barrier between batches of queries
+
+Models used to be read one at a time on a reader thread and searched in batches of 4 x
+threads, each batch waiting for its slowest query. The reader now takes batches of complete
+models out of its buffer and parses them in parallel on the pool (`HmmReader::read_batch`;
+on a broken model it returns the models before it, then `read`'s error). Each query is one
+rayon task, started as soon as its model arrives and at most four per thread ahead of the
+oldest unwritten one; results go through a reorder buffer and are written in file order, so
+the output streams as before. When the file has fewer queries than threads, each query is
+split over the targets instead (`search`), all of them at once. `OProfile::convert` takes the
+Forward exponentials four at a time (`sse_expf4`, already checked against `sse_expf` for all
+2^32 inputs), which was 15% of one-thread time on Pfam-A x 200 proteins.
+
+A bug found on the way: a short batch was taken for the end of the file, so a broken model
+after a short batch went unreported (`tests/cli.rs`
+`hmmsearch_writes_the_models_before_a_broken_one`, at `--cpu` 0, 1, 2, 3 and 8, for a cut
+model and for a model of the other alphabet: the 40 queries before it are written, then the
+error).
+
+### nhmmer: the target streamed in segments
+
+nhmmer reads a target in blocks of `block_length` new residues, each with up to `max_length`
+residues of the block before. The new-residue ranges don't depend on the query, so
+`pipeline::ltstream` cuts the target into segments of 64 whole blocks per sequence (16 Mb by
+default), keeping the batch's longest `max_length` of a sequence as context for the next
+segment, and each query makes the blocks of a segment exactly as `calls()` makes them of the
+whole sequence. A reader thread parses the FASTA a piece at a time (`seqfile::FastaStream`,
+the same records and errors as `parse_fasta`, line numbers included), digitises it,
+complements the bottom strand once for all queries, and reads the next segment while one is
+searched. Per segment, every block of every query goes through the filters as one flat task
+list; then each query scores its blocks in order until its Forward emissions reach their
+fixed point (as `nhmmer()` does for the whole target); then every remaining window of every
+query is one flat list again. A thread so holds one workspace at a time (with nested
+per-query loops a thread waiting in one query's loop could start another query's workspace
+on top of its own). The sequence lengths in the hits are filled in when a sequence ends. Each
+pass over the target takes 4 queries a thread (all of them from stdin), and a model file
+that breaks part way writes the queries before the break, then fails, as nhmmer does.
+
+`ltstream::tests::segments_match_the_whole_target` checks the streamed search against
+`nhmmer()` on the whole target: 6 models, a target cut into records shorter than, equal to
+and longer than a block and an empty one, block lengths 20,011-50,000, both strands, `--watson`,
+`--crick`, `--max`, segments of 1, 2, 3 and 64 blocks, 1 and 4 threads (whole `LongResult`s
+equal). `tests/cli.rs` `nhmmer_streams_the_target` checks stdin, a broken model file, and a
+bad residue's line number.
+
+### Filters
+
+The long-target SSV scan (`dp::ssvlt`) is striped: node k in vector (k-1) mod Q, lane
+(k-1)/Q, so a node's diagonal predecessor is the same lane of the vector before and only
+vector 0 needs a cross-lane shift (one per row). Rows of up to 10 vectors (AVX2, M <= 320)
+or 24 (AVX-512BW, M <= 1536) are kept in registers with const generics; longer rows go
+through memory. Hits are picked at the row maximum in HMMER's SSE order (`ssv_pick`), so the
+windows don't depend on the width. tr52 x 5 Mb, one thread, farm22-agentic1: 1.86x faster on
+AVX2 than the node-order-row scan it replaces; on a Xeon Gold 6226R, AVX-512 is another 1.2x
+(10.6 s against 12.7-13.4 s with `MMHM_NO_AVX512=1`). `tests/longtarget_avx2.rs`
+`striped_ssv_scans_match_node_order_at_every_size` checks every width against node order (M
+1-70 and boundaries up to 2500, three parameter sets, 12 thresholds, over 10,000 windows).
+
+hmmsearch's SSV also has an AVX-512BW version (`dp::avx512`, the AVX2 band scan on 64 lanes),
+but it is off unless `MMHM_AVX512=1`: on the Xeon Gold 6226R it is slower than AVX2 (Pfam-A x
+200 proteins, one thread, 66.4 s against 60.7 s; 10 Dfam TE models 88.7 s against 79.9 s;
+tables identical). A Pfam-sized row is 4 vectors of 64 instead of 7 of 32, but 512-bit
+integer work issues on two ports instead of three and lowers the clock. `tests/filters_avx2.rs`
+`avx512_ssv_matches_node_order` checks it (and MSV as `Filters` dispatches it) against node
+order on every fixture model and on models stretched to three bands; it ran on an Intel node.
+
+### Farm checks and timings
+
+Frozen binaries in `/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/opt_par/`:
+`mmhm_base` (a6adc5d, before this round) and `mmhm_head` (version in `mmhm_head.version`).
+`run2.sh` (an LSF array: indices 1-9 the hmmsearch cases of `fb_ref/cases.txt` with HMMER rerun
+on the node, 10-32 the nhmmer cases of `nhmmer_ref/cases.txt` against HMMER's cached tables or
+the stage dumps) runs mmhm at `--cpu` 0, 4 and 16 and compares the tables byte for byte apart
+from the trailer's option/dir/date lines; `table.sh check` summarises it. The first frozen
+binary of the round (309554f, `run.sh`) was identical in all 9 hmmsearch cases on both an
+Intel_Platinum (Xeon Gold 6226R, AVX-512) and an EPYC7713 node at all three thread counts
+(108 table comparisons), and in the first barrnap cases (117 comparisons, 1.88 million rows).
+The later commits change only the nhmmer scheduling and pass size and an opt-in AVX-512 path.
+The final binary's run (19fdd79; LSF 465119 on Intel, 465120 on EPYC, basement queue) was still
+waiting for 16-slot nodes when this was written; `table.sh check` reports it.
+
+`bench.sh` times HMMER, `mmhm_base` and `mmhm_head` in one job on one node and checks every
+run's table against the first (`table.sh bench`). Xeon Gold 6226R, 16 slots, 2026-12-09
+(seconds, peak MB; HMMER at `--cpu 16`):
+
+| workload | HMMER 16 | base 1 | new 1 | base 4 | new 4 | base 16 | new 16 |
+|----------|----------|--------|-------|--------|-------|---------|--------|
+| hmmsearch Pfam-A x 200 proteins | 222.6 / 47 | 49.3 / 36 | 48.1 / 34 | 17.2 / 51 | 13.9 / 50 | 7.8 / 117 | 6.2 / 111 |
+| hmmsearch 10 Dfam TE models x 200 proteins | 70.3 / 228 | 79.5 / 207 | 79.1 / 238 | 29.7 / 659 | 22.8 / 614 | 12.6 / 1820 | 10.6 / 1955 |
+| nhmmer 52 telomere repeats x A. thaliana (139 Mb) | 58.1 / 317 | 371.4 / 275 | 285.0 / 216 | 100.5 / 275 | 73.6 / 276 | 39.3 / 378 | 27.5 / 365 |
+| nhmmer `--dna` 52 telomere repeats x Ailanthus (939 Mb) | 3,315 (`--cpu 0`, cached) | | | 785.1 / 1,811 | 666.2 / 729 | 308.0 / 2,587 | 293.7 / 1,609 |
+
+On Ailanthus the new binary took 426.4 s / 1,025 MB at 8 threads. Both binaries stop scaling
+there at about 300 s, which looks like a critical path of a few long windows (telomeric arrays)
+whose Forward, Backward and domain definition run on one thread each; this wasn't profiled.
+
+Scaling of the new binary (speed-up over one thread): Pfam-A 1, 1.97, 3.46, 5.75 and 7.79 at
+1, 2, 4, 8 and 16 threads (base 1, 1.71, 2.86, 4.58, 6.35); the 10 TE models, fewer than the
+threads and so each split over the targets, 1, 1.78, 3.47, 6.12 and 7.46 (base 1, 1.59, 2.68, 4.41, 6.33);
+telomere repeats x Arabidopsis 1, 1.94, 3.87, 6.75 and 10.38 (base 1, 1.96, 3.70, 6.09, 9.45).
+HMMER's hmmsearch is slower at 16 threads than mmhm on one here: its threads split each query's
+targets, and 200 targets don't pay for the hand-offs.
+
+Memory: for a genome larger than a few hundred Mb, nhmmer now holds a few 16 Mb segments
+instead of the genome (Ailanthus: 729 MB against 1.8 GB at 4 threads, 1.6 GB against 2.6 GB at 16; the rest is
+per-thread matrices, below). On Arabidopsis the segments, the reader's buffers and
+the per-thread allocator arenas come to about what the genome took (216-365 MB). The large
+per-thread figures (TE models in hmmsearch, rRNA models in nhmmer: 4.1 GB at 16 threads for
+barrnap x organelles, HMMER `--cpu 0` 292 MB) are the Forward/Backward and domain-definition
+matrices each thread keeps for models of thousands of nodes; they are as before.

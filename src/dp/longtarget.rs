@@ -123,18 +123,33 @@ impl ScoreData {
     fn cost(&self, k: usize, x: u8) -> i32 {
         self.ssv[k * self.kp + x as usize] as i32
     }
+}
 
-    /// The costs by residue in 32-node chunks for the AVX2 SSV scan: chunk `c` of residue `x`
-    /// at `[x * nc + c]` holds nodes `32c + 1 ..= 32c + 32`, 255 past M.
-    pub fn ssv_rows(&self) -> Vec<V32> {
-        let nc = self.m.div_ceil(32).max(1);
-        let mut v = vec![V32([255; 32]); self.kp * nc];
-        for x in 0..self.kp {
-            for k in 1..=self.m {
-                v[x * nc + (k - 1) / 32].0[(k - 1) % 32] = self.ssv[k * self.kp + x];
-            }
+/// The byte parameters the SSV scans read from an optimised profile (configured for the
+/// model's `max_length`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SsvParams {
+    pub m: usize,
+    pub base: u8,
+    pub tjb: u8,
+    pub tbm: u8,
+    pub bias: u8,
+}
+
+impl SsvParams {
+    pub fn new(om: &OProfile) -> SsvParams {
+        SsvParams {
+            m: om.m,
+            base: om.base_b,
+            tjb: om.tjb_b,
+            tbm: om.tbm_b,
+            bias: om.bias_b,
         }
-        v
+    }
+
+    /// The B state's score, `base - (tjb + tbm)`, saturating.
+    pub fn xb(&self) -> u8 {
+        self.base.saturating_sub(self.tjb.wrapping_add(self.tbm))
     }
 }
 
@@ -165,7 +180,7 @@ pub fn vit_threshold(om: &OProfile, filtersc: f32, invp: f32) -> i16 {
 /// 1-based): recover the diagonal's start, extend it while it can still gain, and return the
 /// window and the row the scan resumes after (the diagonal's best end).
 pub(crate) fn ssv_seed(
-    om: &OProfile,
+    p: &SsvParams,
     sd: &ScoreData,
     dsq: &[u8],
     i: usize,
@@ -173,13 +188,8 @@ pub(crate) fn ssv_seed(
     sc: i32,
 ) -> (Window, usize) {
     let l = dsq.len();
-    let m = om.m;
-    let (base, tjb, tbm, bias) = (
-        om.base_b as i32,
-        om.tjb_b as i32,
-        om.tbm_b as i32,
-        om.bias_b as i32,
-    );
+    let m = p.m;
+    let (base, tjb, tbm, bias) = (p.base as i32, p.tjb as i32, p.tbm as i32, p.bias as i32);
     // back along the diagonal to where it rose from the B state
     let mut rem_sc = sc;
     let (mut start, mut target_start) = (end as i64, i as i64);
@@ -218,7 +228,7 @@ pub(crate) fn ssv_seed(
 
 /// The SSV row maximum's position as HMMER's striped code finds it: among positions holding
 /// `best` (>= the threshold), the first by SSE vector `q = (k-1) % Q`, then lane.
-pub(crate) fn ssv_pick(m: usize, row: impl Fn(usize) -> u8, best: u8) -> usize {
+pub fn ssv_pick(m: usize, row: impl Fn(usize) -> u8, best: u8) -> usize {
     let nq = nqb(m);
     for q in 0..nq {
         let mut k = q + 1;
@@ -241,10 +251,21 @@ pub fn ssv_longtarget_scalar(
     sc_thresh: u8,
     out: &mut Vec<Window>,
 ) {
-    let m = om.m;
+    ssv_scan_scalar(&SsvParams::new(om), sd, dsq, sc_thresh, out)
+}
+
+/// [`ssv_longtarget_scalar`] from the scan's parameters alone.
+pub fn ssv_scan_scalar(
+    p: &SsvParams,
+    sd: &ScoreData,
+    dsq: &[u8],
+    sc_thresh: u8,
+    out: &mut Vec<Window>,
+) {
+    let m = p.m;
     let l = dsq.len();
-    let bias = om.bias_b;
-    let xb = om.base_b.saturating_sub(om.tjb_b.wrapping_add(om.tbm_b));
+    let bias = p.bias;
+    let xb = p.xb();
     let mut dp = vec![0u8; m + 1]; // dp[0] stays 0: -infinity
     let mut i = 1;
     while i <= l {
@@ -261,96 +282,11 @@ pub fn ssv_longtarget_scalar(
         if xe >= sc_thresh {
             let end = ssv_pick(m, |k| dp[k], xe);
             dp.fill(0);
-            let (w, resume) = ssv_seed(om, sd, dsq, i, end, xe as i32);
+            let (w, resume) = ssv_seed(p, sd, dsq, i, end, xe as i32);
             out.push(w);
             i = resume;
         }
         i += 1;
-    }
-}
-
-/// `p7_ViterbiFilter_longtarget`, node order: append a length-1 window at every (row, node)
-/// holding a row's maximum when that maximum reaches `sc_thresh`, then restart the DP. `om` is
-/// configured (local multihit) for the window's length model.
-/// [`ssv_longtarget_scalar`] on AVX2 (same windows, bit for bit): the DP row in node order,
-/// 32 nodes a vector, each node fed by its diagonal predecessor one byte lane down. `rows`
-/// is [`ScoreData::ssv_rows`] and `dp` a reusable buffer.
-pub fn ssv_longtarget_avx2(
-    om: &OProfile,
-    sd: &ScoreData,
-    rows: &[V32],
-    dsq: &[u8],
-    sc_thresh: u8,
-    dp: &mut Vec<V32>,
-    out: &mut Vec<Window>,
-) {
-    assert!(crate::dp::avx2::available());
-    // SAFETY: AVX2 is available (checked above)
-    unsafe { ssv_lt_avx2(om, sd, rows, dsq, sc_thresh, dp, out) }
-}
-
-#[target_feature(enable = "avx2")]
-unsafe fn ssv_lt_avx2(
-    om: &OProfile,
-    sd: &ScoreData,
-    rows: &[V32],
-    dsq: &[u8],
-    sc_thresh: u8,
-    dp: &mut Vec<V32>,
-    out: &mut Vec<Window>,
-) {
-    use std::arch::x86_64::*;
-    // SAFETY: AVX2 is enabled; every pointer is into `rows` (nc chunks per residue) or `dp`
-    // (nc chunks), within bounds
-    unsafe {
-        let m = om.m;
-        let l = dsq.len();
-        let nc = m.div_ceil(32).max(1);
-        assert_eq!(rows.len(), sd.kp * nc);
-        dp.clear();
-        dp.resize(nc, V32([0; 32]));
-        let xb = om.base_b.saturating_sub(om.tjb_b.wrapping_add(om.tbm_b));
-        let (xbv, biasv) = (
-            _mm256_set1_epi8(xb as i8),
-            _mm256_set1_epi8(om.bias_b as i8),
-        );
-        let tv = _mm256_set1_epi8(sc_thresh as i8);
-        let zero = _mm256_setzero_si256();
-        let p = dp.as_mut_ptr() as *mut __m256i;
-        let mut i = 1;
-        while i <= l {
-            let cost = rows.as_ptr().add(dsq[i - 1] as usize * nc) as *const __m256i;
-            let mut acc = zero;
-            // descending, so that each chunk still sees the previous row's chunk below it
-            let mut cur = _mm256_load_si256(p.add(nc - 1));
-            for c in (0..nc).rev() {
-                let below = if c > 0 {
-                    _mm256_load_si256(p.add(c - 1))
-                } else {
-                    zero
-                };
-                // [below[31], cur[0..31]]: each node's diagonal predecessor
-                let t = _mm256_permute2x128_si256::<0x03>(cur, below);
-                let prev = _mm256_alignr_epi8::<15>(cur, t);
-                let v = _mm256_subs_epu8(
-                    _mm256_adds_epu8(_mm256_max_epu8(prev, xbv), biasv),
-                    _mm256_load_si256(cost.add(c)),
-                );
-                _mm256_store_si256(p.add(c), v);
-                acc = _mm256_max_epu8(acc, v);
-                cur = below;
-            }
-            if _mm256_movemask_epi8(_mm256_cmpeq_epi8(_mm256_max_epu8(acc, tv), acc)) != 0 {
-                let row = |k: usize| dp[(k - 1) / 32].0[(k - 1) % 32];
-                let xe = (1..=m).map(row).max().unwrap();
-                let end = ssv_pick(m, row, xe);
-                dp.iter_mut().for_each(|v| v.0 = [0; 32]);
-                let (w, resume) = ssv_seed(om, sd, dsq, i, end, xe as i32);
-                out.push(w);
-                i = resume;
-            }
-            i += 1;
-        }
     }
 }
 
@@ -514,6 +450,9 @@ unsafe fn vit_lt_avx2(
     }
 }
 
+/// `p7_ViterbiFilter_longtarget`, node order: append a length-1 window at every (row, node)
+/// holding a row's maximum when that maximum reaches `sc_thresh`, then restart the DP. `om` is
+/// configured (local multihit) for the window's length model.
 pub fn vit_longtarget_scalar(om: &OProfile, dsq: &[u8], sc_thresh: i16, out: &mut Vec<Window>) {
     const NEG: i16 = -32768;
     let m = om.m;

@@ -1,0 +1,703 @@
+//! nhmmer over a target read a segment at a time, for every query of a batch at once.
+//!
+//! nhmmer reads a target sequence in blocks (`esl_sqio_ReadWindow`): new residues
+//! `jB+1 ..= (j+1)B` with up to `max_length` residues of the previous block before them. The
+//! new-residue ranges don't depend on the query, so the target is cut into segments of whole
+//! blocks (with the tail of the previous segment's sequence kept as context), and each query
+//! makes its own blocks of each segment exactly as [`calls`](super::longtarget::calls) makes
+//! them of whole sequences. Every block's filters, then every query's Forward and domain
+//! definition, run on the thread pool; hits come out in each query's block order, so the
+//! results are those of [`nhmmer`](super::longtarget::nhmmer) on the whole target, with the
+//! memory of a few segments instead of the genome. The bottom strand of a segment is
+//! complemented once, for every query.
+
+use std::sync::mpsc;
+
+use rayon::prelude::*;
+
+use super::longtarget::{
+    Call, Filtered, Generations, Job, LongCounts, LongOptions, LongQuery, LongResult, Strands,
+    WINDOW_BATCH, Work, finish, pair_windows,
+};
+use crate::alphabet::Alphabet;
+use crate::error::{Error, Result};
+use crate::hmm::Hmm;
+use crate::seqfile::{Event, FastaStream, Seq};
+use crate::tophits::Hit;
+
+/// New residues per segment, in blocks.
+const SEG_BLOCKS: usize = 64;
+/// Bytes of FASTA text digitised at a time.
+const TEXT: usize = 1 << 22;
+
+/// A stretch of one target sequence: residues `top_off + 1 ..= top_off + top.len()` (1-based),
+/// of which those from `new_start` on are new here; the ones before are context, the end of
+/// the previous stretch.
+pub struct Piece {
+    pub seq: usize,
+    pub top_off: usize,
+    pub new_start: usize,
+    pub top: Vec<u8>,
+    /// `top` reverse complemented (empty if only the top strand is searched).
+    pub rc: Vec<u8>,
+    /// The sequence ends here.
+    pub last: bool,
+}
+
+impl Piece {
+    /// The residues of a block of this stretch, reverse complemented for the bottom strand.
+    pub fn block(&self, c: &Call) -> &[u8] {
+        let (s, e) = (c.start - 1 - self.top_off, c.end - self.top_off);
+        if c.bottom {
+            let n = self.top.len();
+            &self.rc[n - e..n - s]
+        } else {
+            &self.top[s..e]
+        }
+    }
+}
+
+/// Whole blocks of one or more sequences.
+#[derive(Default)]
+pub struct Segment {
+    pub pieces: Vec<Piece>,
+    /// Sequences that start in this segment, in order: (name, description).
+    pub new_seqs: Vec<(String, String)>,
+}
+
+/// Cuts a FASTA target into segments.
+pub struct SegmentReader {
+    s: FastaStream,
+    comp: [u8; 256],
+    both: bool,
+    block: usize,
+    /// New residues per segment, in blocks.
+    seg_blocks: usize,
+    /// Context kept before a stretch: the longest `max_length` of the batch.
+    ctx: usize,
+    nseq: usize,
+    /// The current sequence, if one is open.
+    seq: Option<usize>,
+    /// Its residues not yet in a segment, after `cur_ctx` residues of context.
+    cur: Vec<u8>,
+    cur_off: usize,
+    cur_ctx: usize,
+    ended: bool,
+    eof: bool,
+}
+
+impl SegmentReader {
+    pub fn new(
+        s: FastaStream,
+        abc: Alphabet,
+        block: usize,
+        seg_blocks: usize,
+        ctx: usize,
+        strands: Strands,
+    ) -> Self {
+        let mut comp = [0u8; 256];
+        if abc.is_nucleic() {
+            for (x, c) in comp.iter_mut().enumerate().take(abc.kp()) {
+                *c = abc.complement(x as u8).unwrap();
+            }
+        }
+        SegmentReader {
+            s,
+            comp,
+            both: strands != Strands::Top,
+            block,
+            seg_blocks: seg_blocks.max(1),
+            ctx,
+            nseq: 0,
+            seq: None,
+            cur: Vec::new(),
+            cur_off: 0,
+            cur_ctx: 0,
+            ended: false,
+            eof: false,
+        }
+    }
+
+    /// The next segment, or `None` at the end of the target.
+    pub fn next_segment(&mut self) -> Result<Option<Segment>> {
+        let budget = self.seg_blocks * self.block;
+        let mut seg = Segment::default();
+        let mut new_res = 0;
+        while new_res < budget && !self.eof {
+            if self.seq.is_none() {
+                self.cur.clear();
+                match self.s.next(&mut self.cur, TEXT)? {
+                    Event::Seq { name, desc } => {
+                        seg.new_seqs.push((name, desc));
+                        self.seq = Some(self.nseq);
+                        self.nseq += 1;
+                        (self.cur_off, self.cur_ctx, self.ended) = (0, 0, false);
+                    }
+                    Event::Eof => {
+                        self.eof = true;
+                        break;
+                    }
+                    Event::Residues { .. } => unreachable!("residues outside a record"),
+                }
+            }
+            let want = budget - new_res;
+            while !self.ended && self.cur.len() - self.cur_ctx < want {
+                match self.s.next(&mut self.cur, TEXT)? {
+                    Event::Residues { last } => self.ended = last,
+                    e => unreachable!("{e:?} inside a record"),
+                }
+            }
+            let avail = self.cur.len() - self.cur_ctx;
+            let take = if self.ended {
+                avail
+            } else {
+                want / self.block * self.block
+            };
+            if take == 0 && !self.ended {
+                break;
+            }
+            let last = self.ended;
+            let n = self.cur_ctx + take;
+            let top = self.cur[..n].to_vec();
+            let rc = if self.both {
+                rev_comp(&top, &self.comp)
+            } else {
+                Vec::new()
+            };
+            seg.pieces.push(Piece {
+                seq: self.seq.unwrap(),
+                top_off: self.cur_off,
+                new_start: self.cur_off + self.cur_ctx + 1,
+                top,
+                rc,
+                last,
+            });
+            new_res += take;
+            if last {
+                self.seq = None;
+            } else {
+                // the end of this stretch is the next one's context
+                let keep_from = n.saturating_sub(self.ctx);
+                self.cur.drain(..keep_from);
+                self.cur_off += keep_from;
+                self.cur_ctx = n - keep_from;
+            }
+        }
+        if seg.pieces.is_empty() && seg.new_seqs.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(seg))
+    }
+}
+
+/// Reverse complement, in parallel pieces.
+fn rev_comp(top: &[u8], comp: &[u8; 256]) -> Vec<u8> {
+    const CH: usize = 1 << 20;
+    let n = top.len();
+    let mut rc = vec![0u8; n];
+    rc.par_chunks_mut(CH).enumerate().for_each(|(i, out)| {
+        let base = i * CH;
+        for (j, o) in out.iter_mut().enumerate() {
+            *o = comp[top[n - 1 - (base + j)] as usize];
+        }
+    });
+    rc
+}
+
+/// One window's hits, and whether it passed Forward.
+type Scored = (Vec<Hit>, bool);
+
+/// One query's progress through the target.
+struct QState<'a> {
+    q: LongQuery<'a>,
+    gens: Generations,
+    g0: usize,
+    /// Block reading of the current sequence: (sequence, residues read, residues of the last
+    /// block with its context), as `calls` keeps them.
+    rd: (usize, usize, usize),
+    calls: Vec<(usize, Call)>,
+    filtered: Vec<Filtered>,
+    /// Windows (call, job) scored in any order, after those scored in order.
+    rest: Vec<(usize, usize)>,
+    hits: Vec<Hit>,
+    counts: LongCounts,
+    err: Option<Error>,
+}
+
+impl<'a> QState<'a> {
+    /// This query's blocks of a segment: (piece, block), in nhmmer's order.
+    fn make_calls(&mut self, seg: &Segment) {
+        self.calls.clear();
+        let (ml, b, strands) = (self.q.max_length, self.q.o.block_length, self.q.o.strands);
+        for (pi, p) in seg.pieces.iter().enumerate() {
+            if self.rd.0 != p.seq {
+                self.rd = (p.seq, 0, 0);
+            }
+            let (mut end, mut prev_n) = (self.rd.1, self.rd.2);
+            debug_assert_eq!(end + 1, p.new_start);
+            let l = p.top_off + p.top.len();
+            while end < l {
+                let ctx = if end == 0 { 0 } else { ml.min(prev_n) };
+                let read = b.min(l - end);
+                let start = end - ctx + 1;
+                end += read;
+                prev_n = ctx + read;
+                for bottom in [false, true] {
+                    if (bottom && strands == Strands::Top)
+                        || (!bottom && strands == Strands::Bottom)
+                    {
+                        continue;
+                    }
+                    let c = Call {
+                        seq: p.seq,
+                        start,
+                        end,
+                        ctx,
+                        bottom,
+                    };
+                    self.calls.push((pi, c));
+                }
+            }
+            self.rd.1 = end;
+            self.rd.2 = prev_n;
+        }
+    }
+
+    /// Forward and domain definition, as `nhmmer` does for a whole target, for the blocks it
+    /// scores in order: from the first block with windows until the emissions reach their
+    /// fixed point. The windows after those (`rest`) don't depend on each other.
+    fn score_serial(&mut self, seg: &Segment, meta: &[Seq]) -> Result<()> {
+        let QState {
+            q,
+            gens,
+            g0,
+            calls,
+            filtered,
+            rest,
+            hits,
+            counts,
+            ..
+        } = self;
+        for ((_, c), f) in calls.iter().zip(filtered.iter()) {
+            counts.nres += c.w() as u64;
+            counts.past_msv += f.past_msv;
+            counts.past_bias += f.past_bias;
+            counts.past_vit = counts.past_vit.wrapping_add(f.past_vit);
+        }
+        let todo: Vec<usize> = (0..calls.len())
+            .filter(|&i| !filtered[i].jobs.is_empty())
+            .collect();
+        let mut next = 0;
+        if q.th.do_null2 && next < todo.len() && !gens.is_fixed(*g0) {
+            let mut ws = q.work();
+            while next < todo.len() && !gens.is_fixed(*g0) {
+                let i = todo[next];
+                let (pi, c) = &calls[i];
+                let dsq = seg.pieces[*pi].block(c);
+                let g = gens.get(*g0);
+                let jobs = &filtered[i].jobs;
+                let s = q.score_call(&mut ws, g, meta, c, c.seq, dsq, jobs, hits, None)?;
+                *g0 += s.rescored as usize;
+                counts.past_fwd = counts.past_fwd.wrapping_add(s.past_fwd);
+                next += 1;
+            }
+        }
+        gens.get(*g0);
+        rest.clear();
+        for &i in &todo[next..] {
+            rest.extend((0..filtered[i].jobs.len()).map(|j| (i, j)));
+        }
+        Ok(())
+    }
+
+    /// The windows of `rest`, scored, into the hits and the counts (what `score_call` counts:
+    /// a window that passed Forward has its overlap with the one before it taken off, if that
+    /// one passed too).
+    fn add_rest(&mut self, scored: Vec<Result<(Vec<Hit>, bool)>>) {
+        let mut prev = (usize::MAX, false);
+        for (&(i, j), r) in self.rest.iter().zip(scored) {
+            let (h, pass) = match r {
+                Ok(x) => x,
+                Err(e) => {
+                    self.err = Some(e);
+                    return;
+                }
+            };
+            self.hits.extend(h);
+            if pass {
+                let job = &self.filtered[i].jobs[j];
+                let ovl = if prev == (i, true) { job.ovl as u64 } else { 0 };
+                self.counts.past_fwd = self
+                    .counts
+                    .past_fwd
+                    .wrapping_add(job.len as u64)
+                    .wrapping_sub(ovl);
+            }
+            prev = (i, pass);
+        }
+    }
+}
+
+/// The workspace for query `i`: the cached one if it is that query's, else a new one (the old
+/// one dropped first, so that its matrices are the thread's spare for the new one).
+fn work_for(cache: &mut Option<(usize, Work)>, i: usize, make: impl FnOnce() -> Work) -> &mut Work {
+    if cache.as_ref().is_none_or(|(qi, _)| *qi != i) {
+        *cache = None;
+        *cache = Some((i, make()));
+    }
+    &mut cache.as_mut().unwrap().1
+}
+
+/// Searches each query against the target file, reading the file once, on the current rayon
+/// pool: the results of [`nhmmer`](super::longtarget::nhmmer) for each query (an error for a
+/// query that fails), or the error that stopped the target being read.
+pub fn nhmmer_stream(
+    hmms: &[Hmm],
+    target: &str,
+    abc: Alphabet,
+    o: &LongOptions,
+) -> Result<Vec<Result<LongResult>>> {
+    let stream = FastaStream::open(target, abc)?;
+    nhmmer_segments(hmms, stream, abc, o, SEG_BLOCKS)
+}
+
+/// [`nhmmer_stream`] on an open target, in segments of `seg_blocks` blocks.
+pub fn nhmmer_segments(
+    hmms: &[Hmm],
+    stream: FastaStream,
+    abc: Alphabet,
+    o: &LongOptions,
+    seg_blocks: usize,
+) -> Result<Vec<Result<LongResult>>> {
+    let built: Vec<Result<LongQuery>> = hmms.par_iter().map(|h| LongQuery::new(h, o)).collect();
+    let mut errs: Vec<Option<Error>> = Vec::with_capacity(hmms.len());
+    let mut states: Vec<QState> = Vec::new();
+    let mut slot: Vec<Option<usize>> = Vec::with_capacity(hmms.len());
+    for b in built {
+        match b {
+            Ok(q) => {
+                slot.push(Some(states.len()));
+                errs.push(None);
+                let gens = q.generations();
+                states.push(QState {
+                    q,
+                    gens,
+                    g0: 0,
+                    rd: (usize::MAX, 0, 0),
+                    calls: Vec::new(),
+                    filtered: Vec::new(),
+                    rest: Vec::new(),
+                    hits: Vec::new(),
+                    counts: LongCounts::default(),
+                    err: None,
+                });
+            }
+            Err(e) => {
+                slot.push(None);
+                errs.push(Some(e));
+            }
+        }
+    }
+    let ctx = states.iter().map(|s| s.q.max_length).max().unwrap_or(0);
+    let mut reader = SegmentReader::new(stream, abc, o.block_length, seg_blocks, ctx, o.strands);
+
+    // the next segment is read while this one is searched
+    let (tx, rx) = mpsc::sync_channel::<Result<Segment>>(1);
+    let mut meta: Vec<Seq> = Vec::new();
+    let mut lens: Vec<usize> = Vec::new();
+    let mut read_err = None;
+    std::thread::scope(|sc| {
+        sc.spawn(move || {
+            loop {
+                match reader.next_segment() {
+                    Ok(Some(seg)) => {
+                        if tx.send(Ok(seg)).is_err() {
+                            return;
+                        }
+                    }
+                    Ok(None) => return,
+                    Err(e) => {
+                        let _ = tx.send(Err(e));
+                        return;
+                    }
+                }
+            }
+        });
+        for seg in rx {
+            let seg = match seg {
+                Ok(s) => s,
+                Err(e) => {
+                    read_err = Some(e);
+                    break;
+                }
+            };
+            for (name, desc) in &seg.new_seqs {
+                meta.push(Seq {
+                    name: name.clone(),
+                    desc: desc.clone(),
+                    dsq: Vec::new(),
+                });
+                lens.push(0);
+            }
+            for p in &seg.pieces {
+                if p.last {
+                    lens[p.seq] = p.top_off + p.top.len();
+                }
+            }
+            // Every block of every query goes through the filters at once; then each query
+            // scores its blocks in order until its emissions are at their fixed point; then
+            // every window left, of every query, at once. Tasks are flat lists (no nested
+            // parallel loops), so a thread holds one workspace at a time.
+            let live: Vec<usize> = (0..states.len())
+                .filter(|&i| states[i].err.is_none())
+                .collect();
+            for &i in &live {
+                states[i].make_calls(&seg);
+            }
+            let tasks: Vec<(usize, usize)> = live
+                .iter()
+                .flat_map(|&i| (0..states[i].calls.len()).map(move |c| (i, c)))
+                .collect();
+            let st = &states;
+            let filtered: Vec<Filtered> = tasks
+                .par_iter()
+                .map_init(
+                    || None,
+                    |cache, &(i, c)| {
+                        let ws = work_for(cache, i, || st[i].q.work());
+                        let (pi, call) = &st[i].calls[c];
+                        st[i].q.filter_call(ws, seg.pieces[*pi].block(call), None)
+                    },
+                )
+                .collect();
+            let mut it = filtered.into_iter();
+            for &i in &live {
+                let n = states[i].calls.len();
+                states[i].filtered = it.by_ref().take(n).collect();
+            }
+            let meta = &meta;
+            states
+                .par_iter_mut()
+                .filter(|s| s.err.is_none())
+                .for_each(|s| {
+                    if let Err(e) = s.score_serial(&seg, meta) {
+                        s.err = Some(e);
+                    }
+                });
+            let live: Vec<usize> = live
+                .into_iter()
+                .filter(|&i| states[i].err.is_none())
+                .collect();
+            // in batches of one query's windows, for the paired parser kernels
+            // (`MMHM_NOPAIR`: one window at a time)
+            let batch = pair_windows();
+            let bsz = if batch { WINDOW_BATCH } else { 1 };
+            let tasks: Vec<(usize, usize, usize)> = live
+                .iter()
+                .flat_map(|&i| {
+                    let n = states[i].rest.len();
+                    (0..n).step_by(bsz).map(move |w| (i, w, (w + bsz).min(n)))
+                })
+                .collect();
+            let st = &states;
+            let scored: Vec<Result<Vec<Scored>>> = tasks
+                .par_iter()
+                .map_init(
+                    || None,
+                    |cache, &(i, w0, w1)| {
+                        let s = &st[i];
+                        let g = s.gens.at(s.g0);
+                        let ws = work_for(cache, i, || {
+                            let mut ws = s.q.work();
+                            ws.om.set_rfv(g.rfv);
+                            ws
+                        });
+                        let wins: Vec<(&Call, &[u8], &Job)> = s.rest[w0..w1]
+                            .iter()
+                            .map(|&(ci, j)| {
+                                let (pi, c) = &s.calls[ci];
+                                (c, seg.pieces[*pi].block(c), &s.filtered[ci].jobs[j])
+                            })
+                            .collect();
+                        let mut out = Vec::with_capacity(wins.len());
+                        if batch {
+                            s.q.score_windows(ws, g, meta, &wins, &mut out)?;
+                        } else {
+                            for (c, dsq, job) in wins {
+                                let mut hits = Vec::new();
+                                let pass = s.q.score_window(ws, g, meta, c, dsq, job, &mut hits)?;
+                                out.push((hits, pass));
+                            }
+                        }
+                        Ok(out)
+                    },
+                )
+                .collect();
+            // back to one result per window; a failed batch ends its query's list there
+            // (`add_rest` stops at the first error, and earlier batches are whole)
+            let mut it = scored.into_iter();
+            for &i in &live {
+                let n = states[i].rest.len().div_ceil(bsz);
+                let mut part: Vec<Result<Scored>> = Vec::new();
+                // every one of this query's batches is taken, even after an error
+                for r in it.by_ref().take(n) {
+                    if part.last().is_some_and(|x| x.is_err()) {
+                        continue;
+                    }
+                    match r {
+                        Ok(v) => part.extend(v.into_iter().map(Ok)),
+                        Err(e) => part.push(Err(e)),
+                    }
+                }
+                states[i].add_rest(part);
+            }
+        }
+    });
+    if let Some(e) = read_err {
+        return Err(e);
+    }
+    let nseqs = meta.len() as u64;
+    let mut out_states: Vec<Option<Result<LongResult>>> = states
+        .into_par_iter()
+        .map(|mut st| {
+            if let Some(e) = st.err.take() {
+                return Some(Err(e));
+            }
+            for h in &mut st.hits {
+                h.l = lens[h.seqidx];
+            }
+            st.counts.nseqs = nseqs;
+            st.counts.n_hits = st.hits.len() as u64;
+            let hits = std::mem::take(&mut st.hits);
+            Some(Ok(finish(&st.q, hits, st.counts)))
+        })
+        .collect();
+    let mut out = Vec::with_capacity(hmms.len());
+    for (s, e) in slot.into_iter().zip(errs) {
+        out.push(match (s, e) {
+            (Some(i), _) => out_states[i].take().unwrap(),
+            (None, Some(e)) => Err(e),
+            (None, None) => unreachable!(),
+        });
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::HmmReader;
+    use crate::pipeline::longtarget::nhmmer;
+    use crate::seqfile::read_fasta;
+
+    fn data(p: &str) -> String {
+        format!("{}/tests/data/{p}", env!("CARGO_MANIFEST_DIR"))
+    }
+
+    /// A multi-record target cut from the test chromosome: records shorter than, equal to and
+    /// longer than a block, an empty one, and lines of several widths.
+    fn target(block: usize) -> String {
+        let chr = read_fasta(&data("seqs/dna_target.fa"), Alphabet::Dna).unwrap();
+        let sym = b"ACGTRYMKSWHBVDN";
+        let txt: Vec<u8> = chr[0].dsq.iter().map(|&x| sym[x as usize]).collect();
+        let cuts = [
+            0,
+            block - 1,
+            block,
+            block + 1,
+            0,
+            3 * block,
+            70_001,
+            17,
+            2 * block + 5,
+            txt.len(),
+        ];
+        let mut out = String::new();
+        let mut at = 0;
+        for (i, &n) in cuts.iter().enumerate() {
+            let n = n.min(txt.len() - at);
+            out += &format!(">s{i} piece {i}\n");
+            let w = [60, 80, 1000, 7][i % 4];
+            for line in txt[at..at + n].chunks(w) {
+                out += std::str::from_utf8(line).unwrap();
+                out += "\n";
+            }
+            at += n;
+            if at == txt.len() {
+                break;
+            }
+        }
+        out
+    }
+
+    /// The streamed search gives what the in-memory one gives, whatever the segment size, the
+    /// block size, the strands and the number of threads.
+    #[test]
+    fn segments_match_the_whole_target() {
+        let mut hmms = HmmReader::open(data("models/mixed_dna.hmm"))
+            .unwrap()
+            .read_all()
+            .unwrap();
+        hmms.extend(
+            HmmReader::open(data("models/MADE1.hmm"))
+                .unwrap()
+                .read_all()
+                .unwrap(),
+        );
+        let mut checked = 0;
+        for (block, strands, max) in [
+            (50_000, Strands::Both, false),
+            (20_011, Strands::Both, true),
+            (20_011, Strands::Top, false),
+            (33_333, Strands::Bottom, false),
+        ] {
+            let text = target(block);
+            let seqs = crate::seqfile::parse_fasta(text.as_bytes(), Alphabet::Dna).unwrap();
+            let o = LongOptions {
+                block_length: block,
+                strands,
+                max,
+                rep: crate::pipeline::Thresh::E(100.0),
+                ..LongOptions::default()
+            };
+            let want: Vec<String> = hmms
+                .iter()
+                .map(|h| match nhmmer(h, &seqs, &o) {
+                    Ok(r) => format!("{r:?}"),
+                    Err(e) => e.to_string(),
+                })
+                .collect();
+            assert!(want.iter().any(|w| w.contains("Hit {")), "no hits at all");
+            for nt in [1, 4] {
+                let pool = rayon::ThreadPoolBuilder::new()
+                    .num_threads(nt)
+                    .build()
+                    .unwrap();
+                for seg_blocks in [1, 2, 3, 64] {
+                    let stream = FastaStream::new(
+                        Box::new(std::io::Cursor::new(text.clone().into_bytes())),
+                        "t",
+                        Alphabet::Dna,
+                    );
+                    let got: Vec<String> = pool
+                        .install(|| nhmmer_segments(&hmms, stream, Alphabet::Dna, &o, seg_blocks))
+                        .unwrap()
+                        .into_iter()
+                        .map(|r| match r {
+                            Ok(r) => format!("{r:?}"),
+                            Err(e) => e.to_string(),
+                        })
+                        .collect();
+                    for (i, (w, g)) in want.iter().zip(&got).enumerate() {
+                        assert!(
+                            w == g,
+                            "block {block} {strands:?} max {max} seg {seg_blocks} nt {nt}: query {i}"
+                        );
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 4 * 2 * 4 * hmms.len());
+    }
+}
