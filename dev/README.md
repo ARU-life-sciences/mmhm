@@ -611,7 +611,7 @@ HMMER reads the pressed database (`.h3m/.h3f/.h3p/.h3i`) once per query: for eac
 model's composition, `p7_bg_SetFilter(M, compo)`), the length set to the query's, MSV and the
 bias filter on the `.h3f` part, and only then the rest of the profile (`.h3p`) and
 `p7_pli_NewModelThresholds`. mmhm reads none of these files and writes none: it parses the
-`.hmm` text once, configures every model (`Profile::config` at L = 100, where hmmpress uses
+`.hmm` text once (or reads its own cache, below), configures every model (`Profile::config` at L = 100, where hmmpress uses
 400: every length-dependent value is set again per query) and keeps it in memory; the queries
 are streamed in blocks of 512 (or 128 k residues). What depends on the pressing is kept:
 
@@ -658,10 +658,70 @@ fit in 1 GiB) and the block split between the copies.
   with more memory). A bug found on the way: `chunk_bounds` stopped cutting when nearly as many
   runs as models were asked for, so 248 models ran as one task (regression test
   `chunk_bounds_gives_the_runs_asked_for`).
-- Not done: a binary cache of the configured models. Loading is a quarter of a one-thread
-  Pfam-A run over 200 proteins and half or more of a 16-thread one (farm table below); a cache (1.5 GB to read back)
-  would remove most of that, but it means writing files the user didn't ask for next to the
-  database, so it is left for a decision (an explicit `mmhm hmmpress`-like step would do).
+- Loading was still a quarter of a one-thread Pfam-A run over 200 proteins and half or more of a
+  16-thread one (farm table below): hence the cache, next.
+
+### The cache: `mmhm hmmpress` (decided 2026-12-09)
+
+`mmhm hmmpress [-f] DB.hmm` writes one file, `DB.hmm.mmhm`, next to the database (not HMMER's
+four: the team's file-count quota); `src/press.rs`. Without `-f` it refuses to replace a cache,
+as hmmpress does, and it refuses what hmmpress refuses (no models, two alphabets, a format
+error). It writes under a temporary name in the same folder and renames into place, so a
+reader sees the old cache or the new one, never part of one; it checks the source didn't change
+while it was read. No provenance line: it is a binary index, not output.
+
+What to cache was measured first (`examples/bench_scan_load.rs`, Pfam-A, one thread, on
+farm22-agentic1): parsing the text 17.8 s, `Profile::config` 3.4 s, `OProfile::convert` 5.0 s,
+`Filters::new` 1.4 s. All but the last are length-independent, so the cache holds each model as
+parsed and, for a protein database, hmmscan's striped profile (`scan_profile`: local multihit at
+L = 100, then convert; without `rfv`/`tfv`, which a `ScanModel` drops). Loading it reads the
+records, checks them and builds only the filters' AVX2 vectors (which depend on the CPU and
+`MMHM_SCALAR`). A DNA database's cache holds the models only (nhmmscan configures its own way).
+As with HMMER's pressed files, the striped values are those computed where the database was
+pressed (the same glibc `log`/`exp` on every farm node).
+
+Layout: a 72-byte header (magic `MMHMCACH`, format version 2, flags, the source's size, mtime,
+alphabet, mm-io's quick fingerprint: xxh3-64 of the size and the first and last MiB; models; the
+index's offset; xxh3-64 of those 64 bytes), then per model a record: length, xxh3-64 of the
+payload, payload (the model's fields, small ones first, floats as their bits, little-endian;
+then the striped profile); then the index: each record's offset and their xxh3-64, ending the
+file. Loading reads runs of 64 records with one positioned read per task, in parallel. A cache
+is used only if the header and index are intact, the file ends where the index says, the header
+names the source as it is now, and every record's checksum holds; otherwise the scan
+parses the text and warns once ("cache DB.hmm.mmhm is out of date or unreadable; parsing DB.hmm;
+rerun mmhm hmmpress -f"). `--no-cache` parses the text without looking.
+
+API: `press::press(db, force)`, `press::load_models(db, use_cache) -> (Vec<Hmm>, LoadedFrom)` (for
+nhmmscan, which isn't wired to it yet), `ScanDb::open(db, opts, use_cache)` (hmmscan),
+`press::load_cached` (checks). Tests: `tests/press.rs`, `tests/scan.rs` (`tests/data/README.md`).
+
+On the farm (`scan_ref/cache_prep2.sh`, LSF 582021, EPYC 7713, 16 slots, one node; caches
+just written, so both the text and the cache are in the page cache):
+
+| | from the text | from the cache |
+|---|---|---|
+| `mmhm hmmpress` Pfam-A, `--cpu 0` / `16` | | 16.0 s / 6.3 s, 152 / 181 MB peak |
+| size | 1,878.8 MB (`Pfam-A.hmm`) | 2,116.7 MB (`Pfam-A.hmm.mmhm`, x 1.13) |
+| loading Pfam-A, `--cpu 0` | 12.2 s | 3.1-3.7 s |
+| loading Pfam-A, `--cpu 16` | 2.4-2.6 s | 1.7-1.9 s |
+| Pfam-A x 200 proteins, `--cpu 0` / `16` | 39.6 s / 5.1 s | 32.3 s / 4.5 s |
+| Pfam-A x 2,000 ORFs, `--cpu 0` / `16` | 46.9 s / 6.4 s | 42.9 s / 4.9 s |
+
+(Loading twice each; peak memory 1.47-1.73 GB either way.) What was tried on the way, on
+another node (LSF 579895): the first format, read record by record on one thread, loaded in
+2.8-3.6 s at `--cpu 0` but 3.0-3.2 s at `--cpu 16`, no better than the text (2.8-3.3 s): hence
+the index and the parallel reads. A cache of the parsed models only (782 MB) loaded in 11.0-11.6
+s at `--cpu 0` (configuring is most of it) and 2.7-3.2 s at `--cpu 16`: the striped profiles
+pay.
+
+Checks: `cache_roundtrip` (dev/cache_cmp.rs) found Pfam-A's 24,736 models and 24,736 striped
+profiles, the Pfam part's 248 and the TE models' 172 identical to the text's, field by field and
+bit for bit (both formats). The 10 farm cases (`run3.sh`, HMMER at `--cpu 16`, mmhm from the
+cache at `--cpu 0, 4, 16`, a stale cache failing the run): LSF 579897 (format 1, adacde3) 60
+of 60 tables identical to HMMER's; LSF 582022 (format 2, dff2789) 60 of 60, with no stale-cache
+warning; there mmhm's eight Pfam-A cases took 2.2–6.0 s at `--cpu 16` from the cache, HMMER's 80–1,243 s
+at `--cpu 16` (all on one 16-slot node each). The
+cached and text runs above gave identical tables (1,396/1,994 and 1,977/3,117 rows).
 
 ### Farm checks and timings
 
