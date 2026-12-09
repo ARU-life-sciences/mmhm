@@ -1,0 +1,16 @@
+#                                                               --- full sequence ---- --- best 1 domain ---- --- domain number estimation ----
+# target name        accession  query name           accession    E-value  score  bias   E-value  score  bias   exp reg clu  ov env dom rep inc description of target
+#------------------- ---------- -------------------- ---------- --------- ------ ----- --------- ------ -----   --- --- --- --- --- --- --- --- ---------------------
+PK_Tyr_Ser-Thr       PF07714.23 7LESS_DROME          -            1.1e-95  309.4   0.0   2.1e-95  308.5   0.0   1.5   1   0   0   1   1   1   1 Protein tyrosine and serine/threonine kinase
+fn3                  PF00041.27 7LESS_DROME          -            1.3e-54  172.2   0.3   2.8e-14   42.9   0.6   9.0   9   0   0   9   9   9   2 Fibronectin type III domain
+Pkinase              PF00069.31 7LESS_DROME          -            1.8e-40  128.6   0.0   2.8e-40  128.0   0.0   1.2   1   0   0   1   1   1   1 Protein kinase domain
+#
+# Program:         hmmscan
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SCAN
+# Query file:      seqs/7LESS_DROME.fa
+# Target file:     models/pfam12.hmm
+# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s16_pfam12_incT.0.tbl --domtblout out/s16_pfam12_incT.0.domtbl --incT 50 --incdomT 30 --cpu 0 models/pfam12.hmm seqs/7LESS_DROME.fa 
+# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.r08SBTHiBx
+# Date:            Wed Dec  9 11:53:13 2026
+# [ok]

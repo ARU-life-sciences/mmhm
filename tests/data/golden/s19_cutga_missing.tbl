@@ -1,0 +1,5 @@
+#                                                               --- full sequence ---- --- best 1 domain ---- --- domain number estimation ----
+# target name        accession  query name           accession    E-value  score  bias   E-value  score  bias   exp reg clu  ov env dom rep inc description of target
+#------------------- ---------- -------------------- ---------- --------- ------ ----- --------- ------ -----   --- --- --- --- --- --- --- --- ---------------------
+fn3                  PF00041.13 7LESS_DROME          -            1.5e-56  178.0   0.4   9.4e-16   47.2   0.9   9.4   9   1   0   9   9   6   6 Fibronectin type III domain
+Pkinase              PF00069.17 7LESS_DROME          -            2.9e-43  137.2   0.0   4.5e-43  136.5   0.0   1.3   1   0   0   1   1   1   1 Protein kinase domain

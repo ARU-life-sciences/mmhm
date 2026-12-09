@@ -1,0 +1,24 @@
+#                                                                            --- full sequence --- -------------- this domain -------------   hmm coord   ali coord   env coord
+# target name        accession   tlen query name           accession   qlen   E-value  score  bias   #  of  c-Evalue  i-Evalue  score  bias  from    to  from    to  from    to  acc description of target
+#------------------- ---------- ----- -------------------- ---------- ----- --------- ------ ----- --- --- --------- --------- ------ ----- ----- ----- ----- ----- ----- ----- ---- ---------------------
+PK_Tyr_Ser-Thr       PF07714.23   258 7LESS_DROME          -           2554   1.1e-95  309.4   0.0   1   1   5.2e-96   2.1e-95  308.5   0.0     2   258  2210  2481  2209  2481 0.98 Protein tyrosine and serine/threonine kinase
+fn3                  PF00041.27    84 7LESS_DROME          -           2554   1.3e-54  172.2   0.3   1   9      0.57       2.3   -1.7   0.0    53    65   396   408   323   410 0.85 Fibronectin type III domain
+fn3                  PF00041.27    84 7LESS_DROME          -           2554   1.3e-54  172.2   0.3   2   9     3e-12   1.2e-11   34.5   0.0    10    76   448   520   439   527 0.86 Fibronectin type III domain
+fn3                  PF00041.27    84 7LESS_DROME          -           2554   1.3e-54  172.2   0.3   3   9     2e-08   8.1e-08   22.2   0.0     3    82   828   918   826   920 0.80 Fibronectin type III domain
+fn3                  PF00041.27    84 7LESS_DROME          -           2554   1.3e-54  172.2   0.3   4   9    0.0068     0.027    4.5   0.0     3    35  1203  1236  1202  1266 0.81 Fibronectin type III domain
+fn3                  PF00041.27    84 7LESS_DROME          -           2554   1.3e-54  172.2   0.3   5   9   5.8e-08   2.3e-07   20.7   0.0    11    72  1311  1380  1304  1392 0.79 Fibronectin type III domain
+fn3                  PF00041.27    84 7LESS_DROME          -           2554   1.3e-54  172.2   0.3   6   9      0.19      0.76   -0.2   0.0    49    65  1753  1769  1743  1773 0.89 Fibronectin type III domain
+fn3                  PF00041.27    84 7LESS_DROME          -           2554   1.3e-54  172.2   0.3   7   9   7.1e-15   2.8e-14   42.9   0.6     1    83  1800  1896  1800  1897 0.86 Fibronectin type III domain
+fn3                  PF00041.27    84 7LESS_DROME          -           2554   1.3e-54  172.2   0.3   8   9   9.8e-08   3.9e-07   20.0   0.0     6    67  1905  1967  1901  1979 0.88 Fibronectin type III domain
+fn3                  PF00041.27    84 7LESS_DROME          -           2554   1.3e-54  172.2   0.3   9   9   1.6e-05   6.2e-05   12.9   0.0     1    82  1994  2111  1994  2113 0.75 Fibronectin type III domain
+Pkinase              PF00069.31   263 7LESS_DROME          -           2554   1.8e-40  128.6   0.0   1   1   6.9e-41   2.8e-40  128.0   0.0     3   259  2211  2479  2209  2482 0.83 Protein kinase domain
+#
+# Program:         hmmscan
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SCAN
+# Query file:      seqs/7LESS_DROME.fa
+# Target file:     models/pfam12.hmm
+# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s16_pfam12_incT.0.tbl --domtblout out/s16_pfam12_incT.0.domtbl --incT 50 --incdomT 30 --cpu 0 models/pfam12.hmm seqs/7LESS_DROME.fa 
+# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.r08SBTHiBx
+# Date:            Wed Dec  9 11:53:13 2026
+# [ok]

@@ -28,3 +28,28 @@ the Forward emissions each block leaves, and the final list after E-values, dupl
 and thresholds (4,691 lines, 22 hits). `tests/longtarget_ref.rs` checks mmhm against it. The
 nhmmer goldens d01-d06 are checked at 1, 3 and 8 threads (`tests/golden.rs`) and through the
 binary at `--cpu 0, 1, 3, 8` (`tests/cli.rs`).
+
+## hmmscan
+
+`scan_cases.tsv` lists the hmmscan runs (name, `ok` or `fail`, options) and `golden/s*.tbl`,
+`golden/s*.domtbl` hold HMMER 3.4's tables for each. `./regen_scan.sh` regenerates them. hmmscan
+needs a pressed database, so the script copies each database into a temporary folder
+(`mktemp -d`: set `TMPDIR` to keep it off `/tmp`), runs `hmmpress` there and runs hmmscan in that
+folder with the same relative paths (so the trailers name `models/...` and `seqs/...` as mmhm's
+do); no pressed file is kept. Every case runs with `--cpu 0` and `--cpu 4` and the script warns
+if the tables differ (on 2026-12-09 none did). A `fail` case must stop HMMER with an error: its
+tables hold the queries before the failing one and no trailer.
+
+| File | Source |
+|---|---|
+| `models/pfam12.hmm` | 12 Pfam-A models (the farm's `/software/team301/pfam_hmm/Pfam-A.hmm`, HMMER3/f [3.3]), unchanged: 1-cysPrx_C, 10_blade, Ank_2, fn3, Globin, Homeodomain, I-set, PAX, Pkinase, PK_Tyr_Ser-Thr, WD40, zf-C2H2; all with GA, TC and NC |
+| `seqs/scan_order.fa` | 7LESS_DROME then MYG_ESCGI (the first of globins45): with `--cut_ga` against mixed_protein.hmm, HMMER writes the first query's hits, then stops at the second, which passes globins4's bias filter (globins4 has no GA) |
+
+The databases are `mixed_protein.hmm` (8 models, 3 without cutoffs), `pfam12.hmm` and
+`te_hat42.hmm` (M=800, where a subnormal E-value prints as `0`); the queries `mixed_protein.fa`,
+`globins45.fa`, `7LESS_DROME.fa`, `stress_protein.fa` (consensus sequences, repeats of up to 60
+domains, a 3,000-residue random sequence), `te_subnormal.fa` and `scan_order.fa`. The settings
+are the defaults, `-E/--domE`, `-T/--domT`, `-Z/--domZ`, `--incE/--incdomE`, `--incT/--incdomT`,
+`--max` (with and without `-E 1e6`), `--nonull2`, `--nobias` and `--cut_ga/--cut_tc/--cut_nc`.
+`tests/scan.rs` checks all 19 through the library at 1, 3 and 8 threads, and in blocks of 3 and
+of 1 query (as the binary streams them), and through the binary at `--cpu 0, 1, 3, 8`.

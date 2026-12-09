@@ -1,0 +1,63 @@
+#                                                               --- full sequence ---- --- best 1 domain ---- --- domain number estimation ----
+# target name        accession  query name           accession    E-value  score  bias   E-value  score  bias   exp reg clu  ov env dom rep inc description of target
+#------------------- ---------- -------------------- ---------- --------- ------ ----- --------- ------ -----   --- --- --- --- --- --- --- --- ---------------------
+Globin               PF00042.28 MYG_ESCGI            -            6.7e-26   80.8   2.2   9.1e-26   80.4   2.2   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 MYG_HORSE            -            7.4e-25   77.5   1.7   9.4e-25   77.1   1.7   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 MYG_PROGU            -            8.4e-26   80.5   0.8     1e-25   80.3   0.8   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 MYG_SAISC            -            2.4e-26   82.3   1.6   2.9e-26   82.0   1.6   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 MYG_LYCPI            -            9.6e-28   86.8   3.3   1.1e-27   86.5   3.3   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 MYG_MOUSE            -            1.1e-25   80.1   0.4   1.4e-25   79.8   0.4   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 MYG_MUSAN            -            3.4e-31   97.9   0.2   4.1e-31   97.7   0.2   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBA_AILME            -            1.5e-36  115.2   0.4   1.5e-36  115.2   0.4   1.3   2   0   0   2   2   1   1 Globin
+Globin               PF00042.28 HBA_PROLO            -            7.1e-36  113.0   0.6   8.4e-36  112.8   0.2   1.3   2   0   0   2   2   1   1 Globin
+Globin               PF00042.28 HBA_PAGLA            -            6.7e-35  109.9   0.9   6.7e-35  109.9   0.9   1.3   2   0   0   2   2   1   1 Globin
+Globin               PF00042.28 HBA_MACFA            -            3.9e-36  113.8   2.0   4.8e-36  113.6   0.8   1.6   2   0   0   2   2   1   1 Globin
+Globin               PF00042.28 HBA_MACSI            -            4.8e-36  113.6   0.8   4.8e-36  113.6   0.8   1.5   2   0   0   2   2   1   1 Globin
+Globin               PF00042.28 HBA_PONPY            -              1e-36  115.7   1.6     1e-36  115.7   1.6   1.5   2   0   0   2   2   1   1 Globin
+Globin               PF00042.28 HBA2_GALCR           -            1.2e-34  109.0   2.7   1.7e-34  108.6   0.9   1.8   2   0   0   2   2   1   1 Globin
+Globin               PF00042.28 HBA_MESAU            -            1.6e-36  115.1   1.0   2.2e-36  114.7   1.0   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBA2_BOSMU           -            9.2e-37  115.9   1.8   1.7e-36  115.0   0.5   1.8   2   0   0   2   2   1   1 Globin
+Globin               PF00042.28 HBA_ERIEU            -            1.1e-36  115.6   0.4   1.5e-36  115.2   0.4   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBA_FRAPO            -              8e-37  116.1   0.2   1.1e-36  115.6   0.2   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBA_PHACO            -            8.6e-37  116.0   0.1   1.1e-36  115.6   0.1   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBA_TRIOC            -            2.1e-36  114.7   0.1     3e-36  114.2   0.1   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBA_ANSSE            -            1.1e-36  115.6   1.1   1.6e-36  115.1   1.1   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBA_COLLI            -            5.4e-35  110.2   0.2     8e-35  109.6   0.1   1.3   2   0   0   2   2   1   1 Globin
+Globin               PF00042.28 HBAD_CHLME           -            4.7e-39  123.3   0.3   6.1e-39  122.9   0.3   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBAD_PASMO           -            7.5e-37  116.1   0.1   9.2e-37  115.9   0.1   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBAZ_HORSE           -            2.2e-38  121.1   0.1   2.6e-38  120.8   0.1   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBA4_SALIR           -            5.2e-30   94.1   0.1   7.7e-30   93.5   0.1   1.3   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_ORNAN            -            5.1e-39  123.1   0.0   6.1e-39  122.9   0.0   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_TACAC            -            1.5e-39  124.9   0.1   1.8e-39  124.6   0.1   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBE_PONPY            -            2.7e-38  120.8   0.4   4.1e-38  120.2   0.0   1.4   2   0   0   2   2   1   1 Globin
+Globin               PF00042.28 HBB_SPECI            -            6.3e-37  116.4   0.3   8.9e-37  115.9   0.3   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_SPETO            -            6.2e-37  116.4   0.3   8.9e-37  115.9   0.3   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_EQUHE            -            2.5e-36  114.5   0.1   3.7e-36  113.9   0.0   1.3   2   0   0   2   2   1   1 Globin
+Globin               PF00042.28 HBB_SUNMU            -            7.5e-38  119.4   0.0   8.9e-38  119.1   0.0   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_CALAR            -            2.1e-36  114.7   0.0   2.9e-36  114.3   0.0   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_MANSP            -            2.5e-37  117.7   0.0   3.7e-37  117.2   0.0   1.3   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_URSMA            -            1.3e-37  118.6   0.1   1.5e-37  118.4   0.1   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_RABIT            -              6e-38  119.7   0.1   8.2e-38  119.3   0.1   1.2   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_TUPGL            -            5.5e-34  106.9   0.0   6.8e-34  106.6   0.0   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_TRIIN            -            1.7e-36  115.0   0.1     2e-36  114.8   0.1   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_COLLI            -            1.3e-40  128.3   0.1   1.6e-40  128.0   0.1   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB_LARRI            -              1e-38  122.2   0.1   1.2e-38  121.9   0.1   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB1_VAREX           -            4.9e-35  110.3   0.2   5.6e-35  110.1   0.2   1.0   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB2_XENTR           -            2.3e-37  117.8   0.2   2.8e-37  117.5   0.2   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBBL_RANCA           -            4.3e-39  123.4   0.0   5.6e-39  123.0   0.0   1.1   1   0   0   1   1   1   1 Globin
+Globin               PF00042.28 HBB2_TRICR           -            1.5e-26   82.9   0.0   1.8e-26   82.7   0.0   1.1   1   0   0   1   1   1   1 Globin
+PK_Tyr_Ser-Thr       PF07714.23 7LESS_DROME          -            1.1e-95  309.4   0.0   2.1e-95  308.5   0.0   1.5   1   0   0   1   1   1   1 Protein tyrosine and serine/threonine kinase
+fn3                  PF00041.27 7LESS_DROME          -            1.3e-54  172.2   0.3   2.8e-14   42.9   0.6   9.0   9   0   0   9   9   2   2 Fibronectin type III domain
+Pkinase              PF00069.31 7LESS_DROME          -            1.8e-40  128.6   0.0   2.8e-40  128.0   0.0   1.2   1   0   0   1   1   1   1 Protein kinase domain
+Globin               PF00042.28 HBB_HUMAN            -            1.4e-36  115.2   0.0   2.4e-36  114.5   0.0   1.4   2   0   0   2   2   1   1 Globin
+PAX                  PF00292.24 sp|Q06710|PAX8_HUMAN -            3.3e-76  242.9   0.3   5.1e-76  242.3   0.3   1.3   1   0   0   1   1   1   1 'Paired box' domain
+#
+# Program:         hmmscan
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SCAN
+# Query file:      seqs/mixed_protein.fa
+# Target file:     models/pfam12.hmm
+# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s14_pfam12_cutnc.0.tbl --domtblout out/s14_pfam12_cutnc.0.domtbl --cut_nc --cpu 0 models/pfam12.hmm seqs/mixed_protein.fa 
+# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.r08SBTHiBx
+# Date:            Wed Dec  9 11:53:11 2026
+# [ok]
