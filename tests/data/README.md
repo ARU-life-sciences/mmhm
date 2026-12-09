@@ -40,13 +40,13 @@ binary at `--cpu 0, 1, 3, 8` (`tests/cli.rs`).
 The scan databases live in `models/scan/` so that the profile dumps of `models/*.hmm`
 (`ref/profile_dump.tsv`, `tests/profile_ref.rs`) stay as they were.
 
-Cases s01-s14 run `nhmmscan` with `mixed_dna.hmm` (5 DNA models), `scan_rna.hmm` or
+Cases ns01-ns14 run `nhmmscan` with `mixed_dna.hmm` (5 DNA models), `scan_rna.hmm` or
 `scan_cut.hmm` against `scan_query.fa`: defaults, `--max` (where nhmmscan's F1 is 0.3, not
 nhmmer's 0.02), `-E 1000`, `-Z 1000` and `--w_length 50` (which nhmmscan accepts and ignores:
 their tables equal the defaults'), `--watson`, `--crick`, `--nonull2`, `-T`/`--incT`, `--max -E
 1e4` (1,286 rows), `--cut_ga`, and `--nobias --F1 --F3`. nhmmscan needs its database pressed:
 `regen.sh` presses a copy of each in its temp dir, laid out as this directory so the tables
-record the same paths, and runs the scan cases there (`./regen.sh HMMER_SRC '^s'` regenerates
+record the same paths, and runs the scan cases there (`./regen.sh HMMER_SRC '^ns'` regenerates
 just these; on a node whose /tmp is full, point `TMPDIR` elsewhere). No pressed file is kept.
 `tests/golden.rs` checks them through the library at 1, 3 and 8 threads, and every way of
 scheduling the windows (batched, one at a time) against whole calls scored in HMMER's order

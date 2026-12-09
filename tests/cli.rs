@@ -565,7 +565,7 @@ fn nhmmscan_reads_queries_from_stdin() {
     child.stdin.take().unwrap().write_all(&fa).unwrap();
     assert!(child.wait().unwrap().success());
     let got = std::fs::read_to_string(&t).unwrap();
-    let want = std::fs::read_to_string(data().join("golden/s01_scan_dna.tbl")).unwrap();
+    let want = std::fs::read_to_string(data().join("golden/ns01_scan_dna.tbl")).unwrap();
     let rows = |s: &str| -> Vec<String> {
         s.lines()
             .filter(|l| !l.starts_with('#'))

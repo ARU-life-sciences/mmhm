@@ -11,7 +11,7 @@
 # Pipeline mode:   SCAN
 # Query file:      seqs/scan_query.fa
 # Target file:     models/scan/scan_rna.hmm
-# Option settings: /software/team301/hmmer-3.4/src/nhmmscan -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.j4dgliF8tL/s14_scan_rna_filters.tbl -E 1e3 --F1 0.05 --F3 1e-3 --nobias --cpu 0 models/scan/scan_rna.hmm seqs/scan_query.fa 
+# Option settings: /software/team301/hmmer-3.4/src/nhmmscan -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.j4dgliF8tL/ns02_scan_rna.tbl --cpu 0 models/scan/scan_rna.hmm seqs/scan_query.fa 
 # Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.j4dgliF8tL/scan
-# Date:            Wed Dec  9 11:55:42 2026
+# Date:            Wed Dec  9 11:55:41 2026
 # [ok]

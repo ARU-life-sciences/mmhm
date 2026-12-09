@@ -1292,7 +1292,7 @@ PSE                  -           rrna_mix             -                9      17
 # Pipeline mode:   SCAN
 # Query file:      seqs/scan_query.fa
 # Target file:     models/mixed_dna.hmm
-# Option settings: /software/team301/hmmer-3.4/src/nhmmscan -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.R5NhbJT5iJ/s12_scan_dna_max_all.tbl -E 1e4 --max --cpu 0 models/mixed_dna.hmm seqs/scan_query.fa 
+# Option settings: /software/team301/hmmer-3.4/src/nhmmscan -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.R5NhbJT5iJ/ns12_scan_dna_max_all.tbl -E 1e4 --max --cpu 0 models/mixed_dna.hmm seqs/scan_query.fa 
 # Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.R5NhbJT5iJ/scan
 # Date:            Wed Dec  9 11:47:03 2026
 # [ok]

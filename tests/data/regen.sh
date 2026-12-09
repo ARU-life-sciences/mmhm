@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Regenerate the golden tables in golden/ from HMMER 3.4, one run per line of cases.tsv.
 # Run from anywhere: ./regen.sh [HMMER_SRC_DIR [CASE_REGEX]]
-# (default /software/team301/hmmer-3.4/src, and every case; CASE_REGEX picks cases by name).
+# (default /software/team301/hmmer-3.4/src, and every case; CASE_REGEX picks cases by name,
+# e.g. '^ns' for the nhmmscan cases).
 # Each case runs twice (serial with --cpu 0, and with --cpu 4) and must give the same tables apart
 # from the trailer, so the goldens don't depend on HMMER's threading.
 set -euo pipefail
