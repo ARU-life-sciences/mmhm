@@ -421,6 +421,37 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+/// The matrices a workspace's domain definition grows: the full Forward and Backward for
+/// envelopes and regions (a window's length x the model's, so about 1 GB for a 7,000-node
+/// model), and those of envelopes rescored together. [`Work::swap_ddef`] lends them to a
+/// workspace and takes them back, so that threads can share them; what they hold doesn't
+/// matter, as every call writes the cells it reads.
+#[derive(Default)]
+pub struct DdefMats {
+    pub fwd: FMatrix,
+    pub bck: FMatrix,
+    pub envm: Vec<(FMatrix, FMatrix)>,
+}
+
+impl DdefMats {
+    /// The bytes the matrices hold (their capacity).
+    pub fn bytes(&self) -> u64 {
+        fn m(x: &FMatrix) -> u64 {
+            (x.dp.capacity() * std::mem::size_of::<crate::dp::f4::F4>()
+                + x.xmx.capacity() * std::mem::size_of::<[f32; 6]>()) as u64
+        }
+        m(&self.fwd) + m(&self.bck) + self.envm.iter().map(|(f, b)| m(f) + m(b)).sum::<u64>()
+    }
+}
+
+impl Work {
+    /// Swaps the workspace's domain-definition matrices with `m` ([`DdefMats`]).
+    pub fn swap_ddef(&mut self, m: &mut DdefMats) {
+        self.ddef.swap_matrices(&mut m.fwd, &mut m.bck);
+        self.ddef.swap_envm(&mut m.envm);
+    }
+}
+
 impl Drop for Work {
     fn drop(&mut self) {
         let mut m = (FMatrix::new(), FMatrix::new());

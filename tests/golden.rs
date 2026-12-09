@@ -304,9 +304,10 @@ fn nhmmscan_tables_match_hmmer() {
 /// Every way of scheduling the windows gives the same hits and counts as scoring each call
 /// whole, in order (HMMER's order): the windows of a call after its first rescored envelope
 /// and the calls past the fixed point batched (the default), or one at a time
-/// (`MMHM_NOPAIR`'s path). Through the library, generous thresholds, null2 on and off, both
-/// databases, a strand alone; at -E 1e4 that is 1634 hits, many past an envelope
-/// rescored in the same call.
+/// (`MMHM_NOPAIR`'s path), and batched with no memory budget, so that 8 threads take turns
+/// with one set of domain definition's matrices. Through the library, generous thresholds,
+/// null2 on and off, both databases, a strand alone; at -E 1e4 that is 1634 hits, many past
+/// an envelope rescored in the same call.
 #[test]
 fn nhmmscan_schedules_match_whole_calls() {
     let mut total = 0;
@@ -342,10 +343,23 @@ fn nhmmscan_schedules_match_whole_calls() {
         };
         let want = run(Sched::WholeCalls);
         let lib = nhmmscan(&hmms, &seqs, &o).unwrap();
+        // no memory budget: every window that needs domain definition's matrices waits for
+        // the one set, so the threads take turns with it
+        let mut tight = ScanDb::new(&hmms, &o).unwrap();
+        tight.mem_sets = Some(0.0);
+        let tight: Vec<_> = rayon::ThreadPoolBuilder::new()
+            .num_threads(8)
+            .build()
+            .unwrap()
+            .install(|| tight.search_with(&seqs, Sched::Batched))
+            .into_iter()
+            .map(|r| r.unwrap())
+            .collect();
         for (sched, got) in [
             ("batched", run(Sched::Batched)),
             ("one by one", run(Sched::OneByOne)),
             ("nhmmscan()", lib),
+            ("batched, no memory budget, 8 threads", tight),
         ] {
             let what = format!("{db} max={max} nonull2={nonull2} {strands:?} {sched}");
             assert_eq!(want.len(), got.len(), "{what}");

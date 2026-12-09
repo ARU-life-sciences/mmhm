@@ -23,9 +23,11 @@
 
 use rayon::prelude::*;
 
+use std::sync::{Condvar, Mutex};
+
 use super::longtarget::{
-    Call, Filtered, Gen, Generations, Job, LongOptions, LongQuery, Stages, Strands, WINDOW_BATCH,
-    Work, pair_windows, remove_duplicates,
+    Call, DdefMats, Filtered, Gen, Generations, Job, LongOptions, LongQuery, Stages, Strands,
+    WINDOW_BATCH, Work, pair_windows, remove_duplicates,
 };
 use super::{Cutoff, Thresholds};
 use crate::error::{Error, Result};
@@ -47,6 +49,10 @@ pub struct ScanModel<'a> {
 pub struct ScanDb<'a> {
     pub models: Vec<ScanModel<'a>>,
     pub o: LongOptions,
+    /// The memory domain definition's matrices may take, as a number of the largest set a
+    /// batch of queries needs ([`MatPool`]); `None` for the default, max(2, threads / 4)
+    /// (`MMHM_SCAN_SETS` overrides it). 0 runs the windows that need matrices one at a time.
+    pub mem_sets: Option<f64>,
 }
 
 /// What nhmmscan's pipeline statistics count for one query sequence (summed over models).
@@ -136,7 +142,11 @@ impl<'a> ScanDb<'a> {
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        Ok(ScanDb { models, o })
+        Ok(ScanDb {
+            models,
+            o,
+            mem_sets: None,
+        })
     }
 
     /// The strands searched, in nhmmscan's order: the reverse complement first.
@@ -226,6 +236,25 @@ impl<'a> ScanDb<'a> {
             ssv_hit[ci] = h;
         }
 
+        // domain definition's matrices: a budget of `mem_sets` times the most any one pair's
+        // windows can need
+        let largest = (0..ncalls)
+            .map(|ci| {
+                matrix_need(
+                    self.models[lay.model(ci)].q.hmm.m,
+                    max_len(&filtered[ci].jobs),
+                )
+            })
+            .max()
+            .unwrap_or(0);
+        let sets = self.mem_sets.unwrap_or_else(|| {
+            std::env::var("MMHM_SCAN_SETS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or_else(|| (rayon::current_num_threads() / 4).max(2) as f64)
+        });
+        let pool = MatPool::new((largest as f64 * sets) as u64);
+
         // 2. Each pair's calls, in order, while its emissions are not at a fixed point (with
         // null2 off they never move): a call's windows one at a time until the first that
         // rescores an envelope. That leaves the profile at the next generation for the rest of
@@ -246,7 +275,7 @@ impl<'a> ScanDb<'a> {
         };
         let serial_out: Vec<(usize, PairOut)> = costliest_first(&serial, |&p| pair_cost(p))
             .par_bridge()
-            .map(|&p| (p, self.score_pair_serial(p, &lay, &filtered, whole)))
+            .map(|&p| (p, self.score_pair_serial(p, &lay, &filtered, whole, &pool)))
             .collect();
         let mut pairs: Vec<PairOut> = (0..npairs).map(|_| PairOut::new(ns)).collect();
         for (p, o) in serial_out {
@@ -326,16 +355,20 @@ impl<'a> ScanDb<'a> {
                         .map(|(&(ci, j), c)| (c, lay.dsq(ci), &filtered[ci].jobs[j]))
                         .collect();
                     let mut out = Vec::with_capacity(wins.len());
-                    let r = if batch {
-                        sm.q.score_windows(ws, gn, seqs, &wins, &mut out)
-                    } else {
-                        wins.into_iter().try_for_each(|(c, dsq, job)| {
-                            let mut hits = Vec::new();
-                            let pass = sm.q.score_window(ws, gn, seqs, c, dsq, job, &mut hits)?;
-                            out.push((hits, pass));
-                            Ok(())
-                        })
-                    };
+                    let need = matrix_need(sm.q.hmm.m, max_len(wins.iter().map(|w| w.2)));
+                    let r = pool.with(ws, need, |ws| {
+                        if batch {
+                            sm.q.score_windows(ws, gn, seqs, &wins, &mut out)
+                        } else {
+                            wins.iter().try_for_each(|&(c, dsq, job)| {
+                                let mut hits = Vec::new();
+                                let pass =
+                                    sm.q.score_window(ws, gn, seqs, c, dsq, job, &mut hits)?;
+                                out.push((hits, pass));
+                                Ok(())
+                            })
+                        }
+                    });
                     (t, r.map(|_| out))
                 },
             )
@@ -454,11 +487,32 @@ impl<'a> ScanDb<'a> {
         lay: &Layout,
         filtered: &[Filtered],
         whole: bool,
+        pool: &MatPool,
+    ) -> PairOut {
+        let ns = lay.strands.len();
+        let sm = &self.models[p % lay.nm];
+        let need = matrix_need(
+            sm.q.hmm.m,
+            max_len((0..ns).flat_map(|k| &filtered[p * ns + k].jobs)),
+        );
+        let mut ws = sm.q.work();
+        pool.with(&mut ws, need, |ws| {
+            self.score_pair_in(ws, p, lay, filtered, whole)
+        })
+    }
+
+    /// [`score_pair_serial`](Self::score_pair_serial) in workspace `ws`.
+    fn score_pair_in(
+        &self,
+        ws: &mut Work,
+        p: usize,
+        lay: &Layout,
+        filtered: &[Filtered],
+        whole: bool,
     ) -> PairOut {
         let ns = lay.strands.len();
         let sm = &self.models[p % lay.nm];
         let mut po = PairOut::new(ns);
-        let mut ws: Option<Work> = None;
         let mut g = 0;
         for k in 0..ns {
             let ci = p * ns + k;
@@ -467,7 +521,6 @@ impl<'a> ScanDb<'a> {
                 continue;
             }
             if whole {
-                let ws = ws.get_or_insert_with(|| sm.q.work());
                 let c = lay.call(ci);
                 let r = sm.q.score_call(
                     ws,
@@ -500,7 +553,6 @@ impl<'a> ScanDb<'a> {
                 });
                 continue;
             }
-            let ws = ws.get_or_insert_with(|| sm.q.work());
             let c = lay.call(ci);
             let mut rescored = false;
             let mut j = 0;
@@ -691,6 +743,114 @@ impl<'s> Layout<'s> {
 /// big model is about this much (9,000 residues of an M = 5,800 oatkDB family is 5 x 10^7),
 /// a small model's batch stays at WINDOW_BATCH windows.
 const TASK_COST: u64 = 1 << 25;
+
+/// The most the matrices of envelopes rescored together grow in one window's domain
+/// definition: a batch holds at most 2^20 DP vectors, about 3 x that in each of its Forward
+/// and Backward matrices (`domaindef::longtarget`'s LONG_CELLS).
+const ENVM_GROWTH: u64 = 2 * 3 * (1 << 20) * 16;
+
+/// The most domain definition's matrices ([`DdefMats`]) can need for windows of up to
+/// `maxlen` residues of a model of `m` nodes: an envelope or region lies inside its window,
+/// so its full Forward and Backward have at most `maxlen + 1` rows; and the envelope batches,
+/// which hold several shorter envelopes.
+fn matrix_need(m: usize, maxlen: usize) -> u64 {
+    let rows = maxlen as u64 + 1;
+    let full = 2 * (rows * 3 * crate::oprofile::nqf(m) as u64 * 16 + rows * 24);
+    full + (6 * full).min(ENVM_GROWTH)
+}
+
+/// The longest of windows `jobs`.
+fn max_len<'j>(jobs: impl IntoIterator<Item = &'j Job>) -> usize {
+    jobs.into_iter().map(|j| j.len).max().unwrap_or(0)
+}
+
+/// Domain definition's matrices, lent to the threads under a byte budget. A model of
+/// thousands of nodes needs about 1 GB of them for one window, and a thread that has used
+/// them would otherwise keep them, so that every thread came to hold that much. Here a
+/// window's scoring takes a set ([`take`](Self::take)), reserving the most it can grow to
+/// ([`matrix_need`]), and gives it back when done; idle sets count at their size and are
+/// freed when a reservation needs the room. A taker waits while the budget is spent by
+/// others, but always gets a set when no other is out. The output doesn't depend on which set
+/// a window gets, or on when it runs.
+struct MatPool {
+    budget: u64,
+    st: Mutex<PoolState>,
+    cv: Condvar,
+}
+
+#[derive(Default)]
+struct PoolState {
+    /// What the lent sets have reserved plus what the idle ones hold.
+    counted: u64,
+    lent: usize,
+    /// Idle sets and their sizes.
+    idle: Vec<(DdefMats, u64)>,
+}
+
+impl MatPool {
+    fn new(budget: u64) -> MatPool {
+        MatPool {
+            budget,
+            st: Mutex::new(PoolState::default()),
+            cv: Condvar::new(),
+        }
+    }
+
+    /// A set for a window or windows needing at most `need` bytes, and what it reserved.
+    fn take(&self, need: u64) -> (DdefMats, u64) {
+        let mut s = self.st.lock().unwrap();
+        loop {
+            // the idle set that fits best: the smallest that holds `need`, else the largest
+            let pick = (0..s.idle.len())
+                .filter(|&i| s.idle[i].1 >= need)
+                .min_by_key(|&i| s.idle[i].1)
+                .or_else(|| (0..s.idle.len()).max_by_key(|&i| s.idle[i].1));
+            let have = pick.map_or(0, |i| s.idle[i].1);
+            let reserve = need.max(have);
+            let idle_bytes: u64 = s.idle.iter().map(|x| x.1).sum();
+            let lent_reserved = s.counted - idle_bytes;
+            if s.lent == 0 || lent_reserved + reserve <= self.budget {
+                let set = pick.map_or_else(DdefMats::default, |i| s.idle.swap_remove(i).0);
+                s.counted = s.counted - have + reserve;
+                s.lent += 1;
+                trim(&mut s, self.budget);
+                return (set, reserve);
+            }
+            s = self.cv.wait(s).unwrap();
+        }
+    }
+
+    /// Gives back a set that reserved `reserved` bytes.
+    fn give(&self, set: DdefMats, reserved: u64) {
+        let bytes = set.bytes();
+        let mut s = self.st.lock().unwrap();
+        s.counted = s.counted + bytes - reserved;
+        s.lent -= 1;
+        s.idle.push((set, bytes));
+        trim(&mut s, self.budget);
+        drop(s);
+        self.cv.notify_all();
+    }
+
+    /// Takes a set for `need` bytes, lends it to `ws` for `f`, and gives it back.
+    fn with<T>(&self, ws: &mut Work, need: u64, f: impl FnOnce(&mut Work) -> T) -> T {
+        let (mut set, reserved) = self.take(need);
+        ws.swap_ddef(&mut set);
+        let r = f(ws);
+        ws.swap_ddef(&mut set);
+        self.give(set, reserved);
+        r
+    }
+}
+
+/// Frees idle sets, the smallest first, while the pool counts more than `budget`.
+fn trim(s: &mut PoolState, budget: u64) {
+    while s.counted > budget && !s.idle.is_empty() {
+        let i = (0..s.idle.len()).min_by_key(|&i| s.idle[i].1).unwrap();
+        let (_, b) = s.idle.swap_remove(i);
+        s.counted -= b;
+    }
+}
 
 /// The work in scoring windows `jobs` of model `sm`: residues times model length.
 fn window_cost(sm: &ScanModel, jobs: &[Job]) -> u64 {
