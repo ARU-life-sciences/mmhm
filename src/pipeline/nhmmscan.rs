@@ -24,8 +24,8 @@
 use rayon::prelude::*;
 
 use super::longtarget::{
-    Call, Filtered, Generations, Job, LongOptions, LongQuery, Stages, Strands, WINDOW_BATCH, Work,
-    pair_windows, remove_duplicates,
+    Call, Filtered, Gen, Generations, Job, LongOptions, LongQuery, Stages, Strands, WINDOW_BATCH,
+    Work, pair_windows, remove_duplicates,
 };
 use super::{Cutoff, Thresholds};
 use crate::error::{Error, Result};
@@ -50,7 +50,7 @@ pub struct ScanDb<'a> {
 }
 
 /// What nhmmscan's pipeline statistics count for one query sequence (summed over models).
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ScanCounts {
     pub nmodels: u64,
     /// Residues searched: the sequence's length times the strands searched.
@@ -151,13 +151,19 @@ impl<'a> ScanDb<'a> {
     /// Searches each sequence against every model, on the current rayon pool: a result per
     /// sequence (an error for one that fails, as nhmmscan would on reaching it).
     pub fn search(&self, seqs: &[Seq]) -> Vec<Result<ScanResult>> {
-        self.search_with(seqs, pair_windows())
+        let sched = if pair_windows() {
+            Sched::Batched
+        } else {
+            Sched::OneByOne
+        };
+        self.search_with(seqs, sched)
     }
 
-    /// [`search`](Self::search), with the windows past the fixed point scored in batches for
-    /// the paired parser kernels (`batch`), or one at a time (`MMHM_NOPAIR`); the hits are the
-    /// same either way.
-    pub fn search_with(&self, seqs: &[Seq], batch: bool) -> Vec<Result<ScanResult>> {
+    /// [`search`](Self::search) with the windows scored as `sched` says; the hits are the
+    /// same every way.
+    pub fn search_with(&self, seqs: &[Seq], sched: Sched) -> Vec<Result<ScanResult>> {
+        let whole = sched == Sched::WholeCalls;
+        let batch = sched == Sched::Batched;
         let nm = self.models.len();
         let strands = self.strands();
         let ns = strands.len();
@@ -200,10 +206,10 @@ impl<'a> ScanDb<'a> {
             .par_iter()
             .map_init(
                 || None,
-                |cache: &mut Option<(usize, usize, Work)>, &ci| {
+                |cache: &mut Option<(usize, State, Work)>, &ci| {
                     let m = lay.model(ci);
                     let sm = &self.models[m];
-                    let ws = work_for(cache, m, 0, || sm.q.work(), |_| {});
+                    let ws = work_for(cache, m, (0, false), || sm.q.work(), |_| {});
                     if sm.missing_cutoff.is_some() {
                         let mut st = Stages::default();
                         let f = sm.q.filter_call(ws, lay.dsq(ci), Some(&mut st));
@@ -221,19 +227,22 @@ impl<'a> ScanDb<'a> {
             ssv_hit[ci] = h;
         }
 
-        // 2. each pair's calls scored in order until its emissions are at their fixed point
-        // (with null2 off they never move); the windows after that are scored in step 3
+        // 2. Each pair's calls, in order, while its emissions are not at a fixed point (with
+        // null2 off they never move): a call's windows one at a time until the first that
+        // rescores an envelope. That leaves the profile at the next generation for the rest of
+        // the call, and every revert after it installs that generation again (the emissions
+        // captured at the call's start don't change), so the windows after it don't depend on
+        // each other; they, and the calls once the emissions are fixed, are scored in step 3.
         let npairs = seqs.len() * nm;
         let needs_serial = |p: usize| {
             let sm = &self.models[p % nm];
-            sm.q.th.do_null2
-                && !sm.gens.is_fixed(0)
+            (whole || (sm.q.th.do_null2 && !sm.gens.is_fixed(0)))
                 && (0..ns).any(|k| !filtered[p * ns + k].jobs.is_empty())
         };
         let serial: Vec<usize> = (0..npairs).filter(|&p| needs_serial(p)).collect();
         let serial_out: Vec<(usize, PairOut)> = serial
             .par_iter()
-            .map(|&p| (p, self.score_pair_serial(p, &lay, &filtered)))
+            .map(|&p| (p, self.score_pair_serial(p, &lay, &filtered, whole)))
             .collect();
         let mut pairs: Vec<PairOut> = (0..npairs).map(|_| PairOut::new(ns)).collect();
         for (p, o) in serial_out {
@@ -243,38 +252,42 @@ impl<'a> ScanDb<'a> {
             if serial.binary_search(&p).is_err() {
                 for k in 0..ns {
                     if !filtered[p * ns + k].jobs.is_empty() {
-                        po.deferred.push((k, 0));
+                        po.deferred.push(Deferred {
+                            k,
+                            from: 0,
+                            state: (0, false),
+                        });
                     }
                 }
             }
         }
 
-        // 3. the remaining windows, in batches of one model at one generation
-        let mut groups: std::collections::BTreeMap<(usize, usize), Vec<(usize, usize)>> =
+        // 3. the remaining windows, in batches of one model in one state
+        let mut groups: std::collections::BTreeMap<(usize, State), Vec<(usize, usize)>> =
             Default::default();
         for (p, po) in pairs.iter().enumerate() {
             if po.err.is_some() {
                 continue;
             }
-            for &(k, g) in &po.deferred {
-                let ci = p * ns + k;
-                let v = groups.entry((p % nm, g)).or_default();
-                v.extend((0..filtered[ci].jobs.len()).map(|j| (ci, j)));
+            for d in &po.deferred {
+                let ci = p * ns + d.k;
+                let v = groups.entry((p % nm, d.state)).or_default();
+                v.extend((d.from..filtered[ci].jobs.len()).map(|j| (ci, j)));
             }
         }
         let bsz = if batch { WINDOW_BATCH } else { 1 };
         let tasks: Vec<Batch> = groups
             .iter()
-            .flat_map(|(&(m, g), v)| v.chunks(bsz).map(move |c| (m, g, c)))
+            .flat_map(|(&(m, st), v)| v.chunks(bsz).map(move |c| (m, st, c)))
             .collect();
         let scored: Vec<Result<Vec<WinOut>>> = tasks
             .par_iter()
             .map_init(
                 || None,
-                |cache: &mut Option<(usize, usize, Work)>, &(m, g, chunk)| {
+                |cache: &mut Option<(usize, State, Work)>, &(m, st, chunk)| {
                     let sm = &self.models[m];
-                    let gn = sm.gens.at(g);
-                    let ws = work_for(cache, m, g, || sm.q.work(), |ws| ws.om.set_rfv(gn.rfv));
+                    let gn = gen_state(&sm.gens, st);
+                    let ws = work_for(cache, m, st, || sm.q.work(), |ws| ws.om.set_rfv(gn.rfv));
                     let calls: Vec<Call> = chunk.iter().map(|&(ci, _)| lay.call(ci)).collect();
                     let wins: Vec<(&Call, &[u8], &Job)> = chunk
                         .iter()
@@ -350,11 +363,11 @@ impl<'a> ScanDb<'a> {
                     counts.past_bias += f.past_bias;
                     counts.past_vit = counts.past_vit.wrapping_add(f.past_vit);
                     hits.append(&mut po.hits[k]);
-                    if po.deferred.iter().any(|&(kk, _)| kk == k) {
+                    if let Some(d) = po.deferred.iter().find(|d| d.k == k) {
                         // what score_call counts: a window that passed Forward has its overlap
                         // with the one before it taken off, if that one passed too
-                        let mut prev_pass = false;
-                        for (j, w) in win[ci].iter_mut().enumerate() {
+                        let mut prev_pass = po.last_pass[k];
+                        for (j, w) in win[ci].iter_mut().enumerate().skip(d.from) {
                             let (h, pass) = w.take().expect("window scored");
                             hits.extend(h);
                             if pass {
@@ -394,9 +407,20 @@ impl<'a> ScanDb<'a> {
         out
     }
 
-    /// One pair's calls scored in order (`score_call`) while its emissions are not at their
-    /// fixed point; the calls after that are left for the batches.
-    fn score_pair_serial(&self, p: usize, lay: &Layout, filtered: &[Filtered]) -> PairOut {
+    /// One pair's calls in order while its emissions are not at a fixed point: each call's
+    /// windows one at a time (`score_call` on one window gives what it gives that window in
+    /// the whole call, up to the first rescored envelope) until one rescores an envelope;
+    /// the windows after that, and the calls once the emissions are fixed, are left for the
+    /// batches, with the state they are to be scored in.
+    /// With `whole`, every call is scored whole, in order, and nothing is left. (A pair's
+    /// generation moves at most once a call, so it stays below 3: `Generations` holds those.)
+    fn score_pair_serial(
+        &self,
+        p: usize,
+        lay: &Layout,
+        filtered: &[Filtered],
+        whole: bool,
+    ) -> PairOut {
         let ns = lay.strands.len();
         let sm = &self.models[p % lay.nm];
         let mut po = PairOut::new(ns);
@@ -408,7 +432,7 @@ impl<'a> ScanDb<'a> {
             if f.jobs.is_empty() {
                 continue;
             }
-            if !sm.gens.is_fixed(g) {
+            if whole {
                 let ws = ws.get_or_insert_with(|| sm.q.work());
                 let c = lay.call(ci);
                 let r = sm.q.score_call(
@@ -432,9 +456,59 @@ impl<'a> ScanDb<'a> {
                         return po;
                     }
                 }
-            } else {
-                po.deferred.push((k, g));
+                continue;
             }
+            if sm.gens.is_fixed(g) {
+                po.deferred.push(Deferred {
+                    k,
+                    from: 0,
+                    state: (g, false),
+                });
+                continue;
+            }
+            let ws = ws.get_or_insert_with(|| sm.q.work());
+            let c = lay.call(ci);
+            let mut rescored = false;
+            let mut j = 0;
+            while j < f.jobs.len() && !rescored {
+                let r = sm.q.score_call(
+                    ws,
+                    sm.gens.at(g),
+                    lay.seqs,
+                    &c,
+                    c.seq,
+                    lay.dsq(ci),
+                    &f.jobs[j..=j],
+                    &mut po.hits[k],
+                    None,
+                );
+                let s = match r {
+                    Ok(s) => s,
+                    Err(e) => {
+                        po.err = Some(e);
+                        return po;
+                    }
+                };
+                // one window: it passed Forward if it counted its length
+                let pass = s.past_fwd > 0;
+                let ovl = if pass && po.last_pass[k] {
+                    f.jobs[j].ovl as u64
+                } else {
+                    0
+                };
+                po.past_fwd = po.past_fwd.wrapping_add(s.past_fwd).wrapping_sub(ovl);
+                po.last_pass[k] = pass;
+                rescored = s.rescored;
+                j += 1;
+            }
+            if j < f.jobs.len() {
+                po.deferred.push(Deferred {
+                    k,
+                    from: j,
+                    state: (g, true),
+                });
+            }
+            g += rescored as usize;
         }
         po
     }
@@ -579,17 +653,58 @@ impl<'s> Layout<'s> {
     }
 }
 
+/// How [`ScanDb::search_with`] scores the windows that pass the filters.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Sched {
+    /// Each (sequence, model) pair's windows one at a time, in order, while its Forward
+    /// emissions can still move; the rest in batches for the paired parser kernels.
+    Batched,
+    /// As `Batched`, but the rest one at a time (`MMHM_NOPAIR`).
+    OneByOne,
+    /// Every call scored whole, in order (HMMER's order; for tests).
+    WholeCalls,
+}
+
 /// One window's hits, and whether it passed Forward.
 type WinOut = (Vec<Hit>, bool);
 
-/// A batch of windows of one model at one generation: (model, generation, (call, job)s).
-type Batch<'t> = (usize, usize, &'t [(usize, usize)]);
+/// The state a window is scored in: generation `g` of the Forward emissions, either as a call
+/// starts there (`false`: the profile holds generation `g`), or after the call has rescored
+/// an envelope (`true`: the profile holds generation `g + 1`, while reverts rebuild it from
+/// the emissions captured from generation `g`, giving `g + 1` again).
+type State = (usize, bool);
 
-/// One (sequence, model) pair's scoring: hits per strand from the calls scored in order,
-/// the calls left for the batches (strand, generation), and its first error.
+/// The generation a window in state `st` is scored with ([`State`]).
+fn gen_state(gens: &Generations, st: State) -> Gen<'_> {
+    let g = gens.at(st.0);
+    if st.1 {
+        Gen {
+            rfv: g.next,
+            em: g.em,
+            next: g.next,
+        }
+    } else {
+        g
+    }
+}
+
+/// A batch of windows of one model in one state: (model, state, (call, job)s).
+type Batch<'t> = (usize, State, &'t [(usize, usize)]);
+
+/// Windows `from..` of strand `k` of a pair, left for the batches, in state `state`.
+struct Deferred {
+    k: usize,
+    from: usize,
+    state: State,
+}
+
+/// One (sequence, model) pair's scoring: hits per strand from the windows scored in order,
+/// whether the last of those passed Forward (for the residue counts), the windows left for
+/// the batches, and its first error.
 struct PairOut {
     hits: Vec<Vec<Hit>>,
-    deferred: Vec<(usize, usize)>,
+    last_pass: Vec<bool>,
+    deferred: Vec<Deferred>,
     past_fwd: u64,
     err: Option<Error>,
 }
@@ -598,6 +713,7 @@ impl PairOut {
     fn new(ns: usize) -> PairOut {
         PairOut {
             hits: vec![Vec::new(); ns],
+            last_pass: vec![false; ns],
             deferred: Vec::new(),
             past_fwd: 0,
             err: None,
@@ -605,23 +721,23 @@ impl PairOut {
     }
 }
 
-/// The thread's workspace for model `m` at generation `g`: the cached one if it is that,
-/// else a new one (the old one dropped first, so that its matrices are the thread's spare).
+/// The thread's workspace for model `m` in state `st`: the cached one if it is that, else a
+/// new one (the old one dropped first, so that its matrices are the thread's spare).
 fn work_for(
-    cache: &mut Option<(usize, usize, Work)>,
+    cache: &mut Option<(usize, State, Work)>,
     m: usize,
-    g: usize,
+    st: State,
     make: impl FnOnce() -> Work,
     prep: impl FnOnce(&mut Work),
 ) -> &mut Work {
     if cache
         .as_ref()
-        .is_none_or(|(cm, cg, _)| (*cm, *cg) != (m, g))
+        .is_none_or(|(cm, cs, _)| (*cm, *cs) != (m, st))
     {
         *cache = None;
         let mut ws = make();
         prep(&mut ws);
-        *cache = Some((m, g, ws));
+        *cache = Some((m, st, ws));
     }
     &mut cache.as_mut().unwrap().2
 }

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use mmhm::HmmReader;
 use mmhm::pipeline::longtarget::{LongOptions, Strands, nhmmer};
-use mmhm::pipeline::nhmmscan::{ScanDb, nhmmscan};
+use mmhm::pipeline::nhmmscan::{ScanDb, Sched, nhmmscan};
 use mmhm::pipeline::search::search;
 use mmhm::pipeline::{Cutoff, Options, Thresh};
 use mmhm::seqfile::read_fasta;
@@ -301,55 +301,75 @@ fn nhmmscan_tables_match_hmmer() {
     eprintln!("{ncases} cases x 3 thread counts, {nlines} lines identical");
 }
 
-/// Windows scored one at a time (`MMHM_NOPAIR`'s path) give the batched path's hits: the
-/// largest nhmmscan case, both ways, through the library.
+/// Every way of scheduling the windows gives the same hits and counts as scoring each call
+/// whole, in order (HMMER's order): the windows of a call after its first rescored envelope
+/// and the calls past the fixed point batched (the default), or one at a time
+/// (`MMHM_NOPAIR`'s path). Through the library, generous thresholds, null2 on and off, both
+/// databases, a strand alone; at -E 1e4 that is 1634 hits, many past an envelope
+/// rescored in the same call.
 #[test]
-fn nhmmscan_batched_windows_match_single() {
-    let hmms = HmmReader::open(data().join("models/mixed_dna.hmm"))
-        .unwrap()
-        .read_all()
+fn nhmmscan_schedules_match_whole_calls() {
+    let mut total = 0;
+    for (db, max, nonull2, strands) in [
+        ("models/mixed_dna.hmm", true, false, Strands::Both),
+        ("models/mixed_dna.hmm", false, false, Strands::Both),
+        ("models/mixed_dna.hmm", false, true, Strands::Both),
+        ("models/mixed_dna.hmm", false, false, Strands::Bottom),
+        ("models/scan/scan_rna.hmm", true, false, Strands::Both),
+    ] {
+        let hmms = HmmReader::open(data().join(db))
+            .unwrap()
+            .read_all()
+            .unwrap();
+        let seqs = read_fasta(
+            data().join("seqs/scan_query.fa").to_str().unwrap(),
+            hmms[0].alphabet,
+        )
         .unwrap();
-    let seqs = read_fasta(
-        data().join("seqs/scan_query.fa").to_str().unwrap(),
-        hmms[0].alphabet,
-    )
-    .unwrap();
-    let o = LongOptions {
-        max: true,
-        rep: Thresh::E(1e4),
-        ..LongOptions::default()
-    };
-    let a = nhmmscan(&hmms, &seqs, &o).unwrap();
-    let b: Vec<_> = ScanDb::new(&hmms, &o)
-        .unwrap()
-        .search_with(&seqs, false)
-        .into_iter()
-        .map(|r| r.unwrap())
-        .collect();
-    assert_eq!(a.len(), b.len());
-    let mut n = 0;
-    for (x, y) in a.iter().zip(&b) {
-        assert_eq!(x.hits.len(), y.hits.len());
-        for (h, k) in x.hits.iter().zip(&y.hits) {
-            assert_eq!(
-                (
-                    &h.name,
-                    h.dcl[0].iali,
-                    h.dcl[0].jali,
-                    h.score.to_bits(),
-                    h.lnp.to_bits()
-                ),
-                (
-                    &k.name,
-                    k.dcl[0].iali,
-                    k.dcl[0].jali,
-                    k.score.to_bits(),
-                    k.lnp.to_bits()
-                )
-            );
-            n += 1;
+        let o = LongOptions {
+            max,
+            nonull2,
+            strands,
+            rep: Thresh::E(1e4),
+            ..LongOptions::default()
+        };
+        let sdb = ScanDb::new(&hmms, &o).unwrap();
+        let run = |s: Sched| -> Vec<_> {
+            sdb.search_with(&seqs, s)
+                .into_iter()
+                .map(|r| r.unwrap())
+                .collect()
+        };
+        let want = run(Sched::WholeCalls);
+        let lib = nhmmscan(&hmms, &seqs, &o).unwrap();
+        for (sched, got) in [
+            ("batched", run(Sched::Batched)),
+            ("one by one", run(Sched::OneByOne)),
+            ("nhmmscan()", lib),
+        ] {
+            let what = format!("{db} max={max} nonull2={nonull2} {strands:?} {sched}");
+            assert_eq!(want.len(), got.len(), "{what}");
+            for (x, y) in want.iter().zip(&got) {
+                assert_eq!(x.counts, y.counts, "{what}");
+                assert_eq!(x.dup, y.dup, "{what}");
+                assert_eq!(x.hits.len(), y.hits.len(), "{what}");
+                for (h, k) in x.hits.iter().zip(&y.hits) {
+                    let key = |h: &mmhm::tophits::Hit| {
+                        (
+                            h.name.clone(),
+                            h.dcl[0].ienv,
+                            h.dcl[0].jenv,
+                            h.dcl[0].iali,
+                            h.dcl[0].jali,
+                            h.score.to_bits(),
+                            h.lnp.to_bits(),
+                        )
+                    };
+                    assert_eq!(key(h), key(k), "{what}");
+                }
+            }
         }
-        assert_eq!(x.dup, y.dup);
+        total += want.iter().map(|r| r.hits.len()).sum::<usize>();
     }
-    assert!(n > 1000, "{n} hits");
+    assert!(total > 1500, "{total} hits");
 }
