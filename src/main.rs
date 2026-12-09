@@ -1054,7 +1054,9 @@ struct NhmmscanArgs {
     /// Query format: only fasta is read
     #[arg(long, value_name = "S", help_heading = "Other")]
     qformat: Option<String>,
-    /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)]
+    /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)].
+    /// Domain definition's matrices are held to max(2, N/4) full-length hits of the longest
+    /// model at once (MMHM_SCAN_SETS=K for K: lower takes less memory and more time)
     #[arg(long, value_name = "N", help_heading = "Other")]
     cpu: Option<usize>,
 }
