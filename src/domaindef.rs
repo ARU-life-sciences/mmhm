@@ -482,4 +482,4 @@ impl DomainDef {
 }
 
 mod longtarget;
-pub use longtarget::{Reparam, fwd_emission_array, update_fwd_emissions};
+pub use longtarget::{LongPlan, Reparam, fwd_emission_array, update_fwd_emissions};

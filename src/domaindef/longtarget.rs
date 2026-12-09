@@ -12,7 +12,11 @@
 use super::{Domain, DomainDef};
 use crate::alphabet::Alphabet;
 use crate::dp::decoding::{decoding, domain_decoding};
-use crate::dp::fwdback::{DpRange, FMatrix, backward, forward};
+use crate::dp::f4::F4;
+use crate::dp::fwdback::{
+    BckJob, DpRange, FMatrix, FwdJob, Xf, backward_batch, backward_with, forward, forward_batch,
+    forward_with,
+};
 use crate::dp::optacc::{oa_trace, optimal_accuracy};
 use crate::float::{ftz, log, to_f32};
 use crate::oprofile::{OProfile, nqf, sse_expf4};
@@ -142,7 +146,8 @@ impl Reparam<'_> {
     /// `reparameterize_model(bg, om, sq, start, L, ..)`: the background mixed with the
     /// composition of residues `start..start+len` (1-based) of `dsq`, which is the whole
     /// window (`sq->n` sets the mixing weight).
-    fn apply(&self, om: &mut OProfile, dsq: &[u8], start: usize, len: usize) {
+    /// The Forward match odds (striped) `reparameterize_model` installs.
+    fn rfv(&self, m: usize, dsq: &[u8], start: usize, len: usize) -> Vec<f32> {
         let smooth = to_f32(25.0 / (dsq.len().clamp(50, 100) as f64));
         let ct = composition(self.abc, &dsq[start - 1..start - 1 + len]);
         let f: Vec<f32> = (0..self.abc.k())
@@ -150,8 +155,17 @@ impl Reparam<'_> {
                 to_f32(ftz(smooth * self.bgf[x]) as f64 + (1.0 - smooth as f64) * ct[x] as f64)
             })
             .collect();
-        let rfv = update_fwd_emissions(om.m, self.abc, self.fwd_em, &f, self.mm);
-        om.set_rfv(&rfv);
+        update_fwd_emissions(m, self.abc, self.fwd_em, &f, self.mm)
+    }
+
+    /// [`rfv`](Self::rfv) as the vectors `om.rf4` holds.
+    fn rf4(&self, m: usize, dsq: &[u8], start: usize, len: usize) -> Vec<F4> {
+        let rfv = self.rfv(m, dsq, start, len);
+        rfv.as_chunks::<4>()
+            .0
+            .iter()
+            .map(|c| F4::from_array(*c))
+            .collect()
     }
 
     /// `reparameterize_model(bg, om, NULL, ..)`: back to the background.
@@ -174,6 +188,10 @@ impl DomainDef {
     /// (unpadded), `oxf` and `oxb` its Forward and Backward parser matrices. `rp` is `None`
     /// with `--nonull2` (no reparameterisation). `om` is left in the mode and length it came
     /// in, but its Forward emissions may have moved to `rp.revert_rfv`.
+    ///
+    /// The envelopes are found first ([`plan_long`](Self::plan_long)), then rescored
+    /// together ([`rescore_long_batch`](Self::rescore_long_batch)), then entered in order
+    /// ([`finish_long`](Self::finish_long)); the pipeline does the same over several windows.
     pub fn by_posterior_heuristics_long(
         &mut self,
         dsq: &[u8],
@@ -182,12 +200,37 @@ impl DomainDef {
         oxb: &FMatrix,
         mut rp: Option<&mut Reparam>,
     ) -> Result<(), DpRange> {
+        let plan = self.plan_long(dsq, om, oxf, oxb, rp.as_deref_mut())?;
+        let mut plans = [(dsq, plan)];
+        self.rescore_long_batch(om, rp.as_deref(), &mut plans);
+        let [(_, plan)] = plans;
+        self.finish_long(plan);
+        Ok(())
+    }
+
+    /// The regions and envelopes of `by_posterior_heuristics_long`, without rescoring them:
+    /// each multi-domain region's full Forward and stochastic traces run here, with the
+    /// emissions the one-at-a-time order gives them (`rp.revert_rfv` once an envelope has
+    /// been rescored, which every envelope before the region has been). `om` is left as that
+    /// order leaves it: in the mode and length it came in, holding `rp.revert_rfv` if there
+    /// was an envelope.
+    pub fn plan_long(
+        &mut self,
+        dsq: &[u8],
+        om: &mut OProfile,
+        oxf: &FMatrix,
+        oxb: &FMatrix,
+        mut rp: Option<&mut Reparam>,
+    ) -> Result<LongPlan, DpRange> {
         let l = dsq.len();
         let (save_l, save_mode) = (om.l, om.mode);
         domain_decoding(om, oxf, oxb, &mut self.btot, &mut self.etot, &mut self.mocc)?;
         self.n2sc.clear();
         self.n2sc.resize(l + 1, 0.0);
-        self.nexpected = self.btot[l];
+        let mut plan = LongPlan {
+            nexpected: self.btot[l],
+            ..LongPlan::default()
+        };
         om.reconfig_unihit(save_l);
 
         let mut i: Option<usize> = None;
@@ -203,70 +246,363 @@ impl DomainDef {
                 }
             } else if ftz(self.mocc[j] - ftz(self.etot[j] - self.etot[j - 1])) < self.rt2 {
                 let i0 = i.unwrap();
-                self.nregions += 1;
+                plan.nregions += 1;
                 if self.is_multidomain_region(i0, j) {
-                    self.nclustered += 1;
+                    plan.nclustered += 1;
+                    if !plan.envs.is_empty()
+                        && let Some(r) = rp.as_deref_mut()
+                        && !r.reverted
+                    {
+                        r.revert(om);
+                    }
                     om.reconfig_multihit(save_l);
                     let _ = forward(om, &dsq[i0 - 1..j], &mut self.fwd, true);
                     let nc = self.region_trace_ensemble(om, dsq, i0, j);
                     om.reconfig_unihit(save_l);
-                    let mut last_j2 = 0;
-                    for d in 0..nc {
-                        let (i2, j2) = (self.sp.sigc[d].i as usize, self.sp.sigc[d].j as usize);
-                        if i2 <= last_j2 {
-                            self.noverlaps += 1;
-                        }
-                        self.nenvelopes += 1;
-                        if self.rescore_long(om, dsq, i2, j2, rp.as_deref_mut()) {
-                            last_j2 = j2;
-                        }
+                    for (d, sig) in self.sp.sigc[..nc].iter().enumerate() {
+                        plan.envs.push(LongEnv {
+                            i: sig.i as usize,
+                            j: sig.j as usize,
+                            multi: true,
+                            first: d == 0,
+                            dom: None,
+                        });
                     }
                     self.sp.reuse();
                     self.tr.reuse();
                 } else {
-                    self.nenvelopes += 1;
-                    self.rescore_long(om, dsq, i0, j, rp.as_deref_mut());
+                    plan.envs.push(LongEnv {
+                        i: i0,
+                        j,
+                        multi: false,
+                        first: false,
+                        dom: None,
+                    });
                 }
                 i = None;
                 triggered = false;
             }
         }
+        if !plan.envs.is_empty()
+            && let Some(r) = rp
+            && !r.reverted
+        {
+            r.revert(om);
+        }
         match save_mode {
             Mode::Local | Mode::Glocal => om.reconfig_multihit(save_l),
             Mode::UniLocal | Mode::UniGlocal => om.reconfig_unihit(save_l),
         }
-        Ok(())
+        Ok(plan)
     }
 
-    /// Forward, Backward, decoding and an optimal accuracy alignment of envelope i..j; the
-    /// trace's residues are numbered in the window. False if decoding overflowed.
-    fn envelope_alignment(
+    /// `rescore_isolated_domain` with `long_target` on every envelope of `plans` (each with
+    /// its window's residues), their Forward and Backward several at a time: each envelope
+    /// gets its domain, or none if decoding overflowed. `om` must hold the emissions a revert
+    /// installs (`rp.revert_rfv`), as [`plan_long`](Self::plan_long) leaves it, and is left
+    /// in the mode and length it came in.
+    ///
+    /// Each envelope is scored as HMMER scores it one at a time: Forward, Backward, decoding
+    /// and an optimal accuracy alignment with the emissions reparameterised to its own
+    /// composition (unless `rp` is `None`), at its own length; again on the envelope trimmed
+    /// to 20 residues around that alignment if it reaches further; and, for the bias
+    /// correction, Forward with the reverted emissions. None of these depends on another
+    /// envelope's.
+    pub fn rescore_long_batch(
+        &mut self,
+        om: &mut OProfile,
+        rp: Option<&Reparam>,
+        plans: &mut [(&[u8], LongPlan)],
+    ) {
+        const MAX_ENV_EXTRA: i64 = 20;
+        let (save_l, save_mode) = (om.l, om.mode);
+        om.reconfig_unihit(save_l);
+        let all: Vec<(usize, usize)> = plans
+            .iter()
+            .enumerate()
+            .flat_map(|(p, (_, plan))| (0..plan.envs.len()).map(move |e| (p, e)))
+            .collect();
+        // the envelopes as found
+        let jobs: Vec<(&[u8], usize, usize)> = all
+            .iter()
+            .map(|&(p, e)| (plans[p].0, plans[p].1.envs[e].i, plans[p].1.envs[e].j))
+            .collect();
+        let first = self.align_envelopes(om, rp, &jobs);
+        // those that reach far beyond their alignment, trimmed
+        let mut fin: Vec<Option<(usize, usize, Aligned)>> = Vec::with_capacity(all.len());
+        let mut again = Vec::new();
+        for (k, a) in first.into_iter().enumerate() {
+            let (dsq, mut i, mut j) = jobs[k];
+            fin.push(a.map(|a| {
+                let (sqfrom, sqto) = (a.sqfrom as i64, a.sqto as i64);
+                if (i as i64) < sqfrom - MAX_ENV_EXTRA || j as i64 > sqto + MAX_ENV_EXTRA {
+                    i = (i as i64).max(sqfrom - MAX_ENV_EXTRA) as usize;
+                    j = (j as i64).min(sqto + MAX_ENV_EXTRA) as usize;
+                    again.push((k, (dsq, i, j)));
+                }
+                (i, j, a)
+            }));
+        }
+        let trimmed: Vec<_> = again.iter().map(|&(_, job)| job).collect();
+        let second = self.align_envelopes(om, rp, &trimmed);
+        for (&(k, (_, i, j)), a) in again.iter().zip(second) {
+            fin[k] = a.map(|a| (i, j, a));
+        }
+        // the bias correction: Forward without the reparameterisation
+        let corr: Vec<Option<f32>> = match rp {
+            None => vec![None; all.len()],
+            Some(_) => {
+                let jobs: Vec<Option<(&[u8], usize, usize)>> = fin
+                    .iter()
+                    .zip(&jobs)
+                    .map(|(f, &(dsq, _, _))| f.as_ref().map(|&(i, j, _)| (dsq, i, j)))
+                    .collect();
+                self.envelope_scores(om, &jobs)
+            }
+        };
+        for (k, &(p, e)) in all.iter().enumerate() {
+            let Some((i, j, a)) = fin[k].take() else {
+                continue;
+            };
+            let mut envsc = a.envsc;
+            let domcorrection = corr[k].unwrap_or(envsc);
+            if domcorrection < envsc {
+                envsc = domcorrection;
+            }
+            plans[p].1.envs[e].dom = Some(Domain {
+                ienv: i,
+                jenv: j,
+                iali: a.sqfrom,
+                jali: a.sqto,
+                hmmfrom: a.hmmfrom,
+                hmmto: a.hmmto,
+                envsc,
+                domcorrection: ftz(domcorrection - envsc),
+                dombias: 0.0,
+                oasc: a.oasc,
+                bitscore: 0.0,
+                lnp: 0.0,
+                is_reported: false,
+                is_included: false,
+                tr: Trace::new(false),
+            });
+        }
+        match save_mode {
+            Mode::Local | Mode::Glocal => om.reconfig_multihit(save_l),
+            Mode::UniLocal | Mode::UniGlocal => om.reconfig_unihit(save_l),
+        }
+    }
+
+    /// Enters a plan's results as `by_posterior_heuristics_long` leaves them: the counts, and
+    /// the domains in envelope order (overlaps counted within each multi-domain region,
+    /// against the last envelope of it that gave a domain).
+    pub fn finish_long(&mut self, plan: LongPlan) {
+        self.dcl.clear();
+        self.nexpected = plan.nexpected;
+        self.nregions = plan.nregions;
+        self.nclustered = plan.nclustered;
+        self.noverlaps = 0;
+        self.nenvelopes = 0;
+        let mut last_j2 = 0;
+        for e in plan.envs {
+            self.nenvelopes += 1;
+            if e.multi {
+                if e.first {
+                    last_j2 = 0;
+                }
+                if e.i <= last_j2 {
+                    self.noverlaps += 1;
+                }
+                if e.dom.is_some() {
+                    last_j2 = e.j;
+                }
+            }
+            if let Some(d) = e.dom {
+                self.dcl.push(d);
+            }
+        }
+    }
+
+    /// Forward, Backward, decoding and an optimal accuracy alignment of each envelope
+    /// `(window, i, j)` at its own length, with emissions reparameterised to its composition
+    /// if `rp` is given (else `om`'s), several at a time where their matrices fit: None where
+    /// decoding overflowed. `om` is unihit; its length moves.
+    fn align_envelopes(
+        &mut self,
+        om: &mut OProfile,
+        rp: Option<&Reparam>,
+        jobs: &[(&[u8], usize, usize)],
+    ) -> Vec<Option<Aligned>> {
+        let nq = nqf(om.m);
+        let cells = |&(_, i, j): &(&[u8], usize, usize)| (j - i + 2) * nq;
+        let xf = |om: &mut OProfile, len: usize| -> Xf {
+            om.reconfig_rest_length(len);
+            om.xf
+        };
+        let mut out = Vec::with_capacity(jobs.len());
+        let mut k = 0;
+        while k < jobs.len() {
+            let (mut end, mut n) = (k + 1, cells(&jobs[k]));
+            while end < jobs.len() && end - k < LONG_ENVS && n + cells(&jobs[end]) <= LONG_CELLS {
+                n += cells(&jobs[end]);
+                end += 1;
+            }
+            let batch = &jobs[k..end];
+            k = end;
+            let rfs: Vec<Option<Vec<F4>>> = batch
+                .iter()
+                .map(|&(dsq, i, j)| rp.map(|r| r.rf4(om.m, dsq, i, j - i + 1)))
+                .collect();
+            let xfs: Vec<Xf> = batch.iter().map(|&(_, i, j)| xf(om, j - i + 1)).collect();
+            if batch.len() == 1 {
+                let (dsq, i, j) = batch[0];
+                let rf = rfs[0].as_deref().unwrap_or(&om.rf4);
+                let sub = &dsq[i - 1..j];
+                let (mut fwd, mut bck) =
+                    (std::mem::take(&mut self.fwd), std::mem::take(&mut self.bck));
+                let Ok(envsc) = forward_with(om, rf, &xfs[0], sub, &mut fwd, true) else {
+                    panic!("Forward failed on envelope {i}..{j} (HMMER aborts here)");
+                };
+                if backward_with(om, rf, &xfs[0], sub, &fwd, &mut bck, true).is_err() {
+                    panic!("Backward failed on envelope {i}..{j} (HMMER aborts here)");
+                }
+                om.reconfig_rest_length(j - i + 1);
+                out.push(self.aligned(om, i, envsc, &mut fwd, &mut bck));
+                (self.fwd, self.bck) = (fwd, bck);
+                continue;
+            }
+            let mut mats = std::mem::take(&mut self.envm);
+            if mats.len() < batch.len() {
+                mats.resize_with(batch.len(), Default::default);
+            }
+            let mut fj: Vec<FwdJob> = batch
+                .iter()
+                .zip(mats.iter_mut())
+                .zip(rfs.iter().zip(&xfs))
+                .map(|((&(dsq, i, j), (f, _)), (rf, &xf))| FwdJob {
+                    dsq: &dsq[i - 1..j],
+                    xf,
+                    rf: rf.as_deref(),
+                    mx: f,
+                    sc: Ok(0.0),
+                })
+                .collect();
+            forward_batch(om, &mut fj, true);
+            let fsc: Vec<_> = fj.iter().map(|jb| jb.sc).collect();
+            drop(fj);
+            let mut bj: Vec<BckJob> = batch
+                .iter()
+                .zip(mats.iter_mut())
+                .zip(rfs.iter().zip(&xfs))
+                .map(|((&(dsq, i, j), (f, b)), (rf, &xf))| BckJob {
+                    dsq: &dsq[i - 1..j],
+                    xf,
+                    rf: rf.as_deref(),
+                    fwd: &*f,
+                    bck: b,
+                    sc: Ok(0.0),
+                })
+                .collect();
+            backward_batch(om, &mut bj, true);
+            let bsc: Vec<_> = bj.iter().map(|jb| jb.sc).collect();
+            drop(bj);
+            for (&(_, i, j), ((f, b), (fs, bs))) in
+                batch.iter().zip(mats.iter_mut().zip(fsc.iter().zip(&bsc)))
+            {
+                let Ok(envsc) = *fs else {
+                    panic!("Forward failed on envelope {i}..{j} (HMMER aborts here)");
+                };
+                if bs.is_err() {
+                    panic!("Backward failed on envelope {i}..{j} (HMMER aborts here)");
+                }
+                om.reconfig_rest_length(j - i + 1);
+                out.push(self.aligned(om, i, envsc, f, b));
+            }
+            keep_envm(&mut self.envm, mats);
+        }
+        out
+    }
+
+    /// Decoding and the optimal accuracy alignment of an envelope starting at residue `i` of
+    /// its window, from its full Forward (`fwd`, score `envsc`) and Backward (`bck`); `om` at
+    /// the envelope's length. None if decoding overflowed.
+    fn aligned(
         &mut self,
         om: &OProfile,
-        dsq: &[u8],
         i: usize,
-        j: usize,
-    ) -> Option<(f32, f32)> {
-        let sub = &dsq[i - 1..j];
-        let envsc = match forward(om, sub, &mut self.fwd, true) {
-            Ok(s) => s,
-            Err(_) => panic!("Forward failed on envelope {i}..{j} (HMMER aborts here)"),
-        };
-        if backward(om, sub, &self.fwd, &mut self.bck, true).is_err() {
-            panic!("Backward failed on envelope {i}..{j} (HMMER aborts here)");
-        }
-        if decoding(om, &self.fwd, &mut self.bck).is_err() {
+        envsc: f32,
+        fwd: &mut FMatrix,
+        bck: &mut FMatrix,
+    ) -> Option<Aligned> {
+        self.tr.reuse();
+        if decoding(om, fwd, bck).is_err() {
             return None;
         }
-        let oasc = optimal_accuracy(om, &self.bck, &mut self.fwd);
-        self.tr.reuse();
-        oa_trace(om, &self.bck, &self.fwd, &mut self.tr);
+        let oasc = optimal_accuracy(om, bck, fwd);
+        oa_trace(om, bck, fwd, &mut self.tr);
         for v in self.tr.i.iter_mut() {
             if *v > 0 {
                 *v += i as i32 - 1;
             }
         }
-        Some((envsc, oasc))
+        let (sqfrom, sqto, hmmfrom, hmmto) = self.trace_span();
+        self.tr.reuse();
+        Some(Aligned {
+            envsc,
+            oasc,
+            sqfrom,
+            sqto,
+            hmmfrom,
+            hmmto,
+        })
+    }
+
+    /// Forward scores (`om`'s emissions, each envelope at its own length) of the envelopes
+    /// given, several at a time.
+    fn envelope_scores(
+        &mut self,
+        om: &mut OProfile,
+        jobs: &[Option<(&[u8], usize, usize)>],
+    ) -> Vec<Option<f32>> {
+        let live: Vec<(usize, &[u8], Xf)> = jobs
+            .iter()
+            .enumerate()
+            .filter_map(|(k, job)| {
+                let &(dsq, i, j) = job.as_ref()?;
+                om.reconfig_rest_length(j - i + 1);
+                Some((k, &dsq[i - 1..j], om.xf))
+            })
+            .collect();
+        let mut mats = std::mem::take(&mut self.envm);
+        if mats.len() < live.len().min(LONG_ENVS * 4) {
+            mats.resize_with(live.len().min(LONG_ENVS * 4), Default::default);
+        }
+        let mut out = vec![None; jobs.len()];
+        for chunk in live.chunks(mats.len().max(1)) {
+            let mut fj: Vec<FwdJob> = chunk
+                .iter()
+                .zip(mats.iter_mut())
+                .map(|(&(_, dsq, xf), (f, _))| FwdJob {
+                    dsq,
+                    xf,
+                    rf: None,
+                    mx: f,
+                    sc: Ok(0.0),
+                })
+                .collect();
+            forward_batch(om, &mut fj, false);
+            for (&(k, dsq, _), jb) in chunk.iter().zip(&fj) {
+                let Ok(sc) = jb.sc else {
+                    panic!(
+                        "Forward failed on an envelope of {} residues (HMMER aborts here)",
+                        dsq.len()
+                    );
+                };
+                out[k] = Some(sc);
+            }
+        }
+        keep_envm(&mut self.envm, mats);
+        out
     }
 
     /// The aligned span of the current trace: (sqfrom, sqto, hmmfrom, hmmto).
@@ -283,83 +619,64 @@ impl DomainDef {
             tr.k[z2] as usize,
         )
     }
+}
 
-    /// `rescore_isolated_domain` with `long_target`; true if a domain was added.
-    fn rescore_long(
-        &mut self,
-        om: &mut OProfile,
-        dsq: &[u8],
-        mut i: usize,
-        mut j: usize,
-        mut rp: Option<&mut Reparam>,
-    ) -> bool {
-        const MAX_ENV_EXTRA: i64 = 20;
-        let orig_l = om.l;
-        om.reconfig_rest_length(j - i + 1);
-        if let Some(r) = rp.as_deref() {
-            r.apply(om, dsq, i, j - i + 1);
-        }
-        let Some((mut envsc, mut oasc)) = self.envelope_alignment(om, dsq, i, j) else {
-            // numeric overflow: repetitive garbage. (HMMER leaves the model's length here.)
-            if let Some(r) = rp.as_deref_mut() {
-                r.revert(om);
-            }
-            self.tr.reuse();
-            return false;
-        };
-        let (mut sqfrom, mut sqto, mut hmmfrom, mut hmmto) = self.trace_span();
+/// Envelopes per batch, and DP cells ((L+1) * Q) per batch, for nhmmer's rescoring: larger
+/// than hmmsearch's, as nhmmer's envelopes are longer (a matrix pair of a full batch is 96 MB).
+const LONG_ENVS: usize = 6;
+const LONG_CELLS: usize = 1 << 21;
 
-        // trim an envelope that reaches far beyond its alignment, and score it again
-        if (i as i64) < sqfrom as i64 - MAX_ENV_EXTRA || j as i64 > sqto as i64 + MAX_ENV_EXTRA {
-            i = (i as i64).max(sqfrom as i64 - MAX_ENV_EXTRA) as usize;
-            j = (j as i64).min(sqto as i64 + MAX_ENV_EXTRA) as usize;
-            om.reconfig_rest_length(j - i + 1);
-            if let Some(r) = rp.as_deref_mut() {
-                r.revert(om);
-                r.apply(om, dsq, i, j - i + 1);
-            }
-            let Some((e, o)) = self.envelope_alignment(om, dsq, i, j) else {
-                if let Some(r) = rp.as_deref_mut() {
-                    r.revert(om);
-                }
-                self.tr.reuse();
-                return false;
-            };
-            (envsc, oasc) = (e, o);
-            (sqfrom, sqto, hmmfrom, hmmto) = self.trace_span();
-        }
+/// Puts the batch matrices back, unless together they have grown past what a few batches
+/// need (each keeps the longest envelope it has held).
+fn keep_envm(envm: &mut Vec<(FMatrix, FMatrix)>, mats: Vec<(FMatrix, FMatrix)>) {
+    let held: usize = mats.iter().map(|(f, b)| f.dp.len() + b.dp.len()).sum();
+    *envm = if held > 12 * LONG_CELLS {
+        Vec::new()
+    } else {
+        mats
+    };
+}
 
-        // the bias correction: what the score would have been without reparameterisation
-        let mut domcorrection = envsc;
-        if let Some(r) = rp {
-            r.revert(om);
-            domcorrection = match forward(om, &dsq[i - 1..j], &mut self.fwd, true) {
-                Ok(s) => s,
-                Err(_) => panic!("Forward failed on envelope {i}..{j} (HMMER aborts here)"),
-            };
-        }
-        om.reconfig_rest_length(orig_l);
-        if domcorrection < envsc {
-            envsc = domcorrection;
-        }
-        self.tr.reuse();
-        self.dcl.push(Domain {
-            ienv: i,
-            jenv: j,
-            iali: sqfrom,
-            jali: sqto,
-            hmmfrom,
-            hmmto,
-            envsc,
-            domcorrection: ftz(domcorrection - envsc),
-            dombias: 0.0,
-            oasc,
-            bitscore: 0.0,
-            lnp: 0.0,
-            is_reported: false,
-            is_included: false,
-            tr: Trace::new(false),
-        });
-        true
+/// An envelope's alignment: its Forward score, optimal accuracy score and the aligned span
+/// (residues numbered in the window).
+struct Aligned {
+    envsc: f32,
+    oasc: f32,
+    sqfrom: usize,
+    sqto: usize,
+    hmmfrom: usize,
+    hmmto: usize,
+}
+
+/// One envelope of a [`LongPlan`]: its residues in the window, whether it came from a
+/// multi-domain region (and is that region's first), and once rescored, its domain.
+#[derive(Clone, Debug)]
+pub struct LongEnv {
+    i: usize,
+    j: usize,
+    multi: bool,
+    first: bool,
+    dom: Option<Domain>,
+}
+
+/// One window's domain definition between finding its envelopes
+/// ([`DomainDef::plan_long`]) and entering their domains ([`DomainDef::finish_long`]).
+#[derive(Clone, Debug, Default)]
+pub struct LongPlan {
+    nexpected: f32,
+    nregions: usize,
+    nclustered: usize,
+    envs: Vec<LongEnv>,
+}
+
+impl LongPlan {
+    /// How many envelopes it has.
+    pub fn len(&self) -> usize {
+        self.envs.len()
+    }
+
+    /// Whether it has none.
+    pub fn is_empty(&self) -> bool {
+        self.envs.is_empty()
     }
 }

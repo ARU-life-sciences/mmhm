@@ -91,8 +91,10 @@ struct Seen {
 }
 
 /// Runs every case alone, then in batches of several sizes (in shuffled orders), and compares
-/// scores and matrices.
+/// scores and matrices. Scores must also not depend on whether the matrices are full (nhmmer
+/// scores its bias corrections on parser matrices).
 fn check_batches(om: &OProfile, cases: &[Case], rng: &mut Rand, seen: &mut Seen) {
+    let mut by_mode = Vec::new();
     for full in [false, true] {
         let mut fs: Vec<FMatrix> = cases.iter().map(|_| FMatrix::new()).collect();
         let mut bs: Vec<FMatrix> = cases.iter().map(|_| FMatrix::new()).collect();
@@ -110,6 +112,10 @@ fn check_batches(om: &OProfile, cases: &[Case], rng: &mut Rand, seen: &mut Seen)
                     om, rf, &c.xf_bck, &c.dsq, &fs[k], &mut bs[k], full,
                 ))
             });
+        }
+        by_mode.push((fsc.clone(), bsc.clone()));
+        if let [parser, full] = &by_mode[..] {
+            assert_eq!(parser, full, "scores: parser matrices vs full");
         }
         for k in 0..cases.len() {
             if fs[k].xmx[..=fs[k].l].iter().any(|x| x[xc::SCALE] > 1.0) {

@@ -21,7 +21,9 @@ use std::f64::consts::LN_2;
 
 use super::{Cutoff, Options, Thresh, Thresholds};
 use crate::bg::Bg;
-use crate::domaindef::{Domain, DomainDef, Reparam, fwd_emission_array, update_fwd_emissions};
+use crate::domaindef::{
+    Domain, DomainDef, LongPlan, Reparam, fwd_emission_array, update_fwd_emissions,
+};
 use crate::dp::Filters;
 use crate::dp::avx2::V32;
 use crate::dp::fwdback::{
@@ -877,43 +879,50 @@ impl<'a> LongQuery<'a> {
         backward_batch(&ws.om, &mut bj, false);
         let bsc: Vec<_> = bj.iter().map(|j| j.sc).collect();
         drop(bj);
+        // domain definition: every window's envelopes first, then all of them rescored
+        // together (their full Forward/Backward paired), then each window's domains and hits
+        let mut rp = Reparam {
+            abc: self.hmm.alphabet,
+            bgf: &self.bg.f,
+            fwd_em: g.em,
+            revert_rfv: g.next,
+            mm: self.hmm.mm.as_deref(),
+            reverted: false,
+        };
+        let null2 = self.th.do_null2;
+        let mut plans: Vec<(&[u8], LongPlan)> = Vec::new();
         let mut b = 0;
         for w in 0..n {
-            let (c, _, job) = wins[w];
-            let sq = &seqs[c.seq];
-            let mut hits = Vec::new();
+            let sq = &seqs[wins[w].0.seq];
             let Some(fs) = &stages[w] else {
                 return Err(self.range("Forward", sq));
             };
             if fs.pass {
                 bsc[b].map_err(|_| self.range("Backward", sq))?;
-                let mut rp = Reparam {
-                    abc: self.hmm.alphabet,
-                    bgf: &self.bg.f,
-                    fwd_em: g.em,
-                    revert_rfv: g.next,
-                    mm: self.hmm.mm.as_deref(),
-                    reverted: false,
-                };
                 ws.om.reconfig_rest_length(subs[w].len());
+                ws.ddef.reuse();
                 let (fwd, bck) = (&ws.fwds[w], &ws.bcks[b]);
-                self.domains(
-                    &mut ws.om,
-                    &mut ws.bg,
-                    &mut ws.ddef,
-                    fwd,
-                    bck,
-                    subs[w],
-                    job.start,
-                    sq,
-                    c,
-                    c.seq,
-                    &mut rp,
-                    &mut hits,
-                )?;
+                let plan = ws
+                    .ddef
+                    .plan_long(subs[w], &mut ws.om, fwd, bck, null2.then_some(&mut rp))
+                    .map_err(|_| self.range("domain definition", sq))?;
+                plans.push((subs[w], plan));
                 b += 1;
             }
-            out.push((hits, fs.pass));
+        }
+        ws.ddef
+            .rescore_long_batch(&mut ws.om, null2.then_some(&rp), &mut plans);
+        let mut plans = plans.into_iter();
+        for (w, fs) in stages.iter().enumerate() {
+            let pass = fs.as_ref().unwrap().pass;
+            let mut hits = Vec::new();
+            if pass {
+                let (c, _, job) = wins[w];
+                ws.ddef.finish_long(plans.next().unwrap().1);
+                let sq = &seqs[c.seq];
+                self.hits_from(&mut ws.bg, &ws.ddef, job.start, sq, c, c.seq, &mut hits);
+            }
+            out.push((hits, pass));
         }
         Ok(())
     }
@@ -1020,14 +1029,33 @@ impl<'a> LongQuery<'a> {
         rp: &mut Reparam,
         hits: &mut Vec<Hit>,
     ) -> Result<Vec<Domain>> {
-        let (ev, th, ml) = (&self.ev, &self.th, self.max_length);
-        let (tau, lambda) = (ev.fwd_tau as f64, ev.fwd_lambda as f64);
         ddef.reuse();
-        let rp = th.do_null2.then_some(rp);
+        let rp = self.th.do_null2.then_some(rp);
         ddef.by_posterior_heuristics_long(sub, om, oxf, oxb, rp)
             .map_err(|_| self.range("domain definition", sq))?;
         if ddef.nregions == 0 || ddef.nenvelopes == 0 {
             return Ok(Vec::new());
+        }
+        self.hits_from(bg, ddef, window_start, sq, c, seqidx, hits);
+        Ok(ddef.dcl.clone())
+    }
+
+    /// The hits of a window's domains (`ddef` as domain definition left it).
+    #[allow(clippy::too_many_arguments)]
+    fn hits_from(
+        &self,
+        bg: &mut Bg,
+        ddef: &DomainDef,
+        window_start: usize,
+        sq: &Seq,
+        c: &Call,
+        seqidx: usize,
+        hits: &mut Vec<Hit>,
+    ) {
+        let (ev, th, ml) = (&self.ev, &self.th, self.max_length);
+        let (tau, lambda) = (ev.fwd_tau as f64, ev.fwd_lambda as f64);
+        if ddef.nregions == 0 || ddef.nenvelopes == 0 {
+            return;
         }
 
         let mli = ml as i64;
@@ -1108,7 +1136,6 @@ impl<'a> LongQuery<'a> {
             }
             hits.push(hit);
         }
-        Ok(ddef.dcl.clone())
     }
 }
 
