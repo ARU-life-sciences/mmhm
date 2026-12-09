@@ -54,6 +54,13 @@ struct NhmmerArgs {
     /// Save a table of hits to FILE
     #[arg(long, value_name = "FILE", help_heading = "Output")]
     tblout: Option<String>,
+    /// Don't write the provenance line (#mm {json}) at the top of output files (also
+    /// MM_NO_PROVENANCE=1); use it for byte-for-byte comparisons with HMMER
+    #[arg(long, help_heading = "Output")]
+    no_provenance: bool,
+    /// Fingerprint whole input files in the provenance line, not just their ends
+    #[arg(long, help_heading = "Output")]
+    provenance_full: bool,
     /// Not supported (HMMER's multiple alignment of hits)
     #[arg(short = 'A', value_name = "FILE", help_heading = "Output", hide = true)]
     ali: Option<String>,
@@ -195,6 +202,13 @@ struct SearchArgs {
     /// Save a table of per-domain hits to FILE
     #[arg(long, value_name = "FILE", help_heading = "Output")]
     domtblout: Option<String>,
+    /// Don't write the provenance line (#mm {json}) at the top of output files (also
+    /// MM_NO_PROVENANCE=1); use it for byte-for-byte comparisons with HMMER
+    #[arg(long, help_heading = "Output")]
+    no_provenance: bool,
+    /// Fingerprint whole input files in the provenance line, not just their ends
+    #[arg(long, help_heading = "Output")]
+    provenance_full: bool,
     /// Not supported (HMMER's multiple alignment of hits)
     #[arg(short = 'A', value_name = "FILE", help_heading = "Output", hide = true)]
     ali: Option<String>,
@@ -356,6 +370,31 @@ fn threads(cpu: Option<usize>) -> usize {
     }
 }
 
+/// The provenance record (mm-io), taken before any output is created, so the inputs'
+/// fingerprints are of the files as they were read.
+fn provenance(off: bool, full: bool, inputs: &[&str]) -> mmio::Provenance {
+    mmio::provenance!()
+        .args(std::env::args_os().skip(1))
+        .off(off)
+        .full(full)
+        .inputs(inputs)
+}
+
+/// Writes the provenance line as the first line of an output just created at `path` ("-" is
+/// stdout), if it is a file and the record is on.
+fn write_provenance(
+    prov: &mmio::Provenance,
+    path: &str,
+    w: &mut BufWriter<Box<dyn Write>>,
+) -> Result<(), String> {
+    let p = (path != "-").then(|| std::path::Path::new(path));
+    if prov.wanted(p) {
+        prov.write_table(w)
+            .map_err(|e| format!("write failed: {e}"))?;
+    }
+    Ok(())
+}
+
 fn create(path: &str, what: &str) -> Result<BufWriter<Box<dyn Write>>, String> {
     let w: Box<dyn Write> = if path == "-" {
         Box::new(io::stdout())
@@ -412,17 +451,26 @@ fn hmmsearch(a: &SearchArgs) -> Result<(), String> {
         .build_global()
         .map_err(|e| e.to_string())?;
 
-    let mut out = create(a.output.as_deref().unwrap_or("-"), "output file")?;
+    let prov = provenance(a.no_provenance, a.provenance_full, &[&a.hmmfile, &a.seqdb]);
+    let out_path = a.output.as_deref().unwrap_or("-");
+    let mut out = create(out_path, "output file")?;
+    write_provenance(&prov, out_path, &mut out)?;
     let mut tbl = a
         .tblout
         .as_deref()
         .map(|p| create(p, "tabular per-seq output file"))
         .transpose()?;
+    if let (Some(t), Some(p)) = (&mut tbl, a.tblout.as_deref()) {
+        write_provenance(&prov, p, t)?;
+    }
     let mut dom = a
         .domtblout
         .as_deref()
         .map(|p| create(p, "tabular per-dom output file"))
         .transpose()?;
+    if let (Some(d), Some(p)) = (&mut dom, a.domtblout.as_deref()) {
+        write_provenance(&prov, p, d)?;
+    }
 
     let mut reader = HmmReader::open(&a.hmmfile).map_err(|e| e.to_string())?;
     let first = reader
@@ -731,12 +779,22 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
         .build_global()
         .map_err(|e| e.to_string())?;
 
-    let mut out = create(a.output.as_deref().unwrap_or("-"), "output file")?;
+    let prov = provenance(
+        a.no_provenance,
+        a.provenance_full,
+        &[&a.queryfile, &a.seqfile],
+    );
+    let out_path = a.output.as_deref().unwrap_or("-");
+    let mut out = create(out_path, "output file")?;
+    write_provenance(&prov, out_path, &mut out)?;
     let mut tbl = a
         .tblout
         .as_deref()
         .map(|p| create(p, "tabular per-seq output file"))
         .transpose()?;
+    if let (Some(t), Some(p)) = (&mut tbl, a.tblout.as_deref()) {
+        write_provenance(&prov, p, t)?;
+    }
     let io_err = |e: io::Error| format!("write failed: {e}");
 
     // Queries are searched a batch at a time, every query of a batch in one pass over the

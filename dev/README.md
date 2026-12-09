@@ -132,7 +132,10 @@ bit patterns) with glibc into `target/cfmt_ref.tsv`;
 `tests/golden.rs` (library) and `tests/cli.rs` (the binary at `--cpu` 0, 1, 3 and 8) compare the
 `--tblout` and `--domtblout` of the 12 hmmsearch cases in `tests/data/cases.tsv` with HMMER's,
 byte for byte apart from the trailer's `# Option settings`, `# Current dir` and `# Date` lines.
-`# Date` is written in UTC.
+`# Date` is written in UTC. Since the mm-io provenance line (2026-12-09), every comparison with
+HMMER runs the binary with `MM_NO_PROVENANCE=1` (the farm runners too, for binaries from then on);
+`provenance_line_in_output_files` checks that the line is there by default and that nothing else
+changes.
 
 At scale, `/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/search_ref/run.sh` (an LSF array
 over `cases.txt` there) runs HMMER's hmmsearch with `--cpu 0` and a frozen mmhm with `--cpu 0` and

@@ -45,6 +45,7 @@ fn hmmsearch_cli_matches_golden_at_any_thread_count() {
             );
             let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
                 .current_dir(data())
+                .env("MM_NO_PROVENANCE", "1")
                 .arg("hmmsearch")
                 .args(["--cpu", cpu, "-o", "/dev/null", "--tblout"])
                 .arg(&t)
@@ -93,6 +94,7 @@ fn nhmmer_cli_matches_golden_at_any_thread_count() {
             let t = out.join(format!("{}.{cpu}.tbl", c[0]));
             let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
                 .current_dir(data())
+                .env("MM_NO_PROVENANCE", "1")
                 .arg("nhmmer")
                 .args(["--cpu", cpu, "-o", "/dev/null", "--tblout"])
                 .arg(&t)
@@ -182,6 +184,7 @@ fn nhmmer_errors() {
 fn run(args: &[&str]) -> (bool, String) {
     let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
         .current_dir(data())
+        .env("MM_NO_PROVENANCE", "1")
         .args(args)
         .output()
         .unwrap();
@@ -254,6 +257,7 @@ fn hmmsearch_writes_the_models_before_a_broken_one() {
         let tbl = out.join(format!("{tag}.{cpu}.tbl"));
         let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
             .current_dir(data())
+            .env("MM_NO_PROVENANCE", "1")
             .args(["hmmsearch", "--cpu", cpu, "--tblout"])
             .arg(&tbl)
             .arg(out.join(hmm))
@@ -320,6 +324,7 @@ fn nhmmer_streams_the_target() {
         let _ = std::fs::remove_file(&tbl);
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_mmhm"));
         cmd.current_dir(data())
+            .env("MM_NO_PROVENANCE", "1")
             .args(["nhmmer", "--dna", "--cpu", cpu, "--tblout"])
             .arg(&tbl)
             .arg(out.join(hmm))
@@ -366,4 +371,81 @@ fn nhmmer_streams_the_target() {
         );
         assert!(o.is_empty(), "bad target --cpu {cpu}: {o}");
     }
+}
+
+/// The provenance line (mm-io) is the first line of every output file by default, above
+/// HMMER's header; `--no-provenance` and `MM_NO_PROVENANCE=1` leave it out, and the rest of
+/// the file is the same either way.
+#[test]
+fn provenance_line_in_output_files() {
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("provenance");
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = |n: &str| dir.join(n).to_str().unwrap().to_string();
+    let go = |extra: &[&str], env_off: bool, tag: &str| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_mmhm"));
+        cmd.current_dir(data()).env_remove("MM_NO_PROVENANCE");
+        if env_off {
+            cmd.env("MM_NO_PROVENANCE", "1");
+        }
+        let (o, t, d) = (
+            f(&format!("{tag}.out")),
+            f(&format!("{tag}.tbl")),
+            f(&format!("{tag}.dom")),
+        );
+        let r = cmd
+            .args([
+                "hmmsearch",
+                "--cpu",
+                "1",
+                "-o",
+                &o,
+                "--tblout",
+                &t,
+                "--domtblout",
+                &d,
+            ])
+            .args(extra)
+            .args(["models/globins4.hmm", "seqs/globins45.fa"])
+            .output()
+            .unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        [o, t, d].map(|p| std::fs::read_to_string(p).unwrap())
+    };
+    let on = go(&[], false, "on");
+    let flag = go(&["--no-provenance"], false, "flag");
+    let env = go(&[], true, "env");
+    for k in 0..3 {
+        let first = on[k].lines().next().unwrap();
+        assert!(first.starts_with("#mm {\"tool\":\"mmhm\""), "{first}");
+        assert!(!flag[k].starts_with("#mm "));
+        assert!(!env[k].starts_with("#mm "));
+        // apart from the record, and the trailer's option and date lines, nothing changes
+        let strip = |s: &str| -> Vec<String> {
+            s.lines()
+                .filter(|l| {
+                    !l.starts_with("#mm ")
+                        && !l.starts_with("# Option settings:")
+                        && !l.starts_with("# Date:")
+                })
+                .map(String::from)
+                .collect()
+        };
+        assert_eq!(strip(&on[k]), strip(&env[k]));
+        assert_eq!(strip(&flag[k]), strip(&env[k]));
+    }
+    // nhmmer's table too
+    let t = f("nh.tbl");
+    let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+        .current_dir(data())
+        .env_remove("MM_NO_PROVENANCE")
+        .args(["nhmmer", "--cpu", "1", "-o", "/dev/null", "--tblout", &t])
+        .args(["models/MADE1.hmm", "seqs/dna_target.fa"])
+        .output()
+        .unwrap();
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(
+        std::fs::read_to_string(&t)
+            .unwrap()
+            .starts_with("#mm {\"tool\":\"mmhm\"")
+    );
 }

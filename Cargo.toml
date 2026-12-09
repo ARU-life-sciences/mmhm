@@ -16,11 +16,16 @@ categories = ["science"]
 clap = { version = "4.5", features = ["derive", "wrap_help"], optional = true }
 memchr = "2"
 rayon = "1"
+# the provenance line (#mm {json}) in output files, as every mm* tool writes it
+mm-io = { version = "0.1", optional = true }
+
+[build-dependencies]
+mm-io = "0.1"
 
 [features]
 default = ["cli"]
 # the mmhm command (the library needs none of this)
-cli = ["dep:clap"]
+cli = ["dep:clap", "dep:mm-io"]
 
 [[bin]]
 name = "mmhm"
