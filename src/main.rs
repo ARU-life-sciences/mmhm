@@ -7,9 +7,10 @@ use std::process::ExitCode;
 use clap::{Args, Parser, Subcommand};
 use mmhm::pipeline::longtarget::{BLOCK_LENGTH, LongOptions, Strands};
 use mmhm::pipeline::ltstream;
+use mmhm::pipeline::scan::ScanDb;
 use mmhm::pipeline::search::{QueryResult, search, search_serial};
 use mmhm::pipeline::{Cutoff, Options, Thresh};
-use mmhm::seqfile::read_fasta;
+use mmhm::seqfile::{Event, FastaStream, Seq, read_fasta};
 use mmhm::tblout::{self, Query};
 use mmhm::{Hmm, HmmReader};
 use rayon::prelude::*;
@@ -38,6 +39,8 @@ enum Cmd {
     Hmmsearch(SearchArgs),
     /// Search DNA/RNA profile(s) against a DNA/RNA sequence database, both strands
     Nhmmer(NhmmerArgs),
+    /// Search protein sequence(s) against a protein profile database
+    Hmmscan(ScanArgs),
 }
 
 #[derive(Args)]
@@ -307,6 +310,133 @@ struct SearchArgs {
     /// Target format: only fasta is read
     #[arg(long, value_name = "S", help_heading = "Other")]
     tformat: Option<String>,
+    /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)]
+    #[arg(long, value_name = "N", help_heading = "Other")]
+    cpu: Option<usize>,
+}
+
+#[derive(Args)]
+#[command(arg_required_else_help = true)]
+struct ScanArgs {
+    /// Profile database, HMMER3 text format (read as it is: no hmmpress needed)
+    hmmdb: String,
+    /// Query sequences, FASTA
+    seqfile: String,
+
+    /// Write the per-query summary to FILE, not stdout
+    #[arg(short = 'o', value_name = "FILE", help_heading = "Output")]
+    output: Option<String>,
+    /// Save a table of per-model hits to FILE
+    #[arg(long, value_name = "FILE", help_heading = "Output")]
+    tblout: Option<String>,
+    /// Save a table of per-domain hits to FILE
+    #[arg(long, value_name = "FILE", help_heading = "Output")]
+    domtblout: Option<String>,
+    /// Don't write the provenance line (#mm {json}) at the top of output files (also
+    /// MM_NO_PROVENANCE=1); use it for byte-for-byte comparisons with HMMER
+    #[arg(long, help_heading = "Output")]
+    no_provenance: bool,
+    /// Fingerprint whole input files in the provenance line, not just their ends
+    #[arg(long, help_heading = "Output")]
+    provenance_full: bool,
+    /// Not supported (alignments of hits)
+    #[arg(short = 'A', value_name = "FILE", help_heading = "Output", hide = true)]
+    ali: Option<String>,
+    /// Not supported (HMMER's Pfam-format table)
+    #[arg(long, value_name = "FILE", help_heading = "Output", hide = true)]
+    pfamtblout: Option<String>,
+    /// Accepted for HMMER compatibility; changes nothing (no text report is written)
+    #[arg(long, help_heading = "Output")]
+    acc: bool,
+    /// Accepted for HMMER compatibility; changes nothing (no alignments are written)
+    #[arg(long, help_heading = "Output")]
+    noali: bool,
+    /// Accepted for HMMER compatibility; changes nothing
+    #[arg(long, help_heading = "Output", conflicts_with = "textw")]
+    notextw: bool,
+    /// Accepted for HMMER compatibility; changes nothing
+    #[arg(long, value_name = "N", help_heading = "Output")]
+    textw: Option<u32>,
+
+    /// Report models <= this E-value [default: 10.0]
+    #[arg(short = 'E', value_name = "X", help_heading = "Reporting thresholds",
+          value_parser = positive, conflicts_with_all = ["t", "cut_ga", "cut_nc", "cut_tc"])]
+    e: Option<f64>,
+    /// Report models >= this score
+    #[arg(short = 'T', value_name = "X", help_heading = "Reporting thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    t: Option<f64>,
+    /// Report domains <= this E-value [default: 10.0]
+    #[arg(long = "domE", value_name = "X", help_heading = "Reporting thresholds",
+          value_parser = positive, conflicts_with_all = ["dom_t", "cut_ga", "cut_nc", "cut_tc"])]
+    dom_e: Option<f64>,
+    /// Report domains >= this score
+    #[arg(long = "domT", value_name = "X", help_heading = "Reporting thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    dom_t: Option<f64>,
+
+    /// Models <= this E-value are significant [default: 0.01]
+    #[arg(long = "incE", value_name = "X", help_heading = "Inclusion thresholds",
+          value_parser = positive, conflicts_with_all = ["inc_t", "cut_ga", "cut_nc", "cut_tc"])]
+    inc_e: Option<f64>,
+    /// Models >= this score are significant
+    #[arg(long = "incT", value_name = "X", help_heading = "Inclusion thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    inc_t: Option<f64>,
+    /// Domains <= this E-value are significant [default: 0.01]
+    #[arg(long = "incdomE", value_name = "X", help_heading = "Inclusion thresholds",
+          value_parser = positive, conflicts_with_all = ["incdom_t", "cut_ga", "cut_nc", "cut_tc"])]
+    incdom_e: Option<f64>,
+    /// Domains >= this score are significant
+    #[arg(long = "incdomT", value_name = "X", help_heading = "Inclusion thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    incdom_t: Option<f64>,
+
+    /// Use each profile's GA gathering cutoffs for all thresholds
+    #[arg(long = "cut_ga", help_heading = "Model cutoffs", conflicts_with_all = ["cut_nc", "cut_tc"])]
+    cut_ga: bool,
+    /// Use each profile's NC noise cutoffs for all thresholds
+    #[arg(
+        long = "cut_nc",
+        help_heading = "Model cutoffs",
+        conflicts_with = "cut_tc"
+    )]
+    cut_nc: bool,
+    /// Use each profile's TC trusted cutoffs for all thresholds
+    #[arg(long = "cut_tc", help_heading = "Model cutoffs")]
+    cut_tc: bool,
+
+    /// Turn all heuristic filters off (slower, more sensitive)
+    #[arg(long, help_heading = "Filters", conflicts_with_all = ["f1", "f2", "f3", "nobias"])]
+    max: bool,
+    /// MSV filter threshold: promote hits with P <= F1 [default: 0.02]
+    #[arg(long = "F1", value_name = "X", help_heading = "Filters")]
+    f1: Option<f64>,
+    /// Viterbi filter threshold: promote hits with P <= F2 [default: 1e-3]
+    #[arg(long = "F2", value_name = "X", help_heading = "Filters")]
+    f2: Option<f64>,
+    /// Forward filter threshold: promote hits with P <= F3 [default: 1e-5]
+    #[arg(long = "F3", value_name = "X", help_heading = "Filters")]
+    f3: Option<f64>,
+    /// Turn off the composition bias filter
+    #[arg(long, help_heading = "Filters")]
+    nobias: bool,
+
+    /// Turn off the biased-composition score corrections (null2)
+    #[arg(long, help_heading = "Other")]
+    nonull2: bool,
+    /// Number of comparisons for E-values [default: the number of models]
+    #[arg(short = 'Z', value_name = "X", help_heading = "Other", value_parser = positive)]
+    z: Option<f64>,
+    /// Number of significant models for domain E-values [default: the number reported]
+    #[arg(long = "domZ", value_name = "X", help_heading = "Other", value_parser = positive)]
+    dom_z: Option<f64>,
+    /// Random number seed (0: one arbitrary seed, results not reproducible)
+    #[arg(long, value_name = "N", default_value_t = 42, help_heading = "Other")]
+    seed: u32,
+    /// Query format: only fasta is read
+    #[arg(long, value_name = "S", help_heading = "Other")]
+    qformat: Option<String>,
     /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)]
     #[arg(long, value_name = "N", help_heading = "Other")]
     cpu: Option<usize>,
@@ -636,6 +766,191 @@ fn hmmsearch(a: &SearchArgs) -> Result<(), String> {
     Ok(())
 }
 
+impl ScanArgs {
+    fn options(&self) -> Options {
+        let pick = |e: Option<f64>, t: Option<f64>, d: f64| match (e, t) {
+            (_, Some(t)) => Thresh::T(t),
+            (Some(e), None) => Thresh::E(e),
+            (None, None) => Thresh::E(d),
+        };
+        Options {
+            rep: pick(self.e, self.t, 10.0),
+            domrep: pick(self.dom_e, self.dom_t, 10.0),
+            inc: pick(self.inc_e, self.inc_t, 0.01),
+            incdom: pick(self.incdom_e, self.incdom_t, 0.01),
+            cutoff: if self.cut_ga {
+                Some(Cutoff::Ga)
+            } else if self.cut_nc {
+                Some(Cutoff::Nc)
+            } else if self.cut_tc {
+                Some(Cutoff::Tc)
+            } else {
+                None
+            },
+            z: self.z,
+            dom_z: self.dom_z,
+            max: self.max,
+            f1: self.f1,
+            f2: self.f2,
+            f3: self.f3,
+            nobias: self.nobias,
+            nonull2: self.nonull2,
+            seed: self.seed,
+        }
+    }
+}
+
+/// Query sequences read a block at a time.
+struct SeqBlocks {
+    s: FastaStream,
+    eof: bool,
+}
+
+impl SeqBlocks {
+    /// Up to `max_seqs` records, or fewer once they hold `max_res` residues; a read error
+    /// comes after the records before it.
+    fn next(&mut self, max_seqs: usize, max_res: usize) -> (Vec<Seq>, Option<String>) {
+        const TEXT: usize = 1 << 20;
+        let mut block = Vec::new();
+        let mut res = 0;
+        while !self.eof && block.len() < max_seqs && res < max_res {
+            let mut dsq = Vec::new();
+            let (name, desc) = match self.s.next(&mut dsq, TEXT) {
+                Ok(Event::Seq { name, desc }) => (name, desc),
+                Ok(Event::Eof) => {
+                    self.eof = true;
+                    break;
+                }
+                Ok(Event::Residues { .. }) => unreachable!("residues outside a record"),
+                Err(e) => {
+                    self.eof = true;
+                    return (block, Some(e.to_string()));
+                }
+            };
+            loop {
+                match self.s.next(&mut dsq, TEXT) {
+                    Ok(Event::Residues { last: true }) => break,
+                    Ok(Event::Residues { last: false }) => {}
+                    Ok(e) => unreachable!("{e:?} inside a record"),
+                    Err(e) => {
+                        self.eof = true;
+                        return (block, Some(e.to_string()));
+                    }
+                }
+            }
+            res += dsq.len();
+            block.push(Seq { name, desc, dsq });
+        }
+        (block, None)
+    }
+}
+
+/// Query sequences searched at a time: blocks this many sequences long ...
+const SCAN_BLOCK_SEQS: usize = 512;
+/// ... or holding this many residues.
+const SCAN_BLOCK_RES: usize = 1 << 17;
+
+fn hmmscan(a: &ScanArgs) -> Result<(), String> {
+    if a.ali.is_some() || a.pfamtblout.is_some() {
+        return Err("-A and --pfamtblout are not supported".into());
+    }
+    if let Some(f) = &a.qformat
+        && !f.eq_ignore_ascii_case("fasta")
+    {
+        return Err(format!("--qformat {f}: only fasta queries are read"));
+    }
+    let opts = a.options();
+    let nt = threads(a.cpu);
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(nt)
+        .build_global()
+        .map_err(|e| e.to_string())?;
+
+    let prov = provenance(a.no_provenance, a.provenance_full, &[&a.hmmdb, &a.seqfile]);
+    // the whole database, configured, before any output (hmmscan needs it pressed)
+    let mut db = ScanDb::read(&a.hmmdb, &opts).map_err(|e| e.to_string())?;
+    let mut queries = SeqBlocks {
+        s: FastaStream::open(&a.seqfile, db.alphabet).map_err(|e| e.to_string())?,
+        eof: false,
+    };
+
+    let out_path = a.output.as_deref().unwrap_or("-");
+    let mut out = create(out_path, "output file")?;
+    write_provenance(&prov, out_path, &mut out)?;
+    let mut tbl = a
+        .tblout
+        .as_deref()
+        .map(|p| create(p, "tabular per-seq output file"))
+        .transpose()?;
+    if let (Some(t), Some(p)) = (&mut tbl, a.tblout.as_deref()) {
+        write_provenance(&prov, p, t)?;
+    }
+    let mut dom = a
+        .domtblout
+        .as_deref()
+        .map(|p| create(p, "tabular per-dom output file"))
+        .transpose()?;
+    if let (Some(d), Some(p)) = (&mut dom, a.domtblout.as_deref()) {
+        write_provenance(&prov, p, d)?;
+    }
+
+    let io_err = |e: io::Error| format!("write failed: {e}");
+    let mut nquery = 0;
+    loop {
+        let (block, read_err) = queries.next(SCAN_BLOCK_SEQS, SCAN_BLOCK_RES);
+        let scanned = db.scan(&block);
+        for (sq, res) in block.iter().zip(&scanned.results) {
+            nquery += 1;
+            let q = Query {
+                name: &sq.name,
+                acc: None,
+            };
+            if let Some(t) = &mut tbl {
+                tblout::targets(t, &q, res, nquery == 1).map_err(io_err)?;
+            }
+            if let Some(d) = &mut dom {
+                tblout::domains(d, &q, res, nquery == 1).map_err(io_err)?;
+            }
+            let c = &res.counts;
+            writeln!(
+                out,
+                "{}\tL={}\tmodels={}\tnodes={}\tpast_msv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\treported={}\tincluded={}",
+                sq.name,
+                sq.dsq.len(),
+                c.nseqs,
+                c.nres,
+                c.n_past_msv,
+                c.n_past_bias,
+                c.n_past_vit,
+                c.n_past_fwd,
+                res.hits.nreported,
+                res.hits.nincluded
+            )
+            .map_err(io_err)?;
+        }
+        if let Some(e) = scanned.err {
+            return Err(e.to_string());
+        }
+        if let Some(e) = read_err {
+            return Err(e);
+        }
+        if queries.eof {
+            break;
+        }
+    }
+
+    let cmdline = std::env::args().collect::<Vec<_>>().join(" ") + " ";
+    let cwd = std::env::current_dir().map_or("[unknown]".into(), |p| p.display().to_string());
+    let date = ctime_utc();
+    for w in [tbl.as_mut(), dom.as_mut()].into_iter().flatten() {
+        tblout::tail_scan(w, "hmmscan", &a.seqfile, &a.hmmdb, &cmdline, &cwd, &date)
+            .map_err(io_err)?;
+        w.flush().map_err(io_err)?;
+    }
+    out.flush().map_err(io_err)?;
+    Ok(())
+}
+
 impl NhmmerArgs {
     fn options(&self) -> Result<LongOptions, String> {
         let pick = |e: Option<f64>, t: Option<f64>, d: f64| match (e, t) {
@@ -911,6 +1226,7 @@ fn main() -> ExitCode {
     let r = match &cli.cmd {
         Cmd::Hmmsearch(a) => hmmsearch(a),
         Cmd::Nhmmer(a) => nhmmer(a),
+        Cmd::Hmmscan(a) => hmmscan(a),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,
