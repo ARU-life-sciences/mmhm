@@ -215,8 +215,8 @@ Globin               PF00042.28   117 globins4_x60         -           8940     
 # Version:         3.4 (Aug 2023)
 # Pipeline mode:   SCAN
 # Query file:      seqs/stress_protein.fa
-# Target file:     models/pfam12.hmm
-# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s15_pfam12_stress.0.tbl --domtblout out/s15_pfam12_stress.0.domtbl --cpu 0 models/pfam12.hmm seqs/stress_protein.fa 
-# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.r08SBTHiBx
-# Date:            Wed Dec  9 11:53:12 2026
+# Target file:     scan/pfam12.hmm
+# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s15_pfam12_stress.0.tbl --domtblout out/s15_pfam12_stress.0.domtbl --cpu 0 scan/pfam12.hmm seqs/stress_protein.fa 
+# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.9FRddo6zEc
+# Date:            Wed Dec  9 12:10:07 2026
 # [ok]

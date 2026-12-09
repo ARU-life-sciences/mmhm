@@ -69,7 +69,20 @@ impl ScanModel {
         };
         let bg = Bg::new(hmm.alphabet);
         let gm = Profile::config(hmm, &bg, 100, Mode::Local);
-        let om = OProfile::convert(&gm);
+        let mut om = OProfile::convert(&gm);
+        drop(gm);
+        let filters = Filters::new(&om);
+        // What the protein pipeline never reads, dropped (a database is held whole): the
+        // Forward parameters as floats (the kernels read them as vectors, `rf4`, `tf4`), and,
+        // when the filters run on vectors of their own, the byte and word scores.
+        om.rfv = Vec::new();
+        om.tfv = Vec::new();
+        if filters.vectorized() {
+            om.rbv = Vec::new();
+            om.sbv = Vec::new();
+            om.rwv = Vec::new();
+            om.twv = Vec::new();
+        }
         let compo = hmm
             .compo
             .clone()
@@ -83,20 +96,18 @@ impl ScanModel {
             th,
             missing_cutoff,
             compo,
-            filters: Filters::new(&om),
+            filters,
             om,
         })
     }
 
-    /// Bytes held, roughly (the striped vectors).
+    /// Bytes held, roughly: the striped vectors, and the filters' (about as many again as the
+    /// byte and word scores).
     fn bytes(&self) -> usize {
         let om = &self.om;
-        om.rbv.len()
-            + om.sbv.len()
-            + 2 * (om.rwv.len() + om.twv.len())
-            + 4 * (om.rfv.len() + om.tfv.len())
-            + 16 * (om.rf4.len() + om.tf4.len())
-            + 3 * om.rbv.len()
+        let words = 2 * (om.m.div_ceil(8) * 8) * (om.abc.kp() + 8);
+        let bytes = 2 * om.m.div_ceil(16) * 16 * om.abc.kp();
+        16 * (om.rf4.len() + om.tf4.len()) + 2 * (words + bytes)
     }
 }
 
@@ -199,25 +210,43 @@ impl ScanDb {
         let mut reader = HmmReader::open(path).map_err(ctx)?;
         let mut models: Vec<ScanModel> = Vec::new();
         let mut abc = None;
-        let mut batch: Vec<Hmm> = Vec::new();
-        loop {
-            batch.clear();
-            reader.read_batch(LOAD_BATCH, &mut batch).map_err(ctx)?;
-            if batch.is_empty() {
-                break;
+        // a thread reads the file a batch ahead (and parses each batch on the pool) while the
+        // batch before is configured on the pool
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Result<Vec<Hmm>>>(1);
+        std::thread::scope(|s| {
+            s.spawn(move || {
+                loop {
+                    let mut batch = Vec::new();
+                    let r = reader.read_batch(LOAD_BATCH, &mut batch);
+                    let end = batch.is_empty();
+                    if !end && tx.send(Ok(batch)).is_err() {
+                        return;
+                    }
+                    if let Err(e) = r {
+                        let _ = tx.send(Err(e));
+                        return;
+                    }
+                    if end {
+                        return;
+                    }
+                }
+            });
+            for batch in rx {
+                let batch = batch.map_err(ctx)?;
+                let a = *abc.get_or_insert(batch[0].alphabet);
+                if batch.iter().any(|h| h.alphabet != a) {
+                    return Err(Error::Input(format!(
+                        "HMM file {path} contains different alphabets"
+                    )));
+                }
+                let conf: Vec<ScanModel> = batch
+                    .par_iter()
+                    .map(|h| ScanModel::new(h, opts))
+                    .collect::<Result<_>>()?;
+                models.extend(conf);
             }
-            let a = *abc.get_or_insert(batch[0].alphabet);
-            if batch.iter().any(|h| h.alphabet != a) {
-                return Err(Error::Input(format!(
-                    "HMM file {path} contains different alphabets"
-                )));
-            }
-            let conf: Vec<ScanModel> = batch
-                .par_iter()
-                .map(|h| ScanModel::new(h, opts))
-                .collect::<Result<_>>()?;
-            models.extend(conf);
-        }
+            Ok(())
+        })?;
         let Some(abc) = abc else {
             return Err(Error::Input(format!("{path}: no models")));
         };

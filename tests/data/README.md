@@ -42,8 +42,12 @@ tables hold the queries before the failing one and no trailer.
 
 | File | Source |
 |---|---|
-| `models/pfam12.hmm` | 12 Pfam-A models (the farm's `/software/team301/pfam_hmm/Pfam-A.hmm`, HMMER3/f [3.3]), unchanged: 1-cysPrx_C, 10_blade, Ank_2, fn3, Globin, Homeodomain, I-set, PAX, Pkinase, PK_Tyr_Ser-Thr, WD40, zf-C2H2; all with GA, TC and NC |
+| `scan/pfam12.hmm` | 12 Pfam-A models (the farm's `/software/team301/pfam_hmm/Pfam-A.hmm`, HMMER3/f [3.3]), unchanged: 1-cysPrx_C, 10_blade, Ank_2, fn3, Globin, Homeodomain, I-set, PAX, Pkinase, PK_Tyr_Ser-Thr, WD40, zf-C2H2; all with GA, TC and NC |
 | `seqs/scan_order.fa` | 7LESS_DROME then MYG_ESCGI (the first of globins45): with `--cut_ga` against mixed_protein.hmm, HMMER writes the first query's hits, then stops at the second, which passes globins4's bias filter (globins4 has no GA) |
+
+`scan/` is apart from `models/` so that `tests/profile_ref.rs`, which dumps every model of
+`models/` against `ref/profile_dump.tsv`, is unchanged (HMMER's profiles of Pfam-A were
+already checked on all of it, at scale).
 
 The databases are `mixed_protein.hmm` (8 models, 3 without cutoffs), `pfam12.hmm` and
 `te_hat42.hmm` (M=800, where a subnormal E-value prints as `0`); the queries `mixed_protein.fa`,

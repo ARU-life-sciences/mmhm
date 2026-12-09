@@ -97,6 +97,19 @@ impl Filters {
         }
     }
 
+    /// Whether the filters run on vectors of their own (built by [`new`](Self::new)), so that
+    /// the profile's byte and word scores (`rbv`, `sbv`, `rwv`, `twv`) are no longer read.
+    pub fn vectorized(&self) -> bool {
+        #[cfg(target_arch = "x86_64")]
+        {
+            self.avx2.is_some()
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        {
+            false
+        }
+    }
+
     /// `p7_MSVFilter` (SSV first, then MSV if SSV can't decide).
     pub fn msv(&mut self, om: &crate::OProfile, dsq: &[u8]) -> FilterScore {
         #[cfg(target_arch = "x86_64")]

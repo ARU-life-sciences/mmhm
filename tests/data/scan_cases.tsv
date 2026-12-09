@@ -11,12 +11,12 @@ s07_mixed_max_all	ok	--max -E 1e6 --domE 1e6 models/mixed_protein.hmm seqs/mixed
 s08_mixed_nonull2	ok	--nonull2 models/mixed_protein.hmm seqs/mixed_protein.fa
 s09_mixed_nobias	ok	--nobias models/mixed_protein.hmm seqs/mixed_protein.fa
 s10_mixed_inc	ok	--incE 1e-20 --incdomE 1e-10 models/mixed_protein.hmm seqs/mixed_protein.fa
-s11_pfam12	ok	models/pfam12.hmm seqs/mixed_protein.fa
-s12_pfam12_cutga	ok	--cut_ga models/pfam12.hmm seqs/mixed_protein.fa
-s13_pfam12_cuttc	ok	--cut_tc models/pfam12.hmm seqs/mixed_protein.fa
-s14_pfam12_cutnc	ok	--cut_nc models/pfam12.hmm seqs/mixed_protein.fa
-s15_pfam12_stress	ok	models/pfam12.hmm seqs/stress_protein.fa
-s16_pfam12_incT	ok	--incT 50 --incdomT 30 models/pfam12.hmm seqs/7LESS_DROME.fa
+s11_pfam12	ok	scan/pfam12.hmm seqs/mixed_protein.fa
+s12_pfam12_cutga	ok	--cut_ga scan/pfam12.hmm seqs/mixed_protein.fa
+s13_pfam12_cuttc	ok	--cut_tc scan/pfam12.hmm seqs/mixed_protein.fa
+s14_pfam12_cutnc	ok	--cut_nc scan/pfam12.hmm seqs/mixed_protein.fa
+s15_pfam12_stress	ok	scan/pfam12.hmm seqs/stress_protein.fa
+s16_pfam12_incT	ok	--incT 50 --incdomT 30 scan/pfam12.hmm seqs/7LESS_DROME.fa
 s17_mixed_stress_max	ok	--max models/mixed_protein.hmm seqs/stress_protein.fa
 s18_te_subnormal	ok	models/te_hat42.hmm seqs/te_subnormal.fa
 s19_cutga_missing	fail	--cut_ga models/mixed_protein.hmm seqs/scan_order.fa

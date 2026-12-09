@@ -10,8 +10,8 @@ use crate::evd::{exp_logsurv, exp_surv, gumbel_surv};
 use crate::float::{ftz, log, to_f32};
 use crate::hmm::{EvParams, Hmm};
 use crate::logsum::flogsum;
-use crate::oprofile::OProfile;
-use crate::profile::{Mode, Profile};
+use crate::oprofile::{OProfile, oxs};
+use crate::profile::{Mode, Profile, xs};
 use crate::seqfile::Seq;
 use crate::tophits::{Hit, TopHits};
 
@@ -75,6 +75,20 @@ pub(crate) struct Work {
     pub(crate) hit_k: Vec<usize>,
     /// The stage counts: one in all, or (hmmscan) one per sequence of the slice searched.
     pub(crate) counts: Vec<Counts>,
+    /// What each target's length set last ([`Model::set_length`]), by place in the slice.
+    lens: Vec<LenConf>,
+}
+
+/// A profile's length-dependent parameters for a target length, and the null score
+/// (`key`: the length and the profile constants they depend on).
+#[derive(Clone, Copy)]
+struct LenConf {
+    key: [u64; 4],
+    nullsc: f32,
+    tjb_b: u8,
+    /// N, C, J: (move, loop) probabilities, and move word scores.
+    xf: [[f32; 2]; 3],
+    xw: [i16; 3],
 }
 
 impl Work {
@@ -86,6 +100,7 @@ impl Work {
             hits: Vec::new(),
             hit_k: Vec::new(),
             counts: vec![Counts::default()],
+            lens: Vec::new(),
         }
     }
 
@@ -280,6 +295,43 @@ impl Model<'_> {
         self.run_batch(w, seqs, &batch)
     }
 
+    /// `p7_oprofile_ReconfigLength(om, n)`, and `p7_bg_NullOne` (after `p7_bg_SetLength(bg,
+    /// n)`): the null score. Both depend only on `n` and on constants the same in every model
+    /// (the byte and word scales, and `nj`, multihit), so they are worked out once for target
+    /// `k` of the slice and kept in `w`: hmmscan then sets them for each model with no logs.
+    fn set_length(&mut self, w: &mut Work, k: usize, n: usize) -> f32 {
+        let om = &mut *self.om;
+        let key = [
+            n as u64,
+            om.scale_b.to_bits() as u64,
+            om.scale_w.to_bits() as u64,
+            om.nj.to_bits() as u64,
+        ];
+        // (only the N, C and J transitions are the length's: E's stays as it is)
+        const NCJ: [usize; 3] = [xs::N, xs::C, xs::J];
+        if let Some(c) = w.lens.get(k).filter(|c| c.key == key) {
+            for (i, s) in NCJ.into_iter().enumerate() {
+                om.xf[s] = c.xf[i];
+                om.xw[s][oxs::MOVE] = c.xw[i];
+            }
+            (om.tjb_b, om.l) = (c.tjb_b, n);
+            return c.nullsc;
+        }
+        om.reconfig_length(n);
+        let c = LenConf {
+            key,
+            nullsc: self.bg.null_one(n),
+            tjb_b: om.tjb_b,
+            xf: NCJ.map(|s| om.xf[s]),
+            xw: NCJ.map(|s| om.xw[s][oxs::MOVE]),
+        };
+        if w.lens.len() <= k {
+            w.lens.resize(k + 1, c);
+        }
+        w.lens[k] = c;
+        c.nullsc
+    }
+
     /// The filters (MSV, bias, Viterbi) for target `sq`, which is `seqs[k]` of the slice being
     /// searched: `Some` if it goes on to Forward.
     fn filter(
@@ -299,7 +351,7 @@ impl Model<'_> {
         let dsq = &sq.dsq[..];
         let n = dsq.len();
         self.bg.set_length(n);
-        self.om.reconfig_length(n);
+        let nullsc = self.set_length(w, k, n);
         if n == 0 {
             return Ok(None);
         }
@@ -313,7 +365,6 @@ impl Model<'_> {
         let ev = self.ev;
         let th = self.th;
 
-        let nullsc = self.bg.null_one(n);
         let usc = self.filters.msv(self.om, dsq).score().unwrap();
         let mut p = gumbel_surv(
             bits(usc, nullsc) as f64,

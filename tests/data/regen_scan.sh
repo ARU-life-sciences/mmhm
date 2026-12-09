@@ -13,7 +13,7 @@ H=${1:-/software/team301/hmmer-3.4/src}
 cd "$here"
 "$H/hmmscan" -h | sed -n 2p | grep -q 'HMMER 3.4 ' || { echo "not HMMER 3.4: $H" >&2; exit 1; }
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
-mkdir "$w/models" "$w/out"
+mkdir "$w/out"
 ln -s "$here/seqs" "$w/seqs"
 
 # The trailer lines that vary between runs (paths, cwd, date); everything else must match.
@@ -25,7 +25,8 @@ grep -v '^#' scan_cases.tsv | while IFS=$'\t' read -r name want args; do
   # shellcheck disable=SC2086
   for a in $args; do
     case $a in
-      models/*.hmm) [ -e "$w/$a" ] || { cp "$a" "$w/$a"; "$H/hmmpress" "$w/$a" > /dev/null; } ;;
+      *.hmm) [ -e "$w/$a" ] || {
+          mkdir -p "$w/$(dirname "$a")"; cp "$a" "$w/$a"; "$H/hmmpress" "$w/$a" > /dev/null; } ;;
     esac
   done
   for cpu in 0 4; do
