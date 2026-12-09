@@ -245,6 +245,35 @@ smallest normal); an integer-compare flush (no faster, and a signed compare flus
 exit for Backward's D passes, as Forward's, would differ from HMMER, which always runs all
 three; the +0-chain exit above is exact because adding +0 changes no D.
 
+### Domain definition
+
+The te10 cases, and nhmmer's rRNA and Dfam models, spend much of their time in domain
+definition. What was done there, each step keeping every table and stage dump identical:
+- Posterior decoding and the optimal accuracy alignment in one pass over the rows
+  (`dp::optacc::decoding_optacc`): both are memory-bound passes over the same two full
+  matrices, so the fused pass reads them once (test: the separate passes' bits on 202 cases).
+- null2 by trace sums the odds only over the segments the trace used: every other term is +0
+  and the sums are never -0 (test against the full sums).
+- `fnorm` in the stochastic traceback runs its Kahan chain without flushes when every input is
+  0 or at least 2^-102, as then no step can be subnormal (test: 2M vectors against the flushed
+  chain).
+- The stochastic traceback prefetches the cells the next M states would read, 8 steps down the
+  diagonal: each M step reads a new row of a matrix far larger than the caches. The trace
+  ensembles' time on 40 Dfam models x one plastid genome fell by 36%.
+- hmmsearch's envelope batches may hold 1M DP vectors (was 256k): on te10 x 50 TE proteins
+  the envelope cells rescored alone fell from 67% to 27% (the rest are targets with a single
+  envelope). A full batch's matrices are 96 MB.
+
+What is left is the kernels themselves. HMMER's own benchmark (`impl_sse/fwdback.c` built with
+`-Dp7FWDBACK_BENCHMARK` and FTZ switched on as hmmsearch does) on a 5,583-node Dfam model and
+1,200-residue random sequences takes 4.1-4.5 ns a cell for Forward on full matrices and 2.6-3.0
+on parsers (agentic1). mmhm's 4-lane kernel takes 6.2-6.9 and 4.0, the paired kernel 5.1-5.6
+and 3.2-3.5. With plain multiplies in place of the flushing ones (timing only) mmhm's kernels
+take 15-28 ns a cell: subnormals are common in these matrices, and without FTZ each costs a
+microcode assist, so computing without flushes and redoing the rows that underflowed would redo
+most rows. Only running the kernels with MXCSR's FTZ/DAZ bits set, as HMMER does, would close
+this gap, and that has so far been ruled out as unsound in Rust.
+
 ## nhmmer
 
 ### Stage by stage: `p7ref longtarget` and `p7dump longtarget`
@@ -341,10 +370,37 @@ Changes beyond the scans, each keeping tables and dumps identical:
 - Threads: queries are read and searched in batches of 2 x threads, each over all of its
   blocks at once, so a small target (an organelle) still uses every thread.
 
+Domain definition on the paired kernels (round 2):
+- Windows past the Viterbi filter are scored 8 at a time (`score_windows`): the Forward parser
+  of every window on the paired kernels, the F3 verdicts, then the Backward parser of those that
+  pass.
+- A window's domain definition is split into finding its envelopes (`plan_long`: domain
+  decoding, the regions, and each multi-domain region's full Forward and trace ensemble) and
+  rescoring them (`rescore_long_batch`), so the envelopes of the whole batch of windows are
+  rescored together, up to 6 (and 1M DP vectors) at a time: their Forward and Backward with
+  each envelope's own reparameterised match odds (batch jobs carry their own emission table),
+  the same on the trimmed envelope, and the bias-correction Forward with the reverted odds.
+  This gives HMMER's results because every envelope is rescored against the same reverted
+  profile whatever came before it in the window, the RNG is reseeded for each region, and the
+  overlap and envelope counts are replayed in order (`finish_long`); a region's Forward after
+  an envelope uses the reverted odds, as in the one-at-a-time order.
+- The regions' full Forwards run several at a time when the emissions can't change under them
+  (no null2, or past the fixed point); on Dfam models a region's matrix is usually bigger than
+  the budget, so most still run alone.
+
+Per stage on 40 Dfam models x one plastid genome (perf samples at 499 Hz, agentic1, df3ffbd):
+HMMER's Forward 6,642, Backward 5,532, Viterbi 5,540, optimal accuracy and decoding 4,610,
+stochastic traces 3,221; mmhm's Forward 7,946 (4,040 paired, 3,906 on the 4-lane kernel: the
+regions and the envelopes too big to pair), Backward 5,916, Viterbi 3,943, decoding and optimal
+accuracy 3,456, traces 3,067, and rebuilding the Forward emissions 906. Forward and Backward are
+where nhmmer is still behind, for the reason given under "Forward/Backward speed".
+
 Memory: mmhm reads the whole target into memory (139 Mb of Arabidopsis: 275 MB; HMMER reads
 it in blocks, 36 MB), and with large models each thread keeps its own envelope matrices: 40
 Dfam models x 2 organelle genomes take 416 MB on one thread, 1.29 GB on four and 2.35 GB on
-eight (HMMER `--cpu 4`: 704 MB).
+eight (HMMER `--cpu 4`: 704 MB). The envelope batches of round 2 add up to 96 MB a thread
+while a batch runs (1M DP vectors of Forward and Backward), and keep up to 128 MB a thread
+between batches; regions batched together take their Forward matrices from the same pool.
 
 ### End to end on the farm
 
