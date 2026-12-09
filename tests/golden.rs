@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use mmhm::HmmReader;
 use mmhm::pipeline::longtarget::{LongOptions, Strands, nhmmer};
+use mmhm::pipeline::nhmmscan::{ScanDb, Sched, nhmmscan};
 use mmhm::pipeline::search::search;
 use mmhm::pipeline::{Cutoff, Options, Thresh};
 use mmhm::seqfile::read_fasta;
@@ -207,4 +208,182 @@ fn nhmmer_tables_match_hmmer() {
         fails.join("\n")
     );
     eprintln!("{ncases} cases x 3 thread counts, {nlines} lines identical");
+}
+
+/// nhmmscan's options as the cases use them (nhmmer's, plus what nhmmscan accepts and
+/// ignores); returns (options, database path, query path).
+fn parse_nhmmscan(args: &[&str]) -> (LongOptions, String, String) {
+    let mut o = LongOptions::default();
+    let mut pos = Vec::new();
+    let mut it = args.iter();
+    while let Some(&a) = it.next() {
+        let mut val = || it.next().unwrap().parse::<f64>().unwrap();
+        match a {
+            "-E" => o.rep = Thresh::E(val()),
+            "-T" => o.rep = Thresh::T(val()),
+            "--incE" => o.inc = Thresh::E(val()),
+            "--incT" => o.inc = Thresh::T(val()),
+            "-Z" => o.z = Some(val()),
+            "--max" => o.max = true,
+            "--nobias" => o.nobias = true,
+            "--nonull2" => o.nonull2 = true,
+            "--F1" => o.f1 = Some(val()),
+            "--F2" => o.f2 = Some(val()),
+            "--F3" => o.f3 = Some(val()),
+            "--watson" => o.strands = Strands::Top,
+            "--crick" => o.strands = Strands::Bottom,
+            "--w_length" => o.w_length = Some(val() as usize),
+            "--cut_ga" => o.cutoff = Some(Cutoff::Ga),
+            "--cut_tc" => o.cutoff = Some(Cutoff::Tc),
+            "--cut_nc" => o.cutoff = Some(Cutoff::Nc),
+            _ if a.starts_with('-') => panic!("option {a} not handled"),
+            _ => pos.push(a.to_string()),
+        }
+    }
+    assert_eq!(pos.len(), 2);
+    (o, pos[0].clone(), pos[1].clone())
+}
+
+/// nhmmscan's `--tblout` for every nhmmscan case, on 1, 3 and 8 threads: the hits must not
+/// depend on how the (sequence, model) pairs and their windows are shared out.
+#[test]
+fn nhmmscan_tables_match_hmmer() {
+    let cases = std::fs::read_to_string(data().join("cases.tsv")).unwrap();
+    let mut fails = Vec::new();
+    let (mut ncases, mut nlines) = (0, 0);
+    for line in cases
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty())
+    {
+        let c: Vec<&str> = line.split('\t').collect();
+        if c[1] != "nhmmscan" {
+            continue;
+        }
+        let args: Vec<&str> = c[2].split_whitespace().collect();
+        let (opts, dbfile, qfile) = parse_nhmmscan(&args);
+        let hmms = HmmReader::open(data().join(&dbfile))
+            .unwrap()
+            .read_all()
+            .unwrap();
+        let seqs = read_fasta(data().join(&qfile).to_str().unwrap(), hmms[0].alphabet).unwrap();
+        for nt in [1, 3, 8] {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(nt)
+                .build()
+                .unwrap();
+            let results = pool
+                .install(|| ScanDb::new(&hmms, &opts).map(|db| db.search(&seqs)))
+                .unwrap();
+            let mut tbl = Vec::new();
+            for (i, (sq, res)) in seqs.iter().zip(results).enumerate() {
+                let q = Query {
+                    name: &sq.name,
+                    acc: None,
+                };
+                tblout::targets_scan(&mut tbl, &q, &res.unwrap(), i == 0).unwrap();
+            }
+            tblout::tail_scan(&mut tbl, "nhmmscan", &qfile, &dbfile, "-", "-", "-").unwrap();
+            let got = std::str::from_utf8(&tbl).unwrap();
+            if let Some(e) = compare(c[0], "tbl", got, &mut nlines) {
+                fails.push(format!("{nt} threads: {e}"));
+            }
+        }
+        ncases += 1;
+    }
+    assert!(ncases >= 14, "only {ncases} nhmmscan cases");
+    assert!(
+        fails.is_empty(),
+        "{} of {} runs differ:\n{}",
+        fails.len(),
+        3 * ncases,
+        fails.join("\n")
+    );
+    eprintln!("{ncases} cases x 3 thread counts, {nlines} lines identical");
+}
+
+/// Every way of scheduling the windows gives the same hits and counts as scoring each call
+/// whole, in order (HMMER's order): the windows of a call after its first rescored envelope
+/// and the calls past the fixed point batched (the default), or one at a time
+/// (`MMHM_NOPAIR`'s path), and batched with no memory budget, so that 8 threads take turns
+/// with one set of domain definition's matrices. Through the library, generous thresholds,
+/// null2 on and off, both databases, a strand alone; at -E 1e4 that is 1634 hits, many past
+/// an envelope rescored in the same call.
+#[test]
+fn nhmmscan_schedules_match_whole_calls() {
+    let mut total = 0;
+    for (db, max, nonull2, strands) in [
+        ("models/mixed_dna.hmm", true, false, Strands::Both),
+        ("models/mixed_dna.hmm", false, false, Strands::Both),
+        ("models/mixed_dna.hmm", false, true, Strands::Both),
+        ("models/mixed_dna.hmm", false, false, Strands::Bottom),
+        ("models/scan/scan_rna.hmm", true, false, Strands::Both),
+    ] {
+        let hmms = HmmReader::open(data().join(db))
+            .unwrap()
+            .read_all()
+            .unwrap();
+        let seqs = read_fasta(
+            data().join("seqs/scan_query.fa").to_str().unwrap(),
+            hmms[0].alphabet,
+        )
+        .unwrap();
+        let o = LongOptions {
+            max,
+            nonull2,
+            strands,
+            rep: Thresh::E(1e4),
+            ..LongOptions::default()
+        };
+        let sdb = ScanDb::new(&hmms, &o).unwrap();
+        let run = |s: Sched| -> Vec<_> {
+            sdb.search_with(&seqs, s)
+                .into_iter()
+                .map(|r| r.unwrap())
+                .collect()
+        };
+        let want = run(Sched::WholeCalls);
+        let lib = nhmmscan(&hmms, &seqs, &o).unwrap();
+        // no memory budget: every window that needs domain definition's matrices waits for
+        // the one set, so the threads take turns with it
+        let mut tight = ScanDb::new(&hmms, &o).unwrap();
+        tight.mem_sets = Some(0.0);
+        let tight: Vec<_> = rayon::ThreadPoolBuilder::new()
+            .num_threads(8)
+            .build()
+            .unwrap()
+            .install(|| tight.search_with(&seqs, Sched::Batched))
+            .into_iter()
+            .map(|r| r.unwrap())
+            .collect();
+        for (sched, got) in [
+            ("batched", run(Sched::Batched)),
+            ("one by one", run(Sched::OneByOne)),
+            ("nhmmscan()", lib),
+            ("batched, no memory budget, 8 threads", tight),
+        ] {
+            let what = format!("{db} max={max} nonull2={nonull2} {strands:?} {sched}");
+            assert_eq!(want.len(), got.len(), "{what}");
+            for (x, y) in want.iter().zip(&got) {
+                assert_eq!(x.counts, y.counts, "{what}");
+                assert_eq!(x.dup, y.dup, "{what}");
+                assert_eq!(x.hits.len(), y.hits.len(), "{what}");
+                for (h, k) in x.hits.iter().zip(&y.hits) {
+                    let key = |h: &mmhm::tophits::Hit| {
+                        (
+                            h.name.clone(),
+                            h.dcl[0].ienv,
+                            h.dcl[0].jenv,
+                            h.dcl[0].iali,
+                            h.dcl[0].jali,
+                            h.score.to_bits(),
+                            h.lnp.to_bits(),
+                        )
+                    };
+                    assert_eq!(key(h), key(k), "{what}");
+                }
+            }
+        }
+        total += want.iter().map(|r| r.hits.len()).sum::<usize>();
+    }
+    assert!(total > 1500, "{total} hits");
 }

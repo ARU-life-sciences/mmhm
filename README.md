@@ -8,11 +8,12 @@ and E-values as HMMER 3.4, and to be faster: AVX2, better threading, and no per-
 Status: `mmhm hmmsearch` and `mmhm nhmmer` work, with HMMER's options, and their tables are
 byte-identical to HMMER 3.4's on every case compared so far (the golden cases in `tests/data`, and
 farm comparisons over Pfam-A, Dfam, rRNA and telomere-repeat models against proteins, organelle
-genomes and whole assemblies; `dev/README.md` has the details). `mmhm hmmscan` works too, with the
-same contract (Pfam-A against proteins and ORFs on the farm); nhmmscan is not written yet. The
+genomes and whole assemblies; `dev/README.md` has the details). `mmhm hmmscan` and `mmhm nhmmscan`
+work too, with the same contract (hmmscan: Pfam-A against proteins and ORFs; nhmmscan: organelle,
+rRNA and telomere-repeat model databases against mitogenomes, plastomes and Arabidopsis). The
 scope, the build order and the compatibility contract are in [`docs/scope.md`](docs/scope.md).
 
-hmmscan needs no pressing: it reads the `.hmm` text. For a big database read often, press it once:
+The scans need no pressing: they read the `.hmm` text. For a big database read often, press it once:
 
 ```sh
 mmhm hmmpress Pfam-A.hmm              # writes Pfam-A.hmm.mmhm (one file; -f to replace it)

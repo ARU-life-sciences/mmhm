@@ -449,3 +449,242 @@ fn provenance_line_in_output_files() {
             .starts_with("#mm {\"tool\":\"mmhm\"")
     );
 }
+
+#[test]
+fn nhmmscan_cli_matches_golden_at_any_thread_count() {
+    let cases = std::fs::read_to_string(data().join("cases.tsv")).unwrap();
+    let out = tmpdir("cli_golden_nhmmscan");
+    let mut n = 0;
+    for line in cases
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty())
+    {
+        let c: Vec<&str> = line.split('\t').collect();
+        if c[1] != "nhmmscan" {
+            continue;
+        }
+        for cpu in ["0", "1", "3", "8"] {
+            let t = out.join(format!("{}.{cpu}.tbl", c[0]));
+            let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+                .current_dir(data())
+                .env("MM_NO_PROVENANCE", "1")
+                .arg("nhmmscan")
+                .args(["--cpu", cpu, "-o", "/dev/null", "--tblout"])
+                .arg(&t)
+                .args(c[2].split_whitespace())
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{} --cpu {cpu}: {}",
+                c[0],
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let want = std::fs::read_to_string(data().join("golden").join(format!("{}.tbl", c[0])))
+                .unwrap();
+            let got = std::fs::read_to_string(&t).unwrap();
+            assert_eq!(stable(&got), stable(&want), "{}.tbl --cpu {cpu}", c[0]);
+            assert!(got.lines().any(|l| l.starts_with("# Option settings: ")));
+            assert!(got.ends_with("# [ok]\n"));
+            n += 1;
+        }
+    }
+    assert!(n >= 56, "{n} runs");
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+fn nhmmscan_errors() {
+    let (m, s) = ("models/mixed_dna.hmm", "seqs/scan_query.fa");
+    // nhmmscan checks --w_length and --w_beta, then never uses them
+    let (ok, err) = run(&["nhmmscan", "--w_length", "3", "-o", "/dev/null", m, s]);
+    assert!(!ok && err.contains("Invalid window length value"), "{err}");
+    let (ok, err) = run(&["nhmmscan", "--w_beta", "2", "-o", "/dev/null", m, s]);
+    assert!(
+        !ok && err.contains("Invalid window-length beta value"),
+        "{err}"
+    );
+    let (ok, err) = run(&["nhmmscan", "--max", "--F1", "0.1", m, s]);
+    assert!(!ok && err.contains("cannot be used"), "{err}");
+    let (ok, err) = run(&["nhmmscan", "--watson", "--crick", m, s]);
+    assert!(!ok && err.contains("cannot be used"), "{err}");
+    for opt in ["--dfamtblout", "--aliscoresout", "-A"] {
+        let (ok, err) = run(&["nhmmscan", opt, "x.out", m, s]);
+        assert!(!ok && err.contains("not supported"), "{opt}: {err}");
+    }
+    let (ok, err) = run(&["nhmmscan", "--qformat", "embl", m, s]);
+    assert!(!ok && err.contains("only fasta"), "{err}");
+    let (ok, err) = run(&["nhmmscan", "-o", "/dev/null", "models/globins4.hmm", s]);
+    assert!(!ok && err.contains("Expect DNA or RNA"), "{err}");
+    // A model asked for cutoffs it lacks fails once one of its windows passes SSV, as nhmmscan
+    // fails (it reads the cutoffs then): scan_cut.hmm has TC on MADE1 only, and 3box is the
+    // first to pass SSV without one. Checked against HMMER 3.4 on 2026-12-09.
+    let (ok, err) = run(&[
+        "nhmmscan",
+        "--cut_tc",
+        "-o",
+        "/dev/null",
+        "models/scan/scan_cut.hmm",
+        s,
+    ]);
+    assert!(
+        !ok && err.contains("TC bit thresholds unavailable on model 3box"),
+        "{err}"
+    );
+    // a model without MAXL (HMMER 3.0)
+    let dir = tmpdir("nhmmscan_nomaxl");
+    let text = std::fs::read_to_string(data().join("models/MADE1.hmm")).unwrap();
+    let old: String = text
+        .lines()
+        .filter(|l| !l.starts_with("MAXL"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let p = dir.join("old.hmm");
+    std::fs::write(&p, old).unwrap();
+    let (ok, err) = run(&["nhmmscan", "-o", "/dev/null", p.to_str().unwrap(), s]);
+    assert!(!ok && err.contains("No MAXL field in model(s)"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Queries from stdin give the table the file gives (the trailer names the file as given).
+#[test]
+fn nhmmscan_reads_queries_from_stdin() {
+    use std::io::Write;
+    let out = tmpdir("nhmmscan_stdin");
+    let t = out.join("stdin.tbl");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+        .current_dir(data())
+        .env("MM_NO_PROVENANCE", "1")
+        .args(["nhmmscan", "--cpu", "3", "-o", "/dev/null", "--tblout"])
+        .arg(&t)
+        .args(["models/mixed_dna.hmm", "-"])
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let fa = std::fs::read(data().join("seqs/scan_query.fa")).unwrap();
+    child.stdin.take().unwrap().write_all(&fa).unwrap();
+    assert!(child.wait().unwrap().success());
+    let got = std::fs::read_to_string(&t).unwrap();
+    let want = std::fs::read_to_string(data().join("golden/ns01_scan_dna.tbl")).unwrap();
+    let rows = |s: &str| -> Vec<String> {
+        s.lines()
+            .filter(|l| !l.starts_with('#'))
+            .map(String::from)
+            .collect()
+    };
+    assert_eq!(rows(&got), rows(&want));
+    assert!(got.contains("# Query file:      -\n"));
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+/// nhmmscan's cases from their databases' caches (`mmhm hmmpress`), in a folder laid out as
+/// tests/data (each database copied and pressed there, `seqs/` a link, so the trailers name the
+/// same paths): the goldens at `--cpu 0` and 3 with no warning; then with each cache out of date
+/// (its source's mtime moved), one warning per run and still the goldens; `--no-cache` silent.
+#[test]
+fn nhmmscan_from_the_cache_matches_golden() {
+    let w = tmpdir("nhmmscan_cache");
+    std::os::unix::fs::symlink(data().join("seqs"), w.join("seqs")).unwrap();
+    let cases: Vec<(String, Vec<String>)> = std::fs::read_to_string(data().join("cases.tsv"))
+        .unwrap()
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty())
+        .map(|l| l.split('\t').collect::<Vec<_>>())
+        .filter(|c| c[1] == "nhmmscan")
+        .map(|c| {
+            (
+                c[0].to_string(),
+                c[2].split_whitespace().map(String::from).collect(),
+            )
+        })
+        .collect();
+    let mut dbs: Vec<String> = cases
+        .iter()
+        .map(|(_, a)| a.iter().find(|x| x.ends_with(".hmm")).unwrap().clone())
+        .collect();
+    dbs.sort();
+    dbs.dedup();
+    for db in &dbs {
+        let to = w.join(db);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(data().join(db), &to).unwrap();
+        let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+            .current_dir(&w)
+            .args(["hmmpress", db])
+            .output()
+            .unwrap();
+        assert!(
+            r.status.success(),
+            "{db}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        assert!(w.join(format!("{db}.mmhm")).exists(), "{db}");
+    }
+    let scan = |name: &str, args: &[String], cpu: &str, extra: &[&str]| {
+        let t = w.join(format!("{name}.{cpu}.tbl"));
+        let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+            .current_dir(&w)
+            .env("MM_NO_PROVENANCE", "1")
+            .arg("nhmmscan")
+            .args(["--cpu", cpu, "-o", "/dev/null", "--tblout"])
+            .arg(&t)
+            .args(extra)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            r.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        let want =
+            std::fs::read_to_string(data().join("golden").join(format!("{name}.tbl"))).unwrap();
+        let got = std::fs::read_to_string(&t).unwrap();
+        assert_eq!(
+            stable(&got),
+            stable(&want),
+            "{name}.tbl --cpu {cpu} {extra:?}"
+        );
+        String::from_utf8_lossy(&r.stderr).into_owned()
+    };
+    let mut n = 0;
+    for (name, args) in &cases {
+        for cpu in ["0", "3"] {
+            assert_eq!(
+                scan(name, args, cpu, &[]),
+                "",
+                "{name}: a fresh cache, no warning"
+            );
+            n += 1;
+        }
+    }
+    // every cache out of date: the source's mtime moved (its size and bytes kept)
+    for db in &dbs {
+        let f = std::fs::File::options()
+            .write(true)
+            .open(w.join(db))
+            .unwrap();
+        let t = f.metadata().unwrap().modified().unwrap();
+        f.set_modified(t - std::time::Duration::from_secs(3600))
+            .unwrap();
+    }
+    for (name, args) in &cases {
+        let db = args.iter().find(|x| x.ends_with(".hmm")).unwrap();
+        let err = scan(name, args, "3", &[]);
+        assert_eq!(
+            err,
+            format!(
+                "warning: cache {db}.mmhm is out of date or unreadable; parsing {db}; rerun mmhm hmmpress -f\n"
+            ),
+            "{name}"
+        );
+        assert_eq!(
+            scan(name, args, "3", &["--no-cache"]),
+            "",
+            "{name} --no-cache"
+        );
+        n += 2;
+    }
+    assert!(n >= 56, "{n} runs");
+    let _ = std::fs::remove_dir_all(&w);
+}

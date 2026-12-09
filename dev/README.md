@@ -676,7 +676,7 @@ farm22-agentic1): parsing the text 17.8 s, `Profile::config` 3.4 s, `OProfile::c
 parsed and, for a protein database, hmmscan's striped profile (`scan_profile`: local multihit at
 L = 100, then convert; without `rfv`/`tfv`, which a `ScanModel` drops). Loading it reads the
 records, checks them and builds only the filters' AVX2 vectors (which depend on the CPU and
-`MMHM_SCALAR`). A DNA database's cache holds the models only (nhmmscan configures its own way).
+`MMHM_SCALAR`). A DNA database's cache holds the models only: nhmmscan reads them from it (`press::load_models`) and configures them its own way.
 As with HMMER's pressed files, the striped values are those computed where the database was
 pressed (the same glibc `log`/`exp` on every farm node).
 
@@ -764,3 +764,192 @@ before the memory, loading and scheduling changes) took 42.5 / 12.1 / 7.3 s and 
 defaults row and 58.0 / 15.5 / 9.3 s on the 2,000 ORFs. Memory is the database (1.48 GB for
 Pfam-A) plus each thread's matrices: the TE models' thousands of nodes make those large (2.9 GB
 at 16 threads), as in hmmsearch.
+
+## nhmmscan
+
+`mmhm nhmmscan [options] <hmmdb> <seqfile>` searches each query sequence against every model of
+a DNA/RNA database (`src/pipeline/nhmmscan.rs`, on nhmmer's code). The `.hmm` text is read
+(every model held in memory, configured once); no pressed file is read or written, while HMMER
+needs `hmmpress` first. Its `--tblout` is HMMER 3.4's byte for byte, apart from the trailer's
+option, directory and date lines and the `#mm` provenance line.
+
+### What HMMER's nhmmscan does, and mmhm with it
+
+Read from `nhmmscan.c` and `p7_pipeline.c`, and each point checked against HMMER's tables:
+- Each query is read whole, and each model afresh from the pressed files for each query, so
+  the Forward emissions start at generation 0 for every (query, model) pair and drift as
+  envelopes are rescored: first on the reverse complement (start n, end 1), then on the top
+  strand. mmhm keeps each model's chain of generations (`Generations`, computed once per
+  model, in parallel) and gives every pair its own place in it.
+- Per model, `lnP += log((float) seq_len / (float) om->max_length)` with `seq_len` the query's
+  length times the strands searched; after all models, `lnP += log(nmodels)`. Then the hits
+  are sorted by model name and position, duplicates removed (`seqidx` 0 for every hit, names
+  the models'), sorted by sortkey, and thresholded on `exp(lnP)` (`-Z` changes nothing in
+  the table). The table's `modlen` column is the model's M, its target columns the model's.
+- `--max` sets F1 0.3 (nhmmer resets it to 0.02, nhmmscan doesn't), F2 = F3 = 1, no bias
+  filter. `--w_length` and `--w_beta` are checked (window length >= 4, beta in [0, 1]) and
+  never used: the window length is the model's MAXL.
+- The rest of a model (thresholds, so GA/TC/NC) is read only when SSV gives windows: a
+  missing `--cut_ga` threshold is an error only for a query that reaches it. mmhm filters
+  such a model with the stage record on and raises the same error at the same query.
+- HMMER checks MAXL on the first model only; mmhm refuses a database where any model lacks it
+  (the conservative choice: HMMER would use an unset max_length for the others).
+
+### Scheduling, and why the tables don't depend on it
+
+A batch of queries (up to 8 Mb or 4,096 records) is searched at once:
+1. every (query, model, strand) call through SSV, the bias filter and Viterbi, costliest
+   first;
+2. each pair whose emissions can still move (null2 on, generation 0 not a fixed point): its
+   calls in order, each call's windows one at a time up to the first that rescores an
+   envelope;
+3. every other window in batches of one model in one state, on the paired parser kernels;
+4. each query's hits model by model, then the post-processing above.
+
+Step 2 is enough because of how the emissions move inside one call: the emissions are
+captured at the call's start, and every revert installs the generation computed from them. So
+once a call has rescored an envelope, every later window of that call sees the same next
+generation, and those windows don't depend on each other. They join the batches in an "after
+rescore" state (`State = (generation, rescored)`). A pair's generation moves at most once per
+call, so it stays below 3. `nhmmscan_schedules_match_whole_calls` checks the batched and the
+one-at-a-time schedules against every call scored whole in HMMER's order (hits, envelopes, bit
+scores, lnP and the pipeline counts, at five settings).
+
+Batches hold up to 8 windows and at most 2^25 residue x node cells (`TASK_COST`), so a big
+model's windows spread over the threads. Filters, serial pairs and batches are taken
+costliest first, one at a time (`par_bridge`): `par_iter` over a sorted list gave one thread
+a block of the costliest. One plastome x the 114 oatkDB plastid families (agentic1): 4
+threads 26.5 s -> 12.3 s, 16 threads 15.9 s -> 7.3 s. Before that, the tail at 16 threads was
+two batches of 7 and 6 windows of one M = 5,822 family taking 11 s and 8.6 s. The first commit,
+which scored a pair's calls whole until the emissions reached their fixed point, took 30.7 s at
+4 threads (HMMER 30.3 s).
+
+What is left: per core, the same kernels as nhmmer (see "Forward/Backward speed"). On one
+thread mmhm is about level with HMMER on rRNA models (barrnap x organelles 259.2 s, HMMER 257.0
+s; the first commit took 271 s), and up to 9% slower on a single mitogenome, where most of the
+work is a few pairs' first windows. nhmmscan pays more of the kernel gap than nhmmer does,
+because every pair restarts at generation 0 and its first windows run alone. The envelopes of models of thousands of nodes are too big for
+the envelope batches (2^20 cells), so they run on the single 4-lane kernels. At 16 threads
+the wall time is one big model's chain: its serial windows, then its costliest window. Ideas
+not tried: score the serial windows of different queries against one model together
+(`score_windows` treats a batch as consecutive windows of one call, so this needs a "fresh
+call per window" entry point), and run steps 2 and 3 as one queue (about 12% at 16 threads
+on the plastome, nothing at 2).
+
+### Farm comparison
+
+`/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/` (`run.sh`, `cases.txt`,
+`table.py JOBID`; the pressed databases were deleted afterwards). Each case runs in one LSF job
+on one node: HMMER 3.4's nhmmscan at `--cpu 0` (the reference table), then at 4 and 16 (2 as
+well for poa's cases), then mmhm at the same thread counts with `MM_NO_PROVENANCE=1`, and the
+binary before it (`run.sh BINARY full BEFORE`). Every table is compared byte for byte with
+HMMER `--cpu 0`'s, apart from the trailer's option, dir and date lines. `sets.sh` runs the
+memory budget sweep below.
+
+Inputs:
+- poa's oatkDB families: `viridiplantae_mito_v20250217` (76 models, M up to 3,681) and
+  `viridiplantae_pltd_v20260928` (114 models, M up to 6,886).
+- barrnap's 17 rRNA models, with repeated names and accessions given `_2`, `_3`... so that
+  hmmpress takes them.
+- The 52 tol_telomeres repeat models.
+- Queries: 27 mitochondrial contigs (8.7 Mb) and 22 plastid contigs (3.3 Mb) from
+  `nhmmer_ref/in/org.fa`, all 49 together (`org.fa`), three mitogenomes for `--max`, and
+  Arabidopsis pieces (two 1.5 Mb chromosome ends; 1 Mb for `--max`).
+
+poa runs `nhmmscan --cpu 2 --tblout X family.fam contig.fa` per organelle genome:
+`poa_mito` is one mitogenome (Acaena ovalifolia, 365 kb) against the mito families,
+`poa_pltd` one plastome (156 kb) against the plastid families.
+
+Final binary 5bbd668 (HEAD differs only in `--help` text), LSF arrays 595996 and 602664 (the
+three tRNA-repeat cases, resubmitted with less memory so they would start), all on EPYC 7713
+nodes; "before" is 736a26d, without the memory budget, on the same node at the same thread
+counts. 102 table comparisons, all IDENTICAL: 38 of mmhm (about 94,000 rows), 38 of 736a26d
+and 26 of HMMER's threaded runs against its own `--cpu 0`. Seconds / peak GB (one node per
+case, so compare within a row; some nodes ran a case 10-40% slower at one thread than array
+569161's did):
+
+| case | rows | HMMER 0 | before 0 | mmhm 0 | HMMER 2 | before 2 | mmhm 2 | HMMER 4 | before 4 | mmhm 4 | HMMER 16 | before 16 | mmhm 16 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| poa_mito | 447 | 12.5 / 0.33 | 14.6 / 0.49 | 13.6 / 0.59 | 6.4 / 0.44 | 7.5 / 0.87 | 7.1 / 0.69 | 4.3 / 0.63 | 3.7 / 1.14 | 3.8 / 0.96 | 3.2 / 1.12 | 3.0 / 1.99 | 2.7 / 1.64 |
+| poa_pltd | 272 | 24.2 / 1.06 | 33.7 / 1.34 | 32.3 / 1.33 | 20.9 / 1.83 | 18.3 / 2.19 | 17.7 / 2.32 | 20.2 / 2.40 | 9.1 / 3.04 | 10.2 / 2.50 | 18.0 / 3.35 | 6.6 / 6.38 | 7.4 / 4.55 |
+
+| case | queries x models, options | rows | HMMER 0 | before 0 | mmhm 0 | HMMER 4 | before 4 | mmhm 4 | HMMER 16 | before 16 | mmhm 16 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| mito_def | 27 mito x 76 | 9991 | 251.9 / 0.39 | 268.0 / 0.72 | 320.6 / 0.75 | 101.7 / 0.81 | 90.1 / 1.91 | 87.9 / 1.67 | 74.0 / 1.47 | 24.8 / 7.09 | 33.2 / 3.60 |
+| mito_max | 3 mito x 76, `--max` | 1131 | 198.4 / 0.38 | 221.4 / 0.64 | 226.9 / 0.72 | 58.5 / 0.68 | 62.6 / 1.51 | 63.7 / 1.62 | 26.0 / 1.35 | 21.8 / 3.46 | 21.1 / 2.92 |
+| mito_crick | 27 mito x 76, `--crick -E 1` | 3977 | 145.8 / 0.37 | 164.0 / 0.73 | 156.2 / 0.69 | 61.0 / 0.70 | 40.7 / 2.05 | 49.3 / 1.33 | 41.8 / 1.28 | 14.2 / 6.16 | 18.9 / 3.40 |
+| pltd_def | 22 pltd x 114 | 6392 | 428.9 / 1.08 | 500.2 / 1.49 | 500.4 / 1.48 | 278.4 / 2.52 | 134.8 / 5.06 | 150.4 / 3.05 | 266.6 / 3.74 | 49.3 / 19.40 | 69.9 / 6.57 |
+| pltd_ZE | 22 pltd x 114, `-Z 1000 -E 100` | 6783 | 415.4 / 1.08 | 537.8 / 1.49 | 504.8 / 1.49 | 287.1 / 2.52 | 165.7 / 5.14 | 167.1 / 2.92 | 271.1 / 3.74 | 55.7 / 18.56 | 67.5 / 6.34 |
+| rrna_def | 49 organelle x 17 rRNA | 2125 | 282.9 / 0.30 | 388.8 / 0.55 | 390.2 / 0.60 | 112.5 / 0.98 | 109.6 / 1.83 | 111.7 / 1.22 | 89.6 / 1.24 | 34.0 / 6.06 | 50.6 / 3.19 |
+| rrna_max | 1 pltd x 17 rRNA, `--max` | 52 | 27.8 / 0.27 | 36.5 / 0.45 | 37.2 / 0.53 | 11.8 / 0.66 | 12.4 / 1.43 | 11.7 / 1.06 | 9.5 / 1.11 | 5.5 / 3.37 | 5.3 / 2.44 |
+| tr52_def | 3 Mb Arabidopsis x 52 | 4 | 13.0 / 0.03 | 6.3 / 0.09 | 6.8 / 0.09 | 3.7 / 0.05 | 1.8 / 0.11 | 1.6 / 0.12 | 2.2 / 0.08 | 1.1 / 0.16 | 1.1 / 0.19 |
+| tr52_max | 1 Mb x 52, `--max -E 10` | 4 | 182.0 / 0.07 | 188.5 / 0.17 | 143.2 / 0.18 | 39.5 / 0.13 | 38.7 / 0.21 | 34.9 / 0.30 | 15.1 / 0.20 | 14.7 / 0.47 | 13.2 / 0.60 |
+| tr52_crick | 3 Mb x 52, `--crick -E 100` | 25 | 7.2 / 0.03 | 3.7 / 0.06 | 3.7 / 0.06 | 1.8 / 0.04 | 0.8 / 0.08 | 1.0 / 0.09 | 0.9 / 0.07 | 0.7 / 0.12 | 0.7 / 0.14 |
+
+poa's setting, `--cpu 2`: a mitogenome 7.1 s against HMMER's 6.4 s, a plastome 17.7 s against
+20.9 s. HMMER's nhmmscan hardly scales past a few threads on the plastid families (266.6 s at
+16 threads for 22 plastomes, mmhm 69.9 s). Its threads take whole models, so the few families
+of 5,000-7,000 nodes set the time; mmhm splits their windows.
+
+At 16 threads the budget costs time where it bounds memory: the 22 plastomes take 69.9 s and
+6.57 GB against 736a26d's 49.3 s and 19.40 GB (HMMER 3.74 GB, so 1.8x); one plastome 7.4 s
+and 4.55 GB against 6.6 s and 6.38 GB (HMMER 3.35 GB, 1.4x); barrnap x organelles 50.6 s and
+3.19 GB against 34.0 s and 6.06 GB (HMMER 1.24 GB, 2.6x); the mitochondrial families 2.2-2.7x
+HMMER's memory, down from 4.8x. At one thread memory is as before, 1.3-3x HMMER's (3x is
+0.09 against 0.03 GB on the telomere repeats).
+
+### Memory: domain definition's matrices under a budget
+
+The big allocations are domain definition's full Forward and Backward matrices, for regions
+and envelope rescoring: 2 x (L+1) rows x 3 x ceil(M/4) x 16 bytes for a region of L residues,
+1.14 GB for a full-length hit of the 6,886-node plastid family, plus up to 100 MB for the
+paired envelope batches. Up to 736a26d each thread kept the largest set it had grown, and
+the costliest-first order puts a window of a big family on every thread at once, so at 16
+threads the 22 plastomes took 19 GB against HMMER's 3.75 GB. HMMER's threads take whole
+models, so they meet the few big families one or two at a time.
+
+Now the sets are lent from a pool (`MatPool` in `pipeline/nhmmscan.rs`, through
+`longtarget::MatLender` on the workspace). A window, or a batch of windows, takes a set only
+once its regions are known, reserving what its longest region can need (`matrix_need`), and
+gives it back as soon as its domains are entered: its parser Forward and Backward, most of
+the work, run without one, and a window that fails Forward or has no region takes none. A
+taker waits while the lent sets' reservations and the idle sets would pass the budget, but
+one with no other set out always proceeds, so any budget, even 0, finishes. Idle sets are
+kept for reuse up to the budget, the smallest freed first. Nothing in a set carries over from
+one window to the next, so the tables don't depend on the budget or on which thread waited
+(`nhmmscan_schedules_match_whole_calls` includes a run on 8 threads with budget 0, where the
+threads take turns with one set).
+
+The budget is `sets` x the matrices for a full-length hit of the longest model that has
+windows (a region as long as the model, or as its longest window if that is shorter), and
+at least 64 MiB a thread so that short models' long repeat regions don't queue. That unit is
+415 MiB for barrnap's models (M = 3,729), 1.15 GiB for the plastid families. Default sets:
+max(2, threads / 4); `MMHM_SCAN_SETS=K` (or `ScanDb::mem_sets`) sets K, 0 for one set at a
+time. The first version (5851fa5) lent a set for a whole pair or batch, reserved for its
+longest window and held through the parser stages, with the budget in that unit: barrnap's
+merged windows in mitogenomes need 1.5 GB of matrices where their regions need 0.36 GB at
+most, so any budget that held rRNA near HMMER's memory starved the plastid families (array
+581105 at 16 threads: barrnap x organelles 97.0 s / 4.78 GB against 736a26d's 36.9 s / 6.03
+GB and HMMER's 91.1 s / 1.25 GB).
+
+The default comes from a sweep at 16 threads (LSF array 595016, one node per row, all 24
+tables IDENTICAL; seconds / peak GB; HMMER's 16-thread runs and 736a26d's from array 595996,
+except the two small cases, run beside the sweep):
+
+| case | HMMER | 736a26d | sets 1 | sets 2 | sets 3 | sets 4 | sets 6 | sets 8 |
+|---|---|---|---|---|---|---|---|---|
+| 22 plastomes x plastid families | 266.6 / 3.74 | 49.3 / 19.40 | 145.8 / 3.31 | 75.0 / 4.47 | 58.7 / 5.28 | 47.6 / 6.58 | 41.5 / 8.82 | 43.5 / 10.37 |
+| one plastome x plastid families | 19.1 / 3.53 | | 13.0 / 2.24 | 8.6 / 3.00 | 7.7 / 3.89 | 7.4 / 4.72 | 6.1 / 6.10 | 6.2 / 7.01 |
+| barrnap x 49 organelle contigs | 89.6 / 1.24 | 34.0 / 6.06 | 73.4 / 2.28 | 71.7 / 2.55 | 60.7 / 3.11 | 51.4 / 3.14 | 40.6 / 3.88 | 37.4 / 4.84 |
+| barrnap x 3 mitogenomes | 3.7 / 1.01 | | 3.5 / 1.18 | 3.8 / 1.13 | 3.3 / 1.35 | 3.1 / 1.62 | 2.8 / 1.85 | 2.9 / 1.96 |
+
+Four sets keep most of the speed on the plastomes at 1.3-1.8x HMMER's memory. For barrnap's
+models the unit is small and the 64 MiB a thread floor sets the budget at 1-2 sets, so the
+memory above the budget counts most: about 0.3-0.5 GB of workspaces, and glibc's per-thread
+malloc arenas, which keep what freed sets leave behind (barrnap x organelles at 4 sets: 3.07
+GB, 2.28 GB with `MALLOC_ARENA_MAX=2`, no slower; agentic1). Nothing short of 1-2 sets holds
+barrnap x organelles to 2x HMMER (2.5 GB), and those halve its speed. So the default is four
+sets at 16 threads, scaling with the threads, and where memory is tight a job can set
+`MMHM_SCAN_SETS=2` or `MALLOC_ARENA_MAX=2`. Freeing the largest idle sets first, to keep the
+small ones that live in the arenas, was tried and took more (3.33 GB). Not done: calling
+`mallopt` (unsafe FFI) or another allocator to cap the arenas from inside mmhm.

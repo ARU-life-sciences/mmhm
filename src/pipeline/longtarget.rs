@@ -408,6 +408,9 @@ pub struct Work {
     fwds: Vec<FMatrix>,
     bcks: Vec<FMatrix>,
     ddef: DomainDef,
+    /// Lends domain definition's matrices for each window's envelopes ([`MatLender`]); with
+    /// `None` the workspace grows and keeps its own.
+    pub lender: Option<std::sync::Arc<dyn MatLender>>,
     ssv_dp: Vec<A64>,
     vit_dp: Vec<V32>,
 }
@@ -419,6 +422,92 @@ thread_local! {
     /// search in page faults. At most one set waits per thread, so memory stays bounded.
     static SPARE: std::cell::RefCell<Option<(FMatrix, FMatrix)>> =
         const { std::cell::RefCell::new(None) };
+}
+
+/// The matrices a workspace's domain definition grows: the full Forward and Backward for
+/// envelopes and regions (a window's length x the model's, so about 1 GB for a 7,000-node
+/// model), and those of envelopes rescored together. [`Work::swap_ddef`] lends them to a
+/// workspace and takes them back, so that threads can share them; what they hold doesn't
+/// matter, as every call writes the cells it reads.
+#[derive(Default)]
+pub struct DdefMats {
+    pub fwd: FMatrix,
+    pub bck: FMatrix,
+    pub envm: Vec<(FMatrix, FMatrix)>,
+}
+
+impl DdefMats {
+    /// The bytes the matrices hold (their capacity).
+    pub fn bytes(&self) -> u64 {
+        fn m(x: &FMatrix) -> u64 {
+            (x.dp.capacity() * std::mem::size_of::<crate::dp::f4::F4>()
+                + x.xmx.capacity() * std::mem::size_of::<[f32; 6]>()) as u64
+        }
+        m(&self.fwd) + m(&self.bck) + self.envm.iter().map(|(f, b)| m(f) + m(b)).sum::<u64>()
+    }
+}
+
+impl Work {
+    /// Swaps the workspace's domain-definition matrices with `m` ([`DdefMats`]).
+    pub fn swap_ddef(&mut self, m: &mut DdefMats) {
+        swap_into(&mut self.ddef, m);
+    }
+}
+
+fn swap_into(ddef: &mut DomainDef, m: &mut DdefMats) {
+    ddef.swap_matrices(&mut m.fwd, &mut m.bck);
+    ddef.swap_envm(&mut m.envm);
+}
+
+/// Lends domain definition's matrices to a workspace ([`Work::lender`]) for the envelopes of
+/// one window, or of a batch: `take(m, rows)` for a model of `m` nodes and regions of up to
+/// `rows` residues (once the regions are known, before any full matrix is used) gives a set
+/// and what it reserved; `give` takes it back after the domains are entered. `take` may wait:
+/// the workspace holds no lent set then.
+pub trait MatLender: Send + Sync {
+    fn take(&self, m: usize, rows: usize) -> (DdefMats, u64);
+    fn give(&self, set: DdefMats, reserved: u64);
+}
+
+/// A set lent for one window's or batch's domain definition.
+struct Lent {
+    lender: std::sync::Arc<dyn MatLender>,
+    set: DdefMats,
+    reserved: u64,
+}
+
+/// Domain definition's matrices for regions of up to `rows` residues of a model of `m` nodes:
+/// lent by `lender` and swapped into `ddef`, or `ddef`'s own (`None`, also when there is no
+/// region, as then no full matrix is used).
+fn lend(
+    lender: &Option<std::sync::Arc<dyn MatLender>>,
+    ddef: &mut DomainDef,
+    m: usize,
+    rows: usize,
+) -> Option<Lent> {
+    let lender = lender.as_ref().filter(|_| rows > 0)?.clone();
+    let (mut set, reserved) = lender.take(m, rows);
+    swap_into(ddef, &mut set);
+    Some(Lent {
+        lender,
+        set,
+        reserved,
+    })
+}
+
+/// Gives back what [`lend`] lent.
+fn give_back(lent: Option<Lent>, ddef: &mut DomainDef) {
+    if let Some(mut l) = lent {
+        swap_into(ddef, &mut l.set);
+    }
+}
+
+impl Drop for Lent {
+    /// Given back on drop, so that a panic doesn't leave others waiting for the room.
+    fn drop(&mut self) {
+        self.lender
+            .give(std::mem::take(&mut self.set), self.reserved);
+    }
 }
 
 impl Drop for Work {
@@ -567,6 +656,7 @@ impl<'a> LongQuery<'a> {
             fwds: Vec::new(),
             bcks: Vec::new(),
             ddef,
+            lender: None,
             ssv_dp: Vec::new(),
             vit_dp: Vec::new(),
         }
@@ -912,6 +1002,12 @@ impl<'a> LongQuery<'a> {
                 b += 1;
             }
         }
+        let rows = regions
+            .iter()
+            .map(|(_, r)| DomainDef::longest_region(r))
+            .max()
+            .unwrap_or(0);
+        let lent = lend(&ws.lender, &mut ws.ddef, self.hmm.m, rows);
         let plans = ws
             .ddef
             .plan_long_batch(&mut ws.om, null2.then_some(&mut rp), &regions);
@@ -931,6 +1027,7 @@ impl<'a> LongQuery<'a> {
             }
             out.push((hits, pass));
         }
+        give_back(lent, &mut ws.ddef);
         Ok(())
     }
 
@@ -1005,6 +1102,7 @@ impl<'a> LongQuery<'a> {
             &mut ws.om,
             &mut ws.bg,
             &mut ws.ddef,
+            &ws.lender,
             fwd,
             bck,
             sub,
@@ -1026,6 +1124,7 @@ impl<'a> LongQuery<'a> {
         om: &mut OProfile,
         bg: &mut Bg,
         ddef: &mut DomainDef,
+        lender: &Option<std::sync::Arc<dyn MatLender>>,
         oxf: &FMatrix,
         oxb: &FMatrix,
         sub: &[u8],
@@ -1037,9 +1136,26 @@ impl<'a> LongQuery<'a> {
         hits: &mut Vec<Hit>,
     ) -> Result<Vec<Domain>> {
         ddef.reuse();
-        let rp = self.th.do_null2.then_some(rp);
-        ddef.by_posterior_heuristics_long(sub, om, oxf, oxb, rp)
+        let mut rp = self.th.do_null2.then_some(rp);
+        // by_posterior_heuristics_long, with the full matrices lent once the regions are known
+        let regions = ddef
+            .regions_long(sub, om, oxf, oxb)
             .map_err(|_| self.range("domain definition", sq))?;
+        let lent = lend(
+            lender,
+            ddef,
+            self.hmm.m,
+            DomainDef::longest_region(&regions),
+        );
+        let [plan] = ddef
+            .plan_long_batch(om, rp.as_deref_mut(), &[(sub, regions)])
+            .try_into()
+            .unwrap();
+        let mut plans = [(sub, plan)];
+        ddef.rescore_long_batch(om, rp.as_deref(), &mut plans);
+        let [(_, plan)] = plans;
+        ddef.finish_long(plan);
+        give_back(lent, ddef);
         if ddef.nregions == 0 || ddef.nenvelopes == 0 {
             return Ok(Vec::new());
         }
@@ -1449,7 +1565,7 @@ pub fn finish(q: &LongQuery, hits: Vec<Hit>, counts: LongCounts) -> LongResult {
 /// `p7_tophits_RemoveDuplicates`: of two overlapping hits on the same strand of a sequence
 /// (from overlapping blocks or windows), flag the one with the worse P-value. As in HMMER,
 /// each hit is compared with the last one kept, but on name and sequence with its predecessor.
-fn remove_duplicates(v: &mut [(Hit, bool)], using_bit_cutoffs: bool) {
+pub(crate) fn remove_duplicates(v: &mut [(Hit, bool)], using_bit_cutoffs: bool) {
     if v.len() < 2 {
         return;
     }

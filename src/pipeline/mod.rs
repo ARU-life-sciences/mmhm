@@ -3,6 +3,7 @@
 
 pub mod longtarget;
 pub mod ltstream;
+pub mod nhmmscan;
 pub mod scan;
 pub mod search;
 

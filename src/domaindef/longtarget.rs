@@ -184,6 +184,22 @@ impl DomainDef {
         std::mem::swap(&mut self.bck, bck);
     }
 
+    /// The length of a window's longest region (0 if none): every envelope and region
+    /// Forward of its domain definition fits in that many rows plus one.
+    pub fn longest_region(r: &LongRegions) -> usize {
+        r.regions
+            .iter()
+            .map(|&(i, j, _)| j + 1 - i)
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Swaps the matrices of envelopes rescored together with `envm`, as
+    /// [`swap_matrices`](Self::swap_matrices) does the full ones.
+    pub fn swap_envm(&mut self, envm: &mut Vec<(FMatrix, FMatrix)>) {
+        std::mem::swap(&mut self.envm, envm);
+    }
+
     /// `p7_domaindef_ByPosteriorHeuristics` with `long_target`: `dsq` is the window
     /// (unpadded), `oxf` and `oxb` its Forward and Backward parser matrices. `rp` is `None`
     /// with `--nonull2` (no reparameterisation). `om` is left in the mode and length it came

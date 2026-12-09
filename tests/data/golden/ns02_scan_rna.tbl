@@ -1,0 +1,17 @@
+# target name        accession  query name           accession  hmmfrom hmm to alifrom  ali to envfrom  env to  modlen strand   E-value  score  bias  description of target
+#------------------- ---------- -------------------- ---------- ------- ------- ------- ------- ------- ------- ------- ------ --------- ------ ----- ---------------------
+5S_rRNA              RF00001     rrna_mix             -                5     116    1005    1117    1001    1120     119    +     5.6e-13   41.5   1.4  5S ribosomal RNA
+5S_rRNA_euk          RF00001_euk rrna_mix             -                5     116    1005    1117    1001    1120     119    +     5.6e-13   41.5   1.4  5S ribosomal RNA
+5S_rRNA              RF00001     rrna_mix             -                4     104    2872    2972    2869    2986     119    +     0.00048   12.9   4.2  5S ribosomal RNA
+5S_rRNA_euk          RF00001_euk rrna_mix             -                4     104    2872    2972    2869    2986     119    +     0.00048   12.9   4.2  5S ribosomal RNA
+5_8S_rRNA            RF00002     rrna_mix             -                3      72    2266    2195    2268    2152     154    -      0.0061    9.3   2.2  5.8S ribosomal RNA
+#
+# Program:         nhmmscan
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SCAN
+# Query file:      seqs/scan_query.fa
+# Target file:     models/scan/scan_rna.hmm
+# Option settings: /software/team301/hmmer-3.4/src/nhmmscan -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.j4dgliF8tL/ns02_scan_rna.tbl --cpu 0 models/scan/scan_rna.hmm seqs/scan_query.fa 
+# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.j4dgliF8tL/scan
+# Date:            Wed Dec  9 11:55:41 2026
+# [ok]

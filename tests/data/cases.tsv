@@ -18,3 +18,17 @@ d05_mixed_Z	nhmmer	-Z 1000 models/mixed_dna.hmm seqs/dna_target.fa
 p11_mixed_max_all	hmmsearch	--max -E 1e6 --domE 1e6 models/mixed_protein.hmm seqs/mixed_protein.fa
 d06_mixed_max_all	nhmmer	--max -E 1e4 models/mixed_dna.hmm seqs/dna_target.fa
 p12_te_subnormal_evalue	hmmsearch	models/te_hat42.hmm seqs/te_subnormal.fa
+ns01_scan_dna	nhmmscan	models/mixed_dna.hmm seqs/scan_query.fa
+ns02_scan_rna	nhmmscan	models/scan/scan_rna.hmm seqs/scan_query.fa
+ns03_scan_dna_max	nhmmscan	--max models/mixed_dna.hmm seqs/scan_query.fa
+ns04_scan_rna_max	nhmmscan	--max models/scan/scan_rna.hmm seqs/scan_query.fa
+ns05_scan_dna_E1000	nhmmscan	-E 1000 --incE 1 models/mixed_dna.hmm seqs/scan_query.fa
+ns06_scan_dna_Z	nhmmscan	-Z 1000 models/mixed_dna.hmm seqs/scan_query.fa
+ns07_scan_dna_watson	nhmmscan	--watson models/mixed_dna.hmm seqs/scan_query.fa
+ns08_scan_dna_crick	nhmmscan	--crick -E 100 models/mixed_dna.hmm seqs/scan_query.fa
+ns09_scan_dna_nonull2	nhmmscan	--nonull2 -E 100 models/mixed_dna.hmm seqs/scan_query.fa
+ns10_scan_dna_T	nhmmscan	-T 5 --incT 20 models/mixed_dna.hmm seqs/scan_query.fa
+ns11_scan_dna_wlength	nhmmscan	--w_length 50 models/mixed_dna.hmm seqs/scan_query.fa
+ns12_scan_dna_max_all	nhmmscan	--max -E 1e4 models/mixed_dna.hmm seqs/scan_query.fa
+ns13_scan_cutga	nhmmscan	--cut_ga models/scan/scan_cut.hmm seqs/scan_query.fa
+ns14_scan_rna_filters	nhmmscan	--nobias --F1 0.05 --F3 1e-3 -E 1e3 models/scan/scan_rna.hmm seqs/scan_query.fa
