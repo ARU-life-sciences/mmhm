@@ -741,9 +741,15 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
 
     // Queries are searched a batch at a time, every query of a batch in one pass over the
     // target, which is read a segment at a time (memory: a few segments, not the genome) while
-    // the one before is searched. Each pass rereads the target, so a batch is large; from
-    // stdin, which can't be reread, every query is one batch.
-    let per_pass = if a.seqfile == "-" { usize::MAX } else { 256 };
+    // the one before is searched. Each pass rereads the target (a few seconds a Gb, while the
+    // search goes on), and each query of a pass holds its profiles and Forward emission
+    // generations (about 2 MB for a Dfam model of M 3500), so a pass is 4 queries a thread;
+    // from stdin, which can't be reread, every query is one pass.
+    let per_pass = if a.seqfile == "-" {
+        usize::MAX
+    } else {
+        (4 * nt).max(4)
+    };
     let mut reader = HmmReader::open(&a.queryfile).map_err(|e| e.to_string())?;
     let mut abc = None;
     let mut nquery = 0;
