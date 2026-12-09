@@ -1449,7 +1449,7 @@ pub fn finish(q: &LongQuery, hits: Vec<Hit>, counts: LongCounts) -> LongResult {
 /// `p7_tophits_RemoveDuplicates`: of two overlapping hits on the same strand of a sequence
 /// (from overlapping blocks or windows), flag the one with the worse P-value. As in HMMER,
 /// each hit is compared with the last one kept, but on name and sequence with its predecessor.
-fn remove_duplicates(v: &mut [(Hit, bool)], using_bit_cutoffs: bool) {
+pub(crate) fn remove_duplicates(v: &mut [(Hit, bool)], using_bit_cutoffs: bool) {
     if v.len() < 2 {
         return;
     }

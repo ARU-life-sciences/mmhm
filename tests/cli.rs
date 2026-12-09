@@ -449,3 +449,130 @@ fn provenance_line_in_output_files() {
             .starts_with("#mm {\"tool\":\"mmhm\"")
     );
 }
+
+#[test]
+fn nhmmscan_cli_matches_golden_at_any_thread_count() {
+    let cases = std::fs::read_to_string(data().join("cases.tsv")).unwrap();
+    let out = tmpdir("cli_golden_nhmmscan");
+    let mut n = 0;
+    for line in cases
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.is_empty())
+    {
+        let c: Vec<&str> = line.split('\t').collect();
+        if c[1] != "nhmmscan" {
+            continue;
+        }
+        for cpu in ["0", "1", "3", "8"] {
+            let t = out.join(format!("{}.{cpu}.tbl", c[0]));
+            let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+                .current_dir(data())
+                .env("MM_NO_PROVENANCE", "1")
+                .arg("nhmmscan")
+                .args(["--cpu", cpu, "-o", "/dev/null", "--tblout"])
+                .arg(&t)
+                .args(c[2].split_whitespace())
+                .output()
+                .unwrap();
+            assert!(
+                r.status.success(),
+                "{} --cpu {cpu}: {}",
+                c[0],
+                String::from_utf8_lossy(&r.stderr)
+            );
+            let want = std::fs::read_to_string(data().join("golden").join(format!("{}.tbl", c[0])))
+                .unwrap();
+            let got = std::fs::read_to_string(&t).unwrap();
+            assert_eq!(stable(&got), stable(&want), "{}.tbl --cpu {cpu}", c[0]);
+            assert!(got.lines().any(|l| l.starts_with("# Option settings: ")));
+            assert!(got.ends_with("# [ok]\n"));
+            n += 1;
+        }
+    }
+    assert!(n >= 56, "{n} runs");
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+fn nhmmscan_errors() {
+    let (m, s) = ("models/mixed_dna.hmm", "seqs/scan_query.fa");
+    // nhmmscan checks --w_length and --w_beta, then never uses them
+    let (ok, err) = run(&["nhmmscan", "--w_length", "3", "-o", "/dev/null", m, s]);
+    assert!(!ok && err.contains("Invalid window length value"), "{err}");
+    let (ok, err) = run(&["nhmmscan", "--w_beta", "2", "-o", "/dev/null", m, s]);
+    assert!(
+        !ok && err.contains("Invalid window-length beta value"),
+        "{err}"
+    );
+    let (ok, err) = run(&["nhmmscan", "--max", "--F1", "0.1", m, s]);
+    assert!(!ok && err.contains("cannot be used"), "{err}");
+    let (ok, err) = run(&["nhmmscan", "--watson", "--crick", m, s]);
+    assert!(!ok && err.contains("cannot be used"), "{err}");
+    for opt in ["--dfamtblout", "--aliscoresout", "-A"] {
+        let (ok, err) = run(&["nhmmscan", opt, "x.out", m, s]);
+        assert!(!ok && err.contains("not supported"), "{opt}: {err}");
+    }
+    let (ok, err) = run(&["nhmmscan", "--qformat", "embl", m, s]);
+    assert!(!ok && err.contains("only fasta"), "{err}");
+    let (ok, err) = run(&["nhmmscan", "-o", "/dev/null", "models/globins4.hmm", s]);
+    assert!(!ok && err.contains("Expect DNA or RNA"), "{err}");
+    // A model asked for cutoffs it lacks fails once one of its windows passes SSV, as nhmmscan
+    // fails (it reads the cutoffs then): scan_cut.hmm has TC on MADE1 only, and 3box is the
+    // first to pass SSV without one. Checked against HMMER 3.4 on 2026-12-09.
+    let (ok, err) = run(&[
+        "nhmmscan",
+        "--cut_tc",
+        "-o",
+        "/dev/null",
+        "models/scan/scan_cut.hmm",
+        s,
+    ]);
+    assert!(
+        !ok && err.contains("TC bit thresholds unavailable on model 3box"),
+        "{err}"
+    );
+    // a model without MAXL (HMMER 3.0)
+    let dir = tmpdir("nhmmscan_nomaxl");
+    let text = std::fs::read_to_string(data().join("models/MADE1.hmm")).unwrap();
+    let old: String = text
+        .lines()
+        .filter(|l| !l.starts_with("MAXL"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let p = dir.join("old.hmm");
+    std::fs::write(&p, old).unwrap();
+    let (ok, err) = run(&["nhmmscan", "-o", "/dev/null", p.to_str().unwrap(), s]);
+    assert!(!ok && err.contains("No MAXL field in model(s)"), "{err}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Queries from stdin give the table the file gives (the trailer names the file as given).
+#[test]
+fn nhmmscan_reads_queries_from_stdin() {
+    use std::io::Write;
+    let out = tmpdir("nhmmscan_stdin");
+    let t = out.join("stdin.tbl");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+        .current_dir(data())
+        .env("MM_NO_PROVENANCE", "1")
+        .args(["nhmmscan", "--cpu", "3", "-o", "/dev/null", "--tblout"])
+        .arg(&t)
+        .args(["models/mixed_dna.hmm", "-"])
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let fa = std::fs::read(data().join("seqs/scan_query.fa")).unwrap();
+    child.stdin.take().unwrap().write_all(&fa).unwrap();
+    assert!(child.wait().unwrap().success());
+    let got = std::fs::read_to_string(&t).unwrap();
+    let want = std::fs::read_to_string(data().join("golden/s01_scan_dna.tbl")).unwrap();
+    let rows = |s: &str| -> Vec<String> {
+        s.lines()
+            .filter(|l| !l.starts_with('#'))
+            .map(String::from)
+            .collect()
+    };
+    assert_eq!(rows(&got), rows(&want));
+    assert!(got.contains("# Query file:      -\n"));
+    let _ = std::fs::remove_dir_all(&out);
+}

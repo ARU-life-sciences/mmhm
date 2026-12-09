@@ -373,6 +373,135 @@ pub fn tail(
     writeln!(o, "# [ok]")
 }
 
+/// `p7_tophits_TabularTargets` for nhmmscan (long targets, scan mode): one line per
+/// reported hit of a query sequence, the target being the model (its length in the `modlen`
+/// column), and the two header lines when `header` (the first query sequence). The widths
+/// come from every hit in the list, duplicates and unreported ones included.
+pub fn targets_scan(
+    o: &mut impl Write,
+    q: &Query,
+    res: &crate::pipeline::nhmmscan::ScanResult,
+    header: bool,
+) -> io::Result<()> {
+    long_table(o, q, &res.hits, header, "modlen")
+}
+
+/// The long-target table (`p7_tophits_TabularTargets` with `pli->long_targets`); `lencol` is
+/// the length column's label ("sq len", or "modlen" in scan mode), whose values are `h.l`.
+fn long_table(
+    o: &mut impl Write,
+    q: &Query,
+    hits: &[crate::tophits::Hit],
+    header: bool,
+    lencol: &str,
+) -> io::Result<()> {
+    let tname = hits.iter().map(|h| h.name.len()).max().unwrap_or(0);
+    let tacc = hits.iter().filter_map(|h| h.acc.as_ref()).map(|a| a.len());
+    let posw = hits
+        .iter()
+        .filter(|h| h.dcl[0].iali > 0)
+        .flat_map(|h| [h.dcl[0].iali, h.dcl[0].jali])
+        .map(|x| x.to_string().len())
+        .max()
+        .unwrap_or(0)
+        .max(7);
+    let w = Widths {
+        qname: q.name.len().max(20),
+        tname: tname.max(20),
+        qacc: q.acc.map_or(10, |a| a.len().max(10)),
+        tacc: tacc.max().unwrap_or(0).max(10),
+    };
+    if header {
+        writeln!(
+            o,
+            "#{} {} {} {} {} {} {} {} {} {} {} {:>6} {:>9} {:>6} {:>5}  {}",
+            l(" target name", w.tname - 1),
+            l("accession", w.tacc),
+            l("query name", w.qname),
+            l("accession", w.qacc),
+            "hmmfrom",
+            "hmm to",
+            r("alifrom", posw),
+            r("ali to", posw),
+            r("envfrom", posw),
+            r("env to", posw),
+            r(lencol, posw),
+            "strand",
+            "  E-value",
+            " score",
+            " bias",
+            "description of target"
+        )?;
+        writeln!(
+            o,
+            "#{} {} {} {} {} {} {} {} {} {} {} {:>6} {:>9} {:>6} {:>5} {}",
+            r("-------------------", w.tname - 1),
+            r("----------", w.tacc),
+            r("--------------------", w.qname),
+            r("----------", w.qacc),
+            "-------",
+            "-------",
+            r("-------", posw),
+            r("-------", posw),
+            r("-------", posw),
+            r("-------", posw),
+            r("-------", posw),
+            "------",
+            "---------",
+            "------",
+            "-----",
+            "---------------------"
+        )?;
+    }
+    for h in hits.iter().filter(|h| h.reported) {
+        let d = &h.dcl[h.best_domain];
+        writeln!(
+            o,
+            "{} {} {} {} {:>7} {:>7} {} {} {} {} {} {:>6} {} {} {}  {}",
+            l(&h.name, w.tname),
+            l(h.acc.as_deref().unwrap_or("-"), w.tacc),
+            l(q.name, w.qname),
+            l(qacc(q), w.qacc),
+            d.hmmfrom,
+            d.hmmto,
+            r(&d.iali.to_string(), posw),
+            r(&d.jali.to_string(), posw),
+            r(&d.ienv.to_string(), posw),
+            r(&d.jenv.to_string(), posw),
+            r(&h.l.to_string(), posw),
+            if d.iali < d.jali { "   +  " } else { "   -  " },
+            g(evalue(h.lnp, 1.0), 9, 2),
+            f(h.score as f64, 6, 1),
+            f(d.dombias as f64 * LOG2R, 5, 1),
+            h.desc.as_deref().unwrap_or("-")
+        )?;
+    }
+    Ok(())
+}
+
+/// `p7_tophits_TabularTail` for the scan programs (`# Pipeline mode:   SCAN`); `qfile` is the
+/// query sequence file and `tfile` the model database, as HMMER records them.
+pub fn tail_scan(
+    o: &mut impl Write,
+    program: &str,
+    qfile: &str,
+    tfile: &str,
+    options: &str,
+    cwd: &str,
+    date: &str,
+) -> io::Result<()> {
+    writeln!(o, "#")?;
+    writeln!(o, "# Program:         {program}")?;
+    writeln!(o, "# Version:         3.4 (Aug 2023)")?;
+    writeln!(o, "# Pipeline mode:   SCAN")?;
+    writeln!(o, "# Query file:      {qfile}")?;
+    writeln!(o, "# Target file:     {tfile}")?;
+    writeln!(o, "# Option settings: {options}")?;
+    writeln!(o, "# Current dir:     {cwd}")?;
+    writeln!(o, "# Date:            {date}")?;
+    writeln!(o, "# [ok]")
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

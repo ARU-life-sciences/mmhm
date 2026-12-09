@@ -7,6 +7,7 @@ use std::process::ExitCode;
 use clap::{Args, Parser, Subcommand};
 use mmhm::pipeline::longtarget::{BLOCK_LENGTH, LongOptions, Strands};
 use mmhm::pipeline::ltstream;
+use mmhm::pipeline::nhmmscan::ScanDb;
 use mmhm::pipeline::search::{QueryResult, search, search_serial};
 use mmhm::pipeline::{Cutoff, Options, Thresh};
 use mmhm::seqfile::read_fasta;
@@ -38,6 +39,8 @@ enum Cmd {
     Hmmsearch(SearchArgs),
     /// Search DNA/RNA profile(s) against a DNA/RNA sequence database, both strands
     Nhmmer(NhmmerArgs),
+    /// Search DNA/RNA sequence(s) against a DNA/RNA profile database, both strands
+    Nhmmscan(NhmmscanArgs),
 }
 
 #[derive(Args)]
@@ -906,11 +909,375 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Args)]
+#[command(arg_required_else_help = true)]
+struct NhmmscanArgs {
+    /// Profile database, HMMER3 text format (DNA or RNA); it needn't be pressed
+    hmmdb: String,
+    /// Query sequences, FASTA
+    seqfile: String,
+
+    /// Write the per-query summary to FILE, not stdout
+    #[arg(short = 'o', value_name = "FILE", help_heading = "Output")]
+    output: Option<String>,
+    /// Save a table of hits to FILE
+    #[arg(long, value_name = "FILE", help_heading = "Output")]
+    tblout: Option<String>,
+    /// Don't write the provenance line (#mm {json}) at the top of output files (also
+    /// MM_NO_PROVENANCE=1); use it for byte-for-byte comparisons with HMMER
+    #[arg(long, help_heading = "Output")]
+    no_provenance: bool,
+    /// Fingerprint whole input files in the provenance line, not just their ends
+    #[arg(long, help_heading = "Output")]
+    provenance_full: bool,
+    /// Not supported (HMMER's Dfam-format table)
+    #[arg(long, value_name = "FILE", help_heading = "Output", hide = true)]
+    dfamtblout: Option<String>,
+    /// Not supported (nhmmscan has no alignment output either)
+    #[arg(short = 'A', value_name = "FILE", help_heading = "Output", hide = true)]
+    ali: Option<String>,
+    /// Not supported
+    #[arg(long, value_name = "FILE", help_heading = "Output", hide = true)]
+    aliscoresout: Option<String>,
+    /// Accepted for HMMER compatibility; changes nothing (no text report is written)
+    #[arg(long, help_heading = "Output")]
+    acc: bool,
+    /// Accepted for HMMER compatibility; changes nothing (no alignments are written)
+    #[arg(long, help_heading = "Output")]
+    noali: bool,
+    /// Accepted for HMMER compatibility; changes nothing
+    #[arg(long, help_heading = "Output", conflicts_with = "textw")]
+    notextw: bool,
+    /// Accepted for HMMER compatibility; changes nothing
+    #[arg(long, value_name = "N", help_heading = "Output")]
+    textw: Option<u32>,
+
+    /// Report hits <= this E-value [default: 10.0]
+    #[arg(short = 'E', value_name = "X", help_heading = "Reporting thresholds",
+          value_parser = positive, conflicts_with_all = ["t", "cut_ga", "cut_nc", "cut_tc"])]
+    e: Option<f64>,
+    /// Report hits >= this score
+    #[arg(short = 'T', value_name = "X", help_heading = "Reporting thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    t: Option<f64>,
+    /// Hits <= this E-value are significant [default: 0.01]
+    #[arg(long = "incE", value_name = "X", help_heading = "Inclusion thresholds",
+          value_parser = positive, conflicts_with_all = ["inc_t", "cut_ga", "cut_nc", "cut_tc"])]
+    inc_e: Option<f64>,
+    /// Hits >= this score are significant
+    #[arg(long = "incT", value_name = "X", help_heading = "Inclusion thresholds",
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    inc_t: Option<f64>,
+    /// Accepted for HMMER compatibility (nhmmscan has no domain thresholds); changes nothing
+    #[arg(long = "domE", value_name = "X", hide = true, value_parser = positive,
+          conflicts_with_all = ["dom_t", "cut_ga", "cut_nc", "cut_tc"])]
+    dom_e: Option<f64>,
+    #[arg(long = "domT", value_name = "X", hide = true,
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    dom_t: Option<f64>,
+    #[arg(long = "incdomE", value_name = "X", hide = true, value_parser = positive,
+          conflicts_with_all = ["incdom_t", "cut_ga", "cut_nc", "cut_tc"])]
+    incdom_e: Option<f64>,
+    #[arg(long = "incdomT", value_name = "X", hide = true,
+          conflicts_with_all = ["cut_ga", "cut_nc", "cut_tc"])]
+    incdom_t: Option<f64>,
+    #[arg(long = "domZ", value_name = "X", hide = true, value_parser = positive)]
+    dom_z: Option<f64>,
+
+    /// Use each profile's GA gathering cutoffs for all thresholds
+    #[arg(long = "cut_ga", help_heading = "Model cutoffs", conflicts_with_all = ["cut_nc", "cut_tc"])]
+    cut_ga: bool,
+    /// Use each profile's NC noise cutoffs for all thresholds
+    #[arg(
+        long = "cut_nc",
+        help_heading = "Model cutoffs",
+        conflicts_with = "cut_tc"
+    )]
+    cut_nc: bool,
+    /// Use each profile's TC trusted cutoffs for all thresholds
+    #[arg(long = "cut_tc", help_heading = "Model cutoffs")]
+    cut_tc: bool,
+
+    /// Turn the Viterbi, Forward and bias filters off (slower, more sensitive); the SSV
+    /// filter's threshold becomes 0.3, as in nhmmscan
+    #[arg(long, help_heading = "Filters", conflicts_with_all = ["f1", "f2", "f3", "nobias"])]
+    max: bool,
+    /// SSV filter threshold: promote hits with P <= F1 [default: 0.02]
+    #[arg(long = "F1", value_name = "X", help_heading = "Filters")]
+    f1: Option<f64>,
+    /// Viterbi filter threshold: promote hits with P <= F2 [default: 3e-3]
+    #[arg(long = "F2", value_name = "X", help_heading = "Filters")]
+    f2: Option<f64>,
+    /// Forward filter threshold: promote hits with P <= F3 [default: 3e-5]
+    #[arg(long = "F3", value_name = "X", help_heading = "Filters")]
+    f3: Option<f64>,
+    /// Turn off the composition bias filter
+    #[arg(long, help_heading = "Filters")]
+    nobias: bool,
+    /// Window length for the SSV filter's bias correction
+    #[arg(long = "B1", value_name = "N", default_value_t = 110, hide = true,
+          conflicts_with_all = ["max", "nobias"])]
+    b1: usize,
+    /// Window length for the Viterbi filter's bias correction
+    #[arg(long = "B2", value_name = "N", default_value_t = 240, hide = true,
+          conflicts_with_all = ["max", "nobias"])]
+    b2: usize,
+    /// Window length for the Forward filter's bias correction
+    #[arg(long = "B3", value_name = "N", default_value_t = 1000, hide = true,
+          conflicts_with_all = ["max", "nobias"])]
+    b3: usize,
+    /// Not supported (HMMER's override of the background frequencies)
+    #[arg(long, value_name = "FILE", hide = true)]
+    bgfile: Option<String>,
+
+    /// Only search the top strand
+    #[arg(long, help_heading = "Other", conflicts_with = "crick")]
+    watson: bool,
+    /// Only search the bottom strand
+    #[arg(long, help_heading = "Other")]
+    crick: bool,
+    /// Turn off the biased-composition score corrections (null2)
+    #[arg(long, help_heading = "Other")]
+    nonull2: bool,
+    /// Accepted as nhmmscan accepts it; changes nothing (E-values count the models)
+    #[arg(short = 'Z', value_name = "X", help_heading = "Other", value_parser = positive)]
+    z: Option<f64>,
+    /// Random number seed (0: one arbitrary seed, results not reproducible)
+    #[arg(long, value_name = "N", default_value_t = 42, help_heading = "Other")]
+    seed: u32,
+    /// Checked (0 to 1) as nhmmscan checks it; changes nothing (the window length is MAXL)
+    #[arg(long = "w_beta", value_name = "X", help_heading = "Other")]
+    w_beta: Option<f64>,
+    /// Checked (>= 4) as nhmmscan checks it; changes nothing (the window length is MAXL)
+    #[arg(long = "w_length", value_name = "N", help_heading = "Other")]
+    w_length: Option<i64>,
+    /// Query format: only fasta is read
+    #[arg(long, value_name = "S", help_heading = "Other")]
+    qformat: Option<String>,
+    /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)]
+    #[arg(long, value_name = "N", help_heading = "Other")]
+    cpu: Option<usize>,
+}
+
+impl NhmmscanArgs {
+    fn options(&self) -> Result<LongOptions, String> {
+        let pick = |e: Option<f64>, t: Option<f64>, d: f64| match (e, t) {
+            (_, Some(t)) => Thresh::T(t),
+            (Some(e), None) => Thresh::E(e),
+            (None, None) => Thresh::E(d),
+        };
+        // nhmmscan checks these, then never uses them
+        if let Some(b) = self.w_beta
+            && !(0.0..=1.0).contains(&b)
+        {
+            return Err("Invalid window-length beta value".into());
+        }
+        if let Some(w) = self.w_length
+            && w < 4
+        {
+            return Err("Invalid window length value".into());
+        }
+        Ok(LongOptions {
+            rep: pick(self.e, self.t, 10.0),
+            inc: pick(self.inc_e, self.inc_t, 0.01),
+            cutoff: if self.cut_ga {
+                Some(Cutoff::Ga)
+            } else if self.cut_nc {
+                Some(Cutoff::Nc)
+            } else if self.cut_tc {
+                Some(Cutoff::Tc)
+            } else {
+                None
+            },
+            z: None,
+            max: self.max,
+            f1: self.f1,
+            f2: self.f2,
+            f3: self.f3,
+            nobias: self.nobias,
+            nonull2: self.nonull2,
+            seed: self.seed,
+            w_length: None,
+            w_beta: None,
+            strands: if self.watson {
+                Strands::Top
+            } else if self.crick {
+                Strands::Bottom
+            } else {
+                Strands::Both
+            },
+            block_length: BLOCK_LENGTH,
+            b1: self.b1,
+            b2: self.b2,
+            b3: self.b3,
+        })
+    }
+}
+
+/// Query sequences read a batch at a time: whole records, until a batch holds this many
+/// residues or records (at least one record).
+const SCAN_BATCH_RESIDUES: usize = 8 << 20;
+const SCAN_BATCH_SEQS: usize = 4096;
+
+/// The next batch of whole query sequences (empty at the end of the file).
+fn read_query_batch(
+    stream: &mut mmhm::seqfile::FastaStream,
+) -> Result<Vec<mmhm::seqfile::Seq>, String> {
+    use mmhm::seqfile::{Event, Seq};
+    let mut batch: Vec<Seq> = Vec::new();
+    let mut nres = 0;
+    let mut cur: Option<Seq> = None;
+    loop {
+        let mut buf = Vec::new();
+        let dsq = match cur.as_mut() {
+            Some(s) => &mut s.dsq,
+            None => &mut buf,
+        };
+        match stream.next(dsq, 1 << 22).map_err(|e| e.to_string())? {
+            Event::Seq { name, desc } => {
+                cur = Some(Seq {
+                    name,
+                    desc,
+                    dsq: Vec::new(),
+                });
+            }
+            Event::Residues { last } => {
+                if last && let Some(s) = cur.take() {
+                    nres += s.dsq.len();
+                    batch.push(s);
+                    if nres >= SCAN_BATCH_RESIDUES || batch.len() >= SCAN_BATCH_SEQS {
+                        return Ok(batch);
+                    }
+                }
+            }
+            Event::Eof => return Ok(batch),
+        }
+    }
+}
+
+fn nhmmscan(a: &NhmmscanArgs) -> Result<(), String> {
+    if a.ali.is_some() || a.dfamtblout.is_some() || a.aliscoresout.is_some() {
+        return Err("-A, --dfamtblout and --aliscoresout are not supported".into());
+    }
+    if a.bgfile.is_some() {
+        return Err("--bgfile is not supported".into());
+    }
+    if let Some(f) = &a.qformat
+        && !f.eq_ignore_ascii_case("fasta")
+    {
+        return Err(format!("--qformat {f}: only fasta queries are read"));
+    }
+    if a.hmmdb == "-" {
+        return Err("nhmmscan cannot read <hmm database> from stdin stream".into());
+    }
+    let opts = a.options()?;
+    let nt = threads(a.cpu);
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(nt)
+        .build_global()
+        .map_err(|e| e.to_string())?;
+
+    let prov = provenance(a.no_provenance, a.provenance_full, &[&a.hmmdb, &a.seqfile]);
+    let hmms = HmmReader::open(&a.hmmdb)
+        .and_then(|mut r| r.read_all())
+        .map_err(|e| format!("{}: {e}", a.hmmdb))?;
+    let Some(first) = hmms.first() else {
+        return Err(format!("no models in {}", a.hmmdb));
+    };
+    let abc = first.alphabet;
+    if !abc.is_nucleic() {
+        return Err(
+            "Invalid alphabet type in the profile database for nhmmscan. Expect DNA or RNA.".into(),
+        );
+    }
+    let db = ScanDb::new(&hmms, &opts).map_err(|e| e.to_string())?;
+    let mut stream =
+        mmhm::seqfile::FastaStream::open(&a.seqfile, abc).map_err(|e| e.to_string())?;
+
+    let out_path = a.output.as_deref().unwrap_or("-");
+    let mut out = create(out_path, "output file")?;
+    write_provenance(&prov, out_path, &mut out)?;
+    let mut tbl = a
+        .tblout
+        .as_deref()
+        .map(|p| create(p, "tabular per-seq output file"))
+        .transpose()?;
+    if let (Some(t), Some(p)) = (&mut tbl, a.tblout.as_deref()) {
+        write_provenance(&prov, p, t)?;
+    }
+    let io_err = |e: io::Error| format!("write failed: {e}");
+
+    let mut nquery = 0;
+    loop {
+        let batch = read_query_batch(&mut stream)?;
+        if batch.is_empty() {
+            break;
+        }
+        for (sq, res) in batch.iter().zip(db.search(&batch)) {
+            let res = match res {
+                Ok(r) => r,
+                Err(e) => {
+                    // as nhmmscan: the queries before this one are written, then it stops
+                    if let Some(t) = tbl.as_mut() {
+                        t.flush().map_err(io_err)?;
+                    }
+                    out.flush().map_err(io_err)?;
+                    return Err(e.to_string());
+                }
+            };
+            nquery += 1;
+            let q = Query {
+                name: &sq.name,
+                acc: None,
+            };
+            if let Some(t) = &mut tbl {
+                tblout::targets_scan(t, &q, &res, nquery == 1).map_err(io_err)?;
+            }
+            let c = &res.counts;
+            writeln!(
+                out,
+                "{}\tL={}\tmodels={}\tresidues={}\tpast_ssv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\thits={}\treported={}\tincluded={}",
+                sq.name,
+                sq.dsq.len(),
+                c.nmodels,
+                c.nres,
+                c.past_msv,
+                c.past_bias,
+                c.past_vit,
+                c.past_fwd,
+                c.n_hits,
+                res.nreported,
+                res.nincluded
+            )
+            .map_err(io_err)?;
+        }
+    }
+
+    let cmdline = std::env::args().collect::<Vec<_>>().join(" ") + " ";
+    let cwd = std::env::current_dir().map_or("[unknown]".into(), |p| p.display().to_string());
+    if let Some(w) = tbl.as_mut() {
+        tblout::tail_scan(
+            w,
+            "nhmmscan",
+            &a.seqfile,
+            &a.hmmdb,
+            &cmdline,
+            &cwd,
+            &ctime_utc(),
+        )
+        .map_err(io_err)?;
+        w.flush().map_err(io_err)?;
+    }
+    out.flush().map_err(io_err)?;
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let r = match &cli.cmd {
         Cmd::Hmmsearch(a) => hmmsearch(a),
         Cmd::Nhmmer(a) => nhmmer(a),
+        Cmd::Nhmmscan(a) => nhmmscan(a),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,

@@ -1,0 +1,32 @@
+# target name        accession   query name           accession  hmmfrom hmm to alifrom  ali to envfrom  env to  modlen strand   E-value  score  bias  description of target
+#-------------------  ---------- -------------------- ---------- ------- ------- ------- ------- ------- ------- ------- ------ --------- ------ ----- ---------------------
+MADE1                DF0000629.2 piece_a              -                1      75    4456    4573    4456    4577      80    +     8.3e-12   39.6   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+MADE1                DF0000629.2 piece_a              -                7      80    4572    4456    4580    4456      80    -     6.5e-10   33.6   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+3box                 -           piece_a              -                1      16    8064    8049    8064    8045      20    -        0.02   11.7   0.0  -
+PSE                  -           piece_a              -                2      17    3743    3758    3743    3758      17    +       0.055   10.6   0.0  -
+MADE1                DF0000629.2 piece_a              -               18      48    4401    4431    4381    4440      80    +           1    4.1   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+PSE                  -           piece_a              -                8      16    3762    3770    3759    3771      17    +          34    2.1   0.0  -
+3box                 -           piece_a              -                4      14    8036    8026    8037    8026      20    -          56    1.0   0.0  -
+MADE1                DF0000629.2 humanchr1_frag_piece_b_revcomp -                2      80    7613    7535    7614    7535      80    -     1.1e-13   46.2   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+MADE1                DF0000629.2 humanchr1_frag_piece_b_revcomp -                1      79    7535    7613    7535    7614      80    +     3.1e-10   35.2   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+MADE1                DF0000629.2 humanchr1_frag_piece_b_revcomp -               27      75    5941    5894    5961    5892      80    -      0.0017   13.5   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+MADE1                DF0000629.2 humanchr1_frag_piece_b_revcomp -               10      32    7953    7975    7950    7977      80    +          14    1.0   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+MADE1                DF0000629.2 humanchr1_frag_piece_b_revcomp -               47      74    7260    7235    7283    7229      80    -          23    0.3   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+3box                 -          piece_c              -                1      16    6791    6776    6791    6770      20    -       0.056   11.8   0.0  -
+PSE                  -          piece_c              -                1      14   27529   27516   27529   27512      17    -        0.21   10.2   0.0  -
+MADE1                DF0000629.2 short_made1          -                2      80      18      96      17      96      80    +     8.1e-16   46.2   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+MADE1                DF0000629.2 short_made1          -                1      79      96      18      96      17      80    -     2.3e-12   35.2   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+MADE1                DF0000629.2 tiny                 -               18      44       4      30       1      30      80    +     7.2e-07   15.7   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+MADE1                DF0000629.2 tiny                 -               44      63      23       4      29       1      80    -     8.1e-05    9.1   0.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+PSE                  -          piece_d              -                6      17   21383   21394   21383   21394      17    +          11    6.0   0.0  -
+PSE                  -          piece_d              -                5      14   21323   21332   21319   21332      17    +          26    4.8   0.0  -
+#
+# Program:         nhmmscan
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SCAN
+# Query file:      seqs/scan_query.fa
+# Target file:     models/mixed_dna.hmm
+# Option settings: /software/team301/hmmer-3.4/src/nhmmscan -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.R5NhbJT5iJ/s09_scan_dna_nonull2.tbl -E 100 --nonull2 --cpu 0 models/mixed_dna.hmm seqs/scan_query.fa 
+# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.R5NhbJT5iJ/scan
+# Date:            Wed Dec  9 11:47:01 2026
+# [ok]

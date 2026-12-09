@@ -1,0 +1,17 @@
+# target name        accession   query name           accession  hmmfrom hmm to alifrom  ali to envfrom  env to  modlen strand   E-value  score  bias  description of target
+#-------------------  ---------- -------------------- ---------- ------- ------- ------- ------- ------- ------- ------- ------ --------- ------ ----- ---------------------
+MADE1                DF0000629.2 piece_a              -                1      43    4456    4498    4456    4518      80    +       5e-09   29.8   8.3  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+PSE                  -           piece_a              -                3      17    3744    3758    3743    3758      17    +           1    5.8   4.9  -
+MADE1                DF0000629.2 humanchr1_frag_piece_b_revcomp -                1      77    7535    7611    7535    7614      80    +     1.1e-08   29.2   6.0  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+MADE1                DF0000629.2 short_made1          -                4      80      20      96      17      96      80    +       8e-14   38.8   7.4  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+MADE1                DF0000629.2 tiny                 -               18      44       4      30       1      30      80    +     1.2e-05   10.8   4.9  MADE1 (MAriner Derived Element 1), a TcMar-Mariner DNA transposon
+#
+# Program:         nhmmscan
+# Version:         3.4 (Aug 2023)
+# Pipeline mode:   SCAN
+# Query file:      seqs/scan_query.fa
+# Target file:     models/mixed_dna.hmm
+# Option settings: /software/team301/hmmer-3.4/src/nhmmscan -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.R5NhbJT5iJ/s07_scan_dna_watson.tbl --watson --cpu 0 models/mixed_dna.hmm seqs/scan_query.fa 
+# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.R5NhbJT5iJ/scan
+# Date:            Wed Dec  9 11:47:01 2026
+# [ok]
