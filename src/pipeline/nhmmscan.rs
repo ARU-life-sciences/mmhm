@@ -49,8 +49,9 @@ pub struct ScanModel<'a> {
 pub struct ScanDb<'a> {
     pub models: Vec<ScanModel<'a>>,
     pub o: LongOptions,
-    /// The memory domain definition's matrices may take, as a number of the largest set a
-    /// batch of queries needs ([`MatPool`]); `None` for the default, max(2, threads / 4)
+    /// The memory domain definition's matrices may take ([`MatPool`]), as a number of sets
+    /// for a full-length hit of the longest model that has windows (a region as long as the
+    /// model), and at least 64 MiB a thread; `None` for the default, max(2, threads / 4)
     /// (`MMHM_SCAN_SETS` overrides it). 0 runs the windows that need matrices one at a time.
     pub mem_sets: Option<f64>,
 }
@@ -236,24 +237,29 @@ impl<'a> ScanDb<'a> {
             ssv_hit[ci] = h;
         }
 
-        // domain definition's matrices: a budget of `mem_sets` times the most any one window
-        // can need
-        let largest = (0..ncalls)
+        // domain definition's matrices: a budget of `mem_sets` sets for a full-length hit of
+        // the longest model with windows (a region as long as the model, or as its longest
+        // window if shorter), and at least BUDGET_PER_THREAD a thread
+        let unit = (0..ncalls)
             .map(|ci| {
-                matrix_need(
-                    self.models[lay.model(ci)].q.hmm.m,
-                    max_len(&filtered[ci].jobs),
-                )
+                let m = self.models[lay.model(ci)].q.hmm.m;
+                matrix_need(m, m.min(max_len(&filtered[ci].jobs)))
             })
             .max()
             .unwrap_or(0);
+        let threads = rayon::current_num_threads();
         let sets = self.mem_sets.unwrap_or_else(|| {
             std::env::var("MMHM_SCAN_SETS")
                 .ok()
                 .and_then(|v| v.parse().ok())
-                .unwrap_or_else(|| (rayon::current_num_threads() / 4).max(2) as f64)
+                .unwrap_or_else(|| default_sets(threads))
         });
-        let pool = Arc::new(MatPool::new((largest as f64 * sets) as u64));
+        let budget = if sets > 0.0 {
+            ((unit as f64 * sets) as u64).max(threads as u64 * BUDGET_PER_THREAD)
+        } else {
+            0
+        };
+        let pool = Arc::new(MatPool::new(budget));
         let lender: Arc<dyn MatLender> = pool;
 
         // 2. Each pair's calls, in order, while its emissions are not at a fixed point (with
@@ -744,6 +750,17 @@ impl<'s> Layout<'s> {
 /// big model is about this much (9,000 residues of an M = 5,800 oatkDB family is 5 x 10^7),
 /// a small model's batch stays at WINDOW_BATCH windows.
 const TASK_COST: u64 = 1 << 25;
+
+/// The least memory budget for domain definition's matrices, per thread: models of a few
+/// hundred nodes (repeats, tRNAs) can have regions many times their length, which shouldn't
+/// wait on each other.
+const BUDGET_PER_THREAD: u64 = 64 << 20;
+
+/// The default memory budget for domain definition's matrices, in sets for a full-length hit
+/// of the longest model ([`ScanDb::mem_sets`]).
+fn default_sets(threads: usize) -> f64 {
+    (threads / 4).max(2) as f64
+}
 
 /// The most the matrices of envelopes rescored together grow in one window's domain
 /// definition: a batch holds at most 2^20 DP vectors, about 3 x that in each of its Forward
