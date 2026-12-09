@@ -17,14 +17,32 @@ fn fm(a: f32, b: f32) -> f32 {
     ftz(a * b)
 }
 
+/// 2^-102. A float this large (or zero) is a multiple of 2^-125, and so is every sum or
+/// difference of such floats, rounded or not; none of them can be subnormal unless it is zero.
+const KAHAN_SAFE: f32 = f32::from_bits(25 << 23);
+
 /// `esl_vec_FNorm`: Kahan sum (float), then divide; uniform if the sum is zero.
+///
+/// The sum is a chain of dependent additions, each of which HMMER flushes to zero for free.
+/// When every input is zero or at least [`KAHAN_SAFE`] (the paths' probabilities almost always
+/// are), no step of the chain can be subnormal, so it runs without the flushes and gives the
+/// same bits.
 pub(crate) fn fnorm(v: &mut [f32]) {
     let (mut sum, mut c) = (0.0f32, 0.0f32);
-    for &x in v.iter() {
-        let y = ftz(x - c);
-        let t = ftz(sum + y);
-        c = ftz(ftz(t - sum) - y);
-        sum = t;
+    if v.iter().all(|&x| x == 0.0 || x.abs() >= KAHAN_SAFE) {
+        for &x in v.iter() {
+            let y = x - c;
+            let t = sum + y;
+            c = (t - sum) - y;
+            sum = t;
+        }
+    } else {
+        for &x in v.iter() {
+            let y = ftz(x - c);
+            let t = ftz(sum + y);
+            c = ftz(ftz(t - sum) - y);
+            sum = t;
+        }
     }
     if sum != 0.0 {
         for x in v.iter_mut() {
@@ -213,4 +231,74 @@ pub fn stochastic_trace(rng: &mut Rng, om: &OProfile, ox: &FMatrix, tr: &mut Tra
     tr.m = om.m;
     tr.l = ox.l;
     tr.reverse();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `fnorm` with every step flushed, as HMMER computes it.
+    fn fnorm_ftz(v: &mut [f32]) {
+        let (mut sum, mut c) = (0.0f32, 0.0f32);
+        for &x in v.iter() {
+            let y = ftz(x - c);
+            let t = ftz(sum + y);
+            c = ftz(ftz(t - sum) - y);
+            sum = t;
+        }
+        if sum != 0.0 {
+            for x in v.iter_mut() {
+                *x = ftz(*x / sum);
+            }
+        } else {
+            let u = (1.0 / v.len() as f32 as f64) as f32;
+            v.fill(u);
+        }
+    }
+
+    /// The unflushed Kahan chain gives HMMER's bits: random vectors of 2 and 4 values over a
+    /// wide range of magnitudes (zeros, values near 2^-102 and near the smallest normal, which
+    /// take the flushed path, and ratios that make the divisions subnormal).
+    #[test]
+    fn fnorm_fast_path_is_exact() {
+        let mut s = 0x9e3779b97f4a7c15u64;
+        let mut next = || {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            s
+        };
+        let mut fast = 0;
+        for t in 0..2_000_000 {
+            let n = if t % 2 == 0 { 2 } else { 4 };
+            let mut v = [0.0f32; 4];
+            for x in v.iter_mut().take(n) {
+                let r = next();
+                *x = match r % 8 {
+                    0 => 0.0,
+                    1 => f32::MIN_POSITIVE * (1.0 + (r >> 40) as f32 / (1u64 << 24) as f32),
+                    2 => KAHAN_SAFE * (1.0 + (r >> 40) as f32 / (1u64 << 24) as f32),
+                    _ => {
+                        let e = ((r >> 8) % 140) as i32 - 120;
+                        (1.0 + (r >> 40) as f32 / (1u64 << 24) as f32) * 2f32.powi(e)
+                    }
+                };
+                *x = ftz(*x);
+            }
+            let v = &mut v[..n];
+            if v.iter().all(|&x| x == 0.0 || x >= KAHAN_SAFE) {
+                fast += 1;
+            }
+            let mut a = v.to_vec();
+            let mut b = v.to_vec();
+            fnorm(&mut a);
+            fnorm_ftz(&mut b);
+            let (a, b): (Vec<u32>, Vec<u32>) = (
+                a.iter().map(|x| x.to_bits()).collect(),
+                b.iter().map(|x| x.to_bits()).collect(),
+            );
+            assert_eq!(a, b, "input {v:?}");
+        }
+        assert!(fast > 500_000, "fast path taken {fast} times");
+    }
 }
