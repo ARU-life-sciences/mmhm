@@ -1,14 +1,16 @@
 //! The model cache: `mmhm hmmpress DB.hmm` writes the database's models to one binary file,
 //! `DB.hmm.mmhm`, next to it, and the scans read that instead of the text while it is fresh.
 //!
-//! The file is a 64-byte header, then one record per model, in the database's order:
+//! The file is a 72-byte header, one record per model in the database's order, and an index
+//! of the records (so that threads read runs of them at once):
 //!
 //! ```text
 //! header   magic "MMHMCACH", format version (u32), flags (u32), the source's size (u64),
 //!          mtime (i64 s, u32 ns), alphabet (u8, 3 zero bytes), quick fingerprint (u64),
-//!          models (u64), then xxh3-64 of those 56 bytes
+//!          models (u64), the index's offset (u64), then xxh3-64 of those 64 bytes
 //! record   payload length (u64), xxh3-64 of the payload (u64), payload
 //! payload  model length (u64), the model; with flag STRIPED, its striped profile after it
+//! index    each record's offset (u64), then xxh3-64 of the offsets; the file ends there
 //! ```
 //!
 //! Integers are little-endian, floats their IEEE bits little-endian, so a model read back is the
@@ -26,7 +28,7 @@
 //! is never used, and the text is parsed instead.
 
 use std::fs::File;
-use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
+use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -45,8 +47,8 @@ use crate::profile::{Mode, Profile};
 /// The first 8 bytes of every cache.
 pub const MAGIC: [u8; 8] = *b"MMHMCACH";
 /// The layout's version: a cache of any other is out of date.
-pub const VERSION: u32 = 1;
-const HEADER: usize = 64;
+pub const VERSION: u32 = 2;
+const HEADER: usize = 72;
 /// Flag: every record holds hmmscan's striped profile after the model.
 const STRIPED: u32 = 1;
 /// Models read, encoded or decoded at a time.
@@ -150,7 +152,7 @@ fn alphabet_of(c: u8) -> Option<Alphabet> {
     })
 }
 
-fn header_bytes(src: &Source, flags: u32, abc: Alphabet, nmodels: u64) -> [u8; HEADER] {
+fn header_bytes(src: &Source, flags: u32, abc: Alphabet, nmodels: u64, index: u64) -> [u8; HEADER] {
     let mut h = [0u8; HEADER];
     h[0..8].copy_from_slice(&MAGIC);
     h[8..12].copy_from_slice(&VERSION.to_le_bytes());
@@ -161,8 +163,9 @@ fn header_bytes(src: &Source, flags: u32, abc: Alphabet, nmodels: u64) -> [u8; H
     h[36] = alphabet_code(abc);
     h[40..48].copy_from_slice(&src.fingerprint.to_le_bytes());
     h[48..56].copy_from_slice(&nmodels.to_le_bytes());
-    let sum = xxh3_64(&h[..56]);
-    h[56..64].copy_from_slice(&sum.to_le_bytes());
+    h[56..64].copy_from_slice(&index.to_le_bytes());
+    let sum = xxh3_64(&h[..64]);
+    h[64..72].copy_from_slice(&sum.to_le_bytes());
     h
 }
 
@@ -651,12 +654,11 @@ pub(crate) fn decode(rec: &[u8], full: bool, striped: bool) -> Result<(Hmm, Opti
 
 // ---- reading a cache ----
 
-/// An open, fresh cache, read record by record.
+/// An open, fresh cache: its records' offsets, checked.
 pub(crate) struct CacheFile {
-    r: BufReader<File>,
-    /// The bytes after the header.
-    left: u64,
-    models_left: u64,
+    f: File,
+    /// Where each record starts, then where the last ends (the index's offset).
+    offsets: Vec<u64>,
     pub(crate) alphabet: Alphabet,
     /// Whether the records hold hmmscan's striped profiles.
     pub(crate) striped: bool,
@@ -666,13 +668,28 @@ pub(crate) struct CacheFile {
 pub(crate) enum Opened {
     /// No cache file.
     Missing,
-    /// A cache that can't be used: out of date, or its header unreadable or damaged.
+    /// A cache that can't be used: out of date, or its header or index unreadable or damaged.
     Stale,
     Fresh(CacheFile),
 }
 
+/// `buf.len()` bytes of `f` from `off` (positioned reads: threads share the file).
+fn read_at(f: &File, buf: &mut [u8], off: u64) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::FileExt::read_exact_at(f, buf, off)
+    }
+    #[cfg(not(unix))]
+    {
+        let mut f = f;
+        f.seek(SeekFrom::Start(off))?;
+        f.read_exact(buf)
+    }
+}
+
 impl CacheFile {
-    /// The cache of `db`, if it is there and its header is intact and matches `db` now.
+    /// The cache of `db`, if it is there, its header and index are intact, and it matches `db`
+    /// as it is now.
     pub(crate) fn open(db: &str) -> Opened {
         let path = cache_path(db);
         let f = match File::open(&path) {
@@ -688,10 +705,9 @@ impl CacheFile {
 
     fn check(f: File, db: &str) -> Option<CacheFile> {
         let len = f.metadata().ok()?.len();
-        let mut r = BufReader::with_capacity(1 << 22, f);
         let mut h = [0u8; HEADER];
-        r.read_exact(&mut h).ok()?;
-        if h[0..8] != MAGIC || le_u64(&h[56..]) != xxh3_64(&h[..56]) {
+        read_at(&f, &mut h, 0).ok()?;
+        if h[0..8] != MAGIC || le_u64(&h[64..]) != xxh3_64(&h[..64]) {
             return None;
         }
         let version = u32::from_le_bytes(h[8..12].try_into().unwrap());
@@ -701,84 +717,80 @@ impl CacheFile {
         }
         let alphabet = alphabet_of(h[36])?;
         let models = le_u64(&h[48..]);
+        let index = le_u64(&h[56..]);
         let src = Source {
             size: le_u64(&h[16..]),
             mtime_s: i64::from_le_bytes(h[24..32].try_into().unwrap()),
             mtime_ns: u32::from_le_bytes(h[32..36].try_into().unwrap()),
             fingerprint: le_u64(&h[40..]),
         };
-        if models == 0 || source_of(db).ok()? != src {
+        // the index: each record's offset, then its checksum, ending the file
+        let ilen = models.checked_mul(8)?;
+        if models == 0 || index.checked_add(ilen)?.checked_add(8)? != len {
+            return None;
+        }
+        let mut ix = vec![0u8; usize::try_from(ilen + 8).ok()?];
+        read_at(&f, &mut ix, index).ok()?;
+        let (ix, sum) = ix.split_at(ilen as usize);
+        if xxh3_64(ix) != le_u64(sum) {
+            return None;
+        }
+        let mut offsets: Vec<u64> = ix
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|b| u64::from_le_bytes(*b))
+            .collect();
+        offsets.push(index);
+        if offsets[0] != HEADER as u64 || offsets.windows(2).any(|w| w[1] < w[0].saturating_add(16))
+        {
+            return None;
+        }
+        if source_of(db).ok()? != src {
             return None;
         }
         Some(CacheFile {
-            r,
-            left: len - HEADER as u64,
-            models_left: models,
+            f,
+            offsets,
             alphabet,
             striped: flags & STRIPED != 0,
         })
     }
-
-    /// Up to `n` more records (raw, unchecked) into `out`; none at the end. Fails if the file
-    /// is cut short, or longer than its records.
-    pub(crate) fn next_batch(&mut self, n: usize, out: &mut Vec<Vec<u8>>) -> Result<()> {
-        out.clear();
-        while out.len() < n && self.models_left > 0 {
-            let mut head = [0u8; 16];
-            if self.left < 16 || self.r.read_exact(&mut head).is_err() {
-                return Err(corrupt());
-            }
-            let len = le_u64(&head);
-            if len > self.left - 16 {
-                return Err(corrupt());
-            }
-            let mut rec = vec![0u8; 16 + len as usize];
-            rec[..16].copy_from_slice(&head);
-            self.r.read_exact(&mut rec[16..]).map_err(|_| corrupt())?;
-            self.left -= 16 + len;
-            self.models_left -= 1;
-            out.push(rec);
-        }
-        if self.models_left == 0 && self.left != 0 {
-            return Err(corrupt());
-        }
-        Ok(())
-    }
 }
 
-/// Reads `db`'s cache whole with `decode(record)`, batch by batch on rayon's pool (the file
-/// read a batch ahead on a thread of its own); `None` if any of it can't be used.
+/// Models read and decoded by one task when loading a cache.
+const READ_RUN: usize = 64;
+
+/// Reads `db`'s cache whole with `decode(record)` on rayon's pool: each task reads a run of
+/// consecutive records with one positioned read and decodes them; `None` if any of it can't
+/// be used.
 pub(crate) fn read_cache<T: Send>(
-    mut c: CacheFile,
+    c: CacheFile,
     decode: impl Fn(&[u8]) -> Result<T> + Sync,
 ) -> Option<Vec<T>> {
-    let (tx, rx) = std::sync::mpsc::sync_channel::<Result<Vec<Vec<u8>>>>(1);
-    std::thread::scope(|s| {
-        s.spawn(move || {
-            loop {
-                let mut batch = Vec::new();
-                let r = c.next_batch(BATCH, &mut batch);
-                let failed = r.is_err();
-                if !failed && batch.is_empty() {
-                    return;
-                }
-                if tx.send(r.map(|()| batch)).is_err() || failed {
-                    return;
-                }
-            }
-        });
-        let mut out = Vec::new();
-        for batch in rx {
-            let batch = batch.ok()?;
-            let got: Vec<T> = batch
-                .par_iter()
-                .map(|r| decode(r))
-                .collect::<Result<_>>()
-                .ok()?;
-            out.extend(got);
-        }
-        Some(out)
-    })
+    let n = c.offsets.len() - 1;
+    let runs: Vec<usize> = (0..n).step_by(READ_RUN).collect();
+    let got: Vec<Vec<T>> = runs
+        .par_iter()
+        .map(|&a| {
+            let b = (a + READ_RUN).min(n);
+            let base = c.offsets[a];
+            let mut buf = vec![0u8; (c.offsets[b] - base) as usize];
+            read_at(&c.f, &mut buf, base).map_err(|_| corrupt())?;
+            (a..b)
+                .map(|i| {
+                    let (s, e) = (c.offsets[i] - base, c.offsets[i + 1] - base);
+                    let rec = &buf[s as usize..e as usize];
+                    if le_u64(rec) != e - s - 16 {
+                        return Err(corrupt());
+                    }
+                    decode(rec)
+                })
+                .collect::<Result<Vec<T>>>()
+        })
+        .collect::<Result<_>>()
+        .ok()?;
+    Some(got.into_iter().flatten().collect())
 }
 
 /// Every model of `db`: from its cache when `use_cache` and the cache is fresh, else parsed
@@ -869,6 +881,7 @@ pub fn press(db: &str, force: bool) -> Result<Pressed> {
     let (mut models, mut nodes, mut bytes) = (0usize, 0usize, HEADER as u64);
     let mut abc = None;
     let mut striped = false;
+    let mut offsets: Vec<u8> = Vec::new();
     let mut batch = Vec::new();
     loop {
         batch.clear();
@@ -887,6 +900,7 @@ pub fn press(db: &str, force: bool) -> Result<Pressed> {
         }
         let recs: Vec<Vec<u8>> = batch.par_iter().map(|h| record(h, striped)).collect();
         for r in &recs {
+            offsets.extend_from_slice(&bytes.to_le_bytes());
             w.write_all(r).map_err(cant)?;
             bytes += r.len() as u64;
         }
@@ -900,9 +914,14 @@ pub fn press(db: &str, force: bool) -> Result<Pressed> {
         return Err(Error::Input(format!("{db} changed while it was pressed")));
     }
     let flags = if striped { STRIPED } else { 0 };
+    let index = bytes;
+    w.write_all(&offsets).map_err(cant)?;
+    w.write_all(&xxh3_64(&offsets).to_le_bytes())
+        .map_err(cant)?;
+    bytes += offsets.len() as u64 + 8;
     let mut file = w.into_inner().map_err(|e| cant(e.into_error()))?;
     file.seek(SeekFrom::Start(0)).map_err(cant)?;
-    file.write_all(&header_bytes(&src, flags, abc, models as u64))
+    file.write_all(&header_bytes(&src, flags, abc, models as u64, index))
         .map_err(cant)?;
     file.sync_all().map_err(cant)?;
     drop(file);

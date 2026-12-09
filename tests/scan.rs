@@ -483,7 +483,7 @@ fn stale_or_damaged_cache_falls_back_to_the_text() {
                    parsing scan/pfam12.hmm; rerun mmhm hmmpress -f";
     // each takes the source and its cache
     type Spoil = fn(&Path, &Path);
-    let spoils: [(&str, Spoil); 7] = [
+    let spoils: [(&str, Spoil); 8] = [
         ("source one byte longer", |src, _| append(src, b"\n")),
         ("source touched", |src, _| {
             let f = std::fs::OpenOptions::new().write(true).open(src).unwrap();
@@ -521,6 +521,10 @@ fn stale_or_damaged_cache_falls_back_to_the_text() {
             flip_byte(cache, n / 2)
         }),
         ("cache one byte longer", |_, cache| append(cache, b"\0")),
+        ("a byte of the index of records flipped", |_, cache| {
+            let n = std::fs::metadata(cache).unwrap().len();
+            flip_byte(cache, n - 20)
+        }),
     ];
     for (what, spoil) in spoils {
         let w = pressed_copy("scan_stale_cache");

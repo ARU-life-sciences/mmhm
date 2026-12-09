@@ -57,3 +57,13 @@ are the defaults, `-E/--domE`, `-T/--domT`, `-Z/--domZ`, `--incE/--incdomE`, `--
 `--max` (with and without `-E 1e6`), `--nonull2`, `--nobias` and `--cut_ga/--cut_tc/--cut_nc`.
 `tests/scan.rs` checks all 19 through the library at 1, 3 and 8 threads, and in blocks of 3 and
 of 1 query (as the binary streams them), and through the binary at `--cpu 0, 1, 3, 8`.
+
+The same 19 cases run from the databases' caches (`mmhm hmmpress`): `tests/scan.rs` copies the
+databases into a folder of its own under `target/` (laid out as here, `seqs/` a link, so the
+trailers name the same paths), presses them there (no cache is kept in `tests/data`) and checks
+the tables through the library at 1, 3 and 8 threads and the binary at `--cpu 0, 3, 8`. It also
+spoils a cache eight ways (the source one byte longer; touched; a byte of its first model's
+`DATE` line changed with size and mtime kept; the cache cut short, one byte longer, a byte of
+its header, of a record or of its index flipped): each run warns once, parses the text and writes HMMER's tables.
+`tests/press.rs` presses every fixture model and reads it back field by field, bit for bit
+(`dev/cache_cmp.rs`), with each protein model's striped profile.
