@@ -168,6 +168,10 @@ pub struct ScanDb {
 /// Models read and configured at a time when loading.
 const LOAD_BATCH: usize = 512;
 
+/// Runs of models per thread in a block (tasks; Pfam-A x 2,000 ORFs on 16 threads: 8.9 s with
+/// 8, 5.3 s with 32, 5.9 s with 128).
+const TASKS_PER_THREAD: usize = 32;
+
 /// Copies of a small database are made only while they all fit in this many bytes.
 const COPY_BYTES: usize = 1 << 30;
 
@@ -308,13 +312,15 @@ impl ScanDb {
             .step_by(part)
             .map(|s| s..(s + part).min(nq))
             .collect();
-        // each copy's models cut into runs of about equal work (nodes)
+        // each copy's models cut into runs of about equal nodes, many per thread: the work
+        // isn't the nodes (models with many hits cost more), and idle threads steal runs
         let nchunks = if nt == 1 {
             1
         } else {
-            (nt * 8).div_ceil(parts.len())
+            (nt * TASKS_PER_THREAD).div_ceil(parts.len())
         };
-        let bounds = chunk_bounds(&self.sets[0], nchunks);
+        let sizes: Vec<usize> = self.sets[0].iter().map(|sm| sm.m).collect();
+        let bounds = chunk_bounds(&sizes, nchunks);
 
         let mut tasks: Vec<(usize, usize, &mut [ScanModel], &[Seq])> = Vec::new();
         for (c, set) in self.sets.iter_mut().take(parts.len()).enumerate() {
@@ -381,18 +387,20 @@ impl ScanDb {
     }
 }
 
-/// Ends of `n` runs of consecutive models with about the same number of nodes each.
-fn chunk_bounds(models: &[ScanModel], n: usize) -> Vec<usize> {
-    let nm = models.len();
-    let n = n.clamp(1, nm);
-    let total: usize = models.iter().map(|m| m.m).sum();
+/// Ends of `n` (at most one per model) runs of consecutive models with about the same number
+/// of nodes each; `sizes` are the models' nodes.
+fn chunk_bounds(sizes: &[usize], n: usize) -> Vec<usize> {
+    let nm = sizes.len();
+    let n = n.clamp(1, nm.max(1));
+    let total: usize = sizes.iter().sum();
     let mut bounds = Vec::with_capacity(n);
     let mut acc = 0;
-    for (i, sm) in models.iter().enumerate() {
-        acc += sm.m;
-        // the end of run j comes once (j + 1) / n of the nodes are in
+    for (i, &m) in sizes.iter().enumerate() {
+        acc += m;
+        // the end of run j comes once (j + 1) / n of the nodes are in, or when there are only
+        // as many models left as runs
         let j = bounds.len();
-        if j + 1 < n && acc * n >= (j + 1) * total && nm - (i + 1) >= n - (j + 1) {
+        if j + 1 < n && (acc * n >= (j + 1) * total || nm - (i + 1) == n - (j + 1)) {
             bounds.push(i + 1);
         }
     }
@@ -480,4 +488,35 @@ pub fn scan(models: &[Hmm], seqs: &[Seq], opts: &Options) -> Result<Scanned> {
         .alphabet;
     let mut db = ScanDb::new(conf, abc, opts)?;
     Ok(db.scan(seqs))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::chunk_bounds;
+
+    /// Regression (2026-12-09): with nearly as many runs asked for as models, the guard that
+    /// kept a model for each run left blocked every cut after the first model under the
+    /// average, and all 248 models of a Pfam part ran as one task on one thread (29.5 s
+    /// instead of 4 s at --cpu 16).
+    #[test]
+    fn chunk_bounds_gives_the_runs_asked_for() {
+        let shapes: [Vec<usize>; 5] = [
+            vec![50; 7],
+            (1..=248).map(|i| 20 + (i * 37) % 900).collect(),
+            vec![10, 2000, 10, 10, 10, 3000, 5],
+            vec![5000, 1, 1, 1, 1, 1, 1],
+            vec![1, 1, 1, 1, 1, 1, 5000],
+        ];
+        for sizes in &shapes {
+            let nm = sizes.len();
+            for n in 1..=nm + 3 {
+                let b = chunk_bounds(sizes, n);
+                assert_eq!(b.len(), n.min(nm), "{n} runs of {nm} models: {b:?}");
+                assert_eq!(*b.last().unwrap(), nm);
+                assert!(b[0] > 0 && b.windows(2).all(|w| w[0] < w[1]), "{b:?}");
+            }
+        }
+        // runs of about equal nodes
+        assert_eq!(chunk_bounds(&[100; 8], 4), vec![2, 4, 6, 8]);
+    }
 }
