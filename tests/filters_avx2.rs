@@ -125,3 +125,98 @@ fn avx2_filters_match_node_order() {
         assert!(seen.get(k).copied().unwrap_or(0) > 0, "no {k} case");
     }
 }
+
+/// `hmm` with nodes 1..M repeated `n` times (the last node's transitions only at the end).
+fn stretched(hmm: &Hmm, n: usize) -> Hmm {
+    let (k, m) = (hmm.k(), hmm.m);
+    let mut h = hmm.clone();
+    h.m = m * n;
+    h.mat = hmm.mat[..k].to_vec();
+    h.ins = hmm.ins[..k].to_vec();
+    h.t = vec![hmm.t[0]];
+    for j in 1..=h.m {
+        let src = (j - 1) % m + 1;
+        h.mat.extend_from_slice(hmm.mat(src));
+        h.ins.extend_from_slice(hmm.ins(src));
+        h.t.push(if src == m && j < h.m {
+            hmm.t[m - 1]
+        } else {
+            hmm.t[src]
+        });
+    }
+    (h.rf, h.mm, h.consensus, h.cs, h.map) = (None, None, None, None, None);
+    h
+}
+
+/// SSV on 64 lanes (AVX-512BW) against node order: every fixture model, and models stretched
+/// past one band of 13 vectors (832 nodes), on targets of awkward lengths.
+#[test]
+fn avx512_ssv_matches_node_order() {
+    use mmhm::dp::avx512::{self, Avx512Ssv};
+    if !avx512::available() {
+        eprintln!("no AVX-512BW here: skipped");
+        return;
+    }
+    let mut rng = Rng(0x2545F4914F6CDD1D);
+    let mut seen = std::collections::BTreeMap::<String, usize>::new();
+    let mut n = 0;
+    let mut hmms = models();
+    for (i, reps) in [(0, 4), (3, 7), (5, 2)] {
+        let i = i % hmms.len();
+        let s = stretched(&hmms[i], reps);
+        hmms.push(s);
+    }
+    let mut bands = std::collections::BTreeSet::new();
+    for hmm in &hmms {
+        let bg = Bg::new(hmm.alphabet);
+        let gm = Profile::config(hmm, &bg, 100, Mode::Local);
+        let mut om = OProfile::convert(&gm);
+        let p = Avx512Ssv::new(&om);
+        let q = p.qb;
+        bands.insert(q.div_ceil(13));
+        let mut lens = vec![1, 2, 3, 5, 15, 16, 17, 63, 64, 65, 128, 255, 777, 3000];
+        lens.extend([
+            q - 1,
+            q,
+            q + 1,
+            2 * q - 1,
+            2 * q,
+            2 * q + 1,
+            12,
+            13,
+            14,
+            26,
+            27,
+        ]);
+        let mut targets: Vec<Vec<u8>> = lens
+            .into_iter()
+            .filter(|&l| l > 0)
+            .map(|l| random_seq(&mut rng, hmm, l))
+            .collect();
+        let cons = consensus(hmm);
+        targets.push(cons.clone());
+        targets.push([cons.as_slice(), &cons].concat());
+        let mut flanked = random_seq(&mut rng, hmm, 50);
+        flanked.extend(&cons[..cons.len() / 2]);
+        flanked.extend(random_seq(&mut rng, hmm, 300));
+        targets.push(flanked);
+        for dsq in &targets {
+            om.reconfig_length(dsq.len());
+            let a = avx512::ssv_filter(&om, &p, dsq);
+            let want = msv::ssv_filter_scalar(&om, dsq);
+            assert_eq!(a, want, "SSV-512 {} M={} L={}", hmm.name, hmm.m, dsq.len());
+            // and MSV as the pipeline calls it: SSV on 64 lanes, the full filter on AVX2
+            let mut f = mmhm::dp::Filters::with_avx512_ssv(&om);
+            let full = f.msv(&om, dsq);
+            assert_eq!(full, msv::msv_filter_scalar(&om, dsq), "MSV {}", hmm.name);
+            *seen.entry(format!("msv{}", full.status())).or_default() += 1;
+            *seen.entry(format!("ssv{}", a.status())).or_default() += 1;
+            n += 1;
+        }
+    }
+    eprintln!("{n} targets; bands {bands:?}; outcomes {seen:?}");
+    assert!(bands.iter().any(|&b| b >= 2), "no multi-band model");
+    for k in ["ssv0", "ssv16", "ssv19", "msv0", "msv16"] {
+        assert!(seen.get(k).copied().unwrap_or(0) > 0, "no {k} case");
+    }
+}
