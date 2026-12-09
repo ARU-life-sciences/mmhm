@@ -61,9 +61,33 @@ struct Ctx<'a> {
     nq: usize,
 }
 
+/// How many steps ahead along the diagonal the traceback prefetches the cells an M state
+/// will read: the matrix is far larger than the caches and each step reads a new row.
+const AHEAD: usize = 8;
+
 impl Ctx<'_> {
     fn cell(&self, i: usize, q: usize, s: usize) -> F4 {
         self.ox.dp[self.ox.at(i, q) + s]
+    }
+
+    /// Prefetch the M, D, I vectors that `select_m(i, k)` reads (row i-1, node k-1's
+    /// segment), if there are any. No effect on the results.
+    #[inline(always)]
+    fn prefetch_m(&self, i: usize, k: usize) {
+        #[cfg(target_arch = "x86_64")]
+        if i >= 1 && k >= 2 {
+            use std::arch::x86_64::{_MM_HINT_T0, _mm_prefetch};
+            let at = self.ox.at(i - 1, (k - 2) % self.nq);
+            if at + 2 < self.ox.dp.len() {
+                let p = self.ox.dp[at..].as_ptr() as *const i8;
+                // SAFETY: a prefetch never faults; both addresses are in the matrix
+                #[allow(unused_unsafe)]
+                unsafe {
+                    _mm_prefetch::<_MM_HINT_T0>(p);
+                    _mm_prefetch::<_MM_HINT_T0>(p.add(47));
+                }
+            }
+        }
     }
     fn x(&self, i: usize, s: usize) -> f32 {
         self.ox.xmx[i][s]
@@ -223,6 +247,18 @@ pub fn stochastic_trace(rng: &mut Rng, om: &OProfile, ox: &FMatrix, tr: &mut Tra
             St::S | St::T => unreachable!(),
         };
         tr.append(s1, k as i32, i as i32, 0.0);
+        if s1 == St::M {
+            // the next M states, if the path stays on this diagonal
+            if s0 == St::M {
+                if i > AHEAD && k > AHEAD {
+                    c.prefetch_m(i - AHEAD, k - AHEAD);
+                }
+            } else {
+                for d in 0..=AHEAD.min(i).min(k) {
+                    c.prefetch_m(i - d, k - d);
+                }
+            }
+        }
         if matches!(s1, St::N | St::J | St::C) && s1 == s0 {
             i -= 1;
         }
