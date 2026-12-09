@@ -18,6 +18,7 @@ pub mod hmmfile;
 pub mod logsum;
 pub mod oprofile;
 pub mod pipeline;
+pub mod press;
 pub mod profile;
 pub mod rng;
 pub mod seqfile;

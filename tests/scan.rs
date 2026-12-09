@@ -365,3 +365,183 @@ fn hmmscan_summary_counts_models() {
         "{out}"
     );
 }
+
+/// A folder laid out as tests/data for the cases' databases (copied, each pressed) and queries
+/// (a link), so that a scan run there names them as the goldens do.
+fn pressed_copy(name: &str) -> PathBuf {
+    let w = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&w);
+    std::fs::create_dir_all(&w).unwrap();
+    std::os::unix::fs::symlink(data().join("seqs"), w.join("seqs")).unwrap();
+    for c in cases() {
+        let (_, dbf, _) = parse(&c.args);
+        let to = w.join(&dbf);
+        if !to.exists() {
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::copy(data().join(&dbf), &to).unwrap();
+            mmhm::press::press(to.to_str().unwrap(), false).unwrap();
+        }
+    }
+    w
+}
+
+/// Runs the binary's hmmscan in `dir` on case `c`; returns (status ok, tbl, domtbl, stderr).
+fn cli_scan(dir: &Path, c: &Case, cpu: &str, extra: &[&str]) -> (bool, String, String, String) {
+    let (t, d) = (
+        dir.join(format!("{}.{cpu}.tbl", c.name)),
+        dir.join(format!("{}.{cpu}.domtbl", c.name)),
+    );
+    let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+        .current_dir(dir)
+        .env("MM_NO_PROVENANCE", "1")
+        .arg("hmmscan")
+        .args(["--cpu", cpu, "-o", "/dev/null", "--tblout"])
+        .arg(&t)
+        .arg("--domtblout")
+        .arg(&d)
+        .args(extra)
+        .args(&c.args)
+        .output()
+        .unwrap();
+    (
+        r.status.success(),
+        std::fs::read_to_string(&t).unwrap(),
+        std::fs::read_to_string(&d).unwrap(),
+        String::from_utf8_lossy(&r.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn hmmscan_from_the_cache_matches_hmmer() {
+    let w = pressed_copy("scan_cached_golden");
+    let (mut nlib, mut ncli) = (0, 0);
+    for c in cases() {
+        let (opts, dbf, qf) = parse(&c.args);
+        let seqs = read_fasta(data().join(&qf).to_str().unwrap(), mmhm::Alphabet::Amino).unwrap();
+        let (want_t, want_d) = (golden(&c.name, "tbl"), golden(&c.name, "domtbl"));
+        for (nt, block) in [(1, usize::MAX), (3, usize::MAX), (8, 2)] {
+            let res = on_pool(nt, || {
+                let (mut db, from) =
+                    ScanDb::open(w.join(&dbf).to_str().unwrap(), &opts, true).unwrap();
+                assert_eq!(from, mmhm::press::LoadedFrom::Cache, "{}", c.name);
+                scan_blocks(&mut db, &seqs, block)
+            });
+            assert_eq!(res.err.is_some(), c.fails, "{}", c.name);
+            let (t, d) = tables(&seqs, &res, &dbf, &qf);
+            assert_eq!(first_diff(&t, &want_t), None, "{}.tbl {nt} threads", c.name);
+            assert_eq!(
+                first_diff(&d, &want_d),
+                None,
+                "{}.domtbl {nt} threads",
+                c.name
+            );
+            nlib += 1;
+        }
+        for cpu in ["0", "3", "8"] {
+            let (ok, t, d, err) = cli_scan(&w, &c, cpu, &[]);
+            assert_eq!(!ok, c.fails, "{} --cpu {cpu}: {err}", c.name);
+            assert!(!err.contains("warning"), "{}: {err}", c.name);
+            assert_eq!(stable(&t), stable(&want_t), "{}.tbl --cpu {cpu}", c.name);
+            assert_eq!(stable(&d), stable(&want_d), "{}.domtbl --cpu {cpu}", c.name);
+            ncli += 1;
+        }
+    }
+    eprintln!("{nlib} library and {ncli} binary runs from the cache identical");
+}
+
+fn flip_byte(p: &Path, at: u64) {
+    use std::io::{Read, Seek, SeekFrom, Write};
+    let mut f = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(p)
+        .unwrap();
+    let mut b = [0u8];
+    f.seek(SeekFrom::Start(at)).unwrap();
+    f.read_exact(&mut b).unwrap();
+    f.seek(SeekFrom::Start(at)).unwrap();
+    f.write_all(&[b[0] ^ 0x01]).unwrap();
+}
+
+fn append(p: &Path, b: &[u8]) {
+    use std::io::Write;
+    let mut f = std::fs::OpenOptions::new().append(true).open(p).unwrap();
+    f.write_all(b).unwrap();
+}
+
+/// Every way a cache can be unusable: the binary warns once, parses the text, and writes
+/// HMMER's tables; `--no-cache` doesn't look at the cache.
+#[test]
+fn stale_or_damaged_cache_falls_back_to_the_text() {
+    use std::io::{Seek, SeekFrom, Write};
+    let c = cases()
+        .into_iter()
+        .find(|c| c.name == "s11_pfam12")
+        .unwrap();
+    let (want_t, want_d) = (golden(&c.name, "tbl"), golden(&c.name, "domtbl"));
+    let warning = "warning: cache scan/pfam12.hmm.mmhm is out of date or unreadable; \
+                   parsing scan/pfam12.hmm; rerun mmhm hmmpress -f";
+    // each takes the source and its cache
+    type Spoil = fn(&Path, &Path);
+    let spoils: [(&str, Spoil); 7] = [
+        ("source one byte longer", |src, _| append(src, b"\n")),
+        ("source touched", |src, _| {
+            let f = std::fs::OpenOptions::new().write(true).open(src).unwrap();
+            let t = f.metadata().unwrap().modified().unwrap();
+            f.set_modified(t + std::time::Duration::from_secs(1))
+                .unwrap();
+        }),
+        (
+            "a byte of the source changed, size and mtime kept",
+            |src, _| {
+                // the first model's DATE line: "Tue" -> "Tud" (no field the tables show)
+                let t = std::fs::metadata(src).unwrap().modified().unwrap();
+                let text = std::fs::read(src).unwrap();
+                let at = text.windows(9).position(|x| x == b"DATE  Tue").unwrap() + 8;
+                let mut f = std::fs::OpenOptions::new().write(true).open(src).unwrap();
+                f.seek(SeekFrom::Start(at as u64)).unwrap();
+                f.write_all(b"d").unwrap();
+                f.set_modified(t).unwrap();
+            },
+        ),
+        ("cache cut short", |_, cache| {
+            let n = std::fs::metadata(cache).unwrap().len();
+            std::fs::OpenOptions::new()
+                .write(true)
+                .open(cache)
+                .unwrap()
+                .set_len(n / 2)
+                .unwrap();
+        }),
+        ("a byte of the cache's header flipped", |_, cache| {
+            flip_byte(cache, 50)
+        }),
+        ("a byte of a model's record flipped", |_, cache| {
+            let n = std::fs::metadata(cache).unwrap().len();
+            flip_byte(cache, n / 2)
+        }),
+        ("cache one byte longer", |_, cache| append(cache, b"\0")),
+    ];
+    for (what, spoil) in spoils {
+        let w = pressed_copy("scan_stale_cache");
+        spoil(&w.join("scan/pfam12.hmm"), &w.join("scan/pfam12.hmm.mmhm"));
+        let (ok, t, d, err) = cli_scan(&w, &c, "3", &[]);
+        assert!(ok, "{what}: {err}");
+        assert_eq!(err.matches(warning).count(), 1, "{what}: {err}");
+        assert_eq!(err.lines().count(), 1, "{what}: {err}");
+        assert_eq!(stable(&t), stable(&want_t), "{what}: tbl");
+        assert_eq!(stable(&d), stable(&want_d), "{what}: domtbl");
+        let (db, from) = ScanDb::open(
+            w.join("scan/pfam12.hmm").to_str().unwrap(),
+            &parse(&c.args).0,
+            true,
+        )
+        .unwrap();
+        assert_eq!(from, mmhm::press::LoadedFrom::StaleCache, "{what}");
+        assert_eq!(db.len(), 12, "{what}");
+        // --no-cache: the text, no warning
+        let (ok, t, _, err) = cli_scan(&w, &c, "3", &["--no-cache"]);
+        assert!(ok && err.is_empty(), "{what} --no-cache: {err}");
+        assert_eq!(stable(&t), stable(&want_t), "{what}: --no-cache tbl");
+    }
+}

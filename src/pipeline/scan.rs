@@ -27,7 +27,7 @@ use crate::error::{Error, Result};
 use crate::hmm::{EvParams, Hmm};
 use crate::hmmfile::HmmReader;
 use crate::oprofile::OProfile;
-use crate::profile::{Mode, Profile};
+use crate::press::{self, CacheFile, LoadedFrom, Opened, scan_profile};
 use crate::seqfile::Seq;
 use crate::tophits::Hit;
 
@@ -54,6 +54,16 @@ pub struct ScanModel {
 impl ScanModel {
     /// Configures `hmm` for scanning with `opts`. Fails if it has no E-value parameters.
     pub fn new(hmm: &Hmm, opts: &Options) -> Result<ScanModel> {
+        if hmm.evparams.is_none() {
+            return ScanModel::with_profile(hmm, None, opts);
+        }
+        let om = scan_profile(hmm);
+        ScanModel::with_profile(hmm, Some(om), opts)
+    }
+
+    /// [`new`](Self::new) with `hmm`'s striped profile made already ([`scan_profile`], or read
+    /// from a cache); `hmm`'s probabilities aren't read, so they may be left out.
+    fn with_profile(hmm: &Hmm, om: Option<OProfile>, opts: &Options) -> Result<ScanModel> {
         let Some(ev) = hmm.evparams else {
             return Err(Error::Input(format!(
                 "model {} has no STATS LOCAL lines",
@@ -67,10 +77,12 @@ impl ScanModel {
                 opts.cutoff.map(label),
             ),
         };
-        let bg = Bg::new(hmm.alphabet);
-        let gm = Profile::config(hmm, &bg, 100, Mode::Local);
-        let mut om = OProfile::convert(&gm);
-        drop(gm);
+        let Some(mut om) = om else {
+            return Err(Error::Input(format!(
+                "model {}: no striped profile",
+                hmm.name
+            )));
+        };
         let filters = Filters::new(&om);
         // What the protein pipeline never reads, dropped (a database is held whole): the
         // Forward parameters as floats (the kernels read them as vectors, `rf4`, `tf4`), and,
@@ -255,6 +267,43 @@ impl ScanDb {
             return Err(Error::Input(format!("{path}: no models")));
         };
         ScanDb::new(models, abc, opts)
+    }
+
+    /// [`read`](Self::read), or with `use_cache` from the database's cache
+    /// ([`press`](crate::press)) when it is fresh: its striped profiles taken as they are (only
+    /// the filters' own vectors are built), or for a cache without them, its models
+    /// configured. A cache that is out of date, cut short or damaged anywhere is not used:
+    /// the text is parsed, and the second value says so ([`LoadedFrom::StaleCache`]).
+    pub fn open(path: &str, opts: &Options, use_cache: bool) -> Result<(ScanDb, LoadedFrom)> {
+        let mut from = LoadedFrom::Text;
+        if use_cache {
+            match CacheFile::open(path) {
+                Opened::Missing => {}
+                Opened::Stale => from = LoadedFrom::StaleCache,
+                Opened::Fresh(c) => {
+                    let (abc, striped) = (c.alphabet, c.striped);
+                    let got = press::read_cache(c, |r| {
+                        let (hmm, om) = press::decode(r, !striped, striped)?;
+                        if hmm.alphabet != abc {
+                            return Err(Error::Input("alphabets differ".into()));
+                        }
+                        Ok(match om {
+                            Some(om) => ScanModel::with_profile(&hmm, Some(om), opts),
+                            None => ScanModel::new(&hmm, opts),
+                        })
+                    });
+                    match got {
+                        // (a model that can't be configured fails as it would from the text)
+                        Some(models) => {
+                            let models = models.into_iter().collect::<Result<Vec<_>>>()?;
+                            return Ok((ScanDb::new(models, abc, opts)?, LoadedFrom::Cache));
+                        }
+                        None => from = LoadedFrom::StaleCache,
+                    }
+                }
+            }
+        }
+        Ok((ScanDb::read(path, opts)?, from))
     }
 
     /// The models, in file order.

@@ -10,6 +10,7 @@ use mmhm::pipeline::ltstream;
 use mmhm::pipeline::scan::ScanDb;
 use mmhm::pipeline::search::{QueryResult, search, search_serial};
 use mmhm::pipeline::{Cutoff, Options, Thresh};
+use mmhm::press::{self, LoadedFrom};
 use mmhm::seqfile::{Event, FastaStream, Seq, read_fasta};
 use mmhm::tblout::{self, Query};
 use mmhm::{Hmm, HmmReader};
@@ -41,6 +42,21 @@ enum Cmd {
     Nhmmer(NhmmerArgs),
     /// Search protein sequence(s) against a protein profile database
     Hmmscan(ScanArgs),
+    /// Write a profile database's cache (DB.hmm.mmhm), which the scans read instead of the text
+    Hmmpress(PressArgs),
+}
+
+#[derive(Args)]
+#[command(arg_required_else_help = true)]
+struct PressArgs {
+    /// Profile database, HMMER3 text format
+    hmmfile: String,
+    /// Overwrite an existing cache
+    #[arg(short = 'f')]
+    force: bool,
+    /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)]
+    #[arg(long, value_name = "N")]
+    cpu: Option<usize>,
 }
 
 #[derive(Args)]
@@ -437,6 +453,9 @@ struct ScanArgs {
     /// Query format: only fasta is read
     #[arg(long, value_name = "S", help_heading = "Other")]
     qformat: Option<String>,
+    /// Parse the database's text even if its cache (from mmhm hmmpress) is fresh
+    #[arg(long = "no-cache", help_heading = "Other")]
+    no_cache: bool,
     /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)]
     #[arg(long, value_name = "N", help_heading = "Other")]
     cpu: Option<usize>,
@@ -867,8 +886,12 @@ fn hmmscan(a: &ScanArgs) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
 
     let prov = provenance(a.no_provenance, a.provenance_full, &[&a.hmmdb, &a.seqfile]);
-    // the whole database, configured, before any output (hmmscan needs it pressed)
-    let mut db = ScanDb::read(&a.hmmdb, &opts).map_err(|e| e.to_string())?;
+    // the whole database, configured, before any output (hmmscan needs it pressed): from its
+    // cache if that is fresh, else from the text
+    let (mut db, from) = ScanDb::open(&a.hmmdb, &opts, !a.no_cache).map_err(|e| e.to_string())?;
+    if from == LoadedFrom::StaleCache {
+        eprintln!("warning: {}", press::stale_warning(&a.hmmdb));
+    }
     let mut queries = SeqBlocks {
         s: FastaStream::open(&a.seqfile, db.alphabet).map_err(|e| e.to_string())?,
         eof: false,
@@ -1221,12 +1244,36 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
     Ok(())
 }
 
+/// `mmhm hmmpress`: the database's cache, one file next to it (no provenance line: it is a
+/// binary index, not output).
+fn hmmpress(a: &PressArgs) -> Result<(), String> {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(threads(a.cpu))
+        .build_global()
+        .map_err(|e| e.to_string())?;
+    let p = press::press(&a.hmmfile, a.force).map_err(|e| e.to_string())?;
+    println!(
+        "Pressed {} models ({} nodes{}) into {} ({:.1} MB)",
+        p.models,
+        p.nodes,
+        if p.striped {
+            ", striped for hmmscan"
+        } else {
+            ""
+        },
+        p.path,
+        p.bytes as f64 / 1e6
+    );
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let r = match &cli.cmd {
         Cmd::Hmmsearch(a) => hmmsearch(a),
         Cmd::Nhmmer(a) => nhmmer(a),
         Cmd::Hmmscan(a) => hmmscan(a),
+        Cmd::Hmmpress(a) => hmmpress(a),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,
