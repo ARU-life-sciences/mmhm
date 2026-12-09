@@ -296,3 +296,74 @@ fn hmmsearch_writes_the_models_before_a_broken_one() {
         }
     }
 }
+
+/// nhmmer reads its target as a stream: from stdin (with --dna, as the alphabet guess reads the
+/// file) it gives what it gives from the file; a
+/// model file that breaks after good models writes those, then fails (as nhmmer); a target
+/// with a bad residue part way fails with the line, and writes no query.
+#[test]
+fn nhmmer_streams_the_target() {
+    let out = tmpdir("cli_nh_stream");
+    let made1 = std::fs::read_to_string(data().join("models/MADE1.hmm")).unwrap();
+    let mixed = std::fs::read_to_string(data().join("models/mixed_dna.hmm")).unwrap();
+    let good = format!("{mixed}{made1}");
+    std::fs::write(out.join("good.hmm"), &good).unwrap();
+    std::fs::write(
+        out.join("broken.hmm"),
+        format!("{good}HMMER3/f [3.4 | Aug 2023]\nNAME  cut\nLENG  x\n"),
+    )
+    .unwrap();
+    let target = std::fs::read_to_string(data().join("seqs/dna_target.fa")).unwrap();
+    std::fs::write(out.join("bad.fa"), format!("{target}>two\nACGT\nAC!GT\n")).unwrap();
+    let nh = |hmm: &str, seqfile: &str, cpu: &str, stdin: Option<&str>| {
+        let tbl = out.join("t.tbl");
+        let _ = std::fs::remove_file(&tbl);
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_mmhm"));
+        cmd.current_dir(data())
+            .args(["nhmmer", "--dna", "--cpu", cpu, "--tblout"])
+            .arg(&tbl)
+            .arg(out.join(hmm))
+            .arg(seqfile);
+        if let Some(f) = stdin {
+            cmd.stdin(std::fs::File::open(data().join(f)).unwrap());
+        }
+        let r = cmd.output().unwrap();
+        (
+            r.status.success(),
+            String::from_utf8_lossy(&r.stdout).into_owned(),
+            String::from_utf8_lossy(&r.stderr).into_owned(),
+            stable(&std::fs::read_to_string(&tbl).unwrap_or_default()),
+        )
+    };
+    let (ok, want_out, err, want_tbl) = nh("good.hmm", "seqs/dna_target.fa", "1", None);
+    assert!(ok, "{err}");
+    let nq = want_out.lines().filter(|l| l.contains("\tM=")).count();
+    assert_eq!(nq, 6);
+    assert!(want_tbl.iter().filter(|l| !l.starts_with('#')).count() > 5);
+    let body = |t: &[String]| -> Vec<String> {
+        t.iter().filter(|l| !l.starts_with('#')).cloned().collect()
+    };
+    for cpu in ["0", "3", "8"] {
+        let (ok, o, err, t) = nh("good.hmm", "-", cpu, Some("seqs/dna_target.fa"));
+        assert!(ok, "stdin --cpu {cpu}: {err}");
+        assert_eq!(o, want_out, "stdin --cpu {cpu}");
+        assert_eq!(body(&t), body(&want_tbl), "stdin --cpu {cpu}");
+        let (ok, o, err, t) = nh("broken.hmm", "seqs/dna_target.fa", cpu, None);
+        assert!(
+            !ok && err.contains("broken.hmm"),
+            "broken --cpu {cpu}: {err}"
+        );
+        assert_eq!(o, want_out, "broken --cpu {cpu}");
+        assert_eq!(body(&t), body(&want_tbl), "broken --cpu {cpu}");
+        let bad = out.join("bad.fa");
+        let (ok, o, err, _) = nh("good.hmm", bad.to_str().unwrap(), cpu, None);
+        let line = target.lines().count() + 3;
+        assert!(
+            !ok && err.contains(&format!(
+                "line {line}: illegal character '!' in sequence two"
+            )),
+            "bad target --cpu {cpu}: {err}"
+        );
+        assert!(o.is_empty(), "bad target --cpu {cpu}: {o}");
+    }
+}

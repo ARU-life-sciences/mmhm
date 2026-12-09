@@ -5,7 +5,8 @@ use std::io::{self, BufWriter, Write};
 use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
-use mmhm::pipeline::longtarget::{self, BLOCK_LENGTH, LongOptions, Strands};
+use mmhm::pipeline::longtarget::{BLOCK_LENGTH, LongOptions, Strands};
+use mmhm::pipeline::ltstream;
 use mmhm::pipeline::search::{QueryResult, search, search_serial};
 use mmhm::pipeline::{Cutoff, Options, Thresh};
 use mmhm::seqfile::read_fasta;
@@ -738,19 +739,26 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
         .transpose()?;
     let io_err = |e: io::Error| format!("write failed: {e}");
 
-    // Queries are searched a batch at a time, all of a batch at once, each over all its blocks
-    // at once (so short targets, such as organelle genomes, still keep every thread busy).
+    // Queries are searched a batch at a time, every query of a batch in one pass over the
+    // target, which is read a segment at a time (memory: a few segments, not the genome) while
+    // the one before is searched. Each pass rereads the target, so a batch is large; from
+    // stdin, which can't be reread, every query is one batch.
+    let per_pass = if a.seqfile == "-" { usize::MAX } else { 256 };
     let mut reader = HmmReader::open(&a.queryfile).map_err(|e| e.to_string())?;
-    let mut seqs = None;
     let mut abc = None;
     let mut nquery = 0;
-    let mut done = false;
-    while !done {
+    loop {
         let mut batch = Vec::new();
-        while batch.len() < 2 * nt {
-            let Some(hmm) = reader.read().map_err(|e| format!("{}: {e}", a.queryfile))? else {
-                done = true;
-                break;
+        // a model that can't be read ends the run, after the ones before it (as nhmmer)
+        let mut read_err = None;
+        while batch.len() < per_pass {
+            let hmm = match reader.read() {
+                Ok(Some(h)) => h,
+                Ok(None) => break,
+                Err(e) => {
+                    read_err = Some(format!("{}: {e}", a.queryfile));
+                    break;
+                }
             };
             let want = if a.dna {
                 Some(mmhm::Alphabet::Dna)
@@ -763,7 +771,8 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
                 return Err("Invalid alphabet type in query for nhmmer. Expect DNA or RNA.".into());
             }
             if !hmm.alphabet.is_nucleic() || want.is_some_and(|w| w != hmm.alphabet) {
-                return Err(format!("Error reading hmm from file {} (10)", a.queryfile));
+                read_err = Some(format!("Error reading hmm from file {} (10)", a.queryfile));
+                break;
             }
             // As nhmmer: the target file is checked once the first model has been read.
             if abc.is_none() && !a.dna && !a.rna {
@@ -772,45 +781,45 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
             abc = Some(hmm.alphabet);
             batch.push(hmm);
         }
-        if batch.is_empty() {
-            break;
-        }
-        if seqs.is_none() {
-            seqs = Some(read_fasta(&a.seqfile, batch[0].alphabet).map_err(|e| e.to_string())?);
-        }
-        let seqs = seqs.as_deref().unwrap();
-        let results: Vec<_> = batch
-            .par_iter()
-            .map(|h| longtarget::nhmmer(h, seqs, &opts).map_err(|e| e.to_string()))
-            .collect();
-        for (hmm, res) in batch.iter().zip(results) {
-            let res = res?;
-            nquery += 1;
-            let q = Query {
-                name: &hmm.name,
-                acc: hmm.acc.as_deref(),
-            };
-            if let Some(t) = &mut tbl {
-                tblout::targets_long(t, &q, &res, nquery == 1).map_err(io_err)?;
+        let full = batch.len() == per_pass;
+        if !batch.is_empty() {
+            let results = ltstream::nhmmer_stream(&batch, &a.seqfile, batch[0].alphabet, &opts)
+                .map_err(|e| e.to_string())?;
+            for (hmm, res) in batch.iter().zip(results) {
+                let res = res.map_err(|e| e.to_string())?;
+                nquery += 1;
+                let q = Query {
+                    name: &hmm.name,
+                    acc: hmm.acc.as_deref(),
+                };
+                if let Some(t) = &mut tbl {
+                    tblout::targets_long(t, &q, &res, nquery == 1).map_err(io_err)?;
+                }
+                let c = &res.counts;
+                writeln!(
+                    out,
+                    "{}\tM={}\tW={}\ttargets={}\tresidues={}\tpast_ssv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\thits={}\treported={}\tincluded={}",
+                    hmm.name,
+                    hmm.m,
+                    res.max_length,
+                    c.nseqs,
+                    c.nres,
+                    c.past_msv,
+                    c.past_bias,
+                    c.past_vit,
+                    c.past_fwd,
+                    c.n_hits,
+                    res.nreported,
+                    res.nincluded
+                )
+                .map_err(io_err)?;
             }
-            let c = &res.counts;
-            writeln!(
-                out,
-                "{}\tM={}\tW={}\ttargets={}\tresidues={}\tpast_ssv={}\tpast_bias={}\tpast_vit={}\tpast_fwd={}\thits={}\treported={}\tincluded={}",
-                hmm.name,
-                hmm.m,
-                res.max_length,
-                c.nseqs,
-                c.nres,
-                c.past_msv,
-                c.past_bias,
-                c.past_vit,
-                c.past_fwd,
-                c.n_hits,
-                res.nreported,
-                res.nincluded
-            )
-            .map_err(io_err)?;
+        }
+        if let Some(e) = read_err {
+            return Err(e);
+        }
+        if !full {
+            break;
         }
     }
 
