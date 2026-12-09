@@ -16,7 +16,8 @@ use std::sync::mpsc;
 use rayon::prelude::*;
 
 use super::longtarget::{
-    Call, Filtered, Generations, LongCounts, LongOptions, LongQuery, LongResult, Strands, finish,
+    Call, Filtered, Generations, LongCounts, LongOptions, LongQuery, LongResult, Strands, Work,
+    finish,
 };
 use crate::alphabet::Alphabet;
 use crate::error::{Error, Result};
@@ -213,6 +214,8 @@ struct QState<'a> {
     rd: (usize, usize, usize),
     calls: Vec<(usize, Call)>,
     filtered: Vec<Filtered>,
+    /// Windows (call, job) scored in any order, after those scored in order.
+    rest: Vec<(usize, usize)>,
     hits: Vec<Hit>,
     counts: LongCounts,
     err: Option<Error>,
@@ -257,13 +260,22 @@ impl<'a> QState<'a> {
         }
     }
 
-    /// Forward and domain definition for the windows of a segment's blocks, as `nhmmer` does
-    /// for a whole target: in block order until the emissions reach their fixed point, then
-    /// every remaining window at once.
-    fn score(&mut self, seg: &Segment, meta: &[Seq]) -> Result<()> {
-        let q = &self.q;
-        let (calls, filtered, counts) = (&self.calls, &self.filtered, &mut self.counts);
-        for ((_, c), f) in calls.iter().zip(filtered) {
+    /// Forward and domain definition, as `nhmmer` does for a whole target, for the blocks it
+    /// scores in order: from the first block with windows until the emissions reach their
+    /// fixed point. The windows after those (`rest`) don't depend on each other.
+    fn score_serial(&mut self, seg: &Segment, meta: &[Seq]) -> Result<()> {
+        let QState {
+            q,
+            gens,
+            g0,
+            calls,
+            filtered,
+            rest,
+            hits,
+            counts,
+            ..
+        } = self;
+        for ((_, c), f) in calls.iter().zip(filtered.iter()) {
             counts.nres += c.w() as u64;
             counts.past_msv += f.past_msv;
             counts.past_bias += f.past_bias;
@@ -272,72 +284,65 @@ impl<'a> QState<'a> {
         let todo: Vec<usize> = (0..calls.len())
             .filter(|&i| !filtered[i].jobs.is_empty())
             .collect();
-        let mut per_call: Vec<Vec<Hit>> = vec![Vec::new(); calls.len()];
         let mut next = 0;
-        if q.th.do_null2 && next < todo.len() && !self.gens.is_fixed(self.g0) {
+        if q.th.do_null2 && next < todo.len() && !gens.is_fixed(*g0) {
             let mut ws = q.work();
-            while next < todo.len() && !self.gens.is_fixed(self.g0) {
+            while next < todo.len() && !gens.is_fixed(*g0) {
                 let i = todo[next];
                 let (pi, c) = &calls[i];
                 let dsq = seg.pieces[*pi].block(c);
-                let g = self.gens.get(self.g0);
+                let g = gens.get(*g0);
                 let jobs = &filtered[i].jobs;
-                let s = q.score_call(
-                    &mut ws,
-                    g,
-                    meta,
-                    c,
-                    c.seq,
-                    dsq,
-                    jobs,
-                    &mut per_call[i],
-                    None,
-                )?;
-                self.g0 += s.rescored as usize;
+                let s = q.score_call(&mut ws, g, meta, c, c.seq, dsq, jobs, hits, None)?;
+                *g0 += s.rescored as usize;
                 counts.past_fwd = counts.past_fwd.wrapping_add(s.past_fwd);
                 next += 1;
             }
         }
-        let g = self.gens.get(self.g0);
-        let windows: Vec<(usize, usize)> = todo[next..]
-            .iter()
-            .flat_map(|&i| (0..filtered[i].jobs.len()).map(move |j| (i, j)))
-            .collect();
-        let scored: Vec<(Vec<Hit>, bool)> = windows
-            .par_iter()
-            .map_init(
-                || {
-                    let mut ws = q.work();
-                    ws.om.set_rfv(g.rfv);
-                    ws
-                },
-                |ws, &(i, j)| {
-                    let (pi, c) = &calls[i];
-                    let dsq = seg.pieces[*pi].block(c);
-                    let mut hits = Vec::new();
-                    let pass =
-                        q.score_window(ws, g, meta, c, dsq, &filtered[i].jobs[j], &mut hits)?;
-                    Ok((hits, pass))
-                },
-            )
-            .collect::<Result<_>>()?;
+        gens.get(*g0);
+        rest.clear();
+        for &i in &todo[next..] {
+            rest.extend((0..filtered[i].jobs.len()).map(|j| (i, j)));
+        }
+        Ok(())
+    }
+
+    /// The windows of `rest`, scored, into the hits and the counts (what `score_call` counts:
+    /// a window that passed Forward has its overlap with the one before it taken off, if that
+    /// one passed too).
+    fn add_rest(&mut self, scored: Vec<Result<(Vec<Hit>, bool)>>) {
         let mut prev = (usize::MAX, false);
-        for (&(i, j), (h, pass)) in windows.iter().zip(scored) {
-            per_call[i].extend(h);
+        for (&(i, j), r) in self.rest.iter().zip(scored) {
+            let (h, pass) = match r {
+                Ok(x) => x,
+                Err(e) => {
+                    self.err = Some(e);
+                    return;
+                }
+            };
+            self.hits.extend(h);
             if pass {
-                let ovl = if prev == (i, true) {
-                    filtered[i].jobs[j].ovl as u64
-                } else {
-                    0
-                };
-                let len = filtered[i].jobs[j].len as u64;
-                counts.past_fwd = counts.past_fwd.wrapping_add(len).wrapping_sub(ovl);
+                let job = &self.filtered[i].jobs[j];
+                let ovl = if prev == (i, true) { job.ovl as u64 } else { 0 };
+                self.counts.past_fwd = self
+                    .counts
+                    .past_fwd
+                    .wrapping_add(job.len as u64)
+                    .wrapping_sub(ovl);
             }
             prev = (i, pass);
         }
-        self.hits.extend(per_call.into_iter().flatten());
-        Ok(())
     }
+}
+
+/// The workspace for query `i`: the cached one if it is that query's, else a new one (the old
+/// one dropped first, so that its matrices are the thread's spare for the new one).
+fn work_for(cache: &mut Option<(usize, Work)>, i: usize, make: impl FnOnce() -> Work) -> &mut Work {
+    if cache.as_ref().is_none_or(|(qi, _)| *qi != i) {
+        *cache = None;
+        *cache = Some((i, make()));
+    }
+    &mut cache.as_mut().unwrap().1
 }
 
 /// Searches each query against the target file, reading the file once, on the current rayon
@@ -378,6 +383,7 @@ pub fn nhmmer_segments(
                     rd: (usize::MAX, 0, 0),
                     calls: Vec::new(),
                     filtered: Vec::new(),
+                    rest: Vec::new(),
                     hits: Vec::new(),
                     counts: LongCounts::default(),
                     err: None,
@@ -435,26 +441,83 @@ pub fn nhmmer_segments(
                     lens[p.seq] = p.top_off + p.top.len();
                 }
             }
-            let live = |s: &QState| s.err.is_none();
-            states.par_iter_mut().filter(|s| live(s)).for_each(|st| {
-                st.make_calls(&seg);
-                let QState {
-                    q, calls, filtered, ..
-                } = st;
-                *filtered = calls
-                    .par_iter()
-                    .map_init(
-                        || q.work(),
-                        |ws, (pi, c)| q.filter_call(ws, seg.pieces[*pi].block(c), None),
-                    )
-                    .collect();
-            });
+            // Every block of every query goes through the filters at once; then each query
+            // scores its blocks in order until its emissions are at their fixed point; then
+            // every window left, of every query, at once. Tasks are flat lists (no nested
+            // parallel loops), so a thread holds one workspace at a time.
+            let live: Vec<usize> = (0..states.len())
+                .filter(|&i| states[i].err.is_none())
+                .collect();
+            for &i in &live {
+                states[i].make_calls(&seg);
+            }
+            let tasks: Vec<(usize, usize)> = live
+                .iter()
+                .flat_map(|&i| (0..states[i].calls.len()).map(move |c| (i, c)))
+                .collect();
+            let st = &states;
+            let filtered: Vec<Filtered> = tasks
+                .par_iter()
+                .map_init(
+                    || None,
+                    |cache, &(i, c)| {
+                        let ws = work_for(cache, i, || st[i].q.work());
+                        let (pi, call) = &st[i].calls[c];
+                        st[i].q.filter_call(ws, seg.pieces[*pi].block(call), None)
+                    },
+                )
+                .collect();
+            let mut it = filtered.into_iter();
+            for &i in &live {
+                let n = states[i].calls.len();
+                states[i].filtered = it.by_ref().take(n).collect();
+            }
             let meta = &meta;
-            states.par_iter_mut().filter(|s| live(s)).for_each(|st| {
-                if let Err(e) = st.score(&seg, meta) {
-                    st.err = Some(e);
-                }
-            });
+            states
+                .par_iter_mut()
+                .filter(|s| s.err.is_none())
+                .for_each(|s| {
+                    if let Err(e) = s.score_serial(&seg, meta) {
+                        s.err = Some(e);
+                    }
+                });
+            let live: Vec<usize> = live
+                .into_iter()
+                .filter(|&i| states[i].err.is_none())
+                .collect();
+            let tasks: Vec<(usize, usize)> = live
+                .iter()
+                .flat_map(|&i| (0..states[i].rest.len()).map(move |w| (i, w)))
+                .collect();
+            let st = &states;
+            let scored: Vec<Result<(Vec<Hit>, bool)>> = tasks
+                .par_iter()
+                .map_init(
+                    || None,
+                    |cache, &(i, w)| {
+                        let s = &st[i];
+                        let g = s.gens.at(s.g0);
+                        let ws = work_for(cache, i, || {
+                            let mut ws = s.q.work();
+                            ws.om.set_rfv(g.rfv);
+                            ws
+                        });
+                        let (ci, j) = s.rest[w];
+                        let (pi, c) = &s.calls[ci];
+                        let dsq = seg.pieces[*pi].block(c);
+                        let mut hits = Vec::new();
+                        let job = &s.filtered[ci].jobs[j];
+                        let pass = s.q.score_window(ws, g, meta, c, dsq, job, &mut hits)?;
+                        Ok((hits, pass))
+                    },
+                )
+                .collect();
+            let mut it = scored.into_iter();
+            for &i in &live {
+                let n = states[i].rest.len();
+                let part = it.by_ref().take(n).collect();
+                states[i].add_rest(part);
+            }
         }
     });
     if let Some(e) = read_err {
