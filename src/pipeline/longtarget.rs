@@ -22,7 +22,7 @@ use std::f64::consts::LN_2;
 use super::{Cutoff, Options, Thresh, Thresholds};
 use crate::bg::Bg;
 use crate::domaindef::{
-    Domain, DomainDef, LongPlan, Reparam, fwd_emission_array, update_fwd_emissions,
+    Domain, DomainDef, LongPlan, LongRegions, Reparam, fwd_emission_array, update_fwd_emissions,
 };
 use crate::dp::Filters;
 use crate::dp::avx2::V32;
@@ -890,7 +890,7 @@ impl<'a> LongQuery<'a> {
             reverted: false,
         };
         let null2 = self.th.do_null2;
-        let mut plans: Vec<(&[u8], LongPlan)> = Vec::new();
+        let mut regions: Vec<(&[u8], LongRegions)> = Vec::new();
         let mut b = 0;
         for w in 0..n {
             let sq = &seqs[wins[w].0.seq];
@@ -902,14 +902,19 @@ impl<'a> LongQuery<'a> {
                 ws.om.reconfig_rest_length(subs[w].len());
                 ws.ddef.reuse();
                 let (fwd, bck) = (&ws.fwds[w], &ws.bcks[b]);
-                let plan = ws
+                let r = ws
                     .ddef
-                    .plan_long(subs[w], &mut ws.om, fwd, bck, null2.then_some(&mut rp))
+                    .regions_long(subs[w], &ws.om, fwd, bck)
                     .map_err(|_| self.range("domain definition", sq))?;
-                plans.push((subs[w], plan));
+                regions.push((subs[w], r));
                 b += 1;
             }
         }
+        let plans = ws
+            .ddef
+            .plan_long_batch(&mut ws.om, null2.then_some(&mut rp), &regions);
+        let mut plans: Vec<(&[u8], LongPlan)> =
+            regions.iter().map(|(sub, _)| *sub).zip(plans).collect();
         ws.ddef
             .rescore_long_batch(&mut ws.om, null2.then_some(&rp), &mut plans);
         let mut plans = plans.into_iter();

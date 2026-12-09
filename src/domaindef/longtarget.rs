@@ -14,7 +14,7 @@ use crate::alphabet::Alphabet;
 use crate::dp::decoding::domain_decoding;
 use crate::dp::f4::F4;
 use crate::dp::fwdback::{
-    BckJob, DpRange, FMatrix, FwdJob, Xf, backward_batch, backward_with, forward, forward_batch,
+    BckJob, DpRange, FMatrix, FwdJob, Xf, backward_batch, backward_with, forward_batch,
     forward_with,
 };
 use crate::dp::optacc::{decoding_optacc, oa_trace};
@@ -209,30 +209,40 @@ impl DomainDef {
     }
 
     /// The regions and envelopes of `by_posterior_heuristics_long`, without rescoring them:
-    /// each multi-domain region's full Forward and stochastic traces run here, with the
-    /// emissions the one-at-a-time order gives them (`rp.revert_rfv` once an envelope has
-    /// been rescored, which every envelope before the region has been). `om` is left as that
-    /// order leaves it: in the mode and length it came in, holding `rp.revert_rfv` if there
-    /// was an envelope.
+    /// [`regions_long`](Self::regions_long) then [`plan_long_batch`](Self::plan_long_batch)
+    /// for one window.
     pub fn plan_long(
         &mut self,
         dsq: &[u8],
         om: &mut OProfile,
         oxf: &FMatrix,
         oxb: &FMatrix,
-        mut rp: Option<&mut Reparam>,
+        rp: Option<&mut Reparam>,
     ) -> Result<LongPlan, DpRange> {
-        let l = dsq.len();
-        let (save_l, save_mode) = (om.l, om.mode);
-        domain_decoding(om, oxf, oxb, &mut self.btot, &mut self.etot, &mut self.mocc)?;
-        self.n2sc.clear();
-        self.n2sc.resize(l + 1, 0.0);
-        let mut plan = LongPlan {
-            nexpected: self.btot[l],
-            ..LongPlan::default()
-        };
-        om.reconfig_unihit(save_l);
+        let regions = self.regions_long(dsq, om, oxf, oxb)?;
+        let [plan] = self
+            .plan_long_batch(om, rp, &[(dsq, regions)])
+            .try_into()
+            .unwrap();
+        Ok(plan)
+    }
 
+    /// The regions of a window (`om` at its length) from its parser matrices, and whether
+    /// each needs clustering.
+    pub fn regions_long(
+        &mut self,
+        dsq: &[u8],
+        om: &OProfile,
+        oxf: &FMatrix,
+        oxb: &FMatrix,
+    ) -> Result<LongRegions, DpRange> {
+        let l = dsq.len();
+        domain_decoding(om, oxf, oxb, &mut self.btot, &mut self.etot, &mut self.mocc)?;
+        let mut out = LongRegions {
+            nexpected: self.btot[l],
+            len: om.l,
+            regions: Vec::new(),
+        };
         let mut i: Option<usize> = None;
         let mut triggered = false;
         for j in 1..=l {
@@ -246,31 +256,62 @@ impl DomainDef {
                 }
             } else if ftz(self.mocc[j] - ftz(self.etot[j] - self.etot[j - 1])) < self.rt2 {
                 let i0 = i.unwrap();
+                out.regions.push((i0, j, self.is_multidomain_region(i0, j)));
+                i = None;
+                triggered = false;
+            }
+        }
+        Ok(out)
+    }
+
+    /// The envelopes of several windows' regions (each with the window's residues): each
+    /// multi-domain region's full Forward and stochastic traces run here, with the emissions
+    /// the one-at-a-time order gives them (`rp.revert_rfv` once an envelope has been
+    /// rescored, which every envelope before the region has been). Where that can't change
+    /// the emissions (no `rp`, or it reverts to what `om` holds) the regions' Forwards run
+    /// several at a time. `om` is left as that order leaves it: in the mode and length it came
+    /// in, holding `rp.revert_rfv` if there was an envelope.
+    pub fn plan_long_batch(
+        &mut self,
+        om: &mut OProfile,
+        mut rp: Option<&mut Reparam>,
+        wins: &[(&[u8], LongRegions)],
+    ) -> Vec<LongPlan> {
+        let (save_l, save_mode) = (om.l, om.mode);
+        let fixed = rp.as_deref().is_none_or(|r| {
+            r.reverted
+                || om
+                    .rfv
+                    .iter()
+                    .zip(r.revert_rfv)
+                    .all(|(a, b)| a.to_bits() == b.to_bits())
+        });
+        let mut plans: Vec<LongPlan> = wins
+            .iter()
+            .map(|(_, r)| LongPlan {
+                nexpected: r.nexpected,
+                ..LongPlan::default()
+            })
+            .collect();
+        // the multi-domain regions, by window
+        let multi: Vec<(usize, usize, usize)> = wins
+            .iter()
+            .enumerate()
+            .flat_map(|(w, (_, r))| {
+                r.regions
+                    .iter()
+                    .filter(|x| x.2)
+                    .map(move |&(i, j, _)| (w, i, j))
+            })
+            .collect();
+        let mut clusters: Vec<Vec<(usize, usize)>> = Vec::with_capacity(multi.len());
+        let mut seen = false; // an envelope before this region (in these windows)
+        let mut k = 0;
+        for (w, (_, r)) in wins.iter().enumerate() {
+            let plan = &mut plans[w];
+            for &(i0, j, is_multi) in &r.regions {
                 plan.nregions += 1;
-                if self.is_multidomain_region(i0, j) {
-                    plan.nclustered += 1;
-                    if !plan.envs.is_empty()
-                        && let Some(r) = rp.as_deref_mut()
-                        && !r.reverted
-                    {
-                        r.revert(om);
-                    }
-                    om.reconfig_multihit(save_l);
-                    let _ = forward(om, &dsq[i0 - 1..j], &mut self.fwd, true);
-                    let nc = self.region_trace_ensemble(om, dsq, i0, j);
-                    om.reconfig_unihit(save_l);
-                    for (d, sig) in self.sp.sigc[..nc].iter().enumerate() {
-                        plan.envs.push(LongEnv {
-                            i: sig.i as usize,
-                            j: sig.j as usize,
-                            multi: true,
-                            first: d == 0,
-                            dom: None,
-                        });
-                    }
-                    self.sp.reuse();
-                    self.tr.reuse();
-                } else {
+                if !is_multi {
                     plan.envs.push(LongEnv {
                         i: i0,
                         j,
@@ -278,12 +319,39 @@ impl DomainDef {
                         first: false,
                         dom: None,
                     });
+                    seen = true;
+                    continue;
                 }
-                i = None;
-                triggered = false;
+                plan.nclustered += 1;
+                if k == clusters.len() {
+                    if seen
+                        && let Some(r) = rp.as_deref_mut()
+                        && !r.reverted
+                    {
+                        r.revert(om);
+                    }
+                    // the next regions' Forwards (only this one while the emissions may move)
+                    let n = if fixed { multi.len() - k } else { 1 };
+                    let todo: Vec<(&[u8], usize, usize, usize)> = multi[k..k + n]
+                        .iter()
+                        .map(|&(w, i, j)| (wins[w].0, wins[w].1.len, i, j))
+                        .collect();
+                    clusters.extend(self.region_ensembles(om, &todo));
+                }
+                for (d, &(i2, j2)) in clusters[k].iter().enumerate() {
+                    plan.envs.push(LongEnv {
+                        i: i2,
+                        j: j2,
+                        multi: true,
+                        first: d == 0,
+                        dom: None,
+                    });
+                    seen = true;
+                }
+                k += 1;
             }
         }
-        if !plan.envs.is_empty()
+        if seen
             && let Some(r) = rp
             && !r.reverted
         {
@@ -293,7 +361,82 @@ impl DomainDef {
             Mode::Local | Mode::Glocal => om.reconfig_multihit(save_l),
             Mode::UniLocal | Mode::UniGlocal => om.reconfig_unihit(save_l),
         }
-        Ok(plan)
+        plans
+    }
+
+    /// The clusters (envelopes) of regions `(window, window length, i, j)`, in order: each
+    /// region's full Forward (multihit, at its window's length; several at a time where
+    /// their matrices fit) and its stochastic trace ensemble.
+    fn region_ensembles(
+        &mut self,
+        om: &mut OProfile,
+        regs: &[(&[u8], usize, usize, usize)],
+    ) -> Vec<Vec<(usize, usize)>> {
+        let nq = nqf(om.m);
+        let cells = |&(_, _, i, j): &(&[u8], usize, usize, usize)| (j - i + 2) * nq;
+        let mut out = Vec::with_capacity(regs.len());
+        let mut k = 0;
+        while k < regs.len() {
+            let (mut end, mut n) = (k + 1, cells(&regs[k]));
+            while end < regs.len() && end - k < LONG_ENVS && n + cells(&regs[end]) <= LONG_CELLS {
+                n += cells(&regs[end]);
+                end += 1;
+            }
+            let batch = &regs[k..end];
+            k = end;
+            let mut mats = if batch.len() == 1 {
+                vec![(std::mem::take(&mut self.fwd), FMatrix::new())]
+            } else {
+                let mut m = std::mem::take(&mut self.envm);
+                if m.len() < batch.len() {
+                    m.resize_with(batch.len(), Default::default);
+                }
+                m
+            };
+            let xfs: Vec<Xf> = batch
+                .iter()
+                .map(|&(_, len, _, _)| {
+                    om.reconfig_multihit(len);
+                    om.xf
+                })
+                .collect();
+            // (HMMER ignores these Forwards' status)
+            let mut fj: Vec<FwdJob> = batch
+                .iter()
+                .zip(mats.iter_mut())
+                .zip(&xfs)
+                .map(|((&(dsq, _, i, j), (f, _)), &xf)| FwdJob {
+                    dsq: &dsq[i - 1..j],
+                    xf,
+                    rf: None,
+                    mx: f,
+                    sc: Ok(0.0),
+                })
+                .collect();
+            forward_batch(om, &mut fj, true);
+            drop(fj);
+            for (&(dsq, len, i, j), (f, _)) in batch.iter().zip(&mats) {
+                om.reconfig_multihit(len);
+                if self.n2sc.len() <= j {
+                    self.n2sc.resize(j + 1, 0.0);
+                }
+                let nc = self.region_trace_ensemble(om, f, dsq, i, j);
+                out.push(
+                    self.sp.sigc[..nc]
+                        .iter()
+                        .map(|c| (c.i as usize, c.j as usize))
+                        .collect(),
+                );
+                self.sp.reuse();
+                self.tr.reuse();
+            }
+            if batch.len() == 1 {
+                self.fwd = mats.pop().unwrap().0;
+            } else {
+                keep_envm(&mut self.envm, mats);
+            }
+        }
+        out
     }
 
     /// `rescore_isolated_domain` with `long_target` on every envelope of `plans` (each with
@@ -629,7 +772,7 @@ const LONG_CELLS: usize = 1 << 20;
 /// need (each keeps the longest envelope it has held).
 fn keep_envm(envm: &mut Vec<(FMatrix, FMatrix)>, mats: Vec<(FMatrix, FMatrix)>) {
     let held: usize = mats.iter().map(|(f, b)| f.dp.len() + b.dp.len()).sum();
-    *envm = if held > 12 * LONG_CELLS {
+    *envm = if held > 8 * LONG_CELLS {
         Vec::new()
     } else {
         mats
@@ -656,6 +799,15 @@ pub struct LongEnv {
     multi: bool,
     first: bool,
     dom: Option<Domain>,
+}
+
+/// A window's regions ([`DomainDef::regions_long`]): residues i..j and whether each needs
+/// clustering, with the expected number of domains and the window's length (`om.l`).
+#[derive(Clone, Debug, Default)]
+pub struct LongRegions {
+    nexpected: f32,
+    len: usize,
+    regions: Vec<(usize, usize, bool)>,
 }
 
 /// One window's domain definition between finding its envelopes

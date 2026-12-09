@@ -163,8 +163,10 @@ impl DomainDef {
                     self.nclustered += 1;
                     om.reconfig_multihit(save_l);
                     // (HMMER ignores this Forward's status)
-                    let _ = forward(om, &dsq[i0 - 1..j], &mut self.fwd, true);
-                    let nc = self.region_trace_ensemble(om, dsq, i0, j);
+                    let mut fwd = std::mem::take(&mut self.fwd);
+                    let _ = forward(om, &dsq[i0 - 1..j], &mut fwd, true);
+                    let nc = self.region_trace_ensemble(om, &fwd, dsq, i0, j);
+                    self.fwd = fwd;
                     om.reconfig_unihit(save_l);
                     for d in 0..nc {
                         envs.push(Envelope {
@@ -226,11 +228,12 @@ impl DomainDef {
     }
 
     /// `region_trace_ensemble`: sample tracebacks of region ireg..jreg (whose Forward matrix is
-    /// in `self.fwd`), set its null2 scores, and cluster the sampled domains. Returns how many
+    /// `fwd`), set its null2 scores, and cluster the sampled domains. Returns how many
     /// clusters survive, in `self.sp.sigc`.
     fn region_trace_ensemble(
         &mut self,
         om: &OProfile,
+        fwd: &FMatrix,
         dsq: &[u8],
         ireg: usize,
         jreg: usize,
@@ -241,7 +244,7 @@ impl DomainDef {
             self.rng.reinit();
         }
         for t in 0..self.nsamples {
-            stochastic_trace(&mut self.rng, om, &self.fwd, &mut self.tr);
+            stochastic_trace(&mut self.rng, om, fwd, &mut self.tr);
             self.tr.index();
             let mut pos = 1;
             for d in 0..self.tr.ndom {
@@ -335,9 +338,11 @@ impl DomainDef {
     /// (in `envs` order, as HMMER does them), with their Forward and Backward run several at a
     /// time ([`forward_batch`]). Whether each added a domain.
     fn rescore_envelopes(&mut self, om: &OProfile, dsq: &[u8], envs: &[Envelope]) -> Vec<bool> {
-        /// Envelopes per batch, and DP cells ((L+1) * Q) per batch.
+        /// Envelopes per batch, and DP cells ((L+1) * Q) per batch: a full batch's matrices
+        /// are 96 MB (long TE proteins against models of thousands of nodes need that much
+        /// to pair their envelopes at all).
         const ENVS: usize = 6;
-        const CELLS: usize = 1 << 18;
+        const CELLS: usize = 1 << 20;
         let nq = nqf(om.m);
         let cells = |e: &Envelope| (e.j - e.i + 2) * nq;
         let mut added = Vec::with_capacity(envs.len());
@@ -405,7 +410,7 @@ impl DomainDef {
                 .iter()
                 .map(|(f, b)| f.dp.len() + b.dp.len())
                 .sum::<usize>()
-                > 12 * CELLS
+                > 8 * CELLS
             {
                 mats.clear();
             }
@@ -481,4 +486,4 @@ impl DomainDef {
 }
 
 mod longtarget;
-pub use longtarget::{LongPlan, Reparam, fwd_emission_array, update_fwd_emissions};
+pub use longtarget::{LongPlan, LongRegions, Reparam, fwd_emission_array, update_fwd_emissions};
