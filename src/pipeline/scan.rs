@@ -14,6 +14,7 @@
 //! loop's (`--cpu 0`), whatever the threads: Z counts the models so far while hits are found
 //! (`p7_pli_NewModel`), then all of them.
 
+use std::borrow::Cow;
 use std::sync::Mutex;
 
 use rayon::prelude::*;
@@ -27,7 +28,7 @@ use crate::error::{Error, Result};
 use crate::hmm::{EvParams, Hmm};
 use crate::hmmfile::HmmReader;
 use crate::oprofile::OProfile;
-use crate::press::{self, CacheFile, LoadedFrom, Opened, scan_profile};
+use crate::press::{self, CacheFile, LoadedFrom, Opened, Scratch, scan_profile};
 use crate::seqfile::Seq;
 use crate::tophits::Hit;
 
@@ -54,26 +55,36 @@ pub struct ScanModel {
 impl ScanModel {
     /// Configures `hmm` for scanning with `opts`. Fails if it has no E-value parameters.
     pub fn new(hmm: &Hmm, opts: &Options) -> Result<ScanModel> {
-        if hmm.evparams.is_none() {
-            return ScanModel::with_profile(hmm, None, opts);
-        }
-        let om = scan_profile(hmm);
-        ScanModel::with_profile(hmm, Some(om), opts)
+        ScanModel::configure(Cow::Borrowed(hmm), opts)
     }
 
-    /// [`new`](Self::new) with `hmm`'s striped profile made already ([`scan_profile`], or read
-    /// from a cache); `hmm`'s probabilities aren't read, so they may be left out.
-    fn with_profile(hmm: &Hmm, om: Option<OProfile>, opts: &Options) -> Result<ScanModel> {
+    /// [`new`](Self::new), taking what it keeps of `hmm` (names, composition) rather than
+    /// copying it when `hmm` is owned.
+    fn configure(hmm: Cow<'_, Hmm>, opts: &Options) -> Result<ScanModel> {
+        let om = hmm.evparams.is_some().then(|| scan_profile(&hmm));
+        ScanModel::with_profile(hmm, om, opts, None)
+    }
+
+    /// [`configure`](Self::configure) with `hmm`'s striped profile made already
+    /// ([`scan_profile`], or read from a cache); `hmm`'s probabilities aren't read, so they may
+    /// be left out. Once the filters are built from it, the profile's byte and word scores go
+    /// back to `scratch` if there is one (else are dropped).
+    fn with_profile(
+        hmm: Cow<'_, Hmm>,
+        om: Option<OProfile>,
+        opts: &Options,
+        scratch: Option<&mut Scratch>,
+    ) -> Result<ScanModel> {
         let Some(ev) = hmm.evparams else {
             return Err(Error::Input(format!(
                 "model {} has no STATS LOCAL lines",
                 hmm.name
             )));
         };
-        let (th, missing_cutoff) = match Thresholds::new(opts, hmm) {
+        let (th, missing_cutoff) = match Thresholds::new(opts, &hmm) {
             Ok(th) => (th, None),
             Err(_) => (
-                Thresholds::new(&no_cutoffs(opts), hmm)?,
+                Thresholds::new(&no_cutoffs(opts), &hmm)?,
                 opts.cutoff.map(label),
             ),
         };
@@ -90,27 +101,64 @@ impl ScanModel {
         om.rfv = Vec::new();
         om.tfv = Vec::new();
         if filters.vectorized() {
-            om.rbv = Vec::new();
-            om.sbv = Vec::new();
-            om.rwv = Vec::new();
-            om.twv = Vec::new();
+            match scratch {
+                Some(s) => s.reclaim(&mut om),
+                None => {
+                    om.rbv = Vec::new();
+                    om.sbv = Vec::new();
+                    om.rwv = Vec::new();
+                    om.twv = Vec::new();
+                }
+            }
         }
-        let compo = hmm
-            .compo
-            .clone()
-            .unwrap_or_else(|| vec![-1.0; hmm.alphabet.k()]);
+        let (m, k) = (hmm.m, hmm.alphabet.k());
+        let (name, acc, desc, compo) = match hmm {
+            Cow::Owned(h) => (h.name, h.acc, h.desc, h.compo),
+            Cow::Borrowed(h) => (
+                h.name.clone(),
+                h.acc.clone(),
+                h.desc.clone(),
+                h.compo.clone(),
+            ),
+        };
         Ok(ScanModel {
-            name: hmm.name.clone(),
-            acc: hmm.acc.clone(),
-            desc: hmm.desc.clone(),
-            m: hmm.m,
+            name,
+            acc,
+            desc,
+            m,
             ev,
             th,
             missing_cutoff,
-            compo,
+            compo: compo.unwrap_or_else(|| vec![-1.0; k]),
             filters,
             om,
         })
+    }
+
+    /// For checks that two loads of a database agree: everything this model holds (names,
+    /// parameters, thresholds, composition as bits, profile) and its filters' MSV and Viterbi
+    /// scores for each of `seqs` (digital residues, unpadded).
+    #[doc(hidden)]
+    pub fn fingerprint(&self, seqs: &[Vec<u8>]) -> String {
+        let mut f = self.filters.clone();
+        let scores: Vec<_> = seqs
+            .iter()
+            .map(|d| (f.msv(&self.om, d), f.vit(&self.om, d)))
+            .collect();
+        let compo: Vec<u32> = self.compo.iter().map(|x| x.to_bits()).collect();
+        format!(
+            "{} {:?} {:?} {} {:?} {:?} {:?} {:?} {:?} {:?}",
+            self.name,
+            self.acc,
+            self.desc,
+            self.m,
+            self.ev,
+            self.th,
+            self.missing_cutoff,
+            compo,
+            self.om,
+            scores
+        )
     }
 
     /// Bytes held, roughly: the striped vectors, and the filters' (about as many again as the
@@ -256,8 +304,8 @@ impl ScanDb {
                     )));
                 }
                 let conf: Vec<ScanModel> = batch
-                    .par_iter()
-                    .map(|h| ScanModel::new(h, opts))
+                    .into_par_iter()
+                    .map(|h| ScanModel::configure(Cow::Owned(h), opts))
                     .collect::<Result<_>>()?;
                 models.extend(conf);
             }
@@ -282,14 +330,17 @@ impl ScanDb {
                 Opened::Stale => from = LoadedFrom::StaleCache,
                 Opened::Fresh(c) => {
                     let (abc, striped) = (c.alphabet, c.striped);
-                    let got = press::read_cache(c, |r| {
-                        let (hmm, om) = press::decode(r, !striped, striped)?;
+                    // (a task's scratch buffers serve each model in turn)
+                    let got = press::read_cache_with(c, Scratch::default, |s, r| {
+                        let (hmm, om) = press::decode(r, !striped, striped, s)?;
                         if hmm.alphabet != abc {
                             return Err(Error::Input("alphabets differ".into()));
                         }
                         Ok(match om {
-                            Some(om) => ScanModel::with_profile(&hmm, Some(om), opts),
-                            None => ScanModel::new(&hmm, opts),
+                            Some(om) => {
+                                ScanModel::with_profile(Cow::Owned(hmm), Some(om), opts, Some(s))
+                            }
+                            None => ScanModel::configure(Cow::Owned(hmm), opts),
                         })
                     });
                     match got {

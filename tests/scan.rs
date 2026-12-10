@@ -549,3 +549,86 @@ fn stale_or_damaged_cache_falls_back_to_the_text() {
         assert_eq!(stable(&t), stable(&want_t), "{what}: --no-cache tbl");
     }
 }
+
+/// Regression for the reused load buffers (2026-12-10): models read from a cache decode their
+/// byte and word scores into buffers a task reuses from one model to the next (800 nodes,
+/// then 149, ..., 1, 5, 500, ...). Each must be configured exactly as from the text: the same
+/// names, thresholds, composition and profile, and the same MSV and Viterbi filter scores on
+/// residues of every kind.
+#[test]
+fn cache_load_reusing_buffers_matches_the_text() {
+    let w = Path::new(env!("CARGO_TARGET_TMPDIR")).join("scan_scratch_reuse");
+    let _ = std::fs::remove_dir_all(&w);
+    std::fs::create_dir_all(&w).unwrap();
+    let db = w.join("mixed.hmm");
+    let parts = [
+        "models/te_hat42.hmm",
+        "models/mixed_protein.hmm",
+        "models/AATase.hmm",
+        "scan/pfam12.hmm",
+        "models/RRM_1.3e.hmm",
+        "models/fn3.hmm",
+        "models/te_hat42.hmm",
+        "models/globins4.hmm",
+    ];
+    let text: String = parts
+        .iter()
+        .map(|f| std::fs::read_to_string(data().join(f)).unwrap())
+        .collect();
+    std::fs::write(&db, text).unwrap();
+    let db = db.to_str().unwrap();
+    mmhm::press::press(db, false).unwrap();
+
+    // the scan queries, and random sequences over every residue letter
+    let mut seqs: Vec<Vec<u8>> = read_fasta(
+        data().join("seqs/scan_query.fa").to_str().unwrap(),
+        mmhm::Alphabet::Amino,
+    )
+    .unwrap()
+    .into_iter()
+    .map(|s| s.dsq)
+    .collect();
+    let letters = b"ACDEFGHIKLMNPQRSTVWYBJZOUX";
+    let mut x: u64 = 0x9e37_79b9_7f4a_7c15;
+    for len in [1, 2, 7, 31, 64, 150, 333, 900] {
+        let t: Vec<u8> = (0..len)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                letters[(x % letters.len() as u64) as usize]
+            })
+            .collect();
+        let mut dsq = Vec::new();
+        mmhm::Alphabet::Amino.digitize_fasta(&t, &mut dsq).unwrap();
+        seqs.push(dsq);
+    }
+
+    let mut n = 0;
+    for opts in [
+        Options::default(),
+        Options {
+            cutoff: Some(Cutoff::Ga),
+            ..Options::default()
+        },
+    ] {
+        let text = ScanDb::read(db, &opts).unwrap();
+        for nt in [1, 4] {
+            let (cached, from) = on_pool(nt, || ScanDb::open(db, &opts, true).unwrap());
+            assert_eq!(from, mmhm::press::LoadedFrom::Cache);
+            assert_eq!(cached.len(), text.len());
+            for (a, b) in cached.models().iter().zip(text.models()) {
+                assert_eq!(
+                    a.fingerprint(&seqs),
+                    b.fingerprint(&seqs),
+                    "{} ({} nodes), {nt} threads",
+                    b.name,
+                    b.m
+                );
+                n += 1;
+            }
+        }
+    }
+    assert!(n >= 4 * 25, "{n} models compared");
+    let _ = std::fs::remove_dir_all(&w);
+}

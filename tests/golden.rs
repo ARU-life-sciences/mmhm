@@ -173,8 +173,14 @@ fn hmmsearch_workspace_reuse_leaves_no_trace() {
     .join()
     .unwrap();
     assert!(fresh.0.len() > 1000, "too few hits to tell");
-    assert_eq!(String::from_utf8_lossy(&fresh.0), String::from_utf8_lossy(&after.0));
-    assert_eq!(String::from_utf8_lossy(&fresh.1), String::from_utf8_lossy(&after.1));
+    assert_eq!(
+        String::from_utf8_lossy(&fresh.0),
+        String::from_utf8_lossy(&after.0)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&fresh.1),
+        String::from_utf8_lossy(&after.1)
+    );
 }
 
 /// nhmmer's options as the cases use them; returns (options, model path, target path).

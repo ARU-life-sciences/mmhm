@@ -406,6 +406,17 @@ impl<'a> Dec<'a> {
         let n = self.len(1)?;
         Ok(self.take(n)?.to_vec())
     }
+    /// [`bytes`](Self::bytes) into `v`, replacing what it held.
+    fn bytes_into(&mut self, v: &mut Vec<u8>) -> Result<()> {
+        let n = self.len(1)?;
+        v.clear();
+        v.extend_from_slice(self.take(n)?);
+        Ok(())
+    }
+    fn skip_bytes(&mut self) -> Result<()> {
+        let n = self.len(1)?;
+        self.take(n).map(|_| ())
+    }
     fn str(&mut self) -> Result<String> {
         String::from_utf8(self.bytes()?).map_err(|_| corrupt())
     }
@@ -423,15 +434,18 @@ impl<'a> Dec<'a> {
         let n = self.len(4)?;
         self.take(4 * n).map(|_| ())
     }
-    fn i16s(&mut self) -> Result<Vec<i16>> {
+    /// Little-endian `i16`s into `v`, replacing what it held.
+    fn i16s_into(&mut self, v: &mut Vec<i16>) -> Result<()> {
         let n = self.len(2)?;
-        Ok(self
-            .take(2 * n)?
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|c| i16::from_le_bytes(*c))
-            .collect())
+        v.clear();
+        v.extend(
+            self.take(2 * n)?
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| i16::from_le_bytes(*c)),
+        );
+        Ok(())
     }
     fn f4s(&mut self) -> Result<Vec<F4>> {
         let n = self.len(16)?;
@@ -463,7 +477,8 @@ impl<'a> Dec<'a> {
     }
 }
 
-/// A model; with `full` false its probabilities (`mat`, `ins`, `t`) are left empty.
+/// A model; with `full` false its probabilities (`mat`, `ins`, `t`) and annotation (`ctime`,
+/// `comlog`, `rf`, `mm`, `consensus`, `cs`, `map`) are left empty, as a scan reads neither.
 fn dec_hmm(d: &mut Dec, full: bool) -> Result<Hmm> {
     let format = match d.u8()? {
         0 => Format::V3a,
@@ -498,29 +513,47 @@ fn dec_hmm(d: &mut Dec, full: bool) -> Result<Hmm> {
     let nseq = d.opt(|d| d.u32())?;
     let eff_nseq = d.opt(|d| d.f32())?;
     let checksum = d.opt(|d| d.u32())?;
-    let ctime = d.opt(|d| d.str())?;
-    let comlog = d.opt(|d| d.str())?;
-    let rf = d.opt(|d| d.bytes())?;
-    let mm = d.opt(|d| d.bytes())?;
-    let consensus = d.opt(|d| d.bytes())?;
-    let cs = d.opt(|d| d.bytes())?;
-    let map = d.opt(|d| {
-        let n = d.len(4)?;
-        (0..n).map(|_| d.u32()).collect()
-    })?;
+    // the annotation, which a scan never reads (left out, the record already checked whole)
+    let (ctime, comlog, rf, mm, consensus, cs, map);
+    if full {
+        ctime = d.opt(|d| d.str())?;
+        comlog = d.opt(|d| d.str())?;
+        rf = d.opt(|d| d.bytes())?;
+        mm = d.opt(|d| d.bytes())?;
+        consensus = d.opt(|d| d.bytes())?;
+        cs = d.opt(|d| d.bytes())?;
+        map = d.opt(|d| {
+            let n = d.len(4)?;
+            Ok(d.take(4 * n)?
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|c| u32::from_le_bytes(*c))
+                .collect())
+        })?;
+    } else {
+        for _ in 0..6 {
+            d.opt(|d| d.skip_bytes())?;
+        }
+        d.opt(|d| {
+            let n = d.len(4)?;
+            d.take(4 * n).map(|_| ())
+        })?;
+        (ctime, comlog, rf, mm, consensus, cs, map) = (None, None, None, None, None, None, None);
+    }
     let (mat, ins, t) = if full {
         let mat = d.f32s()?;
         let ins = d.f32s()?;
         let n = d.len(28)?;
-        let t = (0..n)
-            .map(|_| {
-                let mut row = [0f32; 7];
-                for x in &mut row {
-                    *x = d.f32()?;
-                }
-                Ok(row)
+        let t = d
+            .take(28 * n)?
+            .as_chunks::<28>()
+            .0
+            .iter()
+            .map(|c| {
+                std::array::from_fn(|i| f32::from_le_bytes(c[4 * i..4 * i + 4].try_into().unwrap()))
             })
-            .collect::<Result<Vec<_>>>()?;
+            .collect();
         (mat, ins, t)
     } else {
         d.skip_f32s()?;
@@ -560,7 +593,29 @@ fn dec_hmm(d: &mut Dec, full: bool) -> Result<Hmm> {
     })
 }
 
-fn dec_om(d: &mut Dec) -> Result<OProfile> {
+/// Buffers reused from one model to the next while a scan loads a cache: the striped byte
+/// and word scores, which are read only to build the filters' own vectors. [`decode`] moves
+/// them into the profile it returns (leaving these empty); [`Scratch::reclaim`] takes them
+/// back once the filters are built.
+#[derive(Default)]
+pub(crate) struct Scratch {
+    rbv: Vec<u8>,
+    sbv: Vec<u8>,
+    rwv: Vec<i16>,
+    twv: Vec<i16>,
+}
+
+impl Scratch {
+    /// Takes `om`'s byte and word scores for the next model, leaving them empty.
+    pub(crate) fn reclaim(&mut self, om: &mut OProfile) {
+        self.rbv = std::mem::take(&mut om.rbv);
+        self.sbv = std::mem::take(&mut om.sbv);
+        self.rwv = std::mem::take(&mut om.rwv);
+        self.twv = std::mem::take(&mut om.twv);
+    }
+}
+
+fn dec_om(d: &mut Dec, s: &mut Scratch) -> Result<OProfile> {
     let abc = alphabet_of(d.u8()?).ok_or_else(corrupt)?;
     let m = d.usize()?;
     let mode = match d.u8()? {
@@ -573,13 +628,13 @@ fn dec_om(d: &mut Dec) -> Result<OProfile> {
     let l = d.usize()?;
     let nj = d.f32()?;
     let max_length = d.opt(|d| d.usize())?;
-    let rbv = d.bytes()?;
-    let sbv = d.bytes()?;
+    d.bytes_into(&mut s.rbv)?;
+    d.bytes_into(&mut s.sbv)?;
     let (tbm_b, tec_b, tjb_b) = (d.u8()?, d.u8()?, d.u8()?);
     let scale_b = d.f32()?;
     let (base_b, bias_b) = (d.u8()?, d.u8()?);
-    let rwv = d.i16s()?;
-    let twv = d.i16s()?;
+    d.i16s_into(&mut s.rwv)?;
+    d.i16s_into(&mut s.twv)?;
     let mut xw = [[0i16; 2]; 4];
     for s in &mut xw {
         for v in s {
@@ -605,16 +660,16 @@ fn dec_om(d: &mut Dec) -> Result<OProfile> {
         l,
         nj,
         max_length,
-        rbv,
-        sbv,
+        rbv: std::mem::take(&mut s.rbv),
+        sbv: std::mem::take(&mut s.sbv),
         tbm_b,
         tec_b,
         tjb_b,
         scale_b,
         base_b,
         bias_b,
-        rwv,
-        twv,
+        rwv: std::mem::take(&mut s.rwv),
+        twv: std::mem::take(&mut s.twv),
         xw,
         scale_w,
         base_w,
@@ -628,9 +683,15 @@ fn dec_om(d: &mut Dec) -> Result<OProfile> {
     })
 }
 
-/// A record's payload, checked against its checksum: the model (probabilities only with
-/// `full`) and, if the cache has them and `striped` asks for it, the striped profile.
-pub(crate) fn decode(rec: &[u8], full: bool, striped: bool) -> Result<(Hmm, Option<OProfile>)> {
+/// A record's payload, checked against its checksum: the model (with `full` false, only what a
+/// scan reads of it: see [`dec_hmm`]) and, if the cache has them and `striped` asks for it, the
+/// striped profile, its byte and word scores in `s`'s buffers (moved into it).
+pub(crate) fn decode(
+    rec: &[u8],
+    full: bool,
+    striped: bool,
+    s: &mut Scratch,
+) -> Result<(Hmm, Option<OProfile>)> {
     if rec.len() < 16 || xxh3_64(&rec[16..]) != le_u64(&rec[8..16]) {
         return Err(corrupt());
     }
@@ -640,7 +701,7 @@ pub(crate) fn decode(rec: &[u8], full: bool, striped: bool) -> Result<(Hmm, Opti
     let hmm = dec_hmm(&mut md, full)?;
     md.done()?;
     let om = if striped {
-        let om = dec_om(&mut d)?;
+        let om = dec_om(&mut d, s)?;
         d.done()?;
         if om.m != hmm.m || om.abc != hmm.alphabet {
             return Err(corrupt());
@@ -768,26 +829,40 @@ pub(crate) fn read_cache<T: Send>(
     c: CacheFile,
     decode: impl Fn(&[u8]) -> Result<T> + Sync,
 ) -> Option<Vec<T>> {
+    read_cache_with(c, || (), |_, rec| decode(rec))
+}
+
+/// [`read_cache`] with `decode(state, record)`, each worker's `state` made by `init` and kept
+/// from one record to the next (as is the buffer the runs are read into).
+pub(crate) fn read_cache_with<S, T: Send>(
+    c: CacheFile,
+    init: impl Fn() -> S + Sync + Send,
+    decode: impl Fn(&mut S, &[u8]) -> Result<T> + Sync + Send,
+) -> Option<Vec<T>> {
     let n = c.offsets.len() - 1;
     let runs: Vec<usize> = (0..n).step_by(READ_RUN).collect();
     let got: Vec<Vec<T>> = runs
         .par_iter()
-        .map(|&a| {
-            let b = (a + READ_RUN).min(n);
-            let base = c.offsets[a];
-            let mut buf = vec![0u8; (c.offsets[b] - base) as usize];
-            read_at(&c.f, &mut buf, base).map_err(|_| corrupt())?;
-            (a..b)
-                .map(|i| {
+        .map_init(
+            || (Vec::new(), init()),
+            |(buf, st), &a| {
+                let b = (a + READ_RUN).min(n);
+                let base = c.offsets[a];
+                buf.clear();
+                buf.resize((c.offsets[b] - base) as usize, 0u8);
+                read_at(&c.f, buf, base).map_err(|_| corrupt())?;
+                let mut out = Vec::with_capacity(b - a);
+                for i in a..b {
                     let (s, e) = (c.offsets[i] - base, c.offsets[i + 1] - base);
                     let rec = &buf[s as usize..e as usize];
                     if le_u64(rec) != e - s - 16 {
                         return Err(corrupt());
                     }
-                    decode(rec)
-                })
-                .collect::<Result<Vec<T>>>()
-        })
+                    out.push(decode(st, rec)?);
+                }
+                Ok(out)
+            },
+        )
         .collect::<Result<_>>()
         .ok()?;
     Some(got.into_iter().flatten().collect())
@@ -802,7 +877,9 @@ pub fn load_models(db: &str, use_cache: bool) -> Result<(Vec<Hmm>, LoadedFrom)> 
         match CacheFile::open(db) {
             Opened::Missing => {}
             Opened::Stale => from = LoadedFrom::StaleCache,
-            Opened::Fresh(c) => match read_cache(c, |r| decode(r, true, false).map(|x| x.0)) {
+            Opened::Fresh(c) => match read_cache(c, |r| {
+                decode(r, true, false, &mut Scratch::default()).map(|x| x.0)
+            }) {
                 Some(v) => return Ok((v, LoadedFrom::Cache)),
                 None => from = LoadedFrom::StaleCache,
             },
@@ -821,7 +898,7 @@ pub fn load_cached(db: &str) -> Option<Vec<(Hmm, Option<OProfile>)>> {
     match CacheFile::open(db) {
         Opened::Fresh(c) => {
             let striped = c.striped;
-            read_cache(c, |r| decode(r, true, striped))
+            read_cache_with(c, Scratch::default, |s, r| decode(r, true, striped, s))
         }
         _ => None,
     }
