@@ -8,7 +8,6 @@ use crate::oprofile::{OProfile, nqf};
 use crate::trace::{St, Trace};
 
 /// Expected state usage: M and I per segment, and N, C, J (as frequencies after `finish`).
-/// `i` empty: no I usage (a trace counts its I residues with M).
 struct Usage<'a> {
     m: &'a mut [F4],
     i: &'a mut [F4],
@@ -18,59 +17,52 @@ struct Usage<'a> {
 }
 
 impl Usage<'_> {
-    /// Divide by the residue count, then the odds for every residue code, into `null2`
-    /// (`used` is room for the segments a trace used).
-    fn finish(self, om: &OProfile, ld: usize, used: &mut Vec<usize>, null2: &mut Vec<f32>) {
+    /// Divide by the residue count, then the odds for every residue code, into `null2`.
+    fn finish(self, om: &OProfile, ld: usize, null2: &mut Vec<f32>) {
         let norm = (1.0 / ld as f32 as f64) as f32;
         let sv = F4::splat(norm);
         for v in self.m.iter_mut().chain(self.i.iter_mut()) {
             *v = v.mul_ftz(sv);
         }
-        let n = ftz(self.n * norm);
-        let c = ftz(self.c * norm);
-        let j = ftz(self.j * norm);
-        let xfactor = n + c + j;
-        let abc = om.abc;
-        let (k, kp) = (abc.k(), abc.kp());
+        let xfactor = xfactor(self.n, self.c, self.j, norm);
+        let (k, kp) = (om.abc.k(), om.abc.kp());
         null2.clear();
         null2.resize(kp, 0.0);
-        if self.i.is_empty() {
-            // Only the segments a trace used: every other term is m = +0 times finite odds,
-            // and the sum (never -0: every term is +0 or more) is unchanged by adding +0.
-            used.clear();
-            used.extend((0..self.m.len()).filter(|&q| self.m[q].to_array() != [0.0; 4]));
-            for (x, out) in null2.iter_mut().enumerate().take(k) {
-                let mut sv = F4::zero();
-                for &q in used.iter() {
-                    sv = sv.plus(self.m[q].mul_ftz(rvec(om, x as u8, q)));
-                }
-                *out = sv.hsum() + xfactor;
+        for (x, out) in null2.iter_mut().enumerate().take(k) {
+            let mut sv = F4::zero();
+            for q in 0..self.m.len() {
+                sv = sv.plus(self.m[q].mul_ftz(rvec(om, x as u8, q)));
+                sv = sv.plus(self.i[q]); // insert odds implicitly 1.0
             }
-        } else {
-            for (x, out) in null2.iter_mut().enumerate().take(k) {
-                let mut sv = F4::zero();
-                for q in 0..self.m.len() {
-                    sv = sv.plus(self.m[q].mul_ftz(rvec(om, x as u8, q)));
-                    sv = sv.plus(self.i[q]); // insert odds implicitly 1.0
-                }
-                *out = sv.hsum() + xfactor;
-            }
+            *out = sv.hsum() + xfactor;
         }
-        // esl_abc_FAvgScVec: degenerate codes get the mean over the residues they stand for
-        for x in k + 1..=kp - 3 {
-            let mask = abc.degeneracy(x as u8);
-            let mut r = 0f32;
-            for (y, &v) in null2.iter().enumerate().take(k) {
-                if mask & (1 << y) != 0 {
-                    r += v;
-                }
-            }
-            null2[x] = ftz(r / abc.ndegen(x as u8) as f32);
-        }
-        null2[k] = 1.0;
-        null2[kp - 2] = 1.0;
-        null2[kp - 1] = 1.0;
+        degenerate_odds(om, null2);
     }
+}
+
+/// The N, C and J frequencies' share of every residue's odds.
+fn xfactor(n: f32, c: f32, j: f32, norm: f32) -> f32 {
+    ftz(n * norm) + ftz(c * norm) + ftz(j * norm)
+}
+
+/// `null2[..k]` filled: the degenerate codes, and the gap, missing and nonresidue codes.
+fn degenerate_odds(om: &OProfile, null2: &mut [f32]) {
+    let abc = om.abc;
+    let (k, kp) = (abc.k(), abc.kp());
+    // esl_abc_FAvgScVec: degenerate codes get the mean over the residues they stand for
+    for x in k + 1..=kp - 3 {
+        let mask = abc.degeneracy(x as u8);
+        let mut r = 0f32;
+        for (y, &v) in null2.iter().enumerate().take(k) {
+            if mask & (1 << y) != 0 {
+                r += v;
+            }
+        }
+        null2[x] = ftz(r / abc.ndegen(x as u8) as f32);
+    }
+    null2[k] = 1.0;
+    null2[kp - 2] = 1.0;
+    null2[kp - 1] = 1.0;
 }
 
 /// Room for [`null2_by_trace_into`], kept between calls: domain definition computes null2 for
@@ -78,9 +70,12 @@ impl Usage<'_> {
 /// most of what nhmmer allocated.
 #[derive(Clone, Debug, Default)]
 pub struct Null2Work {
+    /// Residues counted per segment and lane; all zero between calls (each call zeroes what
+    /// it read), so a call clears nothing unless the model's segment count changed.
     counts: Vec<[f32; 4]>,
-    m: Vec<F4>,
-    used: Vec<usize>,
+    /// The segments a trace used, in order, and their usage frequencies.
+    uq: Vec<usize>,
+    um: Vec<F4>,
     null2: Vec<f32>,
 }
 
@@ -109,7 +104,7 @@ pub fn null2_by_expectation(om: &OProfile, pp: &FMatrix) -> Vec<f32> {
         j,
     };
     let mut null2 = Vec::new();
-    u.finish(om, l, &mut Vec::new(), &mut null2);
+    u.finish(om, l, &mut null2);
     null2
 }
 
@@ -123,6 +118,10 @@ pub fn null2_by_trace(om: &OProfile, tr: &Trace, zstart: usize, zend: usize) -> 
 
 /// [`null2_by_trace`] in `w`'s room, which it keeps for the next call: the odds, `w`'s until
 /// then.
+///
+/// Only the segments the trace used enter the sums: every other term is m = +0 times finite
+/// odds, and a sum (never -0: every term is +0 or more) is unchanged by adding +0. They are
+/// summed in segment order, each residue's as in HMMER, so the odds are HMMER's bits.
 pub fn null2_by_trace_into<'w>(
     om: &OProfile,
     tr: &Trace,
@@ -131,20 +130,29 @@ pub fn null2_by_trace_into<'w>(
     w: &'w mut Null2Work,
 ) -> &'w [f32] {
     let nq = nqf(om.m);
-    w.counts.clear();
-    w.counts.resize(nq, [0f32; 4]);
+    if w.counts.len() != nq {
+        w.counts.clear();
+        w.counts.resize(nq, [0f32; 4]);
+    }
     let (mut n, mut c, mut j) = (0f32, 0f32, 0f32);
     let mut ld = 0usize;
-    for z in zstart..=zend {
-        if tr.i[z] == 0 {
+    let span = zstart..zend + 1;
+    for ((&st, &k), &i) in tr.st[span.clone()]
+        .iter()
+        .zip(&tr.k[span.clone()])
+        .zip(&tr.i[span])
+    {
+        if i == 0 {
             continue;
         }
         ld += 1;
-        if tr.k[z] > 0 {
-            let k = tr.k[z] as usize;
-            w.counts[(k - 1) % nq][(k - 1) / nq] += 1.0;
+        if k > 0 {
+            // node k is lane (k-1) / nq of segment (k-1) % nq (striped), without a division
+            let k1 = k as usize - 1;
+            let lane = (k1 >= nq) as usize + (k1 >= 2 * nq) as usize + (k1 >= 3 * nq) as usize;
+            w.counts[k1 - lane * nq][lane] += 1.0;
         } else {
-            match tr.st[z] {
+            match st {
                 St::N => n += 1.0,
                 St::C => c += 1.0,
                 St::J => j += 1.0,
@@ -152,16 +160,31 @@ pub fn null2_by_trace_into<'w>(
             }
         }
     }
-    w.m.clear();
-    w.m.extend(w.counts.iter().map(|&a| F4::from_array(a)));
-    let u = Usage {
-        m: &mut w.m,
-        i: &mut [],
-        n,
-        c,
-        j,
-    };
-    u.finish(om, ld, &mut w.used, &mut w.null2);
+    let norm = (1.0 / ld as f32 as f64) as f32;
+    let sv = F4::splat(norm);
+    w.uq.clear();
+    w.um.clear();
+    for (q, a) in w.counts.iter_mut().enumerate() {
+        let m = F4::from_array(std::mem::take(a)).mul_ftz(sv);
+        // (no residues: norm is inf, and every m NaN, as in HMMER)
+        if m.to_array() != [0.0; 4] {
+            w.uq.push(q);
+            w.um.push(m);
+        }
+    }
+    let xfactor = xfactor(n, c, j, norm);
+    let (k, kp) = (om.abc.k(), om.abc.kp());
+    w.null2.clear();
+    w.null2.resize(kp, 0.0);
+    for (x, out) in w.null2.iter_mut().enumerate().take(k) {
+        let row = &om.rf4[x * nq..(x + 1) * nq];
+        let mut s = F4::zero();
+        for (&q, &m) in w.uq.iter().zip(&w.um) {
+            s = s.plus(m.mul_ftz(row[q]));
+        }
+        *out = s.hsum() + xfactor;
+    }
+    degenerate_odds(om, &mut w.null2);
     &w.null2
 }
 
@@ -207,7 +230,7 @@ mod tests {
             j,
         };
         let mut null2 = Vec::new();
-        u.finish(om, ld, &mut Vec::new(), &mut null2);
+        u.finish(om, ld, &mut null2);
         null2
     }
 
@@ -259,5 +282,32 @@ mod tests {
             }
         }
         assert!(n > 100, "{n}");
+    }
+
+    /// A span with no residues (a domain of D states alone): HMMER divides by zero, so every
+    /// frequency is NaN and so are the odds; skipping unused segments must not hide that.
+    #[test]
+    fn by_trace_of_a_span_without_residues_is_nan_as_hmmer() {
+        let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+        let hmm = HmmReader::open(data.join("models/globins4.hmm"))
+            .unwrap()
+            .read_all()
+            .unwrap();
+        let bg = Bg::new(hmm[0].alphabet);
+        let om = OProfile::convert(&Profile::config(&hmm[0], &bg, 100, Mode::Local));
+        let mut tr = Trace::new(false);
+        for (st, k) in [(St::B, 0), (St::D, 1), (St::D, 2), (St::D, 3), (St::E, 0)] {
+            tr.st.push(st);
+            tr.k.push(k);
+            tr.i.push(0);
+        }
+        let bits = |v: &[f32]| v.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+        let want = by_trace_all(&om, &tr, 0, 4);
+        assert!(want[..om.abc.k()].iter().all(|v| v.is_nan()));
+        let mut w = Null2Work::default();
+        assert_eq!(
+            bits(&want),
+            bits(null2_by_trace_into(&om, &tr, 0, 4, &mut w))
+        );
     }
 }
