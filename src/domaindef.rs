@@ -6,7 +6,7 @@ use crate::dp::decoding::domain_decoding;
 use crate::dp::fwdback::{
     BckJob, DpRange, FMatrix, FwdJob, backward, backward_batch, forward, forward_batch,
 };
-use crate::dp::null2::{null2_by_expectation, null2_by_trace};
+use crate::dp::null2::{Null2Work, null2_by_expectation, null2_by_trace_into};
 use crate::dp::optacc::{decoding_optacc, oa_trace};
 use crate::dp::stotrace::stochastic_trace;
 use crate::float::{ftz, logf};
@@ -60,6 +60,8 @@ pub struct DomainDef {
     pub do_reseeding: bool,
     sp: SpEnsemble,
     tr: Trace,
+    /// Room for null2 of each sampled domain.
+    n2w: Null2Work,
     fwd: FMatrix,
     bck: FMatrix,
     /// Forward and Backward matrices for envelopes rescored together.
@@ -93,6 +95,7 @@ impl DomainDef {
             do_reseeding: true,
             sp: SpEnsemble::default(),
             tr: Trace::new(true),
+            n2w: Null2Work::default(),
             fwd: FMatrix::new(),
             bck: FMatrix::new(),
             envm: Vec::new(),
@@ -257,7 +260,7 @@ impl DomainDef {
                     tr.hmmfrom[d],
                     tr.hmmto[d],
                 );
-                let null2 = null2_by_trace(om, tr, tr.tfrom[d], tr.tto[d]);
+                let null2 = null2_by_trace_into(om, tr, tr.tfrom[d], tr.tto[d], &mut self.n2w);
                 // (HMMER's first loop includes sqfrom itself)
                 while pos <= tr.sqfrom[d] as usize {
                     self.n2sc[ireg + pos - 1] += 1.0;
@@ -463,7 +466,10 @@ impl DomainDef {
         for &x in &self.n2sc[i..=j] {
             domcorrection += x;
         }
-        let tr = std::mem::replace(&mut self.tr, Trace::new(true));
+        // the domain keeps a copy the size of its trace, and the room stays for the next one
+        // (taking it and starting an empty trace grew the next one push by push)
+        let tr = self.tr.clone();
+        self.tr.reuse();
         self.dcl.push(Domain {
             ienv: i,
             jenv: j,

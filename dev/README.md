@@ -951,5 +951,32 @@ GB, 2.28 GB with `MALLOC_ARENA_MAX=2`, no slower; agentic1). Nothing short of 1-
 barrnap x organelles to 2x HMMER (2.5 GB), and those halve its speed. So the default is four
 sets at 16 threads, scaling with the threads, and where memory is tight a job can set
 `MMHM_SCAN_SETS=2` or `MALLOC_ARENA_MAX=2`. Freeing the largest idle sets first, to keep the
-small ones that live in the arenas, was tried and took more (3.33 GB). Not done: calling
-`mallopt` (unsafe FFI) or another allocator to cap the arenas from inside mmhm.
+small ones that live in the arenas, was tried and took more (3.33 GB). Capping the arenas
+from inside mmhm was timed on the farm and dropped: see "malloc arenas" below.
+
+## malloc arenas (decided 2026-12-10)
+
+glibc gives each thread a malloc arena of its own (up to eight per core), and what a thread
+frees stays in its arena. A cap in mmhm itself, `mallopt(M_ARENA_MAX, 2)` before any thread
+starts (the setting `MALLOC_ARENA_MAX=2` makes), was timed on the farm before adopting it: LSF
+614036, scripts in /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/arena_t (`time.sh`,
+`cases.txt`). Each case ran on one node (AMD EPYC 7713) four ways, three rounds in rotating
+order: no cap, `MALLOC_ARENA_MAX=2`, `MALLOC_ARENA_MAX=4`, and the cap in code. All 264 tables
+were identical; the cap in code matched `MALLOC_ARENA_MAX=2` in time and memory. Medians, seconds
+/ GB peak:
+
+| case (threads) | no cap | 2 arenas (in code) | 4 arenas |
+|---|---|---|---|
+| nhmmer tr52 x Arabidopsis (16) | 23.9 / 0.56 | 42.1 / 0.40 | 28.7 / 0.42 |
+| hmmscan Pfam-A x 2,000 ORFs (16) | 6.4 / 1.73 | 7.6 / 1.70 | 5.8 / 1.71 |
+| hmmsearch Pfam-A x 2,000 ORFs (16) | 5.9 / 0.16 | 6.7 / 0.06 | 6.0 / 0.07 |
+| hmmsearch te10 `--max` x 200 proteins (16) | 14.3 / 3.17 | 16.3 / 2.89 | 14.5 / 3.14 |
+| nhmmer Dfam (te40) x organelles (16) | 141.9 / 11.30 | 138.4 / 10.36 | 139.0 / 10.14 |
+| nhmmer barrnap x Arabidopsis (16) | 79.8 / 7.13 | 81.1 / 6.52 | 82.6 / 6.68 |
+| nhmmscan barrnap x organelles (16) | 37.2 / 3.11 | 37.8 / 2.64 | 36.7 / 2.69 |
+| nhmmscan 22 plastomes (16) | 44.5 / 5.86 | 44.7 / 5.56 | 44.0 / 5.86 |
+
+Two arenas saved 3-15% of the peak and cost up to 76% of the time where threads allocate
+often; four saved about as much and cost 20% on tr52 x Arabidopsis. The user's decision: no cap;
+take the allocations out of the hot loops instead, which is what makes the threads queue for
+the arenas. A job can still set `MALLOC_ARENA_MAX` itself.

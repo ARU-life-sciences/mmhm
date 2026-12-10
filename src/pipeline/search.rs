@@ -104,10 +104,64 @@ impl Work {
         }
     }
 
+    /// A workspace for a query: the thread's spare one ([`SPARE_WORK`]), emptied, if it has
+    /// the same seed, else a new one. (Seed 0 takes a new one each time, as it always did:
+    /// each gets a seed of its own.)
+    fn take(seed: u32) -> Work {
+        let spare = SPARE_WORK
+            .try_with(|s| s.try_borrow_mut().ok().and_then(|mut s| s.take()))
+            .ok()
+            .flatten();
+        match spare {
+            Some(mut w) if seed != 0 && w.seed == seed => {
+                w.hits.clear();
+                w.hit_k.clear();
+                w.counts.clear();
+                w.counts.push(Counts::default());
+                w.ddef.reuse();
+                w
+            }
+            _ => Work::new(seed),
+        }
+    }
+
+    /// Keeps `w` as the thread's spare workspace (at most one).
+    fn give_back(w: Work) {
+        if w.seed != 0 {
+            let _ = SPARE_WORK.try_with(|s| {
+                if let Ok(mut s) = s.try_borrow_mut() {
+                    *s = Some(w);
+                }
+            });
+        }
+    }
+
+    /// An empty workspace that holds nothing (it allocates nothing).
+    fn hollow() -> Work {
+        Work {
+            mats: Vec::new(),
+            ddef: DomainDef::new(1),
+            seed: 0,
+            hits: Vec::new(),
+            hit_k: Vec::new(),
+            counts: Vec::new(),
+            lens: Vec::new(),
+        }
+    }
+
     fn cnt(&mut self, k: usize) -> &mut Counts {
         let i = if self.counts.len() == 1 { 0 } else { k };
         &mut self.counts[i]
     }
+}
+
+thread_local! {
+    /// A finished query's workspace, for the thread's next one. hmmsearch runs each model as
+    /// a task of its own (and splits the targets of a few models into chunks, a workspace
+    /// each), so a new workspace grew its parser matrices, domain definition and length table
+    /// again for every model or chunk; DHAT counted that, with the profiles, as most of
+    /// hmmsearch's allocations. At most one waits per thread.
+    static SPARE_WORK: std::cell::RefCell<Option<Work>> = const { std::cell::RefCell::new(None) };
 }
 
 /// One configured model as the pipeline uses it, borrowed: its striped profile and filter
@@ -184,7 +238,7 @@ impl<'a> Searcher<'a> {
             bg,
             filters: Filters::new(&om),
             om,
-            w: Work::new(opts.seed),
+            w: Work::take(opts.seed),
         })
     }
 
@@ -198,7 +252,7 @@ impl<'a> Searcher<'a> {
             bg: self.bg.clone(),
             om: self.om.clone(),
             filters: self.filters.clone(),
-            w: Work::new(self.w.seed),
+            w: Work::take(self.w.seed),
         }
     }
 
@@ -255,8 +309,15 @@ impl<'a> Searcher<'a> {
 
     /// Sort and threshold the hits once every target has been seen (`p7_tophits_SortBySortkey`,
     /// `p7_tophits_Threshold`).
-    pub fn finish(self) -> QueryResult {
-        finish(&self.th, self.w.hits, self.w.counts[0])
+    pub fn finish(mut self) -> QueryResult {
+        finish(&self.th, std::mem::take(&mut self.w.hits), self.w.counts[0])
+    }
+}
+
+impl Drop for Searcher<'_> {
+    /// The workspace stays on the thread for its next query ([`SPARE_WORK`]).
+    fn drop(&mut self) {
+        Work::give_back(std::mem::replace(&mut self.w, Work::hollow()));
     }
 }
 
@@ -755,7 +816,7 @@ pub fn search(hmm: &Hmm, seqs: &[Seq], opts: &Options) -> Result<QueryResult> {
         .map(|(c, part)| {
             let mut w = base.worker();
             w.add_all(part, c * chunk)?;
-            Ok((w.w.hits, w.w.counts[0]))
+            Ok((std::mem::take(&mut w.w.hits), w.w.counts[0]))
         })
         .collect::<Result<Vec<_>>>()?;
     let mut hits = Vec::new();

@@ -9,38 +9,39 @@ use crate::trace::{St, Trace};
 
 /// Expected state usage: M and I per segment, and N, C, J (as frequencies after `finish`).
 /// `i` empty: no I usage (a trace counts its I residues with M).
-struct Usage {
-    m: Vec<F4>,
-    i: Vec<F4>,
+struct Usage<'a> {
+    m: &'a mut [F4],
+    i: &'a mut [F4],
     n: f32,
     c: f32,
     j: f32,
 }
 
-impl Usage {
-    /// Divide by the residue count, then the odds for every residue code.
-    fn finish(mut self, om: &OProfile, ld: usize) -> Vec<f32> {
+impl Usage<'_> {
+    /// Divide by the residue count, then the odds for every residue code, into `null2`
+    /// (`used` is room for the segments a trace used).
+    fn finish(self, om: &OProfile, ld: usize, used: &mut Vec<usize>, null2: &mut Vec<f32>) {
         let norm = (1.0 / ld as f32 as f64) as f32;
         let sv = F4::splat(norm);
         for v in self.m.iter_mut().chain(self.i.iter_mut()) {
             *v = v.mul_ftz(sv);
         }
-        self.n = ftz(self.n * norm);
-        self.c = ftz(self.c * norm);
-        self.j = ftz(self.j * norm);
-        let xfactor = self.n + self.c + self.j;
+        let n = ftz(self.n * norm);
+        let c = ftz(self.c * norm);
+        let j = ftz(self.j * norm);
+        let xfactor = n + c + j;
         let abc = om.abc;
         let (k, kp) = (abc.k(), abc.kp());
-        let mut null2 = vec![0f32; kp];
+        null2.clear();
+        null2.resize(kp, 0.0);
         if self.i.is_empty() {
             // Only the segments a trace used: every other term is m = +0 times finite odds,
             // and the sum (never -0: every term is +0 or more) is unchanged by adding +0.
-            let used: Vec<usize> = (0..self.m.len())
-                .filter(|&q| self.m[q].to_array() != [0.0; 4])
-                .collect();
+            used.clear();
+            used.extend((0..self.m.len()).filter(|&q| self.m[q].to_array() != [0.0; 4]));
             for (x, out) in null2.iter_mut().enumerate().take(k) {
                 let mut sv = F4::zero();
-                for &q in &used {
+                for &q in used.iter() {
                     sv = sv.plus(self.m[q].mul_ftz(rvec(om, x as u8, q)));
                 }
                 *out = sv.hsum() + xfactor;
@@ -69,8 +70,18 @@ impl Usage {
         null2[k] = 1.0;
         null2[kp - 2] = 1.0;
         null2[kp - 1] = 1.0;
-        null2
     }
+}
+
+/// Room for [`null2_by_trace_into`], kept between calls: domain definition computes null2 for
+/// every domain of every sampled trace (200 samples a region), so allocating it each time was
+/// most of what nhmmer allocated.
+#[derive(Clone, Debug, Default)]
+pub struct Null2Work {
+    counts: Vec<[f32; 4]>,
+    m: Vec<F4>,
+    used: Vec<usize>,
+    null2: Vec<f32>,
 }
 
 /// `p7_Null2_ByExpectation`: from a posterior matrix (as `decoding` leaves it), weighting each
@@ -78,31 +89,50 @@ impl Usage {
 pub fn null2_by_expectation(om: &OProfile, pp: &FMatrix) -> Vec<f32> {
     let (l, nq) = (pp.l, nqf(om.m));
     let row = |i: usize, s: usize| -> Vec<F4> { (0..nq).map(|q| pp.dp[pp.at(i, q) + s]).collect() };
-    let mut u = Usage {
-        m: row(1, 0),
-        i: row(1, 2),
-        n: pp.xmx[1][xc::N],
-        c: pp.xmx[1][xc::C],
-        j: pp.xmx[1][xc::J],
-    };
+    let (mut m, mut ins) = (row(1, 0), row(1, 2));
+    let (mut n, mut c, mut j) = (pp.xmx[1][xc::N], pp.xmx[1][xc::C], pp.xmx[1][xc::J]);
     for i in 2..=l {
         for q in 0..nq {
             let a = pp.at(i, q);
-            u.m[q] = pp.dp[a].plus(u.m[q]);
-            u.i[q] = pp.dp[a + 2].plus(u.i[q]);
+            m[q] = pp.dp[a].plus(m[q]);
+            ins[q] = pp.dp[a + 2].plus(ins[q]);
         }
-        u.n += pp.xmx[i][xc::N];
-        u.c += pp.xmx[i][xc::C];
-        u.j += pp.xmx[i][xc::J];
+        n += pp.xmx[i][xc::N];
+        c += pp.xmx[i][xc::C];
+        j += pp.xmx[i][xc::J];
     }
-    u.finish(om, l)
+    let u = Usage {
+        m: &mut m,
+        i: &mut ins,
+        n,
+        c,
+        j,
+    };
+    let mut null2 = Vec::new();
+    u.finish(om, l, &mut Vec::new(), &mut null2);
+    null2
 }
 
 /// `p7_Null2_ByTrace`: from the states one sampled trace used between trace positions
 /// `zstart..=zend`. As in HMMER, residues emitted by I_k are counted with M_k.
 pub fn null2_by_trace(om: &OProfile, tr: &Trace, zstart: usize, zend: usize) -> Vec<f32> {
+    let mut w = Null2Work::default();
+    null2_by_trace_into(om, tr, zstart, zend, &mut w);
+    w.null2
+}
+
+/// [`null2_by_trace`] in `w`'s room, which it keeps for the next call: the odds, `w`'s until
+/// then.
+pub fn null2_by_trace_into<'w>(
+    om: &OProfile,
+    tr: &Trace,
+    zstart: usize,
+    zend: usize,
+    w: &'w mut Null2Work,
+) -> &'w [f32] {
     let nq = nqf(om.m);
-    let mut m = vec![[0f32; 4]; nq];
+    w.counts.clear();
+    w.counts.resize(nq, [0f32; 4]);
     let (mut n, mut c, mut j) = (0f32, 0f32, 0f32);
     let mut ld = 0usize;
     for z in zstart..=zend {
@@ -112,7 +142,7 @@ pub fn null2_by_trace(om: &OProfile, tr: &Trace, zstart: usize, zend: usize) -> 
         ld += 1;
         if tr.k[z] > 0 {
             let k = tr.k[z] as usize;
-            m[(k - 1) % nq][(k - 1) / nq] += 1.0;
+            w.counts[(k - 1) % nq][(k - 1) / nq] += 1.0;
         } else {
             match tr.st[z] {
                 St::N => n += 1.0,
@@ -122,14 +152,17 @@ pub fn null2_by_trace(om: &OProfile, tr: &Trace, zstart: usize, zend: usize) -> 
             }
         }
     }
+    w.m.clear();
+    w.m.extend(w.counts.iter().map(|&a| F4::from_array(a)));
     let u = Usage {
-        m: m.into_iter().map(F4::from_array).collect(),
-        i: Vec::new(),
+        m: &mut w.m,
+        i: &mut [],
         n,
         c,
         j,
     };
-    u.finish(om, ld)
+    u.finish(om, ld, &mut w.used, &mut w.null2);
+    &w.null2
 }
 
 #[cfg(test)]
@@ -165,23 +198,28 @@ mod tests {
                 }
             }
         }
+        let mut m: Vec<F4> = m.into_iter().map(F4::from_array).collect();
         let u = Usage {
-            m: m.into_iter().map(F4::from_array).collect(),
-            i: vec![F4::zero(); nq],
+            m: &mut m,
+            i: &mut vec![F4::zero(); nq],
             n,
             c,
             j,
         };
-        u.finish(om, ld)
+        let mut null2 = Vec::new();
+        u.finish(om, ld, &mut Vec::new(), &mut null2);
+        null2
     }
 
     /// The sums over used segments give the full sums' bits, on sampled traces of real
-    /// targets (whole traces and each domain).
+    /// targets (whole traces and each domain); so does one [`Null2Work`] reused across all
+    /// of them, models of 80 to 800 nodes, protein and DNA (nothing of a call stays in it).
     #[test]
     fn by_trace_skips_unused_segments_exactly() {
         let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
         let mut rng = Rng::new(7);
         let mut n = 0;
+        let mut w = Null2Work::default();
         for (mp, sp) in [
             ("models/globins4.hmm", "seqs/globins45.fa"),
             ("models/Pkinase.hmm", "seqs/7LESS_DROME.fa"),
@@ -208,14 +246,12 @@ mod tests {
                         spans.extend((0..tr.ndom).map(|d| (tr.tfrom[d], tr.tto[d])));
                         for (a, b) in spans {
                             let want = by_trace_all(&om, &tr, a, b);
+                            let bits =
+                                |v: &[f32]| v.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
                             let got = null2_by_trace(&om, &tr, a, b);
-                            assert_eq!(
-                                want.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
-                                got.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
-                                "{} {}",
-                                hmm.name,
-                                s.name
-                            );
+                            assert_eq!(bits(&want), bits(&got), "{} {}", hmm.name, s.name);
+                            let reused = null2_by_trace_into(&om, &tr, a, b, &mut w);
+                            assert_eq!(bits(&want), bits(reused), "reused {} {}", hmm.name, s.name);
                             n += 1;
                         }
                     }

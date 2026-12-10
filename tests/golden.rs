@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use mmhm::HmmReader;
 use mmhm::pipeline::longtarget::{LongOptions, Strands, nhmmer};
 use mmhm::pipeline::nhmmscan::{ScanDb, Sched, nhmmscan};
-use mmhm::pipeline::search::search;
+use mmhm::pipeline::search::{search, search_serial};
 use mmhm::pipeline::{Cutoff, Options, Thresh};
 use mmhm::seqfile::read_fasta;
 use mmhm::tblout::{self, Query};
@@ -124,6 +124,57 @@ fn hmmsearch_tables_match_hmmer() {
         "{ncases} cases, {} tables, {nlines} lines identical",
         2 * ncases
     );
+}
+
+/// hmmsearch keeps a finished query's workspace on the thread for the next one (matrices,
+/// domain definition, length table). A query run after others on the same thread, among them
+/// a larger model with `--max`, a different target set and the threads' split of a few
+/// models, gives the tables it gives on a fresh thread, byte for byte.
+#[test]
+fn hmmsearch_workspace_reuse_leaves_no_trace() {
+    let read = |m: &str, s: &str| {
+        let hmms = HmmReader::open(data().join(m)).unwrap().read_all().unwrap();
+        let seqs = read_fasta(data().join(s).to_str().unwrap(), hmms[0].alphabet).unwrap();
+        (hmms, seqs)
+    };
+    let tables = |hmms: &[mmhm::Hmm], seqs: &[mmhm::seqfile::Seq], opts: &Options| {
+        let (mut tbl, mut dom) = (Vec::new(), Vec::new());
+        for (i, hmm) in hmms.iter().enumerate() {
+            let res = search_serial(hmm, seqs, opts).unwrap();
+            let q = Query {
+                name: &hmm.name,
+                acc: hmm.acc.as_deref(),
+            };
+            tblout::targets(&mut tbl, &q, &res, i == 0).unwrap();
+            tblout::domains(&mut dom, &q, &res, i == 0).unwrap();
+        }
+        (tbl, dom)
+    };
+    let (globins, g45) = read("models/globins4.hmm", "seqs/globins45.fa");
+    let (te, sub) = read("models/te_hat42.hmm", "seqs/te_subnormal.fa");
+    let (pk, less) = read("models/Pkinase.hmm", "seqs/7LESS_DROME.fa");
+    let max = Options {
+        max: true,
+        ..Options::default()
+    };
+    let opts = Options::default();
+    let fresh = std::thread::spawn({
+        let (globins, g45, opts) = (globins.clone(), g45.clone(), opts.clone());
+        move || tables(&globins, &g45, &opts)
+    })
+    .join()
+    .unwrap();
+    let after = std::thread::spawn(move || {
+        tables(&te, &sub, &max);
+        tables(&pk, &less, &opts);
+        let _ = search(&te[0], &sub, &max).unwrap();
+        tables(&globins, &g45, &opts)
+    })
+    .join()
+    .unwrap();
+    assert!(fresh.0.len() > 1000, "too few hits to tell");
+    assert_eq!(String::from_utf8_lossy(&fresh.0), String::from_utf8_lossy(&after.0));
+    assert_eq!(String::from_utf8_lossy(&fresh.1), String::from_utf8_lossy(&after.1));
 }
 
 /// nhmmer's options as the cases use them; returns (options, model path, target path).
