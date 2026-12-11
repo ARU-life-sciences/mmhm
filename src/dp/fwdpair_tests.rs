@@ -7,24 +7,11 @@ use crate::dp::fwdback::{
     forward_with, fwd_dd_rest, xc,
 };
 use crate::dp::fwdpair::{Inter, PAIRS, Split};
+use crate::dp::testrand::{Rand, random_seq};
 use crate::profile::xs;
 use crate::seqfile::read_fasta;
-use crate::{Alphabet, Bg, HmmReader, Mode, OProfile, Profile};
+use crate::{Bg, HmmReader, Mode, OProfile, Profile};
 use std::path::Path;
-
-/// xorshift64*, seeded.
-pub(crate) struct Rand(pub u64);
-impl Rand {
-    pub fn next(&mut self) -> u64 {
-        self.0 ^= self.0 >> 12;
-        self.0 ^= self.0 << 25;
-        self.0 ^= self.0 >> 27;
-        self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
-    }
-    pub fn below(&mut self, n: usize) -> usize {
-        (self.next() % n as u64) as usize
-    }
-}
 
 fn data(p: &str) -> String {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -190,24 +177,6 @@ fn check_batches(om: &OProfile, cases: &[Case], rng: &mut Rand, seen: &mut Seen)
             }
         }
     }
-}
-
-pub(crate) fn random_seq(rng: &mut Rand, abc: Alphabet, l: usize) -> Vec<u8> {
-    (0..l)
-        .map(|_| {
-            if rng.below(10) == 0 {
-                // a degenerate code (X, N, B, ...)
-                loop {
-                    let x = (abc.k() + 1 + rng.below(abc.kp() - abc.k() - 3)) as u8;
-                    if abc.is_residue(x) {
-                        break x;
-                    }
-                }
-            } else {
-                rng.below(abc.k()) as u8
-            }
-        })
-        .collect()
 }
 
 #[test]

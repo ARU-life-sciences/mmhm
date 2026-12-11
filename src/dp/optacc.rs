@@ -485,7 +485,7 @@ mod tests {
     use super::*;
     use crate::dp::decoding::decoding;
     use crate::dp::fwdback::{backward_xf, forward_xf};
-    use crate::dp::fwdpair::tests::{Rand, random_seq};
+    use crate::dp::testrand::{Rand, random_seq};
     use crate::seqfile::read_fasta;
     use crate::{Bg, HmmReader, Mode, Profile};
 

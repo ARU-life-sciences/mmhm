@@ -210,13 +210,13 @@ pub fn dump_scores(o: &mut impl Write, hmms: &[Hmm], seqs: &[(String, Vec<u8>)])
 /// The vector filters when the CPU has them (unless `MMHM_SCALAR` is set), else the node-order
 /// versions; `tests/filters_avx2.rs` checks the two agree.
 struct FilterVecs {
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(x86simd)]
     avx2: Option<(mmhm::dp::avx2::Avx2Profile, Vec<mmhm::dp::avx2::V32>)>,
 }
 
 impl FilterVecs {
     fn new(om: &OProfile) -> FilterVecs {
-        #[cfg(target_arch = "x86_64")]
+        #[cfg(x86simd)]
         {
             use mmhm::dp::avx2;
             let on = avx2::available() && std::env::var_os("MMHM_SCALAR").is_none();
@@ -224,7 +224,7 @@ impl FilterVecs {
                 avx2: on.then(|| (avx2::Avx2Profile::new(om), Vec::new())),
             }
         }
-        #[cfg(not(target_arch = "x86_64"))]
+        #[cfg(not(x86simd))]
         {
             let _ = om;
             FilterVecs {}
@@ -233,7 +233,7 @@ impl FilterVecs {
 }
 
 fn filters(om: &OProfile, dsq: &[u8], fv: &mut FilterVecs) -> [FilterScore; 3] {
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(x86simd)]
     if let Some((p, dp)) = &mut fv.avx2 {
         use mmhm::dp::avx2;
         return [

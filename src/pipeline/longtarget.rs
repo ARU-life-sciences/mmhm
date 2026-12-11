@@ -25,7 +25,6 @@ use crate::domaindef::{
     Domain, DomainDef, LongPlan, LongRegions, Reparam, fwd_emission_array, update_fwd_emissions,
 };
 use crate::dp::Filters;
-use crate::dp::avx2::V32;
 use crate::dp::fwdback::{
     BckJob, FMatrix, FwdJob, backward, backward_batch, forward, forward_batch,
 };
@@ -396,6 +395,17 @@ impl Generations {
     }
 }
 
+/// The AVX2 Viterbi scan's model and DP rows (x86_64); elsewhere the scan is node order, and
+/// these hold nothing.
+#[cfg(x86simd)]
+type VitProf = crate::dp::avx2::Avx2Profile;
+#[cfg(x86simd)]
+type VitDp = Vec<crate::dp::avx2::V32>;
+#[cfg(not(x86simd))]
+type VitProf = std::convert::Infallible;
+#[cfg(not(x86simd))]
+type VitDp = ();
+
 /// One thread's workspace.
 pub struct Work {
     /// The profile, whose Forward emissions are the generation the last block left.
@@ -412,7 +422,8 @@ pub struct Work {
     /// `None` the workspace grows and keeps its own.
     pub lender: Option<std::sync::Arc<dyn MatLender>>,
     ssv_dp: Vec<A64>,
-    vit_dp: Vec<V32>,
+    vit_dp: VitDp,
+    vit_rows_dp: crate::dp::vit::VitDp,
 }
 
 thread_local! {
@@ -537,8 +548,11 @@ pub struct LongQuery<'a> {
     invp_f2: f32,
     /// The SSV costs striped for the vector scan (None: node-order scan).
     ssv_rows: Option<SsvRows>,
-    /// The model for the AVX2 Viterbi scan (None: scalar scan).
-    vit_prof: Option<crate::dp::avx2::Avx2Profile>,
+    /// The model for the AVX2 Viterbi scan (None: [`Self::vit_rows`] or node order).
+    vit_prof: Option<VitProf>,
+    /// The Viterbi scan's word scores in node-order rows, where there is no AVX2 scan (None:
+    /// node order, with `MMHM_SCALAR`).
+    vit_rows: Option<crate::dp::vit::VitRows>,
 }
 
 impl<'a> LongQuery<'a> {
@@ -605,9 +619,13 @@ impl<'a> LongQuery<'a> {
             ev.vit_lambda as f64,
         ));
 
-        let vit_prof = lanes
-            .is_some()
-            .then(|| crate::dp::avx2::Avx2Profile::new(&om));
+        #[cfg(x86simd)]
+        let vit_prof =
+            matches!(lanes, Some(32 | 64)).then(|| crate::dp::avx2::Avx2Profile::new(&om));
+        #[cfg(not(x86simd))]
+        let vit_prof = None;
+        let vit_rows =
+            (lanes.is_some() && vit_prof.is_none()).then(|| crate::dp::vit::VitRows::new(&om));
         let q = LongQuery {
             hmm,
             ev,
@@ -619,6 +637,7 @@ impl<'a> LongQuery<'a> {
             sd,
             ssv_thresh,
             vit_prof,
+            vit_rows,
             ssv_rows,
             invp_f2,
         };
@@ -658,7 +677,8 @@ impl<'a> LongQuery<'a> {
             ddef,
             lender: None,
             ssv_dp: Vec::new(),
-            vit_dp: Vec::new(),
+            vit_dp: VitDp::default(),
+            vit_rows_dp: Default::default(),
         }
     }
 
@@ -738,6 +758,7 @@ impl<'a> LongQuery<'a> {
                     &mut out,
                     &mut stage,
                     &mut ws.vit_dp,
+                    &mut ws.vit_rows_dp,
                 );
             }
             if let Some(s) = st.as_deref_mut() {
@@ -759,7 +780,8 @@ impl<'a> LongQuery<'a> {
         usc: f32,
         out: &mut Filtered,
         stage: &mut MsvStage,
-        vit_dp: &mut Vec<V32>,
+        #[cfg_attr(not(x86simd), allow(unused_variables))] vit_dp: &mut VitDp,
+        vit_rows_dp: &mut crate::dp::vit::VitDp,
     ) {
         let (ev, th, ml) = (&self.ev, &self.th, self.max_length);
         let len = sub.len();
@@ -797,9 +819,11 @@ impl<'a> LongQuery<'a> {
         om.reconfig_rest_length(loc);
         let thresh = lt::vit_threshold(om, filtersc, self.invp_f2);
         let mut wins = Vec::new();
-        match &self.vit_prof {
-            Some(p) => lt::vit_longtarget_avx2(om, p, sub, thresh, vit_dp, &mut wins),
-            None => lt::vit_longtarget_scalar(om, sub, thresh, &mut wins),
+        match (&self.vit_prof, &self.vit_rows) {
+            #[cfg(x86simd)]
+            (Some(p), _) => lt::vit_longtarget_avx2(om, p, sub, thresh, vit_dp, &mut wins),
+            (_, Some(r)) => lt::vit_longtarget_rows(om, r, vit_rows_dp, sub, thresh, &mut wins),
+            _ => lt::vit_longtarget_scalar(om, sub, thresh, &mut wins),
         }
         let raw = wins.clone();
         lt::extend_and_merge(&mut wins, &self.sd, ml, 0.5);

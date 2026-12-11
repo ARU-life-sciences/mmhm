@@ -1,5 +1,6 @@
-//! nhmmer's scanning SSV filter (`p7_SSVFilter_longtarget`) on AVX2 and AVX-512BW, striped
-//! as HMMER's SSE code is but 32 or 64 bytes wide: node `k` (1-based) sits in vector
+//! nhmmer's scanning SSV filter (`p7_SSVFilter_longtarget`) on AVX2 and AVX-512BW, and in
+//! portable code 16 bytes wide (NEON on Apple silicon, SSE2 on x86 without AVX2), striped as
+//! HMMER's SSE code is but 16, 32 or 64 bytes wide: node `k` (1-based) sits in vector
 //! `q = (k-1) % Q`, lane `z = (k-1) / Q`, with `Q = ceil(M / lanes)`. A node's diagonal
 //! predecessor is then the same lane of vector `q-1`, and only vector 0 needs the previous
 //! row's last vector shifted up one byte: one cross-lane shift per row instead of two per
@@ -25,7 +26,7 @@ pub const REG_AVX512: usize = 24;
 /// The SSV costs striped for a vector width.
 #[derive(Clone, Debug)]
 pub struct SsvRows {
-    /// Bytes per vector: 32 (AVX2) or 64 (AVX-512).
+    /// Bytes per vector: 16 (portable), 32 (AVX2) or 64 (AVX-512).
     pub lanes: usize,
     /// Vectors per residue, `ceil(M / lanes)`.
     pub q: usize,
@@ -35,7 +36,7 @@ pub struct SsvRows {
 impl SsvRows {
     /// Residue `x`'s costs are the `q` vectors at `x * q * lanes` bytes.
     pub fn new(sd: &ScoreData, lanes: usize) -> SsvRows {
-        assert!(lanes == 32 || lanes == 64);
+        assert!(matches!(lanes, 16 | 32 | 64));
         let q = sd.m.div_ceil(lanes).max(1);
         let n = sd.kp * q * lanes;
         let mut buf = vec![A64([255; 64]); n.div_ceil(64)];
@@ -51,9 +52,15 @@ impl SsvRows {
         SsvRows { lanes, q, buf }
     }
 
+    #[cfg(x86simd)]
     fn ptr(&self) -> *const u8 {
         self.buf.as_ptr() as *const u8
     }
+}
+
+fn bytes(v: &[A64]) -> &[u8] {
+    // SAFETY: A64 is 64 plain bytes
+    unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, v.len() * 64) }
 }
 
 fn bytes_mut(v: &mut [A64]) -> &mut [u8] {
@@ -61,13 +68,13 @@ fn bytes_mut(v: &mut [A64]) -> &mut [u8] {
     unsafe { std::slice::from_raw_parts_mut(v.as_mut_ptr() as *mut u8, v.len() * 64) }
 }
 
-/// The best vector width this CPU runs the scan at (64: AVX-512BW, 32: AVX2), unless
-/// `MMHM_SCALAR` (node order) or `MMHM_NO_AVX512` is set.
+/// The best vector width this CPU runs the scan at (64: AVX-512BW, 32: AVX2, else 16: the
+/// portable scan), unless `MMHM_SCALAR` (node order) or `MMHM_NO_AVX512` is set.
 pub fn best_lanes() -> Option<usize> {
     if std::env::var_os("MMHM_SCALAR").is_some() {
         return None;
     }
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(x86simd)]
     {
         if std::env::var_os("MMHM_NO_AVX512").is_none() && avx512_available() {
             return Some(64);
@@ -76,11 +83,11 @@ pub fn best_lanes() -> Option<usize> {
             return Some(32);
         }
     }
-    None
+    Some(16)
 }
 
 /// Is AVX-512 (F and BW) available on this CPU?
-#[cfg(target_arch = "x86_64")]
+#[cfg(x86simd)]
 pub fn avx512_available() -> bool {
     is_x86_feature_detected!("avx512f") && is_x86_feature_detected!("avx512bw")
 }
@@ -99,7 +106,11 @@ pub fn ssv_scan(
 ) {
     assert_eq!(rows.q, p.m.div_ceil(rows.lanes).max(1));
     assert_eq!(sd.m, p.m);
-    #[cfg(target_arch = "x86_64")]
+    if rows.lanes == 16 {
+        portable::scan16(p, sd, rows, dsq, sc_thresh, dp, out);
+        return;
+    }
+    #[cfg(x86simd)]
     {
         if rows.lanes == 64 {
             assert!(avx512_available());
@@ -111,11 +122,11 @@ pub fn ssv_scan(
         // SAFETY: AVX2 is available (checked above)
         unsafe { x86::scan256(p, sd, rows, dsq, sc_thresh, dp, out) };
     }
-    #[cfg(not(target_arch = "x86_64"))]
-    {
-        let _ = (sd, dsq, sc_thresh, dp, out);
-        panic!("no vector SSV scan on this architecture");
-    }
+    #[cfg(not(x86simd))]
+    panic!(
+        "{}-lane SSV rows in a build without the x86 scans",
+        rows.lanes
+    );
 }
 
 /// After a row reached the threshold: the row's maximum and where HMMER finds it, from the
@@ -126,7 +137,67 @@ fn hit_at(row: &[u8], m: usize, q: usize, lanes: usize) -> (u8, usize) {
     (xe, ssv_pick(m, at, xe))
 }
 
-#[cfg(target_arch = "x86_64")]
+/// The scan 16 bytes wide in plain Rust, as loops over whole rows that the compiler turns into
+/// vector instructions (NEON's UQADD, UQSUB, UMAX; SSE2's PADDUSB, PSUBUSB, PMAXUB). The same
+/// cells as the x86 scans.
+mod portable {
+    use super::{A64, SsvRows, bytes, bytes_mut, hit_at};
+    use crate::dp::longtarget::{ScoreData, SsvParams, Window, ssv_seed};
+
+    /// One row of cells: `new[i]` from `old[i]` and `cost[i]`, where `old` is the previous row
+    /// one vector later (lane j of vector q is node `j * nq + q + 1`, whose predecessor is lane
+    /// j of vector q - 1). Returns the row's largest byte.
+    #[inline(always)]
+    fn row(old: &[u8], new: &mut [u8], cost: &[u8], xb: u8, bias: u8) -> u8 {
+        let mut acc = 0u8;
+        for ((d, &o), &c) in new.iter_mut().zip(old).zip(cost) {
+            let v = o.max(xb).saturating_add(bias).saturating_sub(c);
+            *d = v;
+            acc = acc.max(v);
+        }
+        acc
+    }
+
+    pub(super) fn scan16(
+        p: &SsvParams,
+        sd: &ScoreData,
+        rows: &SsvRows,
+        dsq: &[u8],
+        t: u8,
+        dp: &mut Vec<A64>,
+        out: &mut Vec<Window>,
+    ) {
+        let n = rows.q * 16;
+        let costs = bytes(&rows.buf);
+        // two rows, each after a vector of padding: before a row is computed from the
+        // previous one, the padding holds the previous row's last vector moved up a lane
+        // (0 into lane 0), so the row's first vector reads its predecessors from there
+        let w = n + 16;
+        dp.clear();
+        dp.resize((2 * w).div_ceil(64), A64([0; 64]));
+        let (mut a, mut b) = bytes_mut(dp)[..2 * w].split_at_mut(w);
+        let (xb, bias) = (p.xb(), p.bias);
+        let l = dsq.len();
+        let mut i = 1;
+        while i <= l {
+            let x = dsq[i - 1] as usize;
+            a.copy_within(n..n + 15, 1);
+            a[0] = 0;
+            let acc = row(&a[..n], &mut b[16..], &costs[x * n..(x + 1) * n], xb, bias);
+            std::mem::swap(&mut a, &mut b);
+            if acc >= t {
+                let (xe, end) = hit_at(&a[16..], p.m, rows.q, 16);
+                a[16..].fill(0);
+                let (w, resume) = ssv_seed(p, sd, dsq, i, end, xe as i32);
+                out.push(w);
+                i = resume;
+            }
+            i += 1;
+        }
+    }
+}
+
+#[cfg(x86simd)]
 mod x86 {
     use std::arch::x86_64::*;
 

@@ -227,16 +227,10 @@ pub(crate) fn scale_row(cur: &mut [[F4; 3]], inv: F4) {
 }
 
 /// Is AVX there, so the kernels can take VEX encoding (same instructions, same results)?
+#[cfg(x86simd)]
 #[inline(always)]
 fn has_avx() -> bool {
-    #[cfg(target_arch = "x86_64")]
-    {
-        std::arch::is_x86_feature_detected!("avx")
-    }
-    #[cfg(not(target_arch = "x86_64"))]
-    {
-        false
-    }
+    std::arch::is_x86_feature_detected!("avx")
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -402,7 +396,7 @@ pub fn forward_with(
     full: bool,
 ) -> Result<f32, DpRange> {
     assert_eq!(rf.len(), om.rf4.len());
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(x86simd)]
     if has_avx() {
         // SAFETY: AVX is present
         return unsafe { forward_avx(om, rf, xf, dsq, mx, full) };
@@ -410,7 +404,7 @@ pub fn forward_with(
     forward_impl(om, rf, xf, dsq, mx, full)
 }
 
-#[cfg(target_arch = "x86_64")]
+#[cfg(x86simd)]
 #[target_feature(enable = "avx")]
 fn forward_avx(
     om: &OProfile,
@@ -702,7 +696,7 @@ pub fn backward_with(
     full: bool,
 ) -> Result<f32, DpRange> {
     assert_eq!(rf.len(), om.rf4.len());
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(x86simd)]
     if has_avx() {
         // SAFETY: AVX is present
         return unsafe { backward_avx(om, rf, xf, dsq, fwd, bck, full) };
@@ -710,7 +704,7 @@ pub fn backward_with(
     backward_impl(om, rf, xf, dsq, fwd, bck, full)
 }
 
-#[cfg(target_arch = "x86_64")]
+#[cfg(x86simd)]
 #[target_feature(enable = "avx")]
 fn backward_avx(
     om: &OProfile,
@@ -770,7 +764,7 @@ pub struct BckJob<'a> {
 }
 
 /// Is AVX2 there for the paired kernels? `MMHM_NOPAIR` turns them off (for comparisons).
-#[cfg(target_arch = "x86_64")]
+#[cfg(x86simd)]
 fn pair_ok() -> bool {
     use std::sync::OnceLock;
     static OK: OnceLock<bool> = OnceLock::new();
@@ -783,7 +777,7 @@ fn pair_ok() -> bool {
 /// halves of 256-bit registers where AVX2 is available. Every score and matrix is the one
 /// [`forward_xf`] gives.
 pub fn forward_batch(om: &OProfile, jobs: &mut [FwdJob], full: bool) {
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(x86simd)]
     if jobs.len() > 1 && pair_ok() {
         // SAFETY: AVX2 is present
         unsafe { crate::dp::fwdpair::forward_batch_avx2(om, jobs, full) };
@@ -796,7 +790,7 @@ pub fn forward_batch(om: &OProfile, jobs: &mut [FwdJob], full: bool) {
 
 /// [`backward_xf`] on every job, as [`forward_batch`].
 pub fn backward_batch(om: &OProfile, jobs: &mut [BckJob], full: bool) {
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(x86simd)]
     if jobs.len() > 1 && pair_ok() {
         // SAFETY: AVX2 is present
         unsafe { crate::dp::fwdpair::backward_batch_avx2(om, jobs, full) };

@@ -73,8 +73,9 @@ impl Ctx<'_> {
     /// Prefetch the M, D, I vectors that `select_m(i, k)` reads (row i-1, node k-1's
     /// segment), if there are any. No effect on the results.
     #[inline(always)]
+    #[cfg_attr(not(x86simd), allow(unused_variables))]
     fn prefetch_m(&self, i: usize, k: usize) {
-        #[cfg(target_arch = "x86_64")]
+        #[cfg(x86simd)]
         if i >= 1 && k >= 2 {
             use std::arch::x86_64::{_MM_HINT_T0, _mm_prefetch};
             let at = self.ox.at(i - 1, (k - 2) % self.nq);

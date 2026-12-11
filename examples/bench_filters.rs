@@ -3,22 +3,32 @@
 //!
 //!     cargo run --release --example bench_filters -- MODELS.hmm SEQS.fa [--scalar]
 
+#[cfg(x86simd)]
 use std::time::Instant;
 
+#[cfg(x86simd)]
 use mmhm::HmmReader;
+#[cfg(x86simd)]
 use mmhm::bg::Bg;
+#[cfg(x86simd)]
 use mmhm::dp::avx2::{self, Avx2Profile};
+#[cfg(x86simd)]
 use mmhm::dp::{FilterScore, msv, vit};
+#[cfg(x86simd)]
 use mmhm::oprofile::OProfile;
+#[cfg(x86simd)]
 use mmhm::profile::{Mode, Profile};
 
+#[cfg(x86simd)]
 #[path = "../dev/p7dump_fmt.rs"]
 mod fmt;
 
+#[cfg(x86simd)]
 fn pass(r: FilterScore) -> bool {
     r.score().is_some_and(|s| s > 0.0)
 }
 
+#[cfg(x86simd)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let scalar = args.iter().any(|a| a == "--scalar");
@@ -66,4 +76,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "{what}\tpairs {pairs}\tmsv {t_msv:.3} s ({n_msv} pass)\tvit {t_vit:.3} s ({n_vit} pass)"
     );
     Ok(())
+}
+
+/// The filters this times are the x86_64 vector ones.
+#[cfg(not(x86simd))]
+fn main() {
+    eprintln!("bench_filters times the AVX2 filters: x86_64 builds only");
 }

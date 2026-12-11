@@ -8,7 +8,7 @@
 //! Only products need flushing: these algorithms add non-negative values, and a sum of two
 //! non-negative normal (or zero) floats is never subnormal.
 
-#[cfg(target_arch = "x86_64")]
+#[cfg(x86simd)]
 mod imp {
     use std::arch::x86_64::*;
 
@@ -138,7 +138,7 @@ mod imp {
     }
 }
 
-#[cfg(not(target_arch = "x86_64"))]
+#[cfg(not(x86simd))]
 mod imp {
     use crate::float::ftz;
 

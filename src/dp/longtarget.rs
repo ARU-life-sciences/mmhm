@@ -8,6 +8,7 @@
 //! row, including which model position HMMER's striped code finds first when several hold the
 //! row's maximum (its order is by striped vector, then lane, at SSE width).
 
+#[cfg(x86simd)]
 use crate::dp::avx2::V32;
 use crate::float::{ftz, log};
 use crate::oprofile::{OProfile, nqb, nqf, nqw, ots, oxs};
@@ -290,6 +291,7 @@ pub fn ssv_scan_scalar(
     }
 }
 
+#[cfg(x86simd)]
 /// [`vit_longtarget_scalar`] on AVX2 (same windows, bit for bit), striped 16 words wide as
 /// [`crate::dp::avx2`]'s Viterbi filter. `p` is built from the same model; `om` gives the
 /// special transitions for the window's length. `dp` is a reusable buffer.
@@ -306,6 +308,7 @@ pub fn vit_longtarget_avx2(
     unsafe { vit_lt_avx2(om, p, dsq, sc_thresh, dp, out) }
 }
 
+#[cfg(x86simd)]
 #[target_feature(enable = "avx2")]
 unsafe fn vit_lt_avx2(
     om: &OProfile,
@@ -531,6 +534,61 @@ pub fn vit_longtarget_scalar(om: &OProfile, dsq: &[u8], sc_thresh: i16, out: &mu
         std::mem::swap(&mut mm, &mut nm);
         std::mem::swap(&mut ii, &mut ni);
         std::mem::swap(&mut dd, &mut nd);
+    }
+}
+
+/// [`vit_longtarget_scalar`] on word-score rows built from `om` (the same windows, bit for
+/// bit), with the DP in `d`: the scan on CPUs without AVX2, and on Apple silicon.
+pub fn vit_longtarget_rows(
+    om: &OProfile,
+    r: &crate::dp::vit::VitRows,
+    d: &mut crate::dp::vit::VitDp,
+    dsq: &[u8],
+    sc_thresh: i16,
+    out: &mut Vec<Window>,
+) {
+    const NEG: i16 = -32768;
+    let m = om.m;
+    assert_eq!(r.m(), m);
+    let l = dsq.len();
+    let xw = &om.xw;
+    d.reset(m);
+    let wrap = |v: i32| v as i16;
+    let mut xn: i16 = om.base_w;
+    let mut xb: i16 = wrap(xn as i32 + xw[xs::N][oxs::MOVE] as i32);
+    let mut xj: i16 = NEG;
+    let nq = nqw(m);
+
+    for (row, &x) in dsq.iter().enumerate() {
+        let (xe, dmax) = r.row(x as usize, xb, d);
+        if xe >= sc_thresh {
+            let i = row + 1;
+            for q in 0..nq {
+                let mut k = q + 1;
+                while k <= m {
+                    if d.nm[k] == xe {
+                        out.push(Window::new(i as i64, k as i64, 1, l as i64));
+                    }
+                    k += nq;
+                }
+            }
+            d.mm.fill(NEG);
+            d.ii.fill(NEG);
+            d.dd.fill(NEG);
+            continue;
+        }
+        // (xC is updated too, but a long-target scan never reads it)
+        xn = wrap(xn as i32 + xw[xs::N][oxs::LOOP] as i32);
+        xj = wrap(
+            (xj as i32 + xw[xs::J][oxs::LOOP] as i32).max(xe as i32 + xw[xs::E][oxs::LOOP] as i32),
+        );
+        xb = wrap(
+            (xj as i32 + xw[xs::J][oxs::MOVE] as i32).max(xn as i32 + xw[xs::N][oxs::MOVE] as i32),
+        );
+        if dmax as i32 + om.ddbound_w as i32 > xb as i32 {
+            r.close_dd(d);
+        }
+        d.advance();
     }
 }
 

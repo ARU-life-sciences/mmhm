@@ -202,12 +202,12 @@ pub fn sse_expf(x: f32) -> f32 {
 /// [`sse_expf`] on four values at once, as `esl_sse_expf` computes them (same operations, each
 /// flushed as under FTZ/DAZ), so every lane is bit for bit the scalar result.
 pub fn sse_expf4(x: [f32; 4]) -> [f32; 4] {
-    #[cfg(target_arch = "x86_64")]
+    #[cfg(x86simd)]
     // SAFETY: SSE2 is part of the x86_64 baseline.
     unsafe {
         expf4::sse_expf4(x)
     }
-    #[cfg(not(target_arch = "x86_64"))]
+    #[cfg(not(x86simd))]
     x.map(sse_expf)
 }
 
@@ -222,7 +222,7 @@ pub fn sse_expf_all(v: &mut [f32]) {
     }
 }
 
-#[cfg(target_arch = "x86_64")]
+#[cfg(x86simd)]
 mod expf4 {
     use std::arch::x86_64::*;
 

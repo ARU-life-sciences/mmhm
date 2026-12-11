@@ -1,7 +1,7 @@
 //! The AVX2 filters against the node-order versions (which `profile_ref.rs` checks against
 //! HMMER): every fixture model, seeded random targets of awkward lengths with degenerate and
 //! special codes, and consensus-built targets that overflow or need the J state.
-#![cfg(target_arch = "x86_64")]
+#![cfg(x86simd)]
 
 use std::path::Path;
 

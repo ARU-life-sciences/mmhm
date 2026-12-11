@@ -1,15 +1,18 @@
-//! nhmmer's AVX2 SSV and Viterbi window scans against the node-order versions (which the
+//! nhmmer's vector SSV window scans (16 lanes on every architecture; 32 and 64 where the CPU has
+//! AVX2 and AVX-512) and its Viterbi scans (on node-order rows everywhere, AVX2 where the CPU
+//! has it) against the node-order versions (which the
 //! `p7ref longtarget` dumps check against HMMER): the DNA fixture models, seeded random targets
 //! with mutated copies of the model's consensus on both strands, at nhmmer's thresholds and at
 //! lower ones that fire on most rows.
-#![cfg(target_arch = "x86_64")]
 
 use std::path::Path;
 
 use mmhm::bg::Bg;
+#[cfg(x86simd)]
 use mmhm::dp::avx2::{self, Avx2Profile};
 use mmhm::dp::longtarget::{self as lt, ScoreData, SsvParams};
 use mmhm::dp::ssvlt::{self, SsvRows};
+use mmhm::dp::vit::{VitDp, VitRows};
 use mmhm::oprofile::OProfile;
 use mmhm::profile::{Mode, Profile};
 use mmhm::{Hmm, HmmReader};
@@ -73,13 +76,11 @@ fn target(rng: &mut Rng, hmm: &Hmm, len: usize) -> Vec<u8> {
 }
 
 #[test]
-fn avx2_window_scans_match_node_order() {
-    if !avx2::available() {
-        eprintln!("no AVX2: skipped");
-        return;
-    }
+fn vector_window_scans_match_node_order() {
     let mut rng = Rng(0x9E3779B97F4A7C15);
+    #[cfg_attr(not(x86simd), allow(unused_mut))]
     let (mut nssv, mut nvit, mut ncases) = (0, 0, 0);
+    let mut nrows = 0;
     for hmm in models() {
         let bg = Bg::new(hmm.alphabet);
         let gm = Profile::config(&hmm, &bg, 100, Mode::Local);
@@ -87,8 +88,13 @@ fn avx2_window_scans_match_node_order() {
         let sd = ScoreData::new(&om0);
         let widths = vector_widths();
         let rows: Vec<SsvRows> = widths.iter().map(|&w| SsvRows::new(&sd, w)).collect();
-        let p = Avx2Profile::new(&om0);
-        let (mut sdp, mut vdp) = (Vec::new(), Vec::new());
+        #[cfg(x86simd)]
+        let p = avx2::available().then(|| Avx2Profile::new(&om0));
+        let vrows = VitRows::new(&om0);
+        let mut rdp = VitDp::default();
+        #[cfg(x86simd)]
+        let mut vdp = Vec::new();
+        let mut sdp = Vec::new();
         for len in [1, 7, 31, 32, 33, 500, 4000, 30_000] {
             let dsq = target(&mut rng, &hmm, len);
             let mut om = om0.clone();
@@ -113,27 +119,48 @@ fn avx2_window_scans_match_node_order() {
             for thresh in [i16::MAX, 2000, 0, -2000, -8000, -20000, i16::MIN] {
                 let (mut a, mut b) = (Vec::new(), Vec::new());
                 lt::vit_longtarget_scalar(&om, &dsq, thresh, &mut a);
-                lt::vit_longtarget_avx2(&om, &p, &dsq, thresh, &mut vdp, &mut b);
-                assert_eq!(a, b, "Viterbi {} len {len} thresh {thresh}", hmm.name);
-                nvit += a.len();
-                ncases += 1;
+                lt::vit_longtarget_rows(&om, &vrows, &mut rdp, &dsq, thresh, &mut b);
+                assert_eq!(a, b, "Viterbi rows {} len {len} thresh {thresh}", hmm.name);
+                nrows += a.len();
+            }
+            #[cfg(x86simd)]
+            if let Some(p) = &p {
+                for thresh in [i16::MAX, 2000, 0, -2000, -8000, -20000, i16::MIN] {
+                    let (mut a, mut b) = (Vec::new(), Vec::new());
+                    lt::vit_longtarget_scalar(&om, &dsq, thresh, &mut a);
+                    lt::vit_longtarget_avx2(&om, p, &dsq, thresh, &mut vdp, &mut b);
+                    assert_eq!(a, b, "Viterbi {} len {len} thresh {thresh}", hmm.name);
+                    nvit += a.len();
+                    ncases += 1;
+                }
             }
         }
     }
+    let vit = cfg!(x86simd) && vector_widths().contains(&32);
     assert!(
-        nssv > 1000 && nvit > 1000,
-        "{nssv} SSV, {nvit} Viterbi windows"
+        nssv > 1000 && nrows > 1000 && (nvit > 1000 || !vit),
+        "{nssv} SSV, {nrows} Viterbi-row, {nvit} AVX2 Viterbi windows"
     );
-    eprintln!("{ncases} scans identical: {nssv} SSV and {nvit} Viterbi windows");
+    eprintln!(
+        "{ncases} scans identical: {nssv} SSV, {nrows} Viterbi-row and {nvit} AVX2 Viterbi windows"
+    );
 }
 
-/// The vector widths this CPU has: 32 (AVX2) and, where available, 64 (AVX-512).
+/// The vector widths this build and CPU have: 16 (portable) always, 32 (AVX2) and 64
+/// (AVX-512) where available.
 fn vector_widths() -> Vec<usize> {
-    let mut w = vec![32];
-    if ssvlt::avx512_available() {
-        w.push(64);
-    } else {
-        eprintln!("no AVX-512: the 64-lane scans are not tested here");
+    #[cfg_attr(not(x86simd), allow(unused_mut))]
+    let mut w = vec![16];
+    #[cfg(x86simd)]
+    {
+        if avx2::available() {
+            w.push(32);
+        }
+        if ssvlt::avx512_available() {
+            w.push(64);
+        } else {
+            eprintln!("no AVX-512: the 64-lane scans are not tested here");
+        }
     }
     w
 }
@@ -143,10 +170,6 @@ fn vector_widths() -> Vec<usize> {
 /// striped scans against the node-order one.
 #[test]
 fn striped_ssv_scans_match_node_order_at_every_size() {
-    if !avx2::available() {
-        eprintln!("no AVX2: skipped");
-        return;
-    }
     let mut rng = Rng(0x2545F4914F6CDD1D);
     let widths = vector_widths();
     let kp = 18;
