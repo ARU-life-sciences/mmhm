@@ -23,16 +23,17 @@ input fingerprints), which HMMER-style readers skip as a comment. `--no-provenan
 
 Checked against HMMER 3.4: 177 tables from Pfam-A, Dfam, rRNA and telomere-repeat models against
 proteins, ORFs, organelle genomes, *Arabidopsis thaliana* and a 1 Gb plant assembly, at 1 and 4
-threads (hmmscan and nhmmscan also at 16), all identical. Most cases run faster than HMMER;
-memory per thread is higher than HMMER's.
+threads and nearly all at 16 too, all identical. Most cases run faster than HMMER; memory per
+thread is higher than HMMER's.
 
 Binaries are built for Linux x86_64 and macOS (Intel and Apple silicon). On x86_64 the SSE, AVX2
 and AVX-512 kernels are used where the CPU has them. Apple silicon runs portable versions of
 every kernel (plain Rust that the compiler vectorizes for NEON), which give the same tables but
 are slower; building with `MMHM_PORTABLE=1` makes an x86_64 build use them too, which is how they
-are tested. On one x86_64 node, one thread: nhmmer, 52 Dfam models against a 12 Mb genome,
-portable 53 s, AVX2 15 s, HMMER 31 s; hmmsearch, Pfam-A against 200 proteins, portable 156 s,
-AVX2 40 s, HMMER 82 s. They have not been timed on Apple silicon itself.
+were checked: 172 tables from all four programs, identical to HMMER's. On one x86_64 node, one
+thread: nhmmer, 52 Dfam models against a 12 Mb genome, portable 53 s, AVX2 15 s, HMMER 31 s;
+hmmsearch, Pfam-A against 200 proteins, portable 156 s, AVX2 40 s, HMMER 82 s. They have not been
+timed on Apple silicon itself.
 
 mmhm is MIT-licensed. It reimplements parts of HMMER 3.4 and its Easel library, whose BSD
 three-clause licences are in `LICENSE-HMMER`.
