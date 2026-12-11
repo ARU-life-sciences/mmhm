@@ -1,0 +1,31 @@
+# The test suite on Linux x86_64 (with and without the x86 vector code) and on macOS (Apple
+# silicon and Intel). The golden tests compare whole tables with HMMER 3.4's, so a pass on a Mac
+# runner means byte-identical output there.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux x86_64, os: ubuntu-latest, portable: "" }
+          - { name: linux x86_64 portable, os: ubuntu-latest, portable: "1" }
+          - { name: macos apple silicon, os: macos-latest, portable: "" }
+          - { name: macos intel, os: macos-15-intel, portable: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo test
+        shell: bash
+        run: |
+          if [ -n "${{ matrix.portable }}" ]; then export MMHM_PORTABLE=1; fi
+          cargo test --locked

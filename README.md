@@ -1,7 +1,7 @@
 # mmhm
 
 Minimal profile-HMM search in pure Rust. mmhm reads HMMER 3 model files and writes HMMER's
-`--tblout`/`--domtblout` tables, for the parts of HMMER the user's projects use: DNA profile search
+`--tblout`/`--domtblout` tables for HMMER's four search programs: DNA profile search
 (`nhmmer`/`nhmmscan`) and protein profile search (`hmmsearch`/`hmmscan`). It aims for the same hits
 and E-values as HMMER 3.4, and to be faster: AVX2, better threading, and no per-call overhead.
 
@@ -31,4 +31,19 @@ output file, above HMMER's own header. HMMER-style readers skip `#` lines. It is
 into a pipe or the terminal, and `--no-provenance` or `MM_NO_PROVENANCE=1` leaves it out, as byte
 for byte comparisons with HMMER need.
 
-License: MIT.
+## Platforms
+
+Release binaries are built for Linux x86_64 and macOS (Intel and Apple silicon). On x86_64 the
+kernels use SSE, and AVX2 and AVX-512 where the CPU has them (chosen at run time). Apple silicon
+runs portable versions of every kernel: plain Rust loops that the compiler turns into NEON vector
+instructions. x86_64 CPUs without AVX2 run the portable filters. The tables are the same; the
+searches are slower. `MMHM_PORTABLE=1 cargo build` makes an x86_64 build use only the portable
+versions, which is how they are tested here.
+
+## Licence
+
+mmhm is MIT-licensed ([`LICENSE`](LICENSE)). It reimplements parts of
+[HMMER 3.4](http://hmmer.org) and its Easel library (Sean R. Eddy and the HMMER development team):
+their algorithms, numerical methods and constants, so that its output matches HMMER's bit for bit.
+HMMER and Easel are BSD three-clause licensed; their licences are in
+[`LICENSE-HMMER`](LICENSE-HMMER), which goes with every copy of mmhm's source and binaries.
