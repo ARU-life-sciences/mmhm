@@ -1,6 +1,11 @@
 //! The model reader against HMMER 3.4: every fixture model must parse to exactly the values
 //! pyhmmer (HMMER's own reader) gives, recorded in tests/data/ref/hmm_dump.tsv by
 //! `dev/hmm_dump.py`. Floats are compared by bit pattern.
+//!
+//! The probabilities (columns 13-16: composition, match and insert emissions, transitions) are
+//! `expf(-x)` of the file's values, from the C library as HMMER calls it. The reference was
+//! recorded with glibc; another C library (macOS's) rounds some of them differently, for HMMER
+//! and mmhm alike, so off glibc those columns are left out and every other field is compared.
 
 #[path = "../dev/hmm_dump_fmt.rs"]
 mod fmt;
@@ -34,8 +39,23 @@ fn fixtures_parse_bit_identically_to_hmmer() {
     }
     let want: Vec<&str> = want.lines().collect();
     assert_eq!(got.len(), want.len(), "number of models");
+    let glibc = cfg!(all(target_os = "linux", target_env = "gnu"));
+    let libm_cols = 12..=15;
     for (g, w) in got.iter().zip(&want) {
-        assert_eq!(g, w, "model {}", w.split('\t').next().unwrap());
+        if glibc {
+            assert_eq!(g, w, "model {}", w.split('\t').next().unwrap());
+            continue;
+        }
+        let keep = |l: &str| -> Vec<String> {
+            let c: Vec<&str> = l.split('\t').collect();
+            assert_eq!(c.len(), 20, "columns");
+            let mut c: Vec<String> = c.into_iter().map(String::from).collect();
+            for i in libm_cols.clone() {
+                c[i] = "*".into();
+            }
+            c
+        };
+        assert_eq!(keep(g), keep(w), "model {}", w.split('\t').next().unwrap());
     }
 }
 
