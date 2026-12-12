@@ -114,11 +114,14 @@ fn tbl(args: &[&str], seqs: &Path, cpu: &str, out: &Path) -> Vec<String> {
         .collect()
 }
 
+/// A case: the subcommand and query, the target in each encoding (name, path), and the rows.
+type Case<'a> = (Vec<&'a str>, Vec<(&'a str, PathBuf)>, usize);
+
 #[test]
 fn compressed_inputs_give_the_plain_tables() {
     let w = tmpdir("compressed");
     let protein = std::fs::read(data().join("seqs/globins45.fa")).unwrap();
-    let cases: Vec<(Vec<&str>, Vec<(&str, PathBuf)>, usize)> = vec![
+    let cases: Vec<Case> = vec![
         (
             vec!["hmmsearch", "models/globins4.hmm"],
             variants(&w, "prot_hs", &protein),
