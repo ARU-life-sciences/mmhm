@@ -25,6 +25,11 @@ mtime and a fingerprint of its ends); a cache that is out of date or damaged is 
 text is parsed instead, with a warning to rerun `mmhm hmmpress -f`. `--no-cache` ignores it. The
 cache is mmhm's own (not HMMER's `.h3m/.h3f/.h3p/.h3i`, which mmhm neither reads nor writes).
 
+mmhm's scan tables are HMMER's `--cpu 0` tables at any thread count. HMMER's own can change with
+`--cpu`, in one place: hmmscan sizes the tblout name column from every hit it kept, and each
+worker thread keeps hits by an E-value worked out from the models it has seen so far, so with more
+threads an unreported hit can widen the column (seen for 1 of 20,000 ORFs against Pfam-A).
+
 Sequence files can be plain, gzip (BGZF included) or zstd, recognised from their first bytes
 whatever they are called; HMMER reads gzip `.gz` files. Compressed input is decoded on up to four
 threads by [mmft](https://crates.io/crates/mmft), whose libdeflate and zstd are built from C. A
