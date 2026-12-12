@@ -537,61 +537,6 @@ pub fn vit_longtarget_scalar(om: &OProfile, dsq: &[u8], sc_thresh: i16, out: &mu
     }
 }
 
-/// [`vit_longtarget_scalar`] on word-score rows built from `om` (the same windows, bit for
-/// bit), with the DP in `d`: the scan on CPUs without AVX2, and on Apple silicon.
-pub fn vit_longtarget_rows(
-    om: &OProfile,
-    r: &crate::dp::vit::VitRows,
-    d: &mut crate::dp::vit::VitDp,
-    dsq: &[u8],
-    sc_thresh: i16,
-    out: &mut Vec<Window>,
-) {
-    const NEG: i16 = -32768;
-    let m = om.m;
-    assert_eq!(r.m(), m);
-    let l = dsq.len();
-    let xw = &om.xw;
-    d.reset(m);
-    let wrap = |v: i32| v as i16;
-    let mut xn: i16 = om.base_w;
-    let mut xb: i16 = wrap(xn as i32 + xw[xs::N][oxs::MOVE] as i32);
-    let mut xj: i16 = NEG;
-    let nq = nqw(m);
-
-    for (row, &x) in dsq.iter().enumerate() {
-        let (xe, dmax) = r.row(x as usize, xb, d);
-        if xe >= sc_thresh {
-            let i = row + 1;
-            for q in 0..nq {
-                let mut k = q + 1;
-                while k <= m {
-                    if d.nm[k] == xe {
-                        out.push(Window::new(i as i64, k as i64, 1, l as i64));
-                    }
-                    k += nq;
-                }
-            }
-            d.mm.fill(NEG);
-            d.ii.fill(NEG);
-            d.dd.fill(NEG);
-            continue;
-        }
-        // (xC is updated too, but a long-target scan never reads it)
-        xn = wrap(xn as i32 + xw[xs::N][oxs::LOOP] as i32);
-        xj = wrap(
-            (xj as i32 + xw[xs::J][oxs::LOOP] as i32).max(xe as i32 + xw[xs::E][oxs::LOOP] as i32),
-        );
-        xb = wrap(
-            (xj as i32 + xw[xs::J][oxs::MOVE] as i32).max(xn as i32 + xw[xs::N][oxs::MOVE] as i32),
-        );
-        if dmax as i32 + om.ddbound_w as i32 > xb as i32 {
-            r.close_dd(d);
-        }
-        d.advance();
-    }
-}
-
 /// `p7_pli_ExtendAndMergeWindows` for windows on one strand of one sequence block: widen each
 /// window by the model's expected prefix and suffix around its seed, then merge neighbours
 /// that overlap by more than `pct` of the shorter.

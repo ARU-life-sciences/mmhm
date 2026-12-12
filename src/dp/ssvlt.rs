@@ -143,6 +143,13 @@ fn hit_at(row: &[u8], m: usize, q: usize, lanes: usize) -> (u8, usize) {
 mod portable {
     use super::{A64, SsvRows, bytes, bytes_mut, hit_at};
     use crate::dp::longtarget::{ScoreData, SsvParams, Window, ssv_seed};
+    use crate::dp::striped16::V16;
+
+    /// The 16-byte vectors of `v`.
+    fn v16s(v: &[A64]) -> &[V16] {
+        // SAFETY: A64 is 64 plain bytes aligned to 64, so four V16 (16 bytes, aligned to 16)
+        unsafe { std::slice::from_raw_parts(v.as_ptr() as *const V16, v.len() * 4) }
+    }
 
     /// One row of cells: `new[i]` from `old[i]` and `cost[i]`, where `old` is the previous row
     /// one vector later (lane j of vector q is node `j * nq + q + 1`, whose predecessor is lane
@@ -158,7 +165,79 @@ mod portable {
         acc
     }
 
+    /// Most vectors per row kept in registers: 24 of NEON's 32, 10 of SSE2's 16 (as on AVX2).
+    #[cfg(target_arch = "aarch64")]
+    pub(super) const REG16: usize = 24;
+    #[cfg(not(target_arch = "aarch64"))]
+    pub(super) const REG16: usize = 10;
+
     pub(super) fn scan16(
+        p: &SsvParams,
+        sd: &ScoreData,
+        rows: &SsvRows,
+        dsq: &[u8],
+        t: u8,
+        dp: &mut Vec<A64>,
+        out: &mut Vec<Window>,
+    ) {
+        macro_rules! reg {
+            ($($n:literal)*) => {
+                match rows.q {
+                    $($n if $n <= REG16 => return reg16::<$n>(p, sd, rows, dsq, t, out),)*
+                    _ => {}
+                }
+            };
+        }
+        reg!(1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24);
+        mem16(p, sd, rows, dsq, t, dp, out);
+    }
+
+    /// The row in registers: `Q` vectors.
+    #[allow(clippy::needless_range_loop)]
+    fn reg16<const Q: usize>(
+        p: &SsvParams,
+        sd: &ScoreData,
+        rows: &SsvRows,
+        dsq: &[u8],
+        t: u8,
+        out: &mut Vec<Window>,
+    ) {
+        let costs = v16s(&rows.buf);
+        let l = dsq.len();
+        let zero = V16::splat(0);
+        let xbv = V16::splat(p.xb());
+        let biasv = V16::splat(p.bias);
+        let mut dp = [zero; Q];
+        let mut i = 1;
+        while i <= l {
+            let x = dsq[i - 1] as usize;
+            let cost: &[V16; Q] = costs[x * Q..(x + 1) * Q].try_into().unwrap();
+            let mut mpv = dp[Q - 1].shl1(0);
+            let (mut acc0, mut acc1) = (zero, zero);
+            for q in 0..Q {
+                let sv = mpv.max(xbv).adds(biasv).subs(cost[q]);
+                mpv = dp[q];
+                dp[q] = sv;
+                if q % 2 == 0 {
+                    acc0 = acc0.max(sv);
+                } else {
+                    acc1 = acc1.max(sv);
+                }
+            }
+            if acc0.max(acc1).hmax() >= t {
+                let row: Vec<u8> = dp.iter().flat_map(|v| v.to_array()).collect();
+                let (xe, end) = hit_at(&row, p.m, Q, 16);
+                dp = [zero; Q];
+                let (w, resume) = ssv_seed(p, sd, dsq, i, end, xe as i32);
+                out.push(w);
+                i = resume;
+            }
+            i += 1;
+        }
+    }
+
+    /// The row in memory, for larger models.
+    fn mem16(
         p: &SsvParams,
         sd: &ScoreData,
         rows: &SsvRows,
@@ -181,8 +260,8 @@ mod portable {
         let mut i = 1;
         while i <= l {
             let x = dsq[i - 1] as usize;
-            a.copy_within(n..n + 15, 1);
-            a[0] = 0;
+            let last: [u8; 16] = a[n..n + 16].try_into().unwrap();
+            a[..16].copy_from_slice(&V16::from_array(last).shl1(0).to_array());
             let acc = row(&a[..n], &mut b[16..], &costs[x * n..(x + 1) * n], xb, bias);
             std::mem::swap(&mut a, &mut b);
             if acc >= t {
@@ -560,5 +639,63 @@ mod x86 {
                 i += 1;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dp::longtarget::{self as lt, ScoreData, SsvParams};
+    use crate::dp::testrand::{Rand, fixture_models, random_seq, resized};
+    use crate::{Bg, Mode, OProfile, Profile};
+
+    /// The 16-lane scan with the row in registers (every width up to `REG16`) and in memory,
+    /// against node order: MADE1 cut or repeated to Q = 1 to `REG16` + 2 vectors, on random
+    /// DNA carrying copies of the consensus, at thresholds from nhmmer's to ones that fire on
+    /// most rows.
+    #[test]
+    fn scan16_every_row_width() {
+        let made1 = fixture_models()
+            .into_iter()
+            .find(|h| h.name == "MADE1")
+            .unwrap();
+        let mut rng = Rand(0x5eed_0f00_5ca1_0016);
+        let (mut windows, mut cases) = (0, 0);
+        let mut dp = Vec::new();
+        for q in 1..=portable::REG16 + 2 {
+            let m = 16 * q - 5;
+            let hmm = resized(&made1, m);
+            let bg = Bg::new(hmm.alphabet);
+            let gm = Profile::config(&hmm, &bg, 100, Mode::Local);
+            let om0 = OProfile::convert(&gm);
+            let sd = ScoreData::new(&om0);
+            let rows = SsvRows::new(&sd, 16);
+            assert_eq!(rows.q, q);
+            let cons: Vec<u8> = (1..=m)
+                .map(|k| {
+                    let p = hmm.mat(k);
+                    (0..p.len()).max_by(|&a, &b| p[a].total_cmp(&p[b])).unwrap() as u8
+                })
+                .collect();
+            for len in [1, 40, 3000] {
+                let mut dsq = random_seq(&mut rng, hmm.alphabet, len);
+                for at in [len / 7, len / 2] {
+                    let n = cons.len().min(len - at);
+                    dsq[at..at + n].copy_from_slice(&cons[..n]);
+                }
+                let mut om = om0.clone();
+                om.reconfig_msv_length(len);
+                let sp = SsvParams::new(&om);
+                for thresh in [255u8, 200, 160, 110, 60, 1] {
+                    let (mut a, mut b) = (Vec::new(), Vec::new());
+                    lt::ssv_longtarget_scalar(&om, &sd, &dsq, thresh, &mut a);
+                    ssv_scan(&sp, &sd, &rows, &dsq, thresh, &mut dp, &mut b);
+                    assert_eq!(a, b, "M={m} Q={q} len {len} thresh {thresh}");
+                    windows += a.len();
+                    cases += 1;
+                }
+            }
+        }
+        assert!(windows > 1000, "{windows} windows in {cases} scans");
     }
 }

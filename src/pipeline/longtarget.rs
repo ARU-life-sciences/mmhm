@@ -423,7 +423,7 @@ pub struct Work {
     pub lender: Option<std::sync::Arc<dyn MatLender>>,
     ssv_dp: Vec<A64>,
     vit_dp: VitDp,
-    vit_rows_dp: crate::dp::vit::VitDp,
+    vit_rows_dp: Vec<crate::dp::striped16::W8>,
 }
 
 thread_local! {
@@ -550,9 +550,9 @@ pub struct LongQuery<'a> {
     ssv_rows: Option<SsvRows>,
     /// The model for the AVX2 Viterbi scan (None: [`Self::vit_rows`] or node order).
     vit_prof: Option<VitProf>,
-    /// The Viterbi scan's word scores in node-order rows, where there is no AVX2 scan (None:
-    /// node order, with `MMHM_SCALAR`).
-    vit_rows: Option<crate::dp::vit::VitRows>,
+    /// The Viterbi scan's word scores striped 8 wide, where there is no AVX2 scan (None: node
+    /// order, with `MMHM_SCALAR`).
+    vit_rows: Option<crate::dp::striped16::VitProfile8>,
 }
 
 impl<'a> LongQuery<'a> {
@@ -624,8 +624,8 @@ impl<'a> LongQuery<'a> {
             matches!(lanes, Some(32 | 64)).then(|| crate::dp::avx2::Avx2Profile::new(&om));
         #[cfg(not(x86simd))]
         let vit_prof = None;
-        let vit_rows =
-            (lanes.is_some() && vit_prof.is_none()).then(|| crate::dp::vit::VitRows::new(&om));
+        let vit_rows = (lanes.is_some() && vit_prof.is_none())
+            .then(|| crate::dp::striped16::VitProfile8::new(&om));
         let q = LongQuery {
             hmm,
             ev,
@@ -781,7 +781,7 @@ impl<'a> LongQuery<'a> {
         out: &mut Filtered,
         stage: &mut MsvStage,
         #[cfg_attr(not(x86simd), allow(unused_variables))] vit_dp: &mut VitDp,
-        vit_rows_dp: &mut crate::dp::vit::VitDp,
+        vit_rows_dp: &mut Vec<crate::dp::striped16::W8>,
     ) {
         let (ev, th, ml) = (&self.ev, &self.th, self.max_length);
         let len = sub.len();
@@ -822,7 +822,9 @@ impl<'a> LongQuery<'a> {
         match (&self.vit_prof, &self.vit_rows) {
             #[cfg(x86simd)]
             (Some(p), _) => lt::vit_longtarget_avx2(om, p, sub, thresh, vit_dp, &mut wins),
-            (_, Some(r)) => lt::vit_longtarget_rows(om, r, vit_rows_dp, sub, thresh, &mut wins),
+            (_, Some(p)) => {
+                crate::dp::striped16::vit_longtarget(om, p, sub, thresh, vit_rows_dp, &mut wins)
+            }
             _ => lt::vit_longtarget_scalar(om, sub, thresh, &mut wins),
         }
         let raw = wins.clone();

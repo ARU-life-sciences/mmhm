@@ -207,7 +207,11 @@ pub fn sse_expf4(x: [f32; 4]) -> [f32; 4] {
     unsafe {
         expf4::sse_expf4(x)
     }
-    #[cfg(not(x86simd))]
+    #[cfg(all(not(x86simd), target_arch = "aarch64"))]
+    {
+        expf4_neon::sse_expf4(x)
+    }
+    #[cfg(not(any(x86simd, target_arch = "aarch64")))]
     x.map(sse_expf)
 }
 
@@ -284,6 +288,86 @@ mod expf4 {
             let mut out = [0.0f32; 4];
             _mm_storeu_ps(out.as_mut_ptr(), y);
             out
+        }
+    }
+}
+
+/// `esl_sse_expf` on NEON: the SSE version's operations one for one, with SSE's results where
+/// the instructions differ (`cvttps2dq` gives `i32::MIN` for NaN and out-of-range values where
+/// NEON's conversion saturates).
+#[cfg(all(not(x86simd), target_arch = "aarch64"))]
+mod expf4_neon {
+    use std::arch::aarch64::*;
+
+    // SAFETY (every `unsafe` block below): NEON is mandatory on aarch64, these intrinsics
+    // don't touch memory, and the transmutes are between 16-byte plain-data types.
+
+    #[inline(always)]
+    fn bits(v: float32x4_t) -> uint32x4_t {
+        unsafe { vreinterpretq_u32_f32(v) }
+    }
+
+    /// `r` with subnormals flushed to zero of the same sign.
+    #[inline(always)]
+    fn ftz(r: float32x4_t) -> float32x4_t {
+        unsafe {
+            let tiny = vcltq_f32(vabsq_f32(r), vdupq_n_f32(f32::MIN_POSITIVE));
+            let mag = vandq_u32(tiny, vdupq_n_u32(0x7fff_ffff));
+            vreinterpretq_f32_u32(vbicq_u32(bits(r), mag))
+        }
+    }
+
+    /// `_mm_cvttps_epi32`: truncation, `i32::MIN` for NaN and values out of range.
+    #[inline(always)]
+    fn cvtt(f: float32x4_t) -> int32x4_t {
+        unsafe {
+            let ok = vcltq_f32(vabsq_f32(f), vdupq_n_f32(2147483648.0));
+            vbslq_s32(ok, vcvtq_s32_f32(f), vdupq_n_s32(i32::MIN))
+        }
+    }
+
+    #[allow(clippy::excessive_precision)] // the constants as Easel writes them
+    pub fn sse_expf4(x: [f32; 4]) -> [f32; 4] {
+        const P: [f32; 6] = [
+            1.9875691500E-4,
+            1.3981999507E-3,
+            8.3334519073E-3,
+            4.1665795894E-2,
+            1.6666665459E-1,
+            5.0000001201E-1,
+        ];
+        unsafe {
+            let s = |v: f32| vdupq_n_f32(v);
+            let x = ftz(std::mem::transmute::<[f32; 4], float32x4_t>(x));
+            let maxmask = vcgtq_f32(x, s(88.3762626647949));
+            let minmask = vcleq_f32(x, s(-88.3762626647949));
+            let mut fx = ftz(vmulq_f32(x, s(std::f64::consts::LOG2_E as f32)));
+            fx = ftz(vaddq_f32(fx, s(0.5)));
+            // floorf
+            let tmp = vcvtq_f32_s32(cvtt(fx));
+            let one = vandq_u32(vcgtq_f32(tmp, fx), bits(s(1.0)));
+            fx = ftz(vsubq_f32(tmp, vreinterpretq_f32_u32(one)));
+            let k = cvtt(fx);
+            // polynomial for e^f, f in [-0.5, 0.5]
+            let tmp = ftz(vmulq_f32(fx, s(0.693359375)));
+            let z = ftz(vmulq_f32(fx, s(-2.12194440e-4)));
+            let mut x = ftz(vsubq_f32(x, tmp));
+            x = ftz(vsubq_f32(x, z));
+            let z = ftz(vmulq_f32(x, x));
+            let mut y = s(P[0]);
+            for &p in &P[1..] {
+                y = ftz(vmulq_f32(y, x));
+                y = ftz(vaddq_f32(y, s(p)));
+            }
+            y = ftz(vmulq_f32(y, z));
+            y = ftz(vaddq_f32(y, x));
+            y = ftz(vaddq_f32(y, s(1.0)));
+            // 2^k built by hand
+            let pow2k = vreinterpretq_f32_s32(vshlq_n_s32::<23>(vaddq_s32(k, vdupq_n_s32(127))));
+            y = ftz(vmulq_f32(y, ftz(pow2k)));
+            y = vbslq_f32(maxmask, s(f32::INFINITY), y);
+            y = vreinterpretq_f32_u32(vbicq_u32(bits(y), minmask));
+            std::mem::transmute::<float32x4_t, [f32; 4]>(y)
         }
     }
 }

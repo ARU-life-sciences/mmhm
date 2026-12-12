@@ -82,3 +82,28 @@ pub(crate) fn filter_targets(rng: &mut Rand, hmm: &Hmm) -> Vec<Vec<u8>> {
     targets.push(cons);
     targets
 }
+
+/// `hmm` cut or repeated to `m` nodes: node j is node `(j-1) % M + 1` of `hmm`, with the last
+/// node's transitions only at the end.
+pub(crate) fn resized(hmm: &Hmm, m: usize) -> Hmm {
+    let (k, m0) = (hmm.k(), hmm.m);
+    let mut h = hmm.clone();
+    h.m = m;
+    h.mat = hmm.mat[..k].to_vec();
+    h.ins = hmm.ins[..k].to_vec();
+    h.t = vec![hmm.t[0]];
+    for j in 1..=m {
+        let src = (j - 1) % m0 + 1;
+        h.mat.extend_from_slice(hmm.mat(src));
+        h.ins.extend_from_slice(hmm.ins(src));
+        h.t.push(if j == m {
+            hmm.t[m0]
+        } else if src == m0 {
+            hmm.t[m0 - 1]
+        } else {
+            hmm.t[src]
+        });
+    }
+    (h.rf, h.mm, h.consensus, h.cs, h.map) = (None, None, None, None, None);
+    h
+}

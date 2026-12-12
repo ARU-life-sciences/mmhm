@@ -3,7 +3,9 @@
 //! HMMER's Forward/Backward run on `__m128` with flush-to-zero and denormals-are-zero set, so
 //! their sums can only be reproduced lane for lane in the same order. On x86_64 [`F4`] is an
 //! `__m128` driven by the same SSE instructions, with every product flushed explicitly (Rust
-//! leaves MXCSR alone); elsewhere it is four floats with the same rules.
+//! leaves MXCSR alone); on aarch64 a NEON `float32x4_t` with each SSE instruction's result
+//! reproduced exactly (`max` is SSE's `a > b ? a : b`, not NEON's `fmax`); elsewhere it is four
+//! floats with the same rules.
 //!
 //! Only products need flushing: these algorithms add non-negative values, and a sum of two
 //! non-negative normal (or zero) floats is never subnormal.
@@ -138,9 +140,131 @@ mod imp {
     }
 }
 
-#[cfg(not(x86simd))]
+#[cfg(all(not(x86simd), target_arch = "aarch64"))]
 mod imp {
-    use crate::float::ftz;
+    use std::arch::aarch64::*;
+
+    #[derive(Clone, Copy, Debug)]
+    #[repr(transparent)]
+    pub struct F4(float32x4_t);
+
+    // SAFETY (every `unsafe` block below): NEON is mandatory on aarch64, and these intrinsics
+    // don't touch memory; the transmutes are between 16-byte plain-data types.
+    #[inline(always)]
+    fn bits(v: float32x4_t) -> uint32x4_t {
+        unsafe { vreinterpretq_u32_f32(v) }
+    }
+    #[inline(always)]
+    fn float(v: uint32x4_t) -> float32x4_t {
+        unsafe { vreinterpretq_f32_u32(v) }
+    }
+    /// SSE's `maxps`: `a > b ? a : b` in each lane (so `b` when either is NaN, and for ±0).
+    #[inline(always)]
+    fn sse_max(a: float32x4_t, b: float32x4_t) -> float32x4_t {
+        unsafe { vbslq_f32(vcgtq_f32(a, b), a, b) }
+    }
+
+    impl F4 {
+        #[inline(always)]
+        pub fn zero() -> F4 {
+            F4(unsafe { vdupq_n_f32(0.0) })
+        }
+        #[inline(always)]
+        pub fn splat(v: f32) -> F4 {
+            F4(unsafe { vdupq_n_f32(v) })
+        }
+        #[inline(always)]
+        pub fn from_array(a: [f32; 4]) -> F4 {
+            F4(unsafe { std::mem::transmute::<[f32; 4], float32x4_t>(a) })
+        }
+        #[inline(always)]
+        pub fn to_array(self) -> [f32; 4] {
+            unsafe { std::mem::transmute::<float32x4_t, [f32; 4]>(self.0) }
+        }
+        /// Product, flushed to (+) zero where subnormal, as the SSE version does it.
+        #[inline(always)]
+        pub fn mul_ftz(self, o: F4) -> F4 {
+            unsafe {
+                let r = vmulq_f32(self.0, o.0);
+                let tiny = vcltq_f32(vabsq_f32(r), vdupq_n_f32(f32::MIN_POSITIVE));
+                F4(float(vbicq_u32(bits(r), tiny)))
+            }
+        }
+        /// Product of non-negative values, flushed to zero where subnormal (see the SSE
+        /// version).
+        #[inline(always)]
+        pub fn mul_ftz_nn(self, o: F4) -> F4 {
+            unsafe {
+                let r = vmulq_f32(self.0, o.0);
+                let tiny = vcltq_f32(r, vdupq_n_f32(f32::MIN_POSITIVE));
+                F4(float(vbicq_u32(bits(r), tiny)))
+            }
+        }
+        #[inline(always)]
+        pub fn gt_mask(self, o: F4) -> F4 {
+            F4(float(unsafe { vcgtq_f32(self.0, o.0) }))
+        }
+        #[inline(always)]
+        pub fn or(self, o: F4) -> F4 {
+            F4(float(unsafe { vorrq_u32(bits(self.0), bits(o.0)) }))
+        }
+        #[inline(always)]
+        pub fn any_mask(self) -> bool {
+            unsafe { vmaxvq_u32(vshrq_n_u32::<31>(bits(self.0))) != 0 }
+        }
+        #[inline(always)]
+        pub fn plus(self, o: F4) -> F4 {
+            F4(unsafe { vaddq_f32(self.0, o.0) })
+        }
+        #[inline(always)]
+        pub fn shift_in_zero(self) -> F4 {
+            F4(unsafe { vextq_f32::<3>(vdupq_n_f32(0.0), self.0) })
+        }
+        #[inline(always)]
+        pub fn shift_out_zero(self) -> F4 {
+            F4(unsafe { vextq_f32::<1>(self.0, vdupq_n_f32(0.0)) })
+        }
+        #[inline(always)]
+        pub fn any_gt(self, o: F4) -> bool {
+            unsafe { vmaxvq_u32(vcgtq_f32(self.0, o.0)) != 0 }
+        }
+        #[inline(always)]
+        pub fn max(self, o: F4) -> F4 {
+            F4(sse_max(self.0, o.0))
+        }
+        #[inline(always)]
+        pub fn gt0_and(self, v: F4) -> F4 {
+            F4(float(unsafe {
+                vandq_u32(vcgtq_f32(self.0, vdupq_n_f32(0.0)), bits(v.0))
+            }))
+        }
+        #[inline(always)]
+        pub fn shift_in(self, fill: F4) -> F4 {
+            F4(unsafe { vextq_f32::<3>(vdupq_laneq_f32::<0>(fill.0), self.0) })
+        }
+        /// `esl_sse_hmax_ps`: lanes paired as its shuffles pair them.
+        #[inline(always)]
+        pub fn hmax(self) -> f32 {
+            unsafe {
+                let v = sse_max(self.0, vextq_f32::<1>(self.0, self.0));
+                let v = sse_max(v, vextq_f32::<2>(v, v));
+                vgetq_lane_f32::<0>(v)
+            }
+        }
+        /// HMMER's horizontal sum: `(a0 + a1) + (a2 + a3)`.
+        #[inline(always)]
+        pub fn hsum(self) -> f32 {
+            unsafe {
+                let v = vaddq_f32(self.0, vextq_f32::<1>(self.0, self.0));
+                let v = vaddq_f32(v, vextq_f32::<2>(v, v));
+                vgetq_lane_f32::<0>(v)
+            }
+        }
+    }
+}
+
+#[cfg(not(any(x86simd, target_arch = "aarch64")))]
+mod imp {
 
     #[derive(Clone, Copy, Debug)]
     pub struct F4([f32; 4]);
@@ -162,9 +286,13 @@ mod imp {
         pub fn to_array(self) -> [f32; 4] {
             self.0
         }
+        /// Product, flushed to (+) zero where subnormal, as the SSE version does it.
         #[inline(always)]
         pub fn mul_ftz(self, o: F4) -> F4 {
-            F4(std::array::from_fn(|i| ftz(self.0[i] * o.0[i])))
+            F4(std::array::from_fn(|i| {
+                let r = self.0[i] * o.0[i];
+                if r.abs() < f32::MIN_POSITIVE { 0.0 } else { r }
+            }))
         }
         #[inline(always)]
         pub fn mul_ftz_nn(self, o: F4) -> F4 {
@@ -260,6 +388,107 @@ impl F4 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dp::testrand::Rand;
+
+    /// Every operation against the SSE instruction it stands for, lane by lane and bit for bit,
+    /// on random values with NaN, infinities, signed zeros, subnormals and the smallest
+    /// normals planted often: the x86, NEON and array versions must all agree with it.
+    #[test]
+    fn ops_match_sse_semantics() {
+        let mut rng = Rand(0x5eed_0f00_f4f4_0001);
+        let edge = [
+            0.0f32,
+            -0.0,
+            1.0,
+            -1.0,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NAN,
+            f32::MIN_POSITIVE,
+            -f32::MIN_POSITIVE,
+            1e-20,
+            -1e-20,
+            1e-30,
+            3.0e38,
+            1.17e-38,
+            f32::from_bits(1),
+        ];
+        let mut v = || -> [f32; 4] {
+            std::array::from_fn(|_| {
+                if rng.below(2) == 0 {
+                    edge[rng.below(edge.len())]
+                } else {
+                    f32::from_bits(rng.next() as u32 & 0x87ff_ffff) // |x| < ~1e19, often tiny
+                }
+            })
+        };
+        let maxps = |a: f32, b: f32| if a > b { a } else { b };
+        let ftz_pos = |r: f32| if r.abs() < f32::MIN_POSITIVE { 0.0 } else { r };
+        let same = |x: [f32; 4], y: [f32; 4]| x.map(f32::to_bits) == y.map(f32::to_bits);
+        for _ in 0..5000 {
+            let (x, y) = (v(), v());
+            let (a, b) = (F4::from_array(x), F4::from_array(y));
+            let lanes = |f: &dyn Fn(f32, f32) -> f32| -> [f32; 4] {
+                std::array::from_fn(|i| f(x[i], y[i]))
+            };
+            let ctx = format!("{x:?} {y:?}");
+            assert!(same(a.to_array(), x), "{ctx}");
+            assert!(
+                same(a.mul_ftz(b).to_array(), lanes(&|p, q| ftz_pos(p * q))),
+                "mul_ftz {ctx}"
+            );
+            let (xn, yn) = (x.map(f32::abs), y.map(f32::abs));
+            let nn = |p: f32, q: f32| {
+                let r = p * q;
+                if r < f32::MIN_POSITIVE { 0.0 } else { r }
+            };
+            let got = F4::from_array(xn).mul_ftz_nn(F4::from_array(yn)).to_array();
+            assert!(
+                same(got, std::array::from_fn(|i| nn(xn[i], yn[i]))),
+                "mul_ftz_nn {ctx}"
+            );
+            assert!(
+                same(a.plus(b).to_array(), lanes(&|p, q| p + q)),
+                "plus {ctx}"
+            );
+            assert!(same(a.max(b).to_array(), lanes(&maxps)), "max {ctx}");
+            let gt: [bool; 4] = std::array::from_fn(|i| x[i] > y[i]);
+            assert_eq!(a.any_gt(b), gt.iter().any(|&g| g), "any_gt {ctx}");
+            assert_eq!(
+                a.gt_mask(b).any_mask(),
+                gt.iter().any(|&g| g),
+                "gt_mask {ctx}"
+            );
+            assert_eq!(
+                a.any_mask(),
+                x.iter().any(|p| p.is_sign_negative()),
+                "any_mask {ctx}"
+            );
+            assert!(
+                same(
+                    a.gt0_and(b).to_array(),
+                    lanes(&|p, q| if p > 0.0 { q } else { 0.0 })
+                ),
+                "gt0_and {ctx}"
+            );
+            assert!(
+                same(a.shift_in_zero().to_array(), [0.0, x[0], x[1], x[2]]),
+                "shift_in_zero {ctx}"
+            );
+            assert!(
+                same(a.shift_out_zero().to_array(), [x[1], x[2], x[3], 0.0]),
+                "shift_out_zero {ctx}"
+            );
+            assert!(
+                same(a.shift_in(b).to_array(), [y[0], x[0], x[1], x[2]]),
+                "shift_in {ctx}"
+            );
+            let hmax = maxps(maxps(x[0], x[1]), maxps(x[2], x[3]));
+            assert_eq!(a.hmax().to_bits(), hmax.to_bits(), "hmax {ctx}");
+            let hsum = (x[0] + x[1]) + (x[2] + x[3]);
+            assert_eq!(a.hsum().to_bits(), hsum.to_bits(), "hsum {ctx}");
+        }
+    }
 
     #[test]
     fn lanes_and_flush() {

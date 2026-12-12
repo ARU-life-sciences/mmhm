@@ -1,5 +1,5 @@
 //! nhmmer's vector SSV window scans (16 lanes on every architecture; 32 and 64 where the CPU has
-//! AVX2 and AVX-512) and its Viterbi scans (on node-order rows everywhere, AVX2 where the CPU
+//! AVX2 and AVX-512) and its Viterbi scans (8 lanes on every architecture, AVX2 where the CPU
 //! has it) against the node-order versions (which the
 //! `p7ref longtarget` dumps check against HMMER): the DNA fixture models, seeded random targets
 //! with mutated copies of the model's consensus on both strands, at nhmmer's thresholds and at
@@ -12,7 +12,7 @@ use mmhm::bg::Bg;
 use mmhm::dp::avx2::{self, Avx2Profile};
 use mmhm::dp::longtarget::{self as lt, ScoreData, SsvParams};
 use mmhm::dp::ssvlt::{self, SsvRows};
-use mmhm::dp::vit::{VitDp, VitRows};
+use mmhm::dp::striped16::VitProfile8;
 use mmhm::oprofile::OProfile;
 use mmhm::profile::{Mode, Profile};
 use mmhm::{Hmm, HmmReader};
@@ -80,7 +80,7 @@ fn vector_window_scans_match_node_order() {
     let mut rng = Rng(0x9E3779B97F4A7C15);
     #[cfg_attr(not(x86simd), allow(unused_mut))]
     let (mut nssv, mut nvit, mut ncases) = (0, 0, 0);
-    let mut nrows = 0;
+    let mut n8 = 0;
     for hmm in models() {
         let bg = Bg::new(hmm.alphabet);
         let gm = Profile::config(&hmm, &bg, 100, Mode::Local);
@@ -90,8 +90,8 @@ fn vector_window_scans_match_node_order() {
         let rows: Vec<SsvRows> = widths.iter().map(|&w| SsvRows::new(&sd, w)).collect();
         #[cfg(x86simd)]
         let p = avx2::available().then(|| Avx2Profile::new(&om0));
-        let vrows = VitRows::new(&om0);
-        let mut rdp = VitDp::default();
+        let vp8 = VitProfile8::new(&om0);
+        let mut rdp = Vec::new();
         #[cfg(x86simd)]
         let mut vdp = Vec::new();
         let mut sdp = Vec::new();
@@ -119,9 +119,13 @@ fn vector_window_scans_match_node_order() {
             for thresh in [i16::MAX, 2000, 0, -2000, -8000, -20000, i16::MIN] {
                 let (mut a, mut b) = (Vec::new(), Vec::new());
                 lt::vit_longtarget_scalar(&om, &dsq, thresh, &mut a);
-                lt::vit_longtarget_rows(&om, &vrows, &mut rdp, &dsq, thresh, &mut b);
-                assert_eq!(a, b, "Viterbi rows {} len {len} thresh {thresh}", hmm.name);
-                nrows += a.len();
+                mmhm::dp::striped16::vit_longtarget(&om, &vp8, &dsq, thresh, &mut rdp, &mut b);
+                assert_eq!(
+                    a, b,
+                    "Viterbi 8 lanes {} len {len} thresh {thresh}",
+                    hmm.name
+                );
+                n8 += a.len();
             }
             #[cfg(x86simd)]
             if let Some(p) = &p {
@@ -138,11 +142,11 @@ fn vector_window_scans_match_node_order() {
     }
     let vit = cfg!(x86simd) && vector_widths().contains(&32);
     assert!(
-        nssv > 1000 && nrows > 1000 && (nvit > 1000 || !vit),
-        "{nssv} SSV, {nrows} Viterbi-row, {nvit} AVX2 Viterbi windows"
+        nssv > 1000 && n8 > 1000 && (nvit > 1000 || !vit),
+        "{nssv} SSV, {n8} 8-lane Viterbi, {nvit} AVX2 Viterbi windows"
     );
     eprintln!(
-        "{ncases} scans identical: {nssv} SSV, {nrows} Viterbi-row and {nvit} AVX2 Viterbi windows"
+        "{ncases} scans identical: {nssv} SSV, {n8} 8-lane Viterbi and {nvit} AVX2 Viterbi windows"
     );
 }
 

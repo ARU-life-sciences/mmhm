@@ -7,6 +7,13 @@
   to four threads. On the same `.gz` files the tables are identical to HMMER 3.4's. A truncated or
   damaged file is an error (HMMER exits 0 with what `gzip -dc` gave it); bzip2 and xz are
   refused with a message. libdeflate and zstd are C, so mmhm is no longer pure Rust.
+- Faster builds without AVX2 (Apple silicon, and `MMHM_PORTABLE=1` on x86): striped SSV, MSV and
+  Viterbi filters on 16-byte vectors (NEON, or SSE2 on x86), with the SSV kept in registers in
+  bands of diagonals, as the AVX2 build does. On aarch64 the Forward/Backward float vectors and
+  Easel's vector `expf` use NEON instead of four scalar lanes. Built for SSE2 only (a stand-in
+  for NEON) on an x86 node, one thread now takes 56 s for nhmmer tr52 x organelles (was 78 s;
+  HMMER 56 s) and 100 s for hmmsearch Pfam-A x 200 proteins (was 230 s; HMMER 146 s), with
+  tables identical to HMMER's. Not yet timed on Apple silicon.
 
 ## 0.1.0 (Thinopyrum)
 

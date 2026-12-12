@@ -23,8 +23,10 @@ pub mod null2;
 pub mod optacc;
 pub mod ssvlt;
 pub mod stotrace;
+pub mod striped16;
 #[cfg(test)]
 pub(crate) mod testrand;
+pub mod vec16;
 pub mod vit;
 
 /// Result of a score filter, as HMMER's status code and score.
@@ -59,8 +61,8 @@ impl FilterScore {
 }
 
 /// The MSV and Viterbi filters at the widest vector width this CPU has, with their scratch
-/// space: AVX2 where available (unless `MMHM_SCALAR` is set), else node order (MSV on
-/// [`msv::NodeRows`], which the compiler vectorizes, unless `MMHM_SCALAR` is set); SSV on
+/// space: AVX2 where available, else striped 16 bytes wide in portable code ([`striped16`]:
+/// NEON on Apple silicon, SSE2 on older x86), or node order if `MMHM_SCALAR` is set; SSV on
 /// AVX-512BW if asked for with `MMHM_AVX512` (see [`avx512`] for why not by default).
 #[derive(Clone)]
 pub struct Filters {
@@ -68,9 +70,27 @@ pub struct Filters {
     avx2: Option<(avx2::Avx2Profile, Vec<avx2::V32>)>,
     #[cfg(x86simd)]
     avx512: Option<avx512::Avx512Ssv>,
-    rows: Option<msv::NodeRows>,
-    /// The Viterbi rows, built on first use when `rows` is (few targets reach Viterbi).
-    vit_rows: Option<(vit::VitRows, vit::VitDp)>,
+    p16: Option<P16>,
+}
+
+/// The portable striped filters' scores and scratch.
+#[derive(Clone)]
+struct P16 {
+    bytes: striped16::Profile16,
+    words: striped16::VitProfile8,
+    msv_dp: Vec<striped16::V16>,
+    vit_dp: Vec<striped16::W8>,
+}
+
+impl P16 {
+    fn new(om: &crate::OProfile) -> P16 {
+        P16 {
+            bytes: striped16::Profile16::new(om),
+            words: striped16::VitProfile8::new(om),
+            msv_dp: Vec::new(),
+            vit_dp: Vec::new(),
+        }
+    }
 }
 
 impl Filters {
@@ -84,15 +104,13 @@ impl Filters {
             Filters {
                 avx2: on.then(|| (avx2::Avx2Profile::new(om), Vec::new())),
                 avx512: (on && avx512::wanted()).then(|| avx512::Avx512Ssv::new(om)),
-                rows: (!on && !scalar).then(|| msv::NodeRows::new(om)),
-                vit_rows: None,
+                p16: (!on && !scalar).then(|| P16::new(om)),
             }
         }
         #[cfg(not(x86simd))]
         {
             Filters {
-                rows: (!scalar).then(|| msv::NodeRows::new(om)),
-                vit_rows: None,
+                p16: (!scalar).then(|| P16::new(om)),
             }
         }
     }
@@ -105,8 +123,7 @@ impl Filters {
         Filters {
             avx2: Some((avx2::Avx2Profile::new(om), Vec::new())),
             avx512: Some(avx512::Avx512Ssv::new(om)),
-            rows: None,
-            vit_rows: None,
+            p16: None,
         }
     }
 
@@ -114,13 +131,10 @@ impl Filters {
     /// the profile's byte and word scores (`rbv`, `sbv`, `rwv`, `twv`) are no longer read.
     pub fn vectorized(&self) -> bool {
         #[cfg(x86simd)]
-        {
-            self.avx2.is_some()
+        if self.avx2.is_some() {
+            return true;
         }
-        #[cfg(not(x86simd))]
-        {
-            false
-        }
+        self.p16.is_some()
     }
 
     /// `p7_MSVFilter` (SSV first, then MSV if SSV can't decide).
@@ -135,8 +149,8 @@ impl Filters {
             }
             return avx2::msv_filter(om, p, dsq, dp);
         }
-        if let Some(r) = &mut self.rows {
-            return msv::msv_filter_rows(om, r, dsq);
+        if let Some(p) = &mut self.p16 {
+            return striped16::msv_filter(om, &p.bytes, dsq, &mut p.msv_dp);
         }
         msv::msv_filter_scalar(om, dsq)
     }
@@ -147,11 +161,8 @@ impl Filters {
         if let Some((p, dp)) = &mut self.avx2 {
             return avx2::vit_filter(om, p, dsq, dp);
         }
-        if self.rows.is_some() {
-            let (r, d) = self
-                .vit_rows
-                .get_or_insert_with(|| (vit::VitRows::new(om), vit::VitDp::default()));
-            return vit::vit_filter_rows(om, r, d, dsq);
+        if let Some(p) = &mut self.p16 {
+            return striped16::vit_filter(om, &p.words, dsq, &mut p.vit_dp);
         }
         vit::vit_filter_scalar(om, dsq)
     }
