@@ -1,0 +1,9 @@
+stage	share of CPU (%)
+CM CYK filter (HMM-banded)	30.9
+CM Inside (HMM-banded)	19.9
+HMM Viterbi filter	18.9
+HMM glocal Forward/Backward, envelopes	13.9
+CP9 HMM bands	5.4
+other	4.9
+HMM SSV filter	1.9
+HMM local Forward filter	1.9

@@ -1,0 +1,4 @@
+model	CLEN	CPU s	SSV windows	CYK envelopes	passing CYK
+Telomerase-vert	443	13.43	26353	6	3
+Telomerase-cil	165	264.02	82841	3536	698
+Sacc_telomerase	1208	74.38	31785	4	0
