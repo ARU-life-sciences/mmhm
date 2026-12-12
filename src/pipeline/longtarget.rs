@@ -476,6 +476,11 @@ fn swap_into(ddef: &mut DomainDef, m: &mut DdefMats) {
 /// and what it reserved; `give` takes it back after the domains are entered. `take` may wait:
 /// the workspace holds no lent set then.
 pub trait MatLender: Send + Sync {
+    /// Whether it lends for regions of up to `rows` residues of a model of `m` nodes; if not,
+    /// the workspace uses its own matrices.
+    fn lends(&self, _m: usize, _rows: usize) -> bool {
+        true
+    }
     fn take(&self, m: usize, rows: usize) -> (DdefMats, u64);
     fn give(&self, set: DdefMats, reserved: u64);
 }
@@ -488,15 +493,18 @@ struct Lent {
 }
 
 /// Domain definition's matrices for regions of up to `rows` residues of a model of `m` nodes:
-/// lent by `lender` and swapped into `ddef`, or `ddef`'s own (`None`, also when there is no
-/// region, as then no full matrix is used).
+/// lent by `lender` and swapped into `ddef`, or `ddef`'s own (`None`: also when there is no
+/// region, as then no full matrix is used, and when the lender leaves the need to `ddef`).
 fn lend(
     lender: &Option<std::sync::Arc<dyn MatLender>>,
     ddef: &mut DomainDef,
     m: usize,
     rows: usize,
 ) -> Option<Lent> {
-    let lender = lender.as_ref().filter(|_| rows > 0)?.clone();
+    let lender = lender
+        .as_ref()
+        .filter(|l| rows > 0 && l.lends(m, rows))?
+        .clone();
     let (mut set, reserved) = lender.take(m, rows);
     swap_into(ddef, &mut set);
     Some(Lent {

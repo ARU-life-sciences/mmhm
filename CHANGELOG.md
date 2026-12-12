@@ -14,6 +14,15 @@
   for NEON) on an x86 node, one thread now takes 56 s for nhmmer tr52 x organelles (was 78 s;
   HMMER 56 s) and 100 s for hmmsearch Pfam-A x 200 proteins (was 230 s; HMMER 146 s), with
   tables identical to HMMER's. Not yet timed on Apple silicon.
+- nhmmer can hold domain definition's matrices to a budget shared by its threads, as nhmmscan
+  does: `MMHM_MATRIX_SETS=K` allows K full-length hits of the longest model at once (nhmmscan
+  reads it too; its older `MMHM_SCAN_SETS` still works). It is off by default. Each thread
+  then keeps its own matrices, about as much as one of HMMER's threads (0.8 GB for a
+  6,500-node Dfam model), but mmhm keeps every thread busy where HMMER's nhmmer stops
+  scaling at about two, so at the same `--cpu` it holds more. At 8 threads on an x86 node,
+  barrnap x Arabidopsis takes 314 s and 4.0 GB without a budget and 437 s and 2.6 GB with
+  K = 2 (HMMER: 452 s, 2.8 GB); te40's 40 Dfam models x 2 Mb of Arabidopsis 131 s and 4.6 GB,
+  or 159 s and 3.0 GB (HMMER 185 s, 2.6 GB). Tables are the same either way.
 
 ## 0.1.0 (Thinopyrum)
 

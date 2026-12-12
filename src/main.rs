@@ -202,7 +202,10 @@ struct NhmmerArgs {
     /// Target format: only fasta is read
     #[arg(long, value_name = "S", help_heading = "Other")]
     tformat: Option<String>,
-    /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)]
+    /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)].
+    /// Each keeps its own matrices for domain definition, about 0.8 GB for a 6,500-node
+    /// model; MMHM_MATRIX_SETS=K holds them to K full-length hits of the longest model (less
+    /// memory, more time)
     #[arg(long, value_name = "N", help_heading = "Other")]
     cpu: Option<usize>,
 }
@@ -1427,7 +1430,7 @@ struct NhmmscanArgs {
     no_cache: bool,
     /// Worker threads; 0 runs on one [default: $LSB_DJOB_NUMPROC, else min(8, cores)].
     /// Domain definition's matrices are held to max(2, N/4) full-length hits of the longest
-    /// model at once (MMHM_SCAN_SETS=K for K: lower takes less memory and more time)
+    /// model at once (MMHM_MATRIX_SETS=K for K: lower takes less memory and more time)
     #[arg(long, value_name = "N", help_heading = "Other")]
     cpu: Option<usize>,
 }

@@ -11,14 +11,15 @@
 //! memory of a few segments instead of the genome. The bottom strand of a segment is
 //! complemented once, for every query.
 
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 
 use rayon::prelude::*;
 
 use super::longtarget::{
-    Call, Filtered, Generations, Job, LongCounts, LongOptions, LongQuery, LongResult, Strands,
-    WINDOW_BATCH, Work, finish, pair_windows,
+    Call, Filtered, Generations, Job, LongCounts, LongOptions, LongQuery, LongResult, MatLender,
+    Strands, WINDOW_BATCH, Work, finish, pair_windows,
 };
+use super::matpool::{MatBudget, MatPool, matrix_need};
 use crate::alphabet::Alphabet;
 use crate::error::{Error, Result};
 use crate::hmm::Hmm;
@@ -266,7 +267,12 @@ impl<'a> QState<'a> {
     /// Forward and domain definition, as `nhmmer` does for a whole target, for the blocks it
     /// scores in order: from the first block with windows until the emissions reach their
     /// fixed point. The windows after those (`rest`) don't depend on each other.
-    fn score_serial(&mut self, seg: &Segment, meta: &[Seq]) -> Result<()> {
+    fn score_serial(
+        &mut self,
+        seg: &Segment,
+        meta: &[Seq],
+        lender: &Option<Arc<dyn MatLender>>,
+    ) -> Result<()> {
         let QState {
             q,
             gens,
@@ -289,7 +295,7 @@ impl<'a> QState<'a> {
             .collect();
         let mut next = 0;
         if q.th.do_null2 && next < todo.len() && !gens.is_fixed(*g0) {
-            let mut ws = q.work();
+            let mut ws = work(q, lender);
             while next < todo.len() && !gens.is_fixed(*g0) {
                 let i = todo[next];
                 let (pi, c) = &calls[i];
@@ -338,6 +344,13 @@ impl<'a> QState<'a> {
     }
 }
 
+/// A workspace for `q` whose domain definition borrows its matrices from `lender`, if any.
+fn work(q: &LongQuery, lender: &Option<Arc<dyn MatLender>>) -> Work {
+    let mut ws = q.work();
+    ws.lender = lender.clone();
+    ws
+}
+
 /// The workspace for query `i`: the cached one if it is that query's, else a new one (the old
 /// one dropped first, so that its matrices are the thread's spare for the new one).
 fn work_for(cache: &mut Option<(usize, Work)>, i: usize, make: impl FnOnce() -> Work) -> &mut Work {
@@ -370,6 +383,19 @@ pub fn nhmmer_segments(
     o: &LongOptions,
     seg_blocks: usize,
 ) -> Result<Vec<Result<LongResult>>> {
+    segments_with(hmms, stream, abc, o, seg_blocks, MatBudget::nhmmer())
+}
+
+/// [`nhmmer_segments`] with domain definition's matrices shared as `mem` says (`None`: each
+/// thread keeps its own).
+pub(crate) fn segments_with(
+    hmms: &[Hmm],
+    stream: FastaStream,
+    abc: Alphabet,
+    o: &LongOptions,
+    seg_blocks: usize,
+    mem: Option<MatBudget>,
+) -> Result<Vec<Result<LongResult>>> {
     let built: Vec<Result<LongQuery>> = hmms.par_iter().map(|h| LongQuery::new(h, o)).collect();
     let mut errs: Vec<Option<Error>> = Vec::with_capacity(hmms.len());
     let mut states: Vec<QState> = Vec::new();
@@ -400,6 +426,14 @@ pub fn nhmmer_segments(
         }
     }
     let ctx = states.iter().map(|s| s.q.max_length).max().unwrap_or(0);
+    // domain definition's matrices, under a budget of sets for a full-length hit of the
+    // longest model, shared by the threads
+    let unit = states
+        .iter()
+        .map(|s| matrix_need(s.q.hmm.m, s.q.hmm.m))
+        .max();
+    let lender = mem.map(|b| MatPool::for_unit(unit.unwrap_or(0), b.sets, b.own));
+    let lender = &lender;
     let mut reader = SegmentReader::new(stream, abc, o.block_length, seg_blocks, ctx, o.strands);
 
     // the next segment is read while this one is searched
@@ -481,7 +515,7 @@ pub fn nhmmer_segments(
                 .par_iter_mut()
                 .filter(|s| s.err.is_none())
                 .for_each(|s| {
-                    if let Err(e) = s.score_serial(&seg, meta) {
+                    if let Err(e) = s.score_serial(&seg, meta, lender) {
                         s.err = Some(e);
                     }
                 });
@@ -509,7 +543,7 @@ pub fn nhmmer_segments(
                         let s = &st[i];
                         let g = s.gens.at(s.g0);
                         let ws = work_for(cache, i, || {
-                            let mut ws = s.q.work();
+                            let mut ws = work(&s.q, lender);
                             ws.om.set_rfv(g.rfv);
                             ws
                         });
@@ -669,7 +703,18 @@ mod tests {
                 })
                 .collect();
             assert!(want.iter().any(|w| w.contains("Hit {")), "no hits at all");
-            for nt in [1, 4] {
+            // each thread with its own matrices (nhmmer's default); a budget of two sets
+            // with small needs on the threads' own; and none, every window borrowing (the
+            // threads take turns with one set)
+            let two = MatBudget {
+                sets: Some(2.0),
+                own: crate::pipeline::matpool::BUDGET_PER_THREAD,
+            };
+            let none = MatBudget {
+                sets: Some(0.0),
+                own: 0,
+            };
+            for (nt, mem) in [(1, None), (4, None), (4, Some(two)), (4, Some(none))] {
                 let pool = rayon::ThreadPoolBuilder::new()
                     .num_threads(nt)
                     .build()
@@ -681,7 +726,9 @@ mod tests {
                         Alphabet::Dna,
                     );
                     let got: Vec<String> = pool
-                        .install(|| nhmmer_segments(&hmms, stream, Alphabet::Dna, &o, seg_blocks))
+                        .install(|| {
+                            segments_with(&hmms, stream, Alphabet::Dna, &o, seg_blocks, mem)
+                        })
                         .unwrap()
                         .into_iter()
                         .map(|r| match r {
@@ -692,13 +739,14 @@ mod tests {
                     for (i, (w, g)) in want.iter().zip(&got).enumerate() {
                         assert!(
                             w == g,
-                            "block {block} {strands:?} max {max} seg {seg_blocks} nt {nt}: query {i}"
+                            "block {block} {strands:?} max {max} seg {seg_blocks} nt {nt} \
+                             {mem:?}: query {i}"
                         );
                         checked += 1;
                     }
                 }
             }
         }
-        assert_eq!(checked, 4 * 2 * 4 * hmms.len());
+        assert_eq!(checked, 4 * 4 * 4 * hmms.len());
     }
 }
