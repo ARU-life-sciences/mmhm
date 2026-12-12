@@ -12,7 +12,7 @@ use mmhm::pipeline::scan::ScanDb;
 use mmhm::pipeline::search::{QueryResult, search, search_serial};
 use mmhm::pipeline::{Cutoff, Options, Thresh};
 use mmhm::press::{self, LoadedFrom};
-use mmhm::seqfile::{Event, FastaStream, Seq, read_fasta};
+use mmhm::seqfile::{Event, FastaStream, Seq, decode_threads, open_input};
 use mmhm::tblout::{self, Query};
 use mmhm::{Hmm, HmmReader};
 use rayon::prelude::*;
@@ -630,7 +630,8 @@ fn hmmsearch(a: &SearchArgs) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", a.hmmfile))?
         .ok_or_else(|| format!("{}: no models", a.hmmfile))?;
     let abc = first.alphabet;
-    let seqs = read_fasta(&a.seqdb, abc).map_err(|e| e.to_string())?;
+    let seqs = mmhm::seqfile::read_fasta_threads(&a.seqdb, abc, decode_threads(nt))
+        .map_err(|e| e.to_string())?;
 
     let io_err = |e: io::Error| format!("write failed: {e}");
     // Models are read on their own thread, a batch ahead, parsed in parallel on the pool.
@@ -896,7 +897,8 @@ fn hmmscan(a: &ScanArgs) -> Result<(), String> {
         eprintln!("warning: {}", press::stale_warning(&a.hmmdb));
     }
     let mut queries = SeqBlocks {
-        s: FastaStream::open(&a.seqfile, db.alphabet).map_err(|e| e.to_string())?,
+        s: FastaStream::open_threads(&a.seqfile, db.alphabet, decode_threads(nt))
+            .map_err(|e| e.to_string())?,
         eof: false,
     };
 
@@ -1036,7 +1038,11 @@ impl NhmmerArgs {
 /// HMMER refuses it; so does this.
 fn check_target_alphabet(path: &str) -> Result<(), String> {
     use std::io::BufRead;
-    let f = File::open(path).map_err(|e| format!("{path}: {e}"))?;
+    let f: Box<dyn io::Read + Send> = if path == "-" {
+        Box::new(File::open(path).map_err(|e| format!("{path}: {e}"))?)
+    } else {
+        open_input(path, 1).map_err(|e| e.to_string())?
+    };
     let mut ct = [0i64; 26];
     let (mut nres, mut seen) = (0, false);
     for line in io::BufReader::new(f).split(b'\n') {
@@ -1560,8 +1566,8 @@ fn nhmmscan(a: &NhmmscanArgs) -> Result<(), String> {
         );
     }
     let db = LongScanDb::new(&hmms, &opts).map_err(|e| e.to_string())?;
-    let mut stream =
-        mmhm::seqfile::FastaStream::open(&a.seqfile, abc).map_err(|e| e.to_string())?;
+    let mut stream = FastaStream::open_threads(&a.seqfile, abc, decode_threads(nt))
+        .map_err(|e| e.to_string())?;
 
     let out_path = a.output.as_deref().unwrap_or("-");
     let mut out = create(out_path, "output file")?;

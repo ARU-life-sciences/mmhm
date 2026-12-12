@@ -357,7 +357,8 @@ pub fn nhmmer_stream(
     abc: Alphabet,
     o: &LongOptions,
 ) -> Result<Vec<Result<LongResult>>> {
-    let stream = FastaStream::open(target, abc)?;
+    let threads = crate::seqfile::decode_threads(rayon::current_num_threads());
+    let stream = FastaStream::open_threads(target, abc, threads)?;
     nhmmer_segments(hmms, stream, abc, o, SEG_BLOCKS)
 }
 

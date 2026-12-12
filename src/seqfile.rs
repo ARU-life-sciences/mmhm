@@ -3,6 +3,9 @@
 //! description the rest of the line after spaces and tabs, kept verbatim up to `\n`, `\r` or
 //! Ctrl-A. Residues are digitised with the alphabet's FASTA input map: whitespace and the
 //! characters Easel ignores are skipped, anything else outside the alphabet is an error.
+//!
+//! Compressed files are read too ([`open_input`]): gzip (Easel reads `.gz` files through
+//! `gzip -dc`), BGZF and zstd, recognised from their first bytes whatever the file is called.
 
 use std::io::Read;
 
@@ -17,15 +20,44 @@ pub struct Seq {
     pub dsq: Vec<u8>,
 }
 
-/// Reads every record of a FASTA file (`-` for stdin).
-pub fn read_fasta(path: &str, abc: Alphabet) -> Result<Vec<Seq>> {
-    let mut text = Vec::new();
-    if path == "-" {
-        std::io::stdin().read_to_end(&mut text)?;
-    } else {
-        text = std::fs::read(path)
-            .map_err(|e| Error::Io(std::io::Error::new(e.kind(), format!("{path}: {e}"))))?;
+fn io_err(path: &str, e: std::io::Error) -> Error {
+    Error::Io(std::io::Error::new(e.kind(), format!("{path}: {e}")))
+}
+
+/// Opens a sequence file (`-` for stdin) as its decompressed text. gzip, BGZF and zstd are
+/// recognised from the first bytes and decoded on up to `threads` threads (at least one);
+/// anything else is read as it is. bzip2 and xz are refused with a message.
+pub fn open_input(path: &str, threads: usize) -> Result<Box<dyn Read + Send>> {
+    if path != "-" {
+        // the error a missing or unreadable file has always given
+        std::fs::File::open(path).map_err(|e| io_err(path, e))?;
     }
+    match mmft::io::input::open(path, threads.max(1)) {
+        Ok((r, _)) => Ok(r),
+        Err(e) => match e.root_cause().downcast_ref::<std::io::Error>() {
+            Some(io) => Err(io_err(path, std::io::Error::new(io.kind(), io.to_string()))),
+            None => Err(Error::Input(format!("{path}: {e:#}"))),
+        },
+    }
+}
+
+/// Threads to decompress input on for a search on `search_threads` threads: decoding outruns
+/// any search by far, so a few are plenty.
+pub fn decode_threads(search_threads: usize) -> usize {
+    search_threads.clamp(1, 4)
+}
+
+/// Reads every record of a FASTA file (`-` for stdin), compressed or not.
+pub fn read_fasta(path: &str, abc: Alphabet) -> Result<Vec<Seq>> {
+    read_fasta_threads(path, abc, 1)
+}
+
+/// [`read_fasta`], decompressing on up to `threads` threads.
+pub fn read_fasta_threads(path: &str, abc: Alphabet, threads: usize) -> Result<Vec<Seq>> {
+    let mut text = Vec::new();
+    open_input(path, threads)?
+        .read_to_end(&mut text)
+        .map_err(|e| io_err(path, e))?;
     parse_fasta(&text, abc).map_err(|m| Error::Input(format!("{path}: {m}")))
 }
 
@@ -147,17 +179,14 @@ pub struct FastaStream {
 }
 
 impl FastaStream {
-    /// Opens a FASTA file (`-` for stdin).
+    /// Opens a FASTA file (`-` for stdin), compressed or not ([`open_input`]).
     pub fn open(path: &str, abc: Alphabet) -> Result<FastaStream> {
-        let r: Box<dyn Read + Send> =
-            if path == "-" {
-                Box::new(std::io::stdin())
-            } else {
-                Box::new(std::fs::File::open(path).map_err(|e| {
-                    Error::Io(std::io::Error::new(e.kind(), format!("{path}: {e}")))
-                })?)
-            };
-        Ok(FastaStream::new(r, path, abc))
+        FastaStream::open_threads(path, abc, 1)
+    }
+
+    /// [`FastaStream::open`], decompressing on up to `threads` threads.
+    pub fn open_threads(path: &str, abc: Alphabet, threads: usize) -> Result<FastaStream> {
+        Ok(FastaStream::new(open_input(path, threads)?, path, abc))
     }
 
     pub fn new(r: Box<dyn Read + Send>, path: &str, abc: Alphabet) -> FastaStream {

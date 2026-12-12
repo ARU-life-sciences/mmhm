@@ -3,7 +3,7 @@ name = "mmhm"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
-description = "Minimal profile-HMM search: fast pure-Rust nhmmer/hmmsearch-style searches with HMMER-compatible models and output"
+description = "Minimal profile-HMM search: fast Rust nhmmer/hmmsearch-style searches with HMMER-compatible models and output"
 license = "MIT AND BSD-3-Clause"
 include = ["/src", "/examples", "/build.rs", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE", "/LICENSE-HMMER", "/CHANGELOG.md"]
 repository = "https://github.com/ARU-life-sciences/mmhm"
@@ -13,6 +13,9 @@ categories = ["science"]
 
 [dependencies]
 # Add as needed, matching the family: mmft (FASTA input), rayon, memchr, memmap2.
+# mmft: compressed sequence input (gzip and BGZF on several threads, zstd); its FASTA parser is
+# not used, as mmhm parses as Easel does
+mmft = { version = "0.7.1", default-features = false, features = ["zstd"] }
 clap = { version = "4.5", features = ["derive", "wrap_help"], optional = true }
 memchr = "2"
 rayon = "1"
@@ -20,6 +23,11 @@ rayon = "1"
 xxhash-rust = { version = "0.8", features = ["xxh3"] }
 # the provenance line (#mm {json}) in output files, as every mm* tool writes it
 mm-io = { version = "0.1", optional = true }
+
+[dev-dependencies]
+# compressed test inputs (tests/compressed.rs), with the backends mmft already builds
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+zstd = { version = "0.13", default-features = false }
 
 [build-dependencies]
 mm-io = "0.1"

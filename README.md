@@ -1,6 +1,6 @@
 # mmhm
 
-Minimal profile-HMM search in pure Rust. mmhm reads HMMER 3 model files and writes HMMER's
+Minimal profile-HMM search in Rust. mmhm reads HMMER 3 model files and writes HMMER's
 `--tblout`/`--domtblout` tables for HMMER's four search programs: DNA profile search
 (`nhmmer`/`nhmmscan`) and protein profile search (`hmmsearch`/`hmmscan`). It aims for the same hits
 and E-values as HMMER 3.4, and to be faster: AVX2, better threading, and no per-call overhead.
@@ -24,6 +24,11 @@ The scans then read `DB.hmm.mmhm` instead of the text while it matches the datab
 mtime and a fingerprint of its ends); a cache that is out of date or damaged is never used: the
 text is parsed instead, with a warning to rerun `mmhm hmmpress -f`. `--no-cache` ignores it. The
 cache is mmhm's own (not HMMER's `.h3m/.h3f/.h3p/.h3i`, which mmhm neither reads nor writes).
+
+Sequence files can be plain, gzip (BGZF included) or zstd, recognised from their first bytes
+whatever they are called; HMMER reads gzip `.gz` files. Compressed input is decoded on up to four
+threads by [mmft](https://crates.io/crates/mmft), whose libdeflate and zstd are built from C. A
+damaged or truncated file is an error, where HMMER keeps what `gzip -dc` gave it.
 
 Like every mm* tool, mmhm writes a provenance line (`#mm {json}`: tool, version, commit, arguments,
 input fingerprints; [mm-io](https://github.com/ARU-life-sciences/mmio)) as the first line of each

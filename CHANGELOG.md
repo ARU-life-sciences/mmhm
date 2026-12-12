@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Compressed sequence files: gzip (BGZF and multi-member gzip included) and zstd, recognised from
+  their first bytes, for targets and queries of all four programs. They are decoded by mmft on up
+  to four threads. On the same `.gz` files the tables are identical to HMMER 3.4's. A truncated or
+  damaged file is an error (HMMER exits 0 with what `gzip -dc` gave it); bzip2 and xz are
+  refused with a message. libdeflate and zstd are C, so mmhm is no longer pure Rust.
+
 ## 0.1.0 (Thinopyrum)
 
 The first release. Each subcommand takes the HMMER 3.4 program's options and writes its
