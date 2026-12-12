@@ -2,6 +2,11 @@
 //! (`tests/data/ref/longtarget.tsv`, written by `dev/ref/regen.sh` with `p7ref longtarget`):
 //! every block of both strands, its SSV, merged, MSV, bias and Viterbi windows, Forward
 //! scores, domains and hits, the Forward emissions it leaves, and the final hit list.
+//!
+//! Off glibc these tests are ignored: HMMER's values here are internal (log-probabilities, scores,
+//! posterior sums) and were recorded with glibc, and another C library (macOS's) rounds some
+//! `exp`/`log` results differently, for HMMER and mmhm alike. The output tables are still
+//! compared with HMMER's on every platform (tests/golden.rs, tests/cli.rs, tests/scan.rs).
 
 use std::path::{Path, PathBuf};
 
@@ -15,6 +20,10 @@ fn data() -> PathBuf {
 }
 
 #[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_env = "gnu")),
+    ignore = "HMMER's values were recorded with glibc; another libm rounds some exp/log results differently"
+)]
 fn longtarget_stages_match_hmmer() {
     let pairs = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("dev/ref/longtarget_pairs.txt"),

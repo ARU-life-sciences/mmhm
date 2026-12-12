@@ -33,7 +33,10 @@ are slower; building with `MMHM_PORTABLE=1` makes an x86_64 build use them too, 
 were checked: 172 tables from all four programs, identical to HMMER's. On one x86_64 node, one
 thread: nhmmer, 52 Dfam models against a 12 Mb genome, portable 53 s, AVX2 15 s, HMMER 31 s;
 hmmsearch, Pfam-A against 200 proteins, portable 156 s, AVX2 40 s, HMMER 82 s. They have not been
-timed on Apple silicon itself.
+timed on Apple silicon itself. As in HMMER, `exp` and `log` come from the C library, and macOS's
+rounds a few results differently from glibc's, so a score can in rare cases differ in its last
+printed digit from a Linux run; the test suite's tables are identical to HMMER's on the macOS CI
+runners (Apple silicon and Intel).
 
 mmhm is MIT-licensed. It reimplements parts of HMMER 3.4 and its Easel library, whose BSD
 three-clause licences are in `LICENSE-HMMER`.

@@ -40,6 +40,11 @@ instructions. x86_64 CPUs without AVX2 run the portable filters. The tables are 
 searches are slower. `MMHM_PORTABLE=1 cargo build` makes an x86_64 build use only the portable
 versions, which is how they are tested here.
 
+Like HMMER, mmhm takes `exp` and `log` from the C library, and macOS's rounds a few results
+differently from glibc's. A score can therefore differ in its last bit from a Linux run, and in
+rare cases in its last printed digit. The test tables come out the same on the Mac CI runners as
+HMMER's on Linux.
+
 ## Licence
 
 mmhm is MIT-licensed ([`LICENSE`](LICENSE)). It reimplements parts of

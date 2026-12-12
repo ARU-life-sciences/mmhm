@@ -1,6 +1,11 @@
 //! Profile configuration, striped profiles, the null model and per-target scores against HMMER
 //! 3.4's own values for the fixtures (`tests/data/ref/*.tsv`, written by `dev/ref/regen.sh` with
 //! `dev/ref/p7ref.c` linked against the reference build).
+//!
+//! Off glibc these tests are ignored: HMMER's values here are internal (log-probabilities, scores,
+//! posterior sums) and were recorded with glibc, and another C library (macOS's) rounds some
+//! `exp`/`log` results differently, for HMMER and mmhm alike. The output tables are still
+//! compared with HMMER's on every platform (tests/golden.rs, tests/cli.rs, tests/scan.rs).
 
 use std::path::{Path, PathBuf};
 
@@ -18,6 +23,10 @@ fn lines(s: &str) -> Vec<&str> {
 }
 
 #[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_env = "gnu")),
+    ignore = "HMMER's values were recorded with glibc; another libm rounds some exp/log results differently"
+)]
 fn profiles_match_hmmer() {
     let mut models: Vec<_> = std::fs::read_dir(data().join("models"))
         .unwrap()
@@ -66,6 +75,10 @@ fn dump_pairs(dump: DumpFn) -> String {
 }
 
 #[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_env = "gnu")),
+    ignore = "HMMER's values were recorded with glibc; another libm rounds some exp/log results differently"
+)]
 fn scores_match_hmmer() {
     let got = dump_pairs(fmt::dump_scores);
     let want = std::fs::read_to_string(data().join("ref/scores.tsv")).unwrap();
@@ -79,6 +92,10 @@ fn scores_match_hmmer() {
 /// Domain definition: regions, stochastic traceback clustering (seed 42), envelopes, optimal
 /// accuracy alignments and null2.
 #[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_env = "gnu")),
+    ignore = "HMMER's values were recorded with glibc; another libm rounds some exp/log results differently"
+)]
 fn domains_match_hmmer() {
     let got = dump_pairs(fmt::dump_domains);
     let want = std::fs::read_to_string(data().join("ref/domains.tsv")).unwrap();
