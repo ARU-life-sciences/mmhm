@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (Discocleidion)
 
 - Compressed sequence files: gzip (BGZF and multi-member gzip included) and zstd, recognised from
   their first bytes, for targets and queries of all four programs. They are decoded by mmft on up
@@ -13,7 +13,8 @@
   Easel's vector `expf` use NEON instead of four scalar lanes. Built for SSE2 only (a stand-in
   for NEON) on an x86 node, one thread now takes 56 s for nhmmer tr52 x organelles (was 78 s;
   HMMER 56 s) and 100 s for hmmsearch Pfam-A x 200 proteins (was 230 s; HMMER 146 s), with
-  tables identical to HMMER's. Not yet timed on Apple silicon.
+  tables identical to HMMER's. On Apple silicon the test suite passes, including bit-for-bit
+  checks of each NEON operation against SSE's; not yet timed there.
 - nhmmer can hold domain definition's matrices to a budget shared by its threads, as nhmmscan
   does: `MMHM_MATRIX_SETS=K` allows K full-length hits of the longest model at once (nhmmscan
   reads it too; its older `MMHM_SCAN_SETS` still works). It is off by default. Each thread
