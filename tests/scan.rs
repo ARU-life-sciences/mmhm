@@ -385,7 +385,8 @@ fn pressed_copy(name: &str) -> PathBuf {
     w
 }
 
-/// Runs the binary's hmmscan in `dir` on case `c`; returns (status ok, tbl, domtbl, stderr).
+/// Runs the binary's hmmscan in `dir` on case `c`, quiet (so stderr holds only warnings and
+/// errors); returns (status ok, tbl, domtbl, stderr).
 fn cli_scan(dir: &Path, c: &Case, cpu: &str, extra: &[&str]) -> (bool, String, String, String) {
     let (t, d) = (
         dir.join(format!("{}.{cpu}.tbl", c.name)),
@@ -394,6 +395,7 @@ fn cli_scan(dir: &Path, c: &Case, cpu: &str, extra: &[&str]) -> (bool, String, S
     let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
         .current_dir(dir)
         .env("MM_NO_PROVENANCE", "1")
+        .env("MM_LOG", "quiet")
         .arg("hmmscan")
         .args(["--cpu", cpu, "-o", "/dev/null", "--tblout"])
         .arg(&t)

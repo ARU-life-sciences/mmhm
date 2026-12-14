@@ -622,9 +622,11 @@ fn nhmmscan_from_the_cache_matches_golden() {
     }
     let scan = |name: &str, args: &[String], cpu: &str, extra: &[&str]| {
         let t = w.join(format!("{name}.{cpu}.tbl"));
+        // quiet: warnings only, so a fresh cache leaves stderr empty
         let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
             .current_dir(&w)
             .env("MM_NO_PROVENANCE", "1")
+            .env("MM_LOG", "quiet")
             .arg("nhmmscan")
             .args(["--cpu", cpu, "-o", "/dev/null", "--tblout"])
             .arg(&t)
@@ -674,7 +676,7 @@ fn nhmmscan_from_the_cache_matches_golden() {
         assert_eq!(
             err,
             format!(
-                "warning: cache {db}.mmhm is out of date or unreadable; parsing {db}; rerun mmhm hmmpress -f\n"
+                "mmhm: warning: cache {db}.mmhm is out of date or unreadable; parsing {db}; rerun mmhm hmmpress -f\n"
             ),
             "{name}"
         );

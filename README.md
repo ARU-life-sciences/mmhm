@@ -41,6 +41,25 @@ output file, above HMMER's own header. HMMER-style readers skip `#` lines. It is
 into a pipe or the terminal, and `--no-provenance` or `MM_NO_PROVENANCE=1` leaves it out, as byte
 for byte comparisons with HMMER need.
 
+What mmhm is doing goes to stderr, as mm-io's run log (HMMER writes nothing there); for HMMER's
+tutorial nhmmer search:
+
+```
+mmhm 0.1.1 nhmmer · started 2026-12-14 00:29:51 UTC · 4 threads · MADE1.hmm (14.8 kB), dna_target.fa (336 kB)
+mmhm [0:00:00] searching the sequences in dna_target.fa with 1 model
+mmhm [0:00:00] searched with 1 model: 5 hits reported
+mmhm done in 0.0s · CPU 0.0s · peak memory 13.6 MB
+```
+
+`-q` (or `MM_LOG=quiet`) leaves only warnings and errors, plus the summary of a run that fails;
+`-v` adds details such as where a scan's models came from, and `-vv` debug lines. `--log FILE`
+writes everything, with clock times, to FILE. A search that takes more than two seconds also
+shows its progress: through the sequence file that nhmmer, hmmscan and nhmmscan stream (a
+percentage, rate and time left for plain text; an amount read and a rate for compressed files and
+stdin), and in models searched for hmmsearch, which reads its targets first. On a terminal it is
+one line redrawn in place, in a file or pipe a line every 30 s; `MM_PROGRESS=never` turns it off.
+The tables are the same at every level.
+
 ## Platforms
 
 Release binaries are built for Linux x86_64 and macOS (Intel and Apple silicon). On x86_64 the

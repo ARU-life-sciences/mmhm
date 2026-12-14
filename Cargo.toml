@@ -21,8 +21,9 @@ memchr = "2"
 rayon = "1"
 # the model cache's checksums and the source's quick fingerprint (as mm-io's)
 xxhash-rust = { version = "0.8", features = ["xxh3"] }
-# the provenance line (#mm {json}) in output files, as every mm* tool writes it
-mm-io = { version = "0.1", optional = true }
+# the provenance line (#mm {json}) in output files, and the run log on stderr (-v, -q, --log),
+# as every mm* tool writes them
+mm-io = { version = "0.2", optional = true, features = ["clap"] }
 
 [dev-dependencies]
 # compressed test inputs (tests/compressed.rs), with the backends mmft already builds
@@ -30,7 +31,7 @@ flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
 zstd = { version = "0.13", default-features = false }
 
 [build-dependencies]
-mm-io = "0.1"
+mm-io = "0.2"
 
 [features]
 default = ["cli"]

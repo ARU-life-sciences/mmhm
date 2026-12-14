@@ -12,9 +12,10 @@ use mmhm::pipeline::scan::ScanDb;
 use mmhm::pipeline::search::{QueryResult, search, search_serial};
 use mmhm::pipeline::{Cutoff, Options, Thresh};
 use mmhm::press::{self, LoadedFrom};
-use mmhm::seqfile::{Event, FastaStream, Seq, decode_threads, open_input};
+use mmhm::seqfile::{Event, FastaStream, Seq, decode_threads, open_input, read_fasta_from};
 use mmhm::tblout::{self, Query};
-use mmhm::{Hmm, HmmReader};
+use mmhm::{Alphabet, Hmm, HmmReader};
+use mmio::log::{Progress, Unit, detail, fmt, step, warn};
 use rayon::prelude::*;
 
 #[derive(Parser)]
@@ -26,13 +27,19 @@ use rayon::prelude::*;
         Each subcommand takes the HMMER program's options and writes its --tblout and \
         --domtblout byte for byte as HMMER 3.4 does (apart from the trailer's option, \
         directory and date lines). HMMER's long text report (-o) and alignments (-A) are \
-        not written: -o gets a short per-query summary instead.",
+        not written: -o gets a short per-query summary instead.\n\n\
+        What it is doing goes to stderr: a start line, steps with the time taken, progress \
+        through the sequence file, and a summary with CPU time and peak memory. -q leaves \
+        only warnings and errors, -v adds details, and MM_LOG=quiet|verbose|debug sets the \
+        level for a whole pipeline.",
     arg_required_else_help = true,
     max_term_width = 100
 )]
 struct Cli {
     #[command(subcommand)]
     cmd: Cmd,
+    #[command(flatten)]
+    log: mmio::log::LogArgs,
 }
 
 #[derive(Subcommand)]
@@ -562,6 +569,98 @@ fn create(path: &str, what: &str) -> Result<BufWriter<Box<dyn Write>>, String> {
     Ok(BufWriter::new(w))
 }
 
+/// What the run log's start line names, from a subcommand's arguments.
+struct RunInfo<'a> {
+    command: &'static str,
+    cpu: Option<usize>,
+    inputs: Vec<&'a str>,
+    no_provenance: bool,
+    /// The per-query summary goes to stdout (no `-o`).
+    to_stdout: bool,
+}
+
+impl Cmd {
+    fn run_info(&self) -> RunInfo<'_> {
+        let to_stdout = |o: &Option<String>| o.as_deref().is_none_or(|o| o == "-");
+        match self {
+            Cmd::Hmmsearch(a) => RunInfo {
+                command: "hmmsearch",
+                cpu: a.cpu,
+                inputs: vec![&a.hmmfile, &a.seqdb],
+                no_provenance: a.no_provenance,
+                to_stdout: to_stdout(&a.output),
+            },
+            Cmd::Nhmmer(a) => RunInfo {
+                command: "nhmmer",
+                cpu: a.cpu,
+                inputs: vec![&a.queryfile, &a.seqfile],
+                no_provenance: a.no_provenance,
+                to_stdout: to_stdout(&a.output),
+            },
+            Cmd::Hmmscan(a) => RunInfo {
+                command: "hmmscan",
+                cpu: a.cpu,
+                inputs: vec![&a.hmmdb, &a.seqfile],
+                no_provenance: a.no_provenance,
+                to_stdout: to_stdout(&a.output),
+            },
+            Cmd::Nhmmscan(a) => RunInfo {
+                command: "nhmmscan",
+                cpu: a.cpu,
+                inputs: vec![&a.hmmdb, &a.seqfile],
+                no_provenance: a.no_provenance,
+                to_stdout: to_stdout(&a.output),
+            },
+            Cmd::Hmmpress(a) => RunInfo {
+                command: "hmmpress",
+                cpu: a.cpu,
+                inputs: vec![&a.hmmfile],
+                no_provenance: false,
+                to_stdout: true,
+            },
+        }
+    }
+}
+
+/// The size of the sequence file `path` for its progress line, when it is plain text: the
+/// count is of the text as read, so a compressed file (or stdin) has no total.
+fn text_size(path: &str) -> Option<u64> {
+    use mmft::io::input::{Compression, file_compression};
+    if path == "-" || file_compression(path).ok()? != Compression::Plain {
+        return None;
+    }
+    std::fs::metadata(path)
+        .ok()
+        .filter(|m| m.is_file())
+        .map(|m| m.len())
+}
+
+/// The sequence file `path` opened as [`FastaStream::open_threads`] does, with the text read
+/// counted by a progress line labelled `label`.
+fn open_counted(
+    path: &str,
+    abc: Alphabet,
+    nt: usize,
+    label: &str,
+) -> Result<(FastaStream, Progress), String> {
+    let r = open_input(path, decode_threads(nt)).map_err(|e| e.to_string())?;
+    let p = mmio::log::progress(label, text_size(path), Unit::Bytes);
+    Ok((FastaStream::new(Box::new(p.reader(r)), path, abc), p))
+}
+
+/// `n thing` or `n things`.
+fn plural(n: usize, thing: &str) -> String {
+    format!("{n} {thing}{}", if n == 1 { "" } else { "s" })
+}
+
+/// Where a scan's database came from, for its step line.
+fn loaded_from(from: LoadedFrom, db: &str) -> String {
+    match from {
+        LoadedFrom::Cache => format!("its cache {db}.mmhm"),
+        LoadedFrom::Text | LoadedFrom::StaleCache => db.to_string(),
+    }
+}
+
 /// ctime(3)'s layout, in UTC ("Tue Dec  8 14:52:29 2026").
 fn ctime_utc() -> String {
     let s = std::time::SystemTime::now()
@@ -633,8 +732,20 @@ fn hmmsearch(a: &SearchArgs) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", a.hmmfile))?
         .ok_or_else(|| format!("{}: no models", a.hmmfile))?;
     let abc = first.alphabet;
-    let seqs = mmhm::seqfile::read_fasta_threads(&a.seqdb, abc, decode_threads(nt))
-        .map_err(|e| e.to_string())?;
+    step!("reading the target sequences in {}", a.seqdb);
+    let reading = mmio::log::progress("reading", text_size(&a.seqdb), Unit::Bytes);
+    let input = open_input(&a.seqdb, decode_threads(nt)).map_err(|e| e.to_string())?;
+    let seqs = read_fasta_from(reading.reader(input), &a.seqdb, abc).map_err(|e| e.to_string())?;
+    reading.finish();
+    let nres: usize = seqs.iter().map(|s| s.dsq.len()).sum();
+    step!(
+        "searching {} sequences ({} residues) with the models in {}",
+        fmt::count(seqs.len() as u64),
+        fmt::count(nres as u64),
+        a.hmmfile
+    );
+    let searching = mmio::log::progress("searching", None, Unit::Count("models"));
+    let mut nhits = 0;
 
     let io_err = |e: io::Error| format!("write failed: {e}");
     // Models are read on their own thread, a batch ahead, parsed in parallel on the pool.
@@ -675,6 +786,8 @@ fn hmmsearch(a: &SearchArgs) -> Result<(), String> {
     let mut nquery = 0;
     let mut write = |hmm: &Hmm, res: QueryResult| -> Result<(), String> {
         nquery += 1;
+        searching.add(1);
+        nhits += res.hits.nreported;
         let q = Query {
             name: &hmm.name,
             acc: hmm.acc.as_deref(),
@@ -779,6 +892,12 @@ fn hmmsearch(a: &SearchArgs) -> Result<(), String> {
     if let Some(e) = reader_err {
         return Err(e);
     }
+    searching.finish();
+    step!(
+        "searched with {}: {} reported",
+        plural(nquery, "model"),
+        plural(nhits, "hit")
+    );
 
     let cmdline = std::env::args().collect::<Vec<_>>().join(" ") + " ";
     let cwd = std::env::current_dir().map_or("[unknown]".into(), |p| p.display().to_string());
@@ -895,15 +1014,27 @@ fn hmmscan(a: &ScanArgs) -> Result<(), String> {
     let prov = provenance(a.no_provenance, a.provenance_full, &[&a.hmmdb, &a.seqfile]);
     // the whole database, configured, before any output (hmmscan needs it pressed): from its
     // cache if that is fresh, else from the text
+    step!("loading the models in {}", a.hmmdb);
     let (mut db, from) = ScanDb::open(&a.hmmdb, &opts, !a.no_cache).map_err(|e| e.to_string())?;
     if from == LoadedFrom::StaleCache {
-        eprintln!("warning: {}", press::stale_warning(&a.hmmdb));
+        warn!("{}", press::stale_warning(&a.hmmdb));
     }
+    detail!(
+        "loaded {} from {}",
+        plural(db.len(), "model"),
+        loaded_from(from, &a.hmmdb)
+    );
+    let (stream, scanning) = open_counted(&a.seqfile, db.alphabet, nt, "scanning")?;
     let mut queries = SeqBlocks {
-        s: FastaStream::open_threads(&a.seqfile, db.alphabet, decode_threads(nt))
-            .map_err(|e| e.to_string())?,
+        s: stream,
         eof: false,
     };
+    step!(
+        "scanning the sequences in {} against {}",
+        a.seqfile,
+        plural(db.len(), "model")
+    );
+    let mut nhits = 0;
 
     let out_path = a.output.as_deref().unwrap_or("-");
     let mut out = create(out_path, "output file")?;
@@ -932,6 +1063,7 @@ fn hmmscan(a: &ScanArgs) -> Result<(), String> {
         let scanned = db.scan(&block);
         for (sq, res) in block.iter().zip(&scanned.results) {
             nquery += 1;
+            nhits += res.hits.nreported;
             let q = Query {
                 name: &sq.name,
                 acc: None,
@@ -969,6 +1101,12 @@ fn hmmscan(a: &ScanArgs) -> Result<(), String> {
             break;
         }
     }
+    scanning.finish();
+    step!(
+        "scanned {}: {} reported",
+        plural(nquery, "sequence"),
+        plural(nhits, "hit")
+    );
 
     let cmdline = std::env::args().collect::<Vec<_>>().join(" ") + " ";
     let cwd = std::env::current_dir().map_or("[unknown]".into(), |p| p.display().to_string());
@@ -1158,9 +1296,16 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
     } else {
         (4 * nt).max(4)
     };
+    if a.seqfile != "-" {
+        detail!("up to {} a pass over the target", plural(per_pass, "model"));
+    }
+    if let Ok(k) = std::env::var("MMHM_MATRIX_SETS") {
+        detail!("domain definition's matrices held to {k} full-length hits of the longest model");
+    }
     let mut reader = HmmReader::open(&a.queryfile).map_err(|e| e.to_string())?;
     let mut abc = None;
     let mut nquery = 0;
+    let mut nhits = 0;
     loop {
         let mut batch = Vec::new();
         // a model that can't be read ends the run, after the ones before it (as nhmmer)
@@ -1197,11 +1342,25 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
         }
         let full = batch.len() == per_pass;
         if !batch.is_empty() {
-            let results = ltstream::nhmmer_stream(&batch, &a.seqfile, batch[0].alphabet, &opts)
-                .map_err(|e| e.to_string())?;
+            let abc = batch[0].alphabet;
+            let (stream, searching) = open_counted(&a.seqfile, abc, nt, "searching")?;
+            step!(
+                "searching the sequences in {} with {}",
+                a.seqfile,
+                if nquery == 0 && !full {
+                    plural(batch.len(), "model")
+                } else {
+                    format!("models {}-{}", nquery + 1, nquery + batch.len())
+                }
+            );
+            let results =
+                ltstream::nhmmer_segments(&batch, stream, abc, &opts, ltstream::SEG_BLOCKS)
+                    .map_err(|e| e.to_string())?;
+            searching.finish();
             for (hmm, res) in batch.iter().zip(results) {
                 let res = res.map_err(|e| e.to_string())?;
                 nquery += 1;
+                nhits += res.nreported;
                 let q = Query {
                     name: &hmm.name,
                     acc: hmm.acc.as_deref(),
@@ -1236,6 +1395,11 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
             break;
         }
     }
+    step!(
+        "searched with {}: {} reported",
+        plural(nquery, "model"),
+        plural(nhits, "hit")
+    );
 
     let cmdline = std::env::args().collect::<Vec<_>>().join(" ") + " ";
     let cwd = std::env::current_dir().map_or("[unknown]".into(), |p| p.display().to_string());
@@ -1263,6 +1427,7 @@ fn hmmpress(a: &PressArgs) -> Result<(), String> {
         .num_threads(threads(a.cpu))
         .build_global()
         .map_err(|e| e.to_string())?;
+    step!("pressing {}", a.hmmfile);
     let p = press::press(&a.hmmfile, a.force).map_err(|e| e.to_string())?;
     println!(
         "Pressed {} models ({} nodes{}) into {} ({:.1} MB)",
@@ -1555,10 +1720,16 @@ fn nhmmscan(a: &NhmmscanArgs) -> Result<(), String> {
 
     let prov = provenance(a.no_provenance, a.provenance_full, &[&a.hmmdb, &a.seqfile]);
     // from the database's cache (mmhm hmmpress) if that is fresh, else from the text
+    step!("loading the models in {}", a.hmmdb);
     let (hmms, from) = press::load_models(&a.hmmdb, !a.no_cache).map_err(|e| e.to_string())?;
     if from == LoadedFrom::StaleCache {
-        eprintln!("warning: {}", press::stale_warning(&a.hmmdb));
+        warn!("{}", press::stale_warning(&a.hmmdb));
     }
+    detail!(
+        "loaded {} from {}",
+        plural(hmms.len(), "model"),
+        loaded_from(from, &a.hmmdb)
+    );
     let Some(first) = hmms.first() else {
         return Err(format!("no models in {}", a.hmmdb));
     };
@@ -1569,8 +1740,16 @@ fn nhmmscan(a: &NhmmscanArgs) -> Result<(), String> {
         );
     }
     let db = LongScanDb::new(&hmms, &opts).map_err(|e| e.to_string())?;
-    let mut stream = FastaStream::open_threads(&a.seqfile, abc, decode_threads(nt))
-        .map_err(|e| e.to_string())?;
+    if let Ok(k) = std::env::var("MMHM_MATRIX_SETS").or_else(|_| std::env::var("MMHM_SCAN_SETS")) {
+        detail!("domain definition's matrices held to {k} full-length hits of the longest model");
+    }
+    let (mut stream, scanning) = open_counted(&a.seqfile, abc, nt, "scanning")?;
+    step!(
+        "scanning the sequences in {} against {}",
+        a.seqfile,
+        plural(hmms.len(), "model")
+    );
+    let mut nhits = 0;
 
     let out_path = a.output.as_deref().unwrap_or("-");
     let mut out = create(out_path, "output file")?;
@@ -1604,6 +1783,7 @@ fn nhmmscan(a: &NhmmscanArgs) -> Result<(), String> {
                 }
             };
             nquery += 1;
+            nhits += res.nreported;
             let q = Query {
                 name: &sq.name,
                 acc: None,
@@ -1630,6 +1810,12 @@ fn nhmmscan(a: &NhmmscanArgs) -> Result<(), String> {
             .map_err(io_err)?;
         }
     }
+    scanning.finish();
+    step!(
+        "scanned {}: {} reported",
+        plural(nquery, "sequence"),
+        plural(nhits, "hit")
+    );
 
     let cmdline = std::env::args().collect::<Vec<_>>().join(" ") + " ";
     let cwd = std::env::current_dir().map_or("[unknown]".into(), |p| p.display().to_string());
@@ -1652,6 +1838,24 @@ fn nhmmscan(a: &NhmmscanArgs) -> Result<(), String> {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    let info = cli.cmd.run_info();
+    // the start line now; the summary when `run` is dropped, or from run.fail / run.exit
+    let run = match mmio::log::init(
+        mmio::log::config!()
+            .command(info.command)
+            .level(cli.log.level())
+            .log_file(cli.log.file())
+            .threads(threads(info.cpu))
+            .data_to_stdout(info.to_stdout)
+            .no_provenance(info.no_provenance)
+            .inputs(info.inputs.iter()),
+    ) {
+        Ok(run) => run,
+        Err(e) => {
+            eprintln!("mmhm: error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let r = match &cli.cmd {
         Cmd::Hmmsearch(a) => hmmsearch(a),
         Cmd::Nhmmer(a) => nhmmer(a),
@@ -1660,11 +1864,12 @@ fn main() -> ExitCode {
         Cmd::Nhmmscan(a) => nhmmscan(a),
     };
     match r {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) if e.contains("Broken pipe") => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("mmhm: {e}");
-            ExitCode::FAILURE
+        Ok(()) => {
+            drop(run);
+            ExitCode::SUCCESS
         }
+        // the reader of stdout went away (`| head`): status 0, as every mm* tool
+        Err(e) if e.contains("Broken pipe") => run.exit(0),
+        Err(e) => run.fail(e),
     }
 }

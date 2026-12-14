@@ -54,10 +54,14 @@ pub fn read_fasta(path: &str, abc: Alphabet) -> Result<Vec<Seq>> {
 
 /// [`read_fasta`], decompressing on up to `threads` threads.
 pub fn read_fasta_threads(path: &str, abc: Alphabet, threads: usize) -> Result<Vec<Seq>> {
+    read_fasta_from(open_input(path, threads)?, path, abc)
+}
+
+/// Reads every record from `r`, the text of the FASTA file `path` ([`open_input`]; the path
+/// is for messages).
+pub fn read_fasta_from(mut r: impl Read, path: &str, abc: Alphabet) -> Result<Vec<Seq>> {
     let mut text = Vec::new();
-    open_input(path, threads)?
-        .read_to_end(&mut text)
-        .map_err(|e| io_err(path, e))?;
+    r.read_to_end(&mut text).map_err(|e| io_err(path, e))?;
     parse_fasta(&text, abc).map_err(|m| Error::Input(format!("{path}: {m}")))
 }
 

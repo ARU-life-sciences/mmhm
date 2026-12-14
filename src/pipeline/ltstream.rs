@@ -26,8 +26,8 @@ use crate::hmm::Hmm;
 use crate::seqfile::{Event, FastaStream, Seq};
 use crate::tophits::Hit;
 
-/// New residues per segment, in blocks.
-const SEG_BLOCKS: usize = 64;
+/// New residues per segment, in blocks: what [`nhmmer_stream`] passes to [`nhmmer_segments`].
+pub const SEG_BLOCKS: usize = 64;
 /// Bytes of FASTA text digitised at a time.
 const TEXT: usize = 1 << 22;
 
