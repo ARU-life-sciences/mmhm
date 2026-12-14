@@ -635,17 +635,36 @@ fn text_size(path: &str) -> Option<u64> {
         .map(|m| m.len())
 }
 
-/// The sequence file `path` opened as [`FastaStream::open_threads`] does, with the text read
-/// counted by a progress line labelled `label`.
-fn open_counted(
-    path: &str,
-    abc: Alphabet,
-    nt: usize,
-    label: &str,
-) -> Result<(FastaStream, Progress), String> {
-    let r = open_input(path, decode_threads(nt)).map_err(|e| e.to_string())?;
-    let p = mmio::log::progress(label, text_size(path), Unit::Bytes);
-    Ok((FastaStream::new(Box::new(p.reader(r)), path, abc), p))
+/// A progress line through a sequence file, counting its text once it has been searched (the
+/// file is read ahead of the search, a buffer or a segment at a time).
+struct Through {
+    p: Progress,
+    at: u64,
+}
+
+impl Through {
+    fn new(label: &str, path: &str) -> Through {
+        Through {
+            p: mmio::log::progress(label, text_size(path), Unit::Bytes),
+            at: 0,
+        }
+    }
+
+    /// The work has got `pos` bytes through the text ([`FastaStream::text_read`]).
+    fn to(&mut self, pos: u64) {
+        if pos > self.at {
+            self.p.add(pos - self.at);
+            self.at = pos;
+        }
+    }
+
+    fn finish(self) {
+        self.p.finish();
+    }
+}
+
+fn open_stream(path: &str, abc: Alphabet, nt: usize) -> Result<FastaStream, String> {
+    FastaStream::open_threads(path, abc, decode_threads(nt)).map_err(|e| e.to_string())
 }
 
 /// `n thing` or `n things`.
@@ -1024,11 +1043,11 @@ fn hmmscan(a: &ScanArgs) -> Result<(), String> {
         plural(db.len(), "model"),
         loaded_from(from, &a.hmmdb)
     );
-    let (stream, scanning) = open_counted(&a.seqfile, db.alphabet, nt, "scanning")?;
     let mut queries = SeqBlocks {
-        s: stream,
+        s: open_stream(&a.seqfile, db.alphabet, nt)?,
         eof: false,
     };
+    let mut scanning = Through::new("scanning", &a.seqfile);
     step!(
         "scanning the sequences in {} against {}",
         a.seqfile,
@@ -1091,6 +1110,7 @@ fn hmmscan(a: &ScanArgs) -> Result<(), String> {
             )
             .map_err(io_err)?;
         }
+        scanning.to(queries.s.text_read());
         if let Some(e) = scanned.err {
             return Err(e.to_string());
         }
@@ -1343,7 +1363,8 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
         let full = batch.len() == per_pass;
         if !batch.is_empty() {
             let abc = batch[0].alphabet;
-            let (stream, searching) = open_counted(&a.seqfile, abc, nt, "searching")?;
+            let stream = open_stream(&a.seqfile, abc, nt)?;
+            let mut searching = Through::new("searching", &a.seqfile);
             step!(
                 "searching the sequences in {} with {}",
                 a.seqfile,
@@ -1353,9 +1374,15 @@ fn nhmmer(a: &NhmmerArgs) -> Result<(), String> {
                     format!("models {}-{}", nquery + 1, nquery + batch.len())
                 }
             );
-            let results =
-                ltstream::nhmmer_segments(&batch, stream, abc, &opts, ltstream::SEG_BLOCKS)
-                    .map_err(|e| e.to_string())?;
+            let results = ltstream::nhmmer_segments_progress(
+                &batch,
+                stream,
+                abc,
+                &opts,
+                ltstream::SEG_BLOCKS,
+                &mut |pos| searching.to(pos),
+            )
+            .map_err(|e| e.to_string())?;
             searching.finish();
             for (hmm, res) in batch.iter().zip(results) {
                 let res = res.map_err(|e| e.to_string())?;
@@ -1743,7 +1770,8 @@ fn nhmmscan(a: &NhmmscanArgs) -> Result<(), String> {
     if let Ok(k) = std::env::var("MMHM_MATRIX_SETS").or_else(|_| std::env::var("MMHM_SCAN_SETS")) {
         detail!("domain definition's matrices held to {k} full-length hits of the longest model");
     }
-    let (mut stream, scanning) = open_counted(&a.seqfile, abc, nt, "scanning")?;
+    let mut stream = open_stream(&a.seqfile, abc, nt)?;
+    let mut scanning = Through::new("scanning", &a.seqfile);
     step!(
         "scanning the sequences in {} against {}",
         a.seqfile,
@@ -1770,7 +1798,9 @@ fn nhmmscan(a: &NhmmscanArgs) -> Result<(), String> {
         if batch.is_empty() {
             break;
         }
-        for (sq, res) in batch.iter().zip(db.search(&batch)) {
+        let results = db.search(&batch);
+        scanning.to(stream.text_read());
+        for (sq, res) in batch.iter().zip(results) {
             let res = match res {
                 Ok(r) => r,
                 Err(e) => {

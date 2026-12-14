@@ -64,6 +64,9 @@ pub struct Segment {
     pub pieces: Vec<Piece>,
     /// Sequences that start in this segment, in order: (name, description).
     pub new_seqs: Vec<(String, String)>,
+    /// How far through the target's text the reader had got when it cut this segment
+    /// ([`FastaStream::text_read`]).
+    pub text_end: u64,
 }
 
 /// Cuts a FASTA target into segments.
@@ -187,6 +190,7 @@ impl SegmentReader {
         if seg.pieces.is_empty() && seg.new_seqs.is_empty() {
             return Ok(None);
         }
+        seg.text_end = self.s.text_read();
         Ok(Some(seg))
     }
 }
@@ -383,11 +387,33 @@ pub fn nhmmer_segments(
     o: &LongOptions,
     seg_blocks: usize,
 ) -> Result<Vec<Result<LongResult>>> {
-    segments_with(hmms, stream, abc, o, seg_blocks, MatBudget::nhmmer())
+    segments_with(
+        hmms,
+        stream,
+        abc,
+        o,
+        seg_blocks,
+        MatBudget::nhmmer(),
+        &mut |_| {},
+    )
+}
+
+/// [`nhmmer_segments`], calling `done` with each segment's [`Segment::text_end`] once every
+/// query has searched it: how far through the target's text the search has got, for a
+/// progress line (the target is read a segment or two ahead of the search).
+pub fn nhmmer_segments_progress(
+    hmms: &[Hmm],
+    stream: FastaStream,
+    abc: Alphabet,
+    o: &LongOptions,
+    seg_blocks: usize,
+    done: &mut dyn FnMut(u64),
+) -> Result<Vec<Result<LongResult>>> {
+    segments_with(hmms, stream, abc, o, seg_blocks, MatBudget::nhmmer(), done)
 }
 
 /// [`nhmmer_segments`] with domain definition's matrices shared as `mem` says (`None`: each
-/// thread keeps its own).
+/// thread keeps its own), calling `done` as [`nhmmer_segments_progress`] does.
 pub(crate) fn segments_with(
     hmms: &[Hmm],
     stream: FastaStream,
@@ -395,6 +421,7 @@ pub(crate) fn segments_with(
     o: &LongOptions,
     seg_blocks: usize,
     mem: Option<MatBudget>,
+    done: &mut dyn FnMut(u64),
 ) -> Result<Vec<Result<LongResult>>> {
     let built: Vec<Result<LongQuery>> = hmms.par_iter().map(|h| LongQuery::new(h, o)).collect();
     let mut errs: Vec<Option<Error>> = Vec::with_capacity(hmms.len());
@@ -586,6 +613,7 @@ pub(crate) fn segments_with(
                 }
                 states[i].add_rest(part);
             }
+            done(seg.text_end);
         }
     });
     if let Some(e) = read_err {
@@ -725,9 +753,20 @@ mod tests {
                         "t",
                         Alphabet::Dna,
                     );
+                    // the positions reported as segments are searched: rising, one a
+                    // segment, the last at the end of the text
+                    let mut at: Vec<u64> = Vec::new();
                     let got: Vec<String> = pool
                         .install(|| {
-                            segments_with(&hmms, stream, Alphabet::Dna, &o, seg_blocks, mem)
+                            segments_with(
+                                &hmms,
+                                stream,
+                                Alphabet::Dna,
+                                &o,
+                                seg_blocks,
+                                mem,
+                                &mut |p| at.push(p),
+                            )
                         })
                         .unwrap()
                         .into_iter()
@@ -743,6 +782,15 @@ mod tests {
                              {mem:?}: query {i}"
                         );
                         checked += 1;
+                    }
+                    assert!(
+                        at.windows(2).all(|w| w[0] < w[1])
+                            && at.last() == Some(&(text.len() as u64)),
+                        "seg {seg_blocks}: {at:?} of {}",
+                        text.len()
+                    );
+                    if seg_blocks == 1 {
+                        assert!(at.len() > 2, "{at:?}: the target is one segment");
                     }
                 }
             }

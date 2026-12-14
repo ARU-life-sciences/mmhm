@@ -4,8 +4,9 @@
 
 - A run log on stderr, mm-io 0.2's, as every mm* tool now writes: a start line (version,
   subcommand, threads, inputs and their sizes), steps with the time taken, progress (through
-  the sequence file nhmmer, hmmscan and nhmmscan stream: a percentage for plain text, an amount
-  and a rate for compressed files and stdin; in models for hmmsearch), and a summary with wall time, CPU time and peak memory. `-q` or
+  the sequence file nhmmer, hmmscan and nhmmscan stream, counted as it is searched rather than
+  as it is read ahead: a percentage for plain text, an amount and a rate for compressed files
+  and stdin; in models for hmmsearch), and a summary with wall time, CPU time and peak memory. `-q` or
   `MM_LOG=quiet` leaves warnings and errors only, `-v` adds details and `-vv` debug lines, and
   `--log FILE` writes everything with clock times. Warnings now start `mmhm: warning:` and
   errors `mmhm: error:`, and a failed run prints its summary before the error, `-q` included.

@@ -172,6 +172,8 @@ pub struct FastaStream {
     pos: usize,
     end: usize,
     eof: bool,
+    /// Bytes of text before `buf[0]`.
+    before: u64,
     /// Line number of `buf[pos]`.
     line: usize,
     /// Inside a record's sequence lines.
@@ -202,6 +204,7 @@ impl FastaStream {
             pos: 0,
             end: 0,
             eof: false,
+            before: 0,
             line: 1,
             in_body: false,
             at_line_start: true,
@@ -222,6 +225,7 @@ impl FastaStream {
         if self.pos > 0 {
             self.buf.copy_within(self.pos..self.end, 0);
             self.end -= self.pos;
+            self.before += self.pos as u64;
             self.pos = 0;
         }
         if self.end == self.buf.len() {
@@ -252,6 +256,13 @@ impl FastaStream {
             }
         }
         Ok(Some(self.buf[self.pos + i]))
+    }
+
+    /// Bytes of text parsed so far (of the decompressed text, for a compressed file): how far
+    /// through the file the events returned so far reach, for a progress line. The file is
+    /// read ahead of this, a buffer at a time.
+    pub fn text_read(&self) -> u64 {
+        self.before + self.pos as u64
     }
 
     /// The next event. Residues are appended to `out`, from at most `max_text` bytes of text.
@@ -378,7 +389,8 @@ impl FastaStream {
 mod tests {
     use super::*;
 
-    /// Every record and error of `parse_fasta`, read through the stream in small pieces.
+    /// Every record and error of `parse_fasta`, read through the stream in small pieces, and
+    /// the stream's parse position ([`FastaStream::text_read`]) as it goes.
     #[test]
     fn stream_matches_parse_fasta() {
         struct Trickle(Vec<u8>, usize, usize);
@@ -415,10 +427,22 @@ mod tests {
                     );
                     s.buf = vec![0; 4];
                     let mut got = Vec::new();
+                    // the parse position: never back, within the text, at its end at Eof
+                    let mut at = 0;
                     let r = loop {
                         let mut dsq = Vec::new();
-                        match s.next(&mut dsq, max_text) {
-                            Ok(Event::Eof) => break Ok(got),
+                        let ev = s.next(&mut dsq, max_text);
+                        let pos = s.text_read();
+                        assert!(
+                            at <= pos && pos <= t.len() as u64,
+                            "{t:?} step {step}: {pos} after {at}"
+                        );
+                        at = pos;
+                        match ev {
+                            Ok(Event::Eof) => {
+                                assert_eq!(pos, t.len() as u64, "{t:?} step {step}");
+                                break Ok(got);
+                            }
                             Ok(Event::Seq { name, desc }) => got.push(Seq {
                                 name,
                                 desc,
