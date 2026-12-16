@@ -314,51 +314,46 @@ pub fn cmsearch(c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult
     };
 
     let wins = windows(seqs, max_w);
-    let found: Vec<(StrandHits, StrandHits)> = wins
+    // one task per window and strand, collected in Infernal's order: each window's top
+    // strand, then its bottom strand
+    let tasks: Vec<(&Window, bool)> = wins
+        .iter()
+        .flat_map(|w| [(w, false), (w, true)])
+        .filter(|&(_, rc)| if rc { o.bottom } else { o.top })
+        .collect();
+    let found: Vec<StrandHits> = tasks
         .par_iter()
-        .map(|w| {
+        .map(|&(w, in_rc)| {
             let res = &seqs[w.seq].dsq[w.start - 1..w.end];
-            let mut top = StrandHits {
-                hits: Vec::new(),
-                past_cyk: 0,
-                past_cyk_res: 0,
-            };
-            if o.top {
-                top = plan.strand(res, w.seq, false);
+            if !in_rc {
+                let mut top = plan.strand(res, w.seq, false);
                 for h in &mut top.hits {
                     h.start += w.start as i64 - 1;
                     h.stop += w.start as i64 - 1;
                 }
-            }
-            let mut bot = StrandHits {
-                hits: Vec::new(),
-                past_cyk: 0,
-                past_cyk_res: 0,
-            };
-            if o.bottom {
+                top
+            } else {
                 let rc: Vec<u8> = res
                     .iter()
                     .rev()
                     .map(|&x| Alphabet::Rna.complement(x).unwrap_or(x))
                     .collect();
-                bot = plan.strand(&rc, w.seq, true);
+                let mut bot = plan.strand(&rc, w.seq, true);
                 // cm_tophits_UpdateHitPositions(): the reverse complement starts at `end`
                 for h in &mut bot.hits {
                     h.start = w.end as i64 - h.start + 1;
                     h.stop = w.end as i64 - h.stop + 1;
                 }
+                bot
             }
-            (top, bot)
         })
         .collect();
     let mut hits = Vec::new();
     let (mut past_cyk, mut past_cyk_res) = (0, 0);
-    for (top, bot) in found {
-        for s in [top, bot] {
-            past_cyk += s.past_cyk;
-            past_cyk_res += s.past_cyk_res;
-            hits.extend(s.hits);
-        }
+    for s in found {
+        past_cyk += s.past_cyk;
+        past_cyk_res += s.past_cyk_res;
+        hits.extend(s.hits);
     }
 
     // cm_tophits_ComputeEvalues()
