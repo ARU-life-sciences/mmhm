@@ -81,3 +81,6 @@ mmhm is MIT-licensed ([`LICENSE`](LICENSE)). It reimplements parts of
 their algorithms, numerical methods and constants, so that its output matches HMMER's bit for bit.
 HMMER and Easel are BSD three-clause licensed; their licences are in
 [`LICENSE-HMMER`](LICENSE-HMMER), which goes with every copy of mmhm's source and binaries.
+The covariance-model code (`src/cm/`) reimplements parts of [Infernal 1.1.5](http://eddylab.org/infernal/)
+(Eric P. Nawrocki, Sean R. Eddy and others), also BSD three-clause licensed; its licence is in
+[`LICENSE-INFERNAL`](LICENSE-INFERNAL).

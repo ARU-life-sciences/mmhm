@@ -8,6 +8,7 @@
 pub mod alphabet;
 pub mod bg;
 pub mod cfmt;
+pub mod cm;
 pub mod domaindef;
 pub mod dp;
 pub mod error;

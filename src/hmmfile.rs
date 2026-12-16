@@ -456,7 +456,7 @@ const POW10: [f64; 23] = [
 /// division gives the correctly rounded value, which is what `strtod` returns. Everything else
 /// goes to Rust's parser, which is also correctly rounded.
 #[inline]
-fn real(tok: &[u8]) -> Option<f64> {
+pub(crate) fn real(tok: &[u8]) -> Option<f64> {
     let mut i = 0;
     let neg = match tok.first() {
         Some(b'-') => {
@@ -535,7 +535,7 @@ fn real_slow(tok: &[u8]) -> Option<f64> {
 }
 
 /// `atoi()`: optional sign and leading digits; 0 if there are none.
-fn atoi(tok: &[u8]) -> i64 {
+pub(crate) fn atoi(tok: &[u8]) -> i64 {
     let (neg, digits) = match tok.first() {
         Some(b'-') => (true, &tok[1..]),
         Some(b'+') => (false, &tok[1..]),

@@ -980,3 +980,24 @@ Two arenas saved 3-15% of the peak and cost up to 76% of the time where threads 
 often; four saved about as much and cost 20% on tr52 x Arabidopsis. The user's decision: no cap;
 take the allocations out of the hot loops instead, which is what makes the threads queue for
 the arenas. A job can still set `MALLOC_ARENA_MAX` itself.
+
+## Covariance models: `ref/cmref.c` and `examples/cmdump.rs`
+
+`cmref` is linked against Infernal 1.1.5's own build (`/software/team301/tRNAscan-SE/infernal-1.1.5`:
+`libinfernal.a`, `libhmmer.a`, `libeasel.a`, impl_sse, gcc -O3; `ref/build_cm.sh`). `cmref config
+[-g] [--max|--nohmm] [-v] MODELS.cm` reads each model, configures it as `cmsearch` does in that
+mode and prints its structure, bands and every score table (`-v`: arrays in full). `cmdump` writes
+the same from mmhm (`cmdump_fmt.rs`, shared with `tests/cm_ref.rs`); only Infernal's `flags`
+field is masked. `ref/cm_config_ref.sh` makes `tests/data/ref/cm_config.tsv` from cmref.
+
+    dev/ref/build_cm.sh
+    target/cmref config -g --nohmm M.cm | sed 's/\tflags=[0-9a-f]*/\tflags=-/' > want.txt
+    cargo run --release --example cmdump -- config -g --nohmm M.cm > got.txt
+    cmp want.txt got.txt
+
+Results:
+- 2026-12-16: every Infernal 1.1 model file on the farm that could be found (120 files: Infernal's
+  tutorial and testsuite, tRNAscan-SE 2's models, the tol_telomeres TR models) is identical in
+  all four modes (-g or local, --max or --nohmm): 480 of 480. 32 further files are in older
+  formats that mmhm refuses with a message: 22 in Infernal 1.0's `INFERNAL-1` format and 10 COVE
+  models from tRNAscan-SE.
