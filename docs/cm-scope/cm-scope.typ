@@ -26,13 +26,19 @@ envelope definition), CYK and then Inside, both confined to bands taken from an 
 built from the CM (the CP9 HMM), and truncated hits allowed at the ends of each sequence.
 mito_structural_variation runs two Rfam intron models the same way.
 
-tRNAscan-SE (`-O -I`, organellar) runs Infernal 1.1.5 in two passes. The first pass scans
-whole sequences with `cmscan -g --nohmm --notrunc --fmt 2 --tblout`: glocal alignment, no HMM
-filters, CYK and Inside confined to query-dependent bands (QDB) worked out from the model alone,
-no truncated hits. With `--mid`, as poa runs it, the first pass is instead
-`-g --mid --notrunc`: the HMM Forward filters followed by HMM-banded CYK and Inside. The second
-pass runs cmsearch on each candidate and reads the alignment in cmsearch's text report for the
-secondary structure and anticodon.
+tRNAscan-SE 2.0 (`-O`, organellar) runs Infernal 1.1.5's cmsearch in two passes. (Corrected
+2026-12-16 from its source, `lib/tRNAscanSE/CM.pm`: an earlier version of this note said the
+first pass was `cmscan --fmt 2 --tblout`.) The first pass searches whole sequences with each of
+its CMs by `cmsearch -g --nohmm --notrunc`, adding `-T` when its cutoff is 10 bits or less:
+glocal alignment, no HMM filters, CYK and Inside confined to query-dependent bands (QDB) worked
+out from the model alone, no truncated hits. With `--mid`, as poa runs it, the options are
+`-g --mid --notrunc` instead: the HMM Forward filters followed by HMM-banded CYK and Inside. Both
+passes read cmsearch's text report, not a table: the first the hit lines of its "Hit alignments"
+section, the second (`-g --nohmm --toponly --notrunc` on each candidate) the alignment, for the
+secondary structure and anticodon. cmscan only assigns isotypes, with `--mid`. With `--nohmm`
+and `--max`, cmsearch aligns each hit by CYK in small memory (divide and conquer,
+`cm_dpsmall.c`) within the search's bands; optimal-accuracy alignment with HMM bands belongs to
+the default pipeline.
 
 = Where cmsearch spends its time
 
@@ -62,7 +68,8 @@ does not have yet.
 So a faithful replacement for the TR searches needs the default pipeline, including HMM
 bands. The narrow engine of `docs/scope.md` (glocal, QDB, no truncated hits) covers
 tRNAscan-SE's first pass without `--mid`, and is the right first step because everything
-later builds on it, but on its own it would not change the TR searches.
+later builds on it, but on its own it would not change the TR searches. (tRNAscan-SE also needs
+the text report with its alignments: phase D.)
 
 = Why in this repository
 
@@ -93,8 +100,9 @@ a part), model configuration for local and glocal alignment (`cm_modelconfig.c`,
 window length W and query-dependent bands (`cm_qdband.c`, 1,086), scanning CYK and Inside
 without bands and with QDB (in `cm_dpsearch.c`, 4,447), the null3 correction, E-values
 from the calibration lines in the model file, and Infernal's tblout. This gives identical
-tables for `cmsearch --max` and `--nohmm` with `-g --notrunc`, and with `cmscan` added, for
-tRNAscan-SE's first pass without `--mid`.
+tables for `cmsearch --max` and `--nohmm` with `-g --notrunc`: the searches of tRNAscan-SE's
+passes without `--mid`, but not the report it reads (phase D). Done 2026-12-16 (`mmhm cmsearch`,
+`dev/README.md`).
 
 *Phase B: the default pipeline without truncated hits.* The HMM filter stages, mostly mmhm's
 nhmmer stages with Infernal's thresholds (which depend on the search space size), plus
@@ -111,11 +119,13 @@ near sequence ends in the default pipeline. This gives identical tables for
 (2,440 to 6,040 residues per model per chromosome), so it is mainly a matter of matching
 Infernal, not of speed.
 
-*Phase D, a separate decision: tRNAscan-SE.* Its second pass reads alignments from cmsearch's
-text report, so replacing it means either writing that report (optimal-accuracy alignment,
-`cm_dpalign.c`, 6,057, and the alignment display, 1,594) or reimplementing tRNAscan-SE's
-organellar mode around the engine. Phase A alone already covers the expensive part, the
-first-pass scan of whole sequences.
+*Phase D, a separate decision: tRNAscan-SE.* Both its passes read cmsearch's text report, the
+second for its alignments, so replacing it means either writing that report (for `--nohmm`,
+CYK alignment in small memory, `cm_dpsmall.c`, 7,122 lines, with parse trees,
+`cm_parsetree.c`, and the alignment display, `cm_alidisplay.c`, 1,594) or reimplementing
+tRNAscan-SE's organellar mode around the engine. Phase A already covers the expensive part,
+the search of whole sequences. The same CYK alignment gives local mode's model coordinates in
+the `--nohmm` and `--max` tables.
 
 = Where the speed would come from
 
