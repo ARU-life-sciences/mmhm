@@ -155,6 +155,13 @@ must match Infernal's, not only the hit lists.
   its bundled 1.1.5 (September 2023, with HMMER 3.4). If their tables differ on the test sets,
   mmhm should follow one, probably 1.1.5.
 
+  Compared 2026-12-16 as tol_telomeres runs it (`cmsearch --cpu 8 -E 1e-5 --tblout`, the three
+  TR models): *Conger conger* and *Ficedula hypoleuca* give identical tables; *Tiphia femorata*
+  gives the same five hits with scores up to 4.8 bits apart (42.3 and 47.1) and a sixth hit in
+  1.1.5 only (E = 2.7e-6). With `--nohmm` the two versions agree on those regions (18 of 18
+  rows), so the differences come from the HMM filter and band stages (HMMER 3.3 against 3.4),
+  not from the CM scores. mmhm follows 1.1.5; phase B will reproduce 1.1.5's HMM stages.
+
   Whether tol_telomeres could run with `--notrunc` meanwhile. It changes hits only where a TR
   is cut by the end of a contig, and it would let phase B replace the TR searches before phase C.
 
