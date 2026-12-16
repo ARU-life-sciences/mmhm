@@ -1030,3 +1030,10 @@ Results:
   genome (2.9 Mb, 30 windows), `-g --notrunc -E 100`. minifam.cm `--nohmm`: 83 rows identical;
   Infernal 579 s, mmhm 1,096 s. tRNA5.c.cm `--max`: 136 rows identical; Infernal 454 s, mmhm
   480 s.
+- 2026-12-16, genome again after the scanner work (c569315 without the u16 log-sum table; same
+  node for both tools, 4 threads): minifam `--nohmm` 83 rows identical, Infernal 1,007 s, mmhm
+  624 s; tRNA5 `--max` 136 rows identical, Infernal 578 s, mmhm 382 s. mmhm used 3.0 of its 4
+  cores in the `--nohmm` run (each model's windows end unevenly). One thread on this machine:
+  tRNA5 `--nohmm` on boundary.fa.gz, Infernal 6.3 s, mmhm 5.4 s; `--max` on its first 20 kb,
+  Infernal 16.3 s, mmhm 9.0 s. An AVX2 build of the scanner was slower (5.75 s against 5.1 s
+  for SSE on the first; the cell loops are short), so there is none.
