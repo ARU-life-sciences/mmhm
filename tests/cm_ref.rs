@@ -142,19 +142,26 @@ fn cmsearch_tables_match_infernal() {
 }
 
 #[test]
-fn cmsearch_refuses_what_it_does_not_offer() {
+fn cmsearch_refuses_what_it_does_not_offer_and_empty_targets() {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/cm");
+    let empty = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cmsearch_empty.fa");
+    std::fs::write(&empty, "").unwrap();
     for (opts, msg) in [
         ("--nohmm --notrunc", "use -g"),
         ("-g --notrunc", "use --nohmm or --max"),
         ("-g --nohmm", "add --notrunc"),
         ("-g --max --notrunc --F6 0.01", "only --nohmm"),
+        ("-g --max --notrunc", "is empty or misformatted"),
     ] {
         let out = std::process::Command::new(env!("CARGO_BIN_EXE_mmhm"))
             .arg("cmsearch")
             .args(opts.split(' '))
             .arg(data.join("tRNA5.c.cm"))
-            .arg(data.join("targets.fa"))
+            .arg(if msg.contains("empty") {
+                empty.clone()
+            } else {
+                data.join("targets.fa")
+            })
             .output()
             .unwrap();
         let err = String::from_utf8_lossy(&out.stderr);

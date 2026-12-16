@@ -164,13 +164,20 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
     }
     let io_err = |e: io::Error| format!("write failed: {e}");
 
-    let mut reader = CmReader::open(&a.cmfile).map_err(|e| format!("{}: {e}", a.cmfile))?;
+    let mut reader = CmReader::open(&a.cmfile).map_err(|e| e.to_string())?;
     step!("reading the target sequences in {}", a.seqfile);
     let reading = mmio::log::progress("reading", text_size(&a.seqfile), Unit::Bytes);
     let input = open_input(&a.seqfile, decode_threads(nt)).map_err(|e| e.to_string())?;
     let seqs = read_fasta_from(reading.reader(input), &a.seqfile, Alphabet::Rna)
         .map_err(|e| e.to_string())?;
     reading.finish();
+    if seqs.is_empty() {
+        // as Infernal, which reads no sequence from it either
+        return Err(format!(
+            "Sequence file {} is empty or misformatted",
+            a.seqfile
+        ));
+    }
 
     // the bands stored with each model must be the ones --nohmm uses (--fbeta, --beta)
     let betas = match opts.strategy {
