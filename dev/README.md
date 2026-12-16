@@ -988,7 +988,8 @@ the arenas. A job can still set `MALLOC_ARENA_MAX` itself.
 [-g] [--max|--nohmm] [-v] MODELS.cm` reads each model, configures it as `cmsearch` does in that
 mode and prints its structure, bands and every score table (`-v`: arrays in full). `cmdump` writes
 the same from mmhm (`cmdump_fmt.rs`, shared with `tests/cm_ref.rs`); only Infernal's `flags`
-field is masked. `ref/cm_config_ref.sh` makes `tests/data/ref/cm_config.tsv` from cmref.
+field is masked. `ref/cm_golden.sh` makes the CM goldens in `tests/data/ref` from Infernal
+(cmref and cmsearch 1.1.5): `cm_config.tsv`, `cm_scan.tsv` and `cmsearch.txt`.
 
     dev/ref/build_cm.sh
     target/cmref config -g --nohmm M.cm | sed 's/\tflags=[0-9a-f]*/\tflags=-/' > want.txt
@@ -1001,3 +1002,27 @@ Results:
   all four modes (-g or local, --max or --nohmm): 480 of 480. 32 further files are in older
   formats that mmhm refuses with a message: 22 in Infernal 1.0's `INFERNAL-1` format and 10 COVE
   models from tRNAscan-SE.
+
+`cmref scan [-g] [--max|--nohmm] [--inside] [--qdb 0|1|2] [--null3] [-T BITS] MODELS.cm SEQS.fa`
+runs Infernal's scanners (`FastCYKScan`, or `FastIInsideScan` with `--inside`) over each sequence
+and its reverse complement, with no bands, the tight bands (`--qdb 1`, the CYK filter's) or the
+loose ones (`--qdb 2`, the final Inside's), and prints the best score and every hit with its
+score's bits; `cmdump scan` does the same with `src/cm/scan.rs`.
+
+    target/cmref scan -g --inside --qdb 2 --null3 -T -50 M.cm seqs.fa > want.txt
+    cargo run --release --example cmdump -- scan -g --inside --qdb 2 --null3 -T -50 M.cm seqs.fa > got.txt
+
+`mmhm cmsearch` itself is compared with Infernal's cmsearch on the tblout, without the trailer
+(`head -n -10`), and `MM_NO_PROVENANCE=1`.
+
+Results:
+- 2026-12-16, scanners: CYK and Inside, in every band set, with and without null3, local and
+  glocal, are identical to Infernal's: 20 combinations with tRNA5 and minifam over the tutorial's
+  10 tRNAs, and 16 over 28 random sequences of 1 to 1,200 nt (half with IUPAC codes), a tRNA
+  with N, lower case and R/Y in it, and a tRNA between random flanks (`-T -50`, so every cell
+  that reaches the hit reporting is compared).
+- 2026-12-16, cmsearch `-g --notrunc` with `--nohmm` and with `--max` (each also with `-E 1000`):
+  tRNA5.c.cm and minifam.cm against the tutorial tRNAs and the random set: 16 of 16 tables
+  identical (2 to 177 rows). `boundary.fa.gz` (100,200 nt, a tRNA on the bottom strand across
+  the end of the first 100,000-nt window, so two windows find it): identical with `--nohmm` (3
+  rows) and `--max` (530 rows).

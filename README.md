@@ -13,6 +13,19 @@ work too, with the same contract (hmmscan: Pfam-A against proteins and ORFs; nhm
 rRNA and telomere-repeat model databases against mitogenomes, plastomes and Arabidopsis). The
 scope, the build order and the compatibility contract are in [`docs/scope.md`](docs/scope.md).
 
+`mmhm cmsearch` is the start of Infernal's cmsearch: it reads Infernal 1.1 covariance models
+(calibrated, as E-values need) and writes Infernal 1.1.5's `--tblout`. It offers glocal searches
+without truncated hits, by either of Infernal's pipelines without HMM filters: `-g --notrunc
+--nohmm` (a banded CYK filter, then banded Inside) or `-g --notrunc --max` (Inside everywhere).
+Their tables are byte-identical to Infernal's on the cases compared (`tests/data/cm`, `dev/README.md`).
+Local mode, truncated hits and Infernal's default pipeline (HMM filters first) are refused with a
+message for now; [`docs/cm-scope/cm-scope.typ`](docs/cm-scope/cm-scope.typ) has the plan. It is
+slower than Infernal for now.
+
+```sh
+mmhm cmsearch -g --nohmm --notrunc --cpu 8 --tblout hits.tbl tRNA.cm genome.fa
+```
+
 The scans need no pressing: they read the `.hmm` text. For a big database read often, press it once:
 
 ```sh

@@ -18,6 +18,9 @@ use mmhm::{Alphabet, Hmm, HmmReader};
 use mmio::log::{Progress, Unit, detail, fmt, step, warn};
 use rayon::prelude::*;
 
+mod cmsearch_cmd;
+use cmsearch_cmd::CmsearchArgs;
+
 #[derive(Parser)]
 #[command(
     name = "mmhm",
@@ -54,6 +57,8 @@ enum Cmd {
     Hmmpress(PressArgs),
     /// Search DNA/RNA sequence(s) against a DNA/RNA profile database, both strands
     Nhmmscan(NhmmscanArgs),
+    /// Search RNA covariance model(s) (Infernal 1.1) against DNA/RNA sequences, both strands
+    Cmsearch(CmsearchArgs),
 }
 
 #[derive(Args)]
@@ -608,6 +613,13 @@ impl Cmd {
                 command: "nhmmscan",
                 cpu: a.cpu,
                 inputs: vec![&a.hmmdb, &a.seqfile],
+                no_provenance: a.no_provenance,
+                to_stdout: to_stdout(&a.output),
+            },
+            Cmd::Cmsearch(a) => RunInfo {
+                command: "cmsearch",
+                cpu: a.cpu,
+                inputs: vec![&a.cmfile, &a.seqfile],
                 no_provenance: a.no_provenance,
                 to_stdout: to_stdout(&a.output),
             },
@@ -1892,6 +1904,7 @@ fn main() -> ExitCode {
         Cmd::Hmmscan(a) => hmmscan(a),
         Cmd::Hmmpress(a) => hmmpress(a),
         Cmd::Nhmmscan(a) => nhmmscan(a),
+        Cmd::Cmsearch(a) => cmsearch_cmd::cmsearch(a),
     };
     match r {
         Ok(()) => {

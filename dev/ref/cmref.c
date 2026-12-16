@@ -128,18 +128,68 @@ static void configure(CM_t *cm, int glocal, int do_max)
   if (cm_Configure(cm, errbuf, -1) != eslOK) cm_Fail("cm_Configure: %s", errbuf);
 }
 
+/* `cmref scan`: Infernal's scanners on each sequence and its reverse complement, every hit
+ * (greedy overlap removal, as the pipeline calls them) with its score's bits. */
+static void scan_seqs(CM_t *cm, const char *seqfile, int inside, int qdbidx, int null3, float cutoff)
+{
+  char errbuf[eslERRBUFSIZE];
+  ESL_SQFILE *sqfp = NULL;
+  ESL_SQ *sq = esl_sq_CreateDigital(cm->abc);
+  int s, h, status;
+  if (esl_sqfile_OpenDigital(cm->abc, seqfile, eslSQFILE_FASTA, NULL, &sqfp) != eslOK) cm_Fail("open %s", seqfile);
+  if (inside) cm->search_opts |= CM_SEARCH_INSIDE; else cm->search_opts &= ~CM_SEARCH_INSIDE;
+  while ((status = esl_sqio_Read(sqfp, sq)) == eslOK) {
+    for (s = 0; s < 2; s++) {
+      CM_TOPHITS *th = cm_tophits_Create();
+      float sc = IMPOSSIBLE;
+      if (s == 1) esl_sq_ReverseComplement(sq);
+      if (sq->n > 0) {
+        if (inside) status = FastIInsideScan(cm, errbuf, cm->smx, qdbidx, sq->dsq, 1, sq->n, cutoff, th, null3, 0., NULL, NULL, NULL, &sc);
+        else        status = FastCYKScan    (cm, errbuf, cm->smx, qdbidx, sq->dsq, 1, sq->n, cutoff, th, null3, 0., NULL, NULL, NULL, &sc);
+        if (status != eslOK) cm_Fail("scan: %s", errbuf);
+      }
+      union { float f; uint32_t u; } b;
+      b.f = sc;
+      printf("best\t%s\t%s\t%c\t%08x\n", cm->name, sq->name, s ? '-' : '+', b.u);
+      for (h = 0; h < th->N; h++) {
+        CM_HIT *hit = &th->unsrt[h];
+        b.f = hit->score;
+        printf("hit\t%s\t%s\t%c\t%" PRId64 "\t%" PRId64 "\t%d\t%08x\t%.4f\n", cm->name, sq->name, s ? '-' : '+',
+               hit->start, hit->stop, hit->root, b.u, hit->score);
+      }
+      cm_tophits_Destroy(th);
+    }
+    esl_sq_Reuse(sq);
+  }
+  if (status != eslEOF) cm_Fail("reading %s", seqfile);
+  esl_sqfile_Close(sqfp);
+  esl_sq_Destroy(sq);
+}
+
+static void usage(void)
+{
+  fprintf(stderr, "usage: cmref config [-g] [--max|--nohmm] [-v] MODELS.cm\n"
+                  "       cmref scan [-g] [--max|--nohmm] [--inside] [--qdb 0|1|2] [--null3] [-T BITS] MODELS.cm SEQS.fa\n");
+  exit(1);
+}
+
 int main(int argc, char **argv)
 {
-  int glocal = 0, do_max = 0, i = 1;
-  if (argc < 3 || strcmp(argv[1], "config") != 0) {
-    fprintf(stderr, "usage: cmref config [-g] [--max|--nohmm] [-v] MODELS.cm\n");
-    return 1;
-  }
-  for (i = 2; i < argc - 1; i++) {
+  int glocal = 0, do_max = 0, i, inside = 0, qdbidx = SMX_NOQDB, null3 = 0, is_scan;
+  float cutoff = 0.;
+  if (argc < 3) usage();
+  is_scan = strcmp(argv[1], "scan") == 0;
+  if (!is_scan && strcmp(argv[1], "config") != 0) usage();
+  int nfiles = is_scan ? 2 : 1;
+  for (i = 2; i < argc - nfiles; i++) {
     if      (strcmp(argv[i], "-g") == 0)      glocal = 1;
     else if (strcmp(argv[i], "--max") == 0)   do_max = 1;
     else if (strcmp(argv[i], "--nohmm") == 0) do_max = 0;
     else if (strcmp(argv[i], "-v") == 0)      verbose = 1;
+    else if (strcmp(argv[i], "--inside") == 0) inside = 1;
+    else if (strcmp(argv[i], "--null3") == 0) null3 = 1;
+    else if (strcmp(argv[i], "--qdb") == 0 && i + 1 < argc - nfiles) qdbidx = atoi(argv[++i]);
+    else if (strcmp(argv[i], "-T") == 0 && i + 1 < argc - nfiles) cutoff = atof(argv[++i]);
     else { fprintf(stderr, "unknown option %s\n", argv[i]); return 1; }
   }
 
@@ -154,10 +204,11 @@ int main(int argc, char **argv)
   ESL_ALPHABET *abc = NULL;
   CM_t *cm = NULL;
   int status;
-  if (cm_file_Open(argv[argc - 1], NULL, FALSE, &cmfp, errbuf) != eslOK) cm_Fail("open: %s", errbuf);
+  if (cm_file_Open(argv[argc - nfiles], NULL, FALSE, &cmfp, errbuf) != eslOK) cm_Fail("open: %s", errbuf);
   while ((status = cm_file_Read(cmfp, TRUE, &abc, &cm)) == eslOK) {
     configure(cm, glocal, do_max);
-    dump_config(cm);
+    if (is_scan) scan_seqs(cm, argv[argc - 1], inside, qdbidx, null3, cutoff);
+    else         dump_config(cm);
     FreeCM(cm);
   }
   if (status != eslEOF) cm_Fail("read: %s", cmfp->errbuf);

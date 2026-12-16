@@ -1,12 +1,19 @@
-//! Configured covariance models against Infernal 1.1.5: the `cmref config` dump of each fixture
-//! in `tests/data/cm`, in each mode, is summarised in `tests/data/ref/cm_config.tsv` (made by
-//! `dev/ref/cm_config_ref.sh` from Infernal itself). mmhm's dump must give the same length and
-//! weighted byte sum. To find a difference, compare `target/cmref config MODE FILE` with
-//! `cargo run --example cmdump -- config MODE FILE` (add `-v` to both for full arrays).
+//! Covariance models against Infernal 1.1.5, from goldens that `dev/ref/cm_golden.sh` makes with
+//! Infernal itself:
+//! - `cm_config.tsv`: the `cmref config` dump of each fixture in `tests/data/cm`, in each mode,
+//!   as length and weighted byte sum. To find a difference, compare `target/cmref config MODE
+//!   FILE` with `cargo run --example cmdump -- config MODE FILE` (`-v` on both: full arrays).
+//! - `cm_scan.tsv`: the same for `cmref scan` (FastCYKScan, FastIInsideScan: every hit with its
+//!   score's bits) of tRNA5 over `targets.fa` and its reverse complement, in five modes.
+//! - `cmsearch.txt`: cmsearch's `--tblout` (trailer removed) for targets and sets of options,
+//!   against `mmhm cmsearch`; `boundary.fa.gz` has a hit across the end of the first window.
 
 use std::path::Path;
 
+use mmhm::Alphabet;
+use mmhm::cm::scan::{Bands, ScanOpts};
 use mmhm::cm::{Mode, config::configure, read_cms};
+use mmhm::seqfile::read_fasta;
 
 #[path = "../dev/cmdump_fmt.rs"]
 mod fmt;
@@ -48,6 +55,111 @@ fn configured_models_match_infernal() {
         n += 1;
     }
     assert_eq!(n, 4);
+}
+
+#[test]
+fn scans_match_infernal() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let want = std::fs::read_to_string(data.join("ref/cm_scan.tsv")).unwrap();
+    let cm = read_cms(data.join("cm/tRNA5.c.cm")).unwrap().remove(0);
+    let seqs = read_fasta(data.join("cm/targets.fa").to_str().unwrap(), Alphabet::Rna).unwrap();
+    let mut n = 0;
+    for line in want.lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        let (opts, len, hash) = (f[0], f[1].parse::<usize>().unwrap(), f[2]);
+        let words: Vec<&str> = opts.split(' ').collect();
+        let mode = if words.contains(&"-g") {
+            Mode::Glocal
+        } else {
+            Mode::Local
+        };
+        let bands = match words
+            .iter()
+            .position(|&w| w == "--qdb")
+            .map(|i| words[i + 1])
+        {
+            Some("1") => Bands::Tight,
+            Some("2") => Bands::Loose,
+            _ => Bands::None,
+        };
+        let o = ScanOpts {
+            bands,
+            cutoff: -50.0,
+            null3: words.contains(&"--null3"),
+        };
+        let c = configure(&cm, mode, Some((1e-7, 1e-15))).unwrap();
+        let dump = fmt::scan(&c, &seqs, words.contains(&"--inside"), &o);
+        assert_eq!(dump.len(), len, "{opts}: scan dump length");
+        assert_eq!(
+            format!("{:016x}", wsum(dump.as_bytes())),
+            hash,
+            "{opts}: scan dump differs (compare target/cmref scan with the cmdump example)"
+        );
+        n += 1;
+    }
+    assert_eq!(n, 5);
+}
+
+/// The table without Infernal's trailer (the run's options, directory and date).
+fn body(t: &str) -> String {
+    t.lines()
+        .filter(|l| !l.starts_with("# ") && *l != "#" && !l.starts_with("#mm "))
+        .map(|l| format!("{l}\n"))
+        .collect()
+}
+
+#[test]
+fn cmsearch_tables_match_infernal() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let want = std::fs::read_to_string(data.join("ref/cmsearch.txt")).unwrap();
+    let tmp = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cmsearch_tables");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let mut n = 0;
+    for case in want.split("== ").skip(1) {
+        let (head, table) = case.split_once('\n').unwrap();
+        let (target, opts) = head.split_once(' ').unwrap();
+        let tbl = tmp.join(format!("{n}.tbl"));
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_mmhm"))
+            .arg("cmsearch")
+            .args(opts.split(' '))
+            .arg("--tblout")
+            .arg(&tbl)
+            .arg(data.join("cm/tRNA5.c.cm"))
+            .arg(data.join("cm").join(target))
+            .env("MM_NO_PROVENANCE", "1")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{opts}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let got = body(&std::fs::read_to_string(&tbl).unwrap());
+        assert_eq!(got, table, "cmsearch {opts} on {target}: table differs");
+        n += 1;
+    }
+    assert_eq!(n, 5);
+}
+
+#[test]
+fn cmsearch_refuses_what_it_does_not_offer() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/cm");
+    for (opts, msg) in [
+        ("--nohmm --notrunc", "use -g"),
+        ("-g --notrunc", "use --nohmm or --max"),
+        ("-g --nohmm", "add --notrunc"),
+        ("-g --max --notrunc --F6 0.01", "only --nohmm"),
+    ] {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_mmhm"))
+            .arg("cmsearch")
+            .args(opts.split(' '))
+            .arg(data.join("tRNA5.c.cm"))
+            .arg(data.join("targets.fa"))
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success() && err.contains(msg), "{opts}: {err}");
+    }
 }
 
 #[test]

@@ -1,0 +1,49 @@
+#!/bin/bash
+# Regenerate the CM goldens in tests/data/ref from Infernal 1.1.5, never from mmhm:
+#   cm_config.tsv  per CM file and mode: bytes and wsum (sum of byte[i] * (2i+1) mod 2^64) of
+#                  `cmref config MODE FILE`, the `flags` field masked as cmdump prints it
+#   cm_scan.tsv    per scan mode: bytes and wsum of `cmref scan MODE -T -50 tRNA5.c.cm targets.fa`
+#   cmsearch.txt   cmsearch's --tblout without its trailer, for each target and set of options
+#                  (`== TARGET OPTS`)
+# INFERNAL_SRC is the built Infernal 1.1.5 tree (cmref links it; cmsearch is its binary).
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+I=${INFERNAL_SRC:-/software/team301/tRNAscan-SE/infernal-1.1.5}
+cmref="$root/target/cmref"
+[ -x "$cmref" ] || "$here/build_cm.sh" >/dev/null
+data="$root/tests/data"
+wsum() {
+  python3 -c '
+import sys
+b = sys.stdin.buffer.read(); h = 0
+for i, x in enumerate(b): h = (h + x * (2 * i + 1)) % (1 << 64)
+print("\t".join(sys.argv[1:]) + f"\t{len(b)}\t{h:016x}")' "$@"
+}
+
+for f in "$data"/cm/*.cm; do
+  for mode in "-g --nohmm" "--nohmm" "-g --max" "--max"; do
+    "$cmref" config $mode "$f" | sed 's/\tflags=[0-9a-f]*/\tflags=-/' | wsum "$(basename "$f")" "$mode"
+  done
+done > "$data/ref/cm_config.tsv"
+
+for mode in "-g --qdb 1 --null3" "-g --inside --qdb 2 --null3" "-g --inside" "--qdb 1" \
+            "--inside --null3"; do
+  "$cmref" scan $mode -T -50 "$data/cm/tRNA5.c.cm" "$data/cm/targets.fa" | wsum "$mode"
+done > "$data/ref/cm_scan.tsv"
+
+w=$(mktemp -d "$root/target/cmgolden.XXXXXX")
+trap 'rm -rf "$w"' EXIT
+# boundary.fa.gz: one 100,200-residue sequence with a tRNA (bottom strand) across the end of
+# the first 100,000-residue window, so overlapping hits from two windows must be resolved
+while read -r target opts; do
+  echo "== $target $opts"
+  (cd "$data/cm" && "$I/src/cmsearch" --cpu 0 $opts --tblout "$w/t" tRNA5.c.cm "$target" >/dev/null)
+  rg -v '^# ' "$w/t" | rg -v '^#$'
+done <<'CASES' > "$data/ref/cmsearch.txt"
+targets.fa -g --nohmm --notrunc -E 1000
+targets.fa -g --max --notrunc -E 1000
+targets.fa -g --max --notrunc -T -5 --incT 10 --bottomonly
+targets.fa -g --nohmm --notrunc -Z 5 --incE 1e-10 --toponly --nonull3
+boundary.fa.gz -g --nohmm --notrunc -E 1000
+CASES

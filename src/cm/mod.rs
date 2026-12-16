@@ -7,6 +7,9 @@
 
 pub mod config;
 pub mod file;
+pub mod scan;
+pub mod search;
+pub mod tblout;
 
 pub use config::{Configured, Mode};
 pub use file::{CmReader, read_cms};

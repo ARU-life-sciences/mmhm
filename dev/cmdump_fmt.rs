@@ -134,3 +134,56 @@ pub fn config(c: &Configured, verbose: bool) -> String {
     }
     o
 }
+
+/// `cmref scan`'s output for one configured model: each sequence and its reverse complement
+/// scanned with CYK (or Inside), the best score and every hit with its score's bits.
+pub fn scan(
+    c: &Configured,
+    seqs: &[mmhm::seqfile::Seq],
+    inside: bool,
+    o: &mmhm::cm::scan::ScanOpts,
+) -> String {
+    use mmhm::Alphabet;
+    use mmhm::cm::scan::{ScanModel, cyk_scan, inside_scan};
+    let sm = ScanModel::new(c);
+    let mut out = String::new();
+    for sq in seqs {
+        let rc: Vec<u8> = sq
+            .dsq
+            .iter()
+            .rev()
+            .map(|&x| Alphabet::Rna.complement(x).unwrap())
+            .collect();
+        for (strand, dsq) in [('+', &sq.dsq), ('-', &rc)] {
+            let n = dsq.len() as i64;
+            let s = if inside {
+                inside_scan(c, &sm, dsq, 1, n, o)
+            } else {
+                cyk_scan(c, &sm, dsq, 1, n, o)
+            };
+            writeln!(
+                out,
+                "best\t{}\t{}\t{strand}\t{:08x}",
+                c.cm.name,
+                sq.name,
+                s.best.to_bits()
+            )
+            .unwrap();
+            for h in &s.hits {
+                writeln!(
+                    out,
+                    "hit\t{}\t{}\t{strand}\t{}\t{}\t{}\t{:08x}\t{:.4}",
+                    c.cm.name,
+                    sq.name,
+                    h.start,
+                    h.stop,
+                    h.root,
+                    h.score.to_bits(),
+                    h.score
+                )
+                .unwrap();
+            }
+        }
+    }
+    out
+}
