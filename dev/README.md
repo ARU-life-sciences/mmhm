@@ -1026,3 +1026,7 @@ Results:
   identical (2 to 177 rows). `boundary.fa.gz` (100,200 nt, a tRNA on the bottom strand across
   the end of the first 100,000-nt window, so two windows find it): identical with `--nohmm` (3
   rows) and `--max` (530 rows).
+- 2026-12-16, genome (LSF job, 4 threads each, same node): the tutorial's *M. ruminantium*
+  genome (2.9 Mb, 30 windows), `-g --notrunc -E 100`. minifam.cm `--nohmm`: 83 rows identical;
+  Infernal 579 s, mmhm 1,096 s. tRNA5.c.cm `--max`: 136 rows identical; Infernal 454 s, mmhm
+  480 s.

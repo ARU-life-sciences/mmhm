@@ -23,15 +23,16 @@ use crate::alphabet::Alphabet;
 /// Size of the log-sum tables (`LOGSUM_TBL`).
 const LOGSUM_TBL: usize = 23000;
 
-fn ilogsum_table() -> &'static [i32] {
-    static T: OnceLock<Vec<i32>> = OnceLock::new();
+/// `ilogsum_lookup`: entries are 0 to 1000, so u16 holds them exactly, in half the cache.
+fn ilogsum_table() -> &'static [u16; LOGSUM_TBL] {
+    static T: OnceLock<Box<[u16; LOGSUM_TBL]>> = OnceLock::new();
     T.get_or_init(|| {
-        (0..LOGSUM_TBL)
-            .map(|i| {
-                let x = sre_log2(1.0 + sre_exp2(-(i as f64) / INTSCALE as f64));
-                (INTSCALE as f64 * x).round_ties_even() as i32
-            })
-            .collect()
+        let mut t = Box::new([0u16; LOGSUM_TBL]);
+        for (i, e) in t.iter_mut().enumerate() {
+            let x = sre_log2(1.0 + sre_exp2(-(i as f64) / INTSCALE as f64));
+            *e = (INTSCALE as f64 * x).round_ties_even() as u16;
+        }
+        t
     })
 }
 
@@ -56,7 +57,7 @@ pub fn ilogsum(s1: i32, s2: i32) -> i32 {
     if !(0..LOGSUM_TBL as i32).contains(&diff) {
         max
     } else {
-        max + ilogsum_table()[diff as usize]
+        max + ilogsum_table()[diff as usize] as i32
     }
 }
 
@@ -377,6 +378,169 @@ fn children<S: Semiring>(cnum: usize, a: impl Fn(usize) -> S::T, iv: S::T) -> Op
     })
 }
 
+/// The cells `out[i]` of a state with `cnum` children, from the children's cells
+/// `alpha[base + k * w1 + i]` and the initial scores `iv[i]`, combined as [`children`] does;
+/// false, with nothing written, for a child count Infernal has no case for. One loop per
+/// count, over slices, so that the CYK loops vectorise.
+#[inline(always)]
+fn fill<S: Semiring>(
+    cnum: usize,
+    alpha: &[S::T],
+    base: usize,
+    w1: usize,
+    tsc: &[S::T; MAXCONNECT],
+    iv: &[S::T],
+    out: &mut [S::T],
+) -> bool {
+    let n = out.len();
+    let iv = &iv[..n];
+    let r = |k: usize| &alpha[base + k * w1..base + k * w1 + n];
+    let (p, a) = (S::plus, S::add);
+    match cnum {
+        3 => {
+            let (r0, r1, r2) = (r(0), r(1), r(2));
+            let (t0, t1, t2) = (tsc[0], tsc[1], tsc[2]);
+            for i in 0..n {
+                out[i] = p(p(p(a(r2[i], t2), a(r1[i], t1)), iv[i]), a(r0[i], t0));
+            }
+        }
+        6 => {
+            let (r0, r1, r2, r3, r4, r5) = (r(0), r(1), r(2), r(3), r(4), r(5));
+            let (t0, t1, t2, t3, t4, t5) = (tsc[0], tsc[1], tsc[2], tsc[3], tsc[4], tsc[5]);
+            for i in 0..n {
+                let x = p(p(a(r5[i], t5), iv[i]), a(r4[i], t4));
+                out[i] = p(
+                    p(p(p(x, a(r3[i], t3)), a(r2[i], t2)), a(r1[i], t1)),
+                    a(r0[i], t0),
+                );
+            }
+        }
+        4 => {
+            let (r0, r1, r2, r3) = (r(0), r(1), r(2), r(3));
+            let (t0, t1, t2, t3) = (tsc[0], tsc[1], tsc[2], tsc[3]);
+            for i in 0..n {
+                let x = p(p(a(r3[i], t3), a(r2[i], t2)), iv[i]);
+                out[i] = p(p(x, a(r1[i], t1)), a(r0[i], t0));
+            }
+        }
+        5 => {
+            let (r0, r1, r2, r3, r4) = (r(0), r(1), r(2), r(3), r(4));
+            let (t0, t1, t2, t3, t4) = (tsc[0], tsc[1], tsc[2], tsc[3], tsc[4]);
+            for i in 0..n {
+                let x = p(p(a(r4[i], t4), a(r3[i], t3)), iv[i]);
+                out[i] = p(p(p(x, a(r1[i], t1)), a(r2[i], t2)), a(r0[i], t0));
+            }
+        }
+        2 => {
+            let (r0, r1) = (r(0), r(1));
+            let (t0, t1) = (tsc[0], tsc[1]);
+            for i in 0..n {
+                out[i] = p(p(a(r1[i], t1), iv[i]), a(r0[i], t0));
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// A bifurcation state's cells `out[d]`, d = dn..=dx, at one end position j: `iv[d]` summed,
+/// in ascending k over `kr(d)` (k, the right fragment's length; the range is empty if its
+/// ends cross, and neither end decreases as d grows), with the BEGL_S cell (end j-k, length
+/// d-k), at `begl[brow[d] + soff + d - k]`, plus the BEGR_S cell `arow[k]`.
+///
+/// Four lengths go at a time over the k they share, each still summed in ascending k: the
+/// same operations in the same order as one length at a time, as four independent chains.
+#[inline(always)]
+fn bif_cells<S: Semiring>(
+    out: &mut [S::T],
+    arow: &[S::T],
+    begl: &[S::T],
+    brow: &[usize],
+    soff: usize,
+    iv: &[S::T],
+    dn: usize,
+    dx: usize,
+    kr: impl Fn(usize) -> (i32, i32),
+) {
+    // the BEGL_S cells for k = k0..=k1: one row, backwards
+    let lrow = |d: usize, k0: usize, k1: usize| {
+        let b = brow[d] + soff + d;
+        &begl[b - k1..=b - k0]
+    };
+    // one length's sum over k = k0..=k1, ascending, onto sc
+    let fold = |mut sc: S::T, d: usize, k0: i32, k1: i32| {
+        if k0 <= k1 {
+            let (k0, k1) = (k0 as usize, k1 as usize);
+            for (&r, &l) in arow[k0..=k1].iter().zip(lrow(d, k0, k1).iter().rev()) {
+                sc = S::plus(sc, S::add(l, r));
+            }
+        }
+        sc
+    };
+    let mut d = dn;
+    while d + 3 <= dx {
+        let r = [kr(d), kr(d + 1), kr(d + 2), kr(d + 3)];
+        let (c0, c1) = (r[3].0, r[0].1);
+        if c0 > c1 {
+            break;
+        }
+        let mut sc = [iv[d], iv[d + 1], iv[d + 2], iv[d + 3]];
+        for i in 0..4 {
+            sc[i] = fold(sc[i], d + i, r[i].0, c0 - 1);
+        }
+        let (k0, k1) = (c0 as usize, c1 as usize);
+        let n = k1 - k0 + 1;
+        let a = &arow[k0..=k1];
+        let (l0, l1, l2, l3) = (
+            lrow(d, k0, k1),
+            lrow(d + 1, k0, k1),
+            lrow(d + 2, k0, k1),
+            lrow(d + 3, k0, k1),
+        );
+        let (l0, l1, l2, l3) = (&l0[..n], &l1[..n], &l2[..n], &l3[..n]);
+        let [mut s0, mut s1, mut s2, mut s3] = sc;
+        for t in 0..n {
+            let (x, u) = (a[t], n - 1 - t);
+            s0 = S::plus(s0, S::add(l0[u], x));
+            s1 = S::plus(s1, S::add(l1[u], x));
+            s2 = S::plus(s2, S::add(l2[u], x));
+            s3 = S::plus(s3, S::add(l3[u], x));
+        }
+        let sc = [s0, s1, s2, s3];
+        for i in 0..4 {
+            out[d + i] = fold(sc[i], d + i, c1 + 1, r[i].1);
+        }
+        d += 4;
+    }
+    for d in d..=dx {
+        let (k0, k1) = kr(d);
+        out[d] = fold(iv[d], d, k0, k1);
+    }
+}
+
+/// An IL state's cells, one by one: the state is its own first child, so each cell reads the
+/// one before it. `e(d)` is the emission score of cell d.
+#[inline(always)]
+fn insert_cells<S: Semiring, const C: usize>(
+    alpha: &mut [S::T],
+    ay: usize,
+    vb: usize,
+    w1: usize,
+    dn: usize,
+    dx: usize,
+    tsc: &[S::T; MAXCONNECT],
+    iv: &[S::T],
+    e: impl Fn(usize) -> S::T,
+) {
+    for d in dn..=dx {
+        let dp = d - 1;
+        let sc = children::<S>(C, |k| S::add(alpha[ay + k * w1 + dp], tsc[k]), iv[dp]);
+        if let Some(sc) = sc {
+            alpha[vb + d] = S::add(sc, e(d));
+        }
+    }
+}
+
 fn scan<S: Semiring>(
     c: &Configured,
     sm: &ScanModel,
@@ -445,7 +609,9 @@ fn scan<S: Semiring>(
     }
 
     let mut sc_v = vec![S::IMP; w + 1];
-    let mut jp_wa = vec![usize::MAX; w + 1];
+    // IR cells are made here, not in sc_v: Infernal's IL/IR loop leaves sc_v alone
+    let mut sc_ins = vec![S::IMP; w + 1];
+    let wl1 = w + 1; // rows of the BEGL deck and of act in use
     let mut bestsc = vec![IMPOSSIBLE; w + 1];
     let mut bestr = vec![0i32; w + 1];
     let mut act = if o.null3 {
@@ -455,6 +621,12 @@ fn scan<S: Semiring>(
     };
     let mut tmp: Vec<ScanHit> = Vec::new();
     let mut best = IMPOSSIBLE;
+    // BEGL_S cells sit in the deck by start position, not end: cell (end j, length d) of a
+    // BEGL_S state is in row (j - d + 1) % (W + 1). Infernal rolls the deck by end position;
+    // every cell a scan reads was written in the same scan at that end and length (or is a
+    // length 0 cell, set in every row at the start), so the two hold the same values, and a
+    // bifurcation's inner loop reads one row instead of one cell from each of d rows.
+    let mut brow = vec![0usize; w + 1];
 
     for j in i0..=j0 {
         let jp_g = (j - i0 + 1) as usize;
@@ -463,19 +635,15 @@ fn scan<S: Semiring>(
         let row = jp_g.min(w);
         let dna = &sm.dn[bi][row * m..(row + 1) * m];
         let dxa = &sm.dx[bi][row * m..(row + 1) * m];
-        for d in 0..=w {
-            let x = j - d as i64;
-            jp_wa[d] = if x >= 0 {
-                (x as usize) % (w + 1)
-            } else {
-                usize::MAX
-            };
-        }
         if o.null3 {
-            let prev = act[(jp_g - 1) % (w + 1)];
-            let a = &mut act[jp_g % (w + 1)];
+            let prev = act[(jp_g - 1) % wl1];
+            let a = &mut act[jp_g % wl1];
             *a = prev;
             dcount(a, res(j) as u8);
+        }
+        // brow[d]: where the deck's row for cells starting at j-d+1 begins
+        for (d, b) in brow.iter_mut().enumerate() {
+            *b = (j + 1 - d as i64).rem_euclid(wl1 as i64) as usize * nbegl * w1;
         }
         let dj = res(j);
         for v in (1..m).rev() {
@@ -484,7 +652,6 @@ fn scan<S: Semiring>(
                 continue;
             }
             let is_begl = cm.stid[v] == sid::BEGL_S;
-            let jp_v = if is_begl { (j as usize) % (w + 1) } else { cur };
             let jp_y = if state_right_delta(t) > 0 { prv } else { cur };
             let sd = state_delta(t);
             let cnum = cm.cnum[v] as usize;
@@ -500,85 +667,108 @@ fn scan<S: Semiring>(
             if t == st::B {
                 let (wv, yv) = (y, cm.cnum[v] as usize);
                 let slot = sm.begl_slot[wv];
-                let ay = ax(jp_y, yv);
-                let vb = ax(jp_v, v);
-                for d in dn..=dx {
-                    let (kmin, kmax) = if banded {
-                        let dn_y = dmin[yv].min(swl as i32);
-                        let dx_y = dmax[yv].min(swl as i32);
-                        let dn_w = dmin[wv].min(swl as i32);
-                        let dx_w = dmax[wv].min(swl as i32);
-                        (0.max(dn_y.max(d as i32 - dx_w)), dx_y.min(d as i32 - dn_w))
+                let lim = swl as i32;
+                let (dn_y, dx_y, dn_w, dx_w) = if banded {
+                    (
+                        dmin[yv].min(lim),
+                        dmax[yv].min(lim),
+                        dmin[wv].min(lim),
+                        dmax[wv].min(lim),
+                    )
+                } else {
+                    (0, 0, 0, 0)
+                };
+                // v's row and its BEGR_S child's are in the same half of alpha, v's first
+                debug_assert!(yv > v);
+                let (lo, hi) = alpha.split_at_mut(ax(cur, yv));
+                let out = &mut lo[ax(cur, v)..ax(cur, v) + w1];
+                let arow = &hi[..w1];
+                let soff = slot * w1;
+                let kr = |d: usize| -> (i32, i32) {
+                    let di = d as i32;
+                    if banded {
+                        (0.max(dn_y.max(di - dx_w)), dx_y.min(di - dn_w))
                     } else {
-                        (0, d as i32)
-                    };
-                    let mut sc = iv[d - sd];
-                    for k in kmin..=kmax {
-                        let k = k as usize;
-                        let l = begl[bx(jp_wa[k], slot) + d - k];
-                        sc = S::plus(sc, S::add(l, alpha[ay + k]));
+                        (0, di)
                     }
-                    alpha[vb + d] = sc;
-                }
+                };
+                bif_cells::<S>(out, arow, &begl, &brow, soff, iv, dn, dx, kr);
             } else if is_begl {
                 let slot = sm.begl_slot[v];
                 let ay = ax(jp_y, y);
-                let vb = bx(jp_v, slot);
                 for d in dn..=dx {
                     let mut sc = iv[d - sd];
                     for k in 0..cnum {
                         sc = S::plus(sc, S::add(alpha[ay + k * w1 + d - sd], tsc[k]));
                     }
-                    begl[vb + d] = sc;
+                    begl[brow[d] + slot * w1 + d] = sc;
                 }
-            } else if t == st::IL || t == st::IR {
-                // computed and stored d by d: an IL state is its own first child, and reads
-                // its cell at d-1 of this row
-                let ay = ax(jp_y, y);
-                let vb = ax(jp_v, v);
-                let esc_j = esc_v[dj];
-                for d in dn..=dx {
-                    let dp = d - sd;
-                    let a = |k: usize| S::add(alpha[ay + k * w1 + dp], tsc[k]);
-                    if let Some(sc) = children::<S>(cnum, a, iv[dp]) {
-                        let e = if t == st::IL {
-                            esc_v[res(j - d as i64 + 1)]
-                        } else {
-                            esc_j
-                        };
-                        alpha[vb + d] = S::add(sc, e);
+            } else if t == st::IL {
+                // an IL state is its own first child, and reads its cell at d-1 of this row
+                let (ay, vb) = (ax(jp_y, y), ax(cur, v));
+                let e = |d: usize| esc_v[res(j - d as i64 + 1)];
+                let a = &mut alpha[..];
+                match cnum {
+                    2 => insert_cells::<S, 2>(a, ay, vb, w1, dn, dx, tsc, iv, e),
+                    3 => insert_cells::<S, 3>(a, ay, vb, w1, dn, dx, tsc, iv, e),
+                    4 => insert_cells::<S, 4>(a, ay, vb, w1, dn, dx, tsc, iv, e),
+                    5 => insert_cells::<S, 5>(a, ay, vb, w1, dn, dx, tsc, iv, e),
+                    6 => insert_cells::<S, 6>(a, ay, vb, w1, dn, dx, tsc, iv, e),
+                    _ => {} // Infernal has no case for it: nothing is written
+                }
+            } else if t == st::IR {
+                // reads the previous row only, so no cell depends on another of this row
+                let n = dx - dn + 1;
+                let base = ax(jp_y, y) + dn - sd;
+                let out = &mut sc_ins[dn..=dx];
+                if fill::<S>(cnum, &alpha, base, w1, tsc, &iv[dn - sd..dn - sd + n], out) {
+                    let esc_j = esc_v[dj];
+                    let vb = ax(cur, v);
+                    for (o, &x) in alpha[vb + dn..=vb + dx].iter_mut().zip(out.iter()) {
+                        *o = S::add(x, esc_j);
                     }
                 }
             } else {
-                let ay = ax(jp_y, y);
-                for d in dn..=dx {
-                    let dp = d - sd;
-                    let a = |k: usize| S::add(alpha[ay + k * w1 + dp], tsc[k]);
-                    // a child count without a case leaves sc_v[d] as the last state set it
-                    if let Some(sc) = children::<S>(cnum, a, iv[dp]) {
-                        sc_v[d] = sc;
-                    }
-                }
-                let vb = ax(jp_v, v);
+                let n = dx - dn + 1;
+                let base = ax(jp_y, y) + dn - sd;
+                // a child count without a case leaves sc_v as the last state set it
+                fill::<S>(
+                    cnum,
+                    &alpha,
+                    base,
+                    w1,
+                    tsc,
+                    &iv[dn - sd..dn - sd + n],
+                    &mut sc_v[dn..=dx],
+                );
+                let vb = ax(cur, v);
+                let out = &mut alpha[vb + dn..=vb + dx];
+                let scs = &sc_v[dn..=dx];
+                // residue i = j-d+1 for d = dn..=dx, i.e. dsq[j-d], read backwards
+                let left = || {
+                    dsq[(j - dx as i64) as usize..=(j - dn as i64) as usize]
+                        .iter()
+                        .rev()
+                };
                 match t {
                     st::ML => {
-                        for d in dn..=dx {
-                            alpha[vb + d] = S::add(sc_v[d], esc_v[res(j - d as i64 + 1)]);
+                        for ((o, &x), &r) in out.iter_mut().zip(scs).zip(left()) {
+                            *o = S::add(x, esc_v[r as usize]);
                         }
                     }
                     st::MR => {
                         let esc_j = esc_v[dj];
-                        for d in dn..=dx {
-                            alpha[vb + d] = S::add(sc_v[d], esc_j);
+                        for (o, &x) in out.iter_mut().zip(scs) {
+                            *o = S::add(x, esc_j);
                         }
                     }
                     st::MP => {
-                        for d in dn..=dx {
-                            let i = res(j - d as i64 + 1);
-                            alpha[vb + d] = S::add(sc_v[d], esc_v[i * KP + dj]);
+                        let col = &esc_v[dj..];
+                        for ((o, &x), &r) in out.iter_mut().zip(scs).zip(left()) {
+                            *o = S::add(x, col[r as usize * KP]);
                         }
                     }
-                    _ => alpha[vb + dn..=vb + dx].copy_from_slice(&sc_v[dn..=dx]),
+                    _ => out.copy_from_slice(scs),
                 }
             }
         }
@@ -611,17 +801,12 @@ fn scan<S: Semiring>(
                     continue;
                 }
                 let bsc = S::beginsc(c, y);
-                let yb = if cm.stid[y] == sid::BEGL_S {
-                    bx(jp_wa[0], sm.begl_slot[y])
-                } else {
-                    ax(cur, y)
-                };
                 let from_begl = cm.stid[y] == sid::BEGL_S;
                 for d in dn as usize..=dx as usize {
                     let cell = if from_begl {
-                        begl[yb + d]
+                        begl[brow[d] + sm.begl_slot[y] * w1 + d]
                     } else {
-                        alpha[yb + d]
+                        alpha[ax(cur, y) + d]
                     };
                     let cand = S::add(cell, bsc);
                     if alpha[rb + d] < cand {
@@ -720,4 +905,131 @@ pub fn remove_overlaps(mut hits: Vec<ScanHit>) -> Vec<ScanHit> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        fn below(&mut self, n: u64) -> u64 {
+            self.next() % n
+        }
+    }
+
+    /// The interleaved bifurcation kernel against one length at a time, k ascending, on
+    /// random cells (some impossible) and random bands; scores compared bit for bit.
+    fn bif_matches_naive<S: Semiring>(cell: impl Fn(&mut Rng) -> S::T) {
+        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+        let mut ncells = 0;
+        for _ in 0..3000 {
+            let w = 1 + rng.below(120) as usize;
+            let w1 = w + 1;
+            let nrows = w1;
+            let soff = w1 * rng.below(2) as usize;
+            let begl: Vec<S::T> = (0..nrows * 2 * w1).map(|_| cell(&mut rng)).collect();
+            let arow: Vec<S::T> = (0..w1).map(|_| cell(&mut rng)).collect();
+            let iv: Vec<S::T> = (0..w1).map(|_| cell(&mut rng)).collect();
+            let brow: Vec<usize> = (0..w1)
+                .map(|_| rng.below(nrows as u64) as usize * 2 * w1)
+                .collect();
+            let banded = rng.below(3) > 0;
+            let b = |r: &mut Rng| r.below(w as u64 + 2) as i32;
+            let (dn_y, dx_y, dn_w, dx_w) = (b(&mut rng), b(&mut rng), b(&mut rng), b(&mut rng));
+            let kr = |d: usize| -> (i32, i32) {
+                let di = d as i32;
+                if banded {
+                    (0.max(dn_y.max(di - dx_w)), dx_y.min(di - dn_w).min(di))
+                } else {
+                    (0, di)
+                }
+            };
+            let dn = rng.below(w as u64 + 1) as usize;
+            let dx = dn + rng.below((w - dn) as u64 + 1) as usize;
+            let mut got = vec![S::IMP; w1];
+            bif_cells::<S>(&mut got, &arow, &begl, &brow, soff, &iv, dn, dx, kr);
+            for d in dn..=dx {
+                let (k0, k1) = kr(d);
+                let mut sc = iv[d];
+                for k in k0.max(0)..=k1 {
+                    let k = k as usize;
+                    sc = S::plus(sc, S::add(begl[brow[d] + soff + d - k], arow[k]));
+                }
+                assert_eq!(
+                    S::bits(got[d]).to_bits(),
+                    S::bits(sc).to_bits(),
+                    "w {w} d {d} in {dn}..={dx}, banded {banded}"
+                );
+                ncells += 1;
+            }
+        }
+        assert!(ncells > 10_000);
+    }
+
+    /// `ilogsum` against Infernal's `ILogsum`, written as it is.
+    #[test]
+    fn ilogsum_matches_infernal() {
+        assert_eq!(ilogsum_table()[LOGSUM_TBL - 1], 0);
+        let reference = |s1: i32, s2: i32| -> i32 {
+            let max = NEG_INFTY.max(s1.max(s2));
+            let min = s1.min(s2);
+            if min <= NEG_INFTY || max - min >= LOGSUM_TBL as i32 {
+                max
+            } else {
+                max + ilogsum_table()[(max - min) as usize] as i32
+            }
+        };
+        let mut rng = Rng(12345);
+        let edges = [
+            NEG_INFTY - 7000,
+            NEG_INFTY,
+            NEG_INFTY + 1,
+            NEG_INFTY + 1500,
+            -23001,
+            -23000,
+            -22999,
+            -1,
+            0,
+            1,
+            22999,
+            23000,
+            23001,
+            150_000,
+        ];
+        for &a in &edges {
+            for &b in &edges {
+                assert_eq!(ilogsum(a, b), reference(a, b), "{a} {b}");
+            }
+        }
+        for _ in 0..1_000_000 {
+            let a = rng.below(400_000) as i32 - 300_000;
+            let b = a + rng.below(60_000) as i32 - 30_000;
+            assert_eq!(ilogsum(a, b), reference(a, b), "{a} {b}");
+        }
+    }
+
+    #[test]
+    fn bifurcation_kernel_matches_one_length_at_a_time() {
+        bif_matches_naive::<Cyk>(|r| {
+            if r.below(10) == 0 {
+                IMPOSSIBLE
+            } else {
+                (r.below(4000) as f32 - 3000.0) / 97.0
+            }
+        });
+        bif_matches_naive::<Inside>(|r| {
+            if r.below(10) == 0 {
+                NEG_INFTY
+            } else {
+                r.below(60_000) as i32 - 50_000
+            }
+        });
+    }
 }
