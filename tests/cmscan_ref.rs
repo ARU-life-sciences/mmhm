@@ -6,15 +6,17 @@
 //!
 //! The databases are made here as the script makes them, from `tests/data/cm`: `trio.cm` (tRNA5,
 //! tRNA and snR75, which has no base pairs) and `duo.cm` (tRNA5 and tRNA). The cases on
-//! tRNAscan-SE's isotype models (TRNAinf-euk-iso, 1.2 MB, not committed) run when tRNAscan-SE's
-//! copy is there (or `TRNAINF` names one), and are skipped otherwise.
+//! tRNAscan-SE 2's models (TRNAinf-euk-iso and TRNAinf-mito-mammal, 1.2 MB each, not committed)
+//! run when tRNAscan-SE's copies are there (or `TRNASCAN_MODELS` names their folder), and are
+//! skipped otherwise.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const TRNAINF: &str = "/software/team301/tRNAscan-SE/lib/models/TRNAinf-euk-iso";
+const TRNASCAN_MODELS: &str = "/software/team301/tRNAscan-SE/lib/models";
+const TRNASCAN_DBS: [&str; 2] = ["TRNAinf-euk-iso", "TRNAinf-mito-mammal"];
 
-/// A directory set up as the golden script's: the databases, the clan file and the queries.
-/// `None` for the tRNAscan-SE database when it is missing.
+/// A directory set up as the golden script's: the databases, the clan file and the queries;
+/// and whether tRNAscan-SE's databases are there.
 fn workdir(name: &str) -> (PathBuf, bool) {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/cm");
     let w = Path::new(env!("CARGO_TARGET_TMPDIR"))
@@ -37,13 +39,18 @@ fn workdir(name: &str) -> (PathBuf, bool) {
         "longdesc.fa",
         "boundary.fa.gz",
         "trnascan.fa",
+        "mito_q22.fa",
     ] {
         std::fs::copy(data.join(f), w.join(f)).unwrap();
     }
-    let trnainf = std::env::var("TRNAINF").unwrap_or_else(|_| TRNAINF.into());
-    let have = Path::new(&trnainf).is_file();
+    let models = std::env::var("TRNASCAN_MODELS").unwrap_or_else(|_| TRNASCAN_MODELS.into());
+    let have = TRNASCAN_DBS
+        .iter()
+        .all(|db| Path::new(&models).join(db).is_file());
     if have {
-        std::os::unix::fs::symlink(&trnainf, w.join("TRNAinf-euk-iso")).unwrap();
+        for db in TRNASCAN_DBS {
+            std::os::unix::fs::symlink(Path::new(&models).join(db), w.join(db)).unwrap();
+        }
     }
     (w, have)
 }
@@ -141,7 +148,7 @@ fn cmscan_matches_infernal() {
     let (dir, have_trnainf) = workdir("golden");
     let (mut n, mut skipped) = (0, 0);
     for c in cases(&want) {
-        if c.db == "TRNAinf-euk-iso" && !have_trnainf {
+        if TRNASCAN_DBS.contains(&c.db) && !have_trnainf {
             skipped += 1;
             continue;
         }
@@ -152,9 +159,9 @@ fn cmscan_matches_infernal() {
         n += 1;
     }
     if skipped > 0 {
-        eprintln!("skipped {skipped} cases on tRNAscan-SE's TRNAinf-euk-iso (not found)");
+        eprintln!("skipped {skipped} cases on tRNAscan-SE's models (not found)");
     }
-    assert_eq!(n + skipped, 15);
+    assert_eq!(n + skipped, 16);
 }
 
 /// The same results on several threads: the cases with the most hits and overlaps, with
@@ -174,7 +181,7 @@ fn cmscan_output_does_not_depend_on_threads() {
     for c in cases(&want) {
         let pick = c.opts.starts_with("-g --notrunc --fmt 2")
             || c.opts.contains("--oclan")
-            || (c.db == "TRNAinf-euk-iso" && have_trnainf);
+            || (TRNASCAN_DBS.contains(&c.db) && have_trnainf);
         if !pick {
             continue;
         }

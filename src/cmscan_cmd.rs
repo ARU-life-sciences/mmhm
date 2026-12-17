@@ -17,12 +17,13 @@ use mmhm::cm::cmscan::{self, Clans, Target};
 use mmhm::cm::report::{self, Layout};
 use mmhm::cm::search::{SearchCache, SearchOpts, Strategy, cmsearch_cached};
 use mmhm::cm::{Cm, Configured, Mode, config::configure, read_cms};
-use mmhm::seqfile::{Seq, decode_threads, open_input, read_fasta_from};
-use mmio::log::{Unit, step};
+use mmhm::seqfile::Seq;
+use mmio::log::step;
 use rayon::prelude::*;
 
 use super::{
-    create, ctime_utc, plural, positive, provenance, text_size, threads, write_provenance,
+    Through, create, ctime_utc, open_stream, plural, positive, provenance, read_query_batch,
+    threads, write_provenance,
 };
 
 #[derive(Args)]
@@ -293,12 +294,9 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
         .collect();
     step!("read {} from {}", plural(models.len(), "model"), a.cmdb);
 
-    step!("reading the query sequences in {}", a.seqfile);
-    let reading = mmio::log::progress("reading", text_size(&a.seqfile), Unit::Bytes);
-    let input = open_input(&a.seqfile, decode_threads(nt)).map_err(|e| e.to_string())?;
-    let seqs = read_fasta_from(reading.reader(input), &a.seqfile, Alphabet::Rna)
-        .map_err(|e| e.to_string())?;
-    reading.finish();
+    // the queries are read a batch at a time, as cmscan reads them one at a time
+    let mut stream = open_stream(&a.seqfile, Alphabet::Rna, nt)?;
+    let mut seqs = read_query_batch(&mut stream)?;
     if seqs.is_empty() {
         // as Infernal, which reads no sequence from it either
         return Err(format!(
@@ -306,6 +304,12 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
             a.seqfile
         ));
     }
+    step!(
+        "scanning the query sequences in {} against {}",
+        a.seqfile,
+        plural(models.len(), "model")
+    );
+    let mut scanning = Through::new("scanning", &a.seqfile);
 
     let prov = provenance(a.no_provenance, a.provenance_full, &[&a.cmdb, &a.seqfile]);
     let out_path = a.output.as_deref().unwrap_or("-");
@@ -335,12 +339,29 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
     let nmodels = models.len() as i64;
     let glocal = opts.mode == Mode::Glocal;
     let fmt = a.fmt.unwrap_or(1);
-    let scanning = mmio::log::progress("scanning", Some(seqs.len() as u64), Unit::Count("queries"));
     let (mut nquery, mut nhits) = (0usize, 0usize);
     let mut clock = std::time::Instant::now();
     let mut cpu0 = report::process_cpu();
     let mut first = 0;
-    while first < seqs.len() {
+    loop {
+        if first == seqs.len() {
+            scanning.to(stream.text_read());
+            // as cmscan: the queries before a bad one are written, then it stops
+            seqs = match read_query_batch(&mut stream) {
+                Ok(b) => b,
+                Err(e) => {
+                    if let Some(t) = &mut tbl {
+                        t.flush().map_err(io_err)?;
+                    }
+                    out.flush().map_err(io_err)?;
+                    return Err(e);
+                }
+            };
+            first = 0;
+            if seqs.is_empty() {
+                break;
+            }
+        }
         // a batch of queries
         let mut last = first;
         let mut res = 0;
@@ -407,7 +428,6 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
             (cpu0, clock) = (cpu1, std::time::Instant::now());
             text.push_str("//\n");
             out.write_all(text.as_bytes()).map_err(io_err)?;
-            scanning.add(1);
         }
         if let Some(t) = &mut tbl {
             t.flush().map_err(io_err)?;
