@@ -3,7 +3,7 @@
 mmhm is a command-line tool and Rust library for profile searches of DNA, RNA and protein
 sequences. It reads HMMER 3 profile HMMs and Infernal 1.1 covariance models, runs HMMER's and
 Infernal's searches (hmmsearch, nhmmer, hmmscan, nhmmscan, cmsearch, cmscan), and writes their
-tables. It reimplements HMMER 3.4 and Infernal 1.1.5 with the same output, byte for byte, and is
+tables. It reimplements HMMER 3.4 and Infernal 1.1.5 with the same tables, byte for byte, and is
 faster: AVX2, better threading, and no per-call overhead.
 
 ## Install
@@ -101,8 +101,8 @@ Seconds; the reference is HMMER 3.4 or Infernal 1.1.5, at the thread counts show
 | cmscan: 440 tRNAs × 22 eukaryotic isotype models | 75.6 (1), 51.2 (4) | 58.6 (1), 25.6 (4) |
 
 Within a row every run was on the same node (hmmsearch and nhmmer: Xeon Gold 6226R; hmmscan:
-EPYC 7713). mmhm uses more memory than HMMER at high thread counts. Each thread keeps its own matrices
-(1,955 MB at 16 threads for 10 Dfam TE models, against HMMER's 228 MB). hmmscan holds the database
+EPYC 7713). mmhm uses more memory than HMMER at high thread counts. Each thread keeps its own
+matrices (1,955 MB at 16 threads for 10 Dfam TE models, against HMMER's 228 MB). hmmscan holds the database
 in memory (1,481 MB for Pfam-A, against 14 MB). Scripts, more cases and memory are
 in [`dev/README.md`](dev/README.md).
 
