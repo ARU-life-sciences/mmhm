@@ -417,7 +417,7 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
     scanning.finish();
     step!(
         "scanned {} against {}: {} reported",
-        plural(nquery, "query"),
+        plural(nquery, "query sequence"),
         plural(models.len(), "model"),
         plural(nhits, "hit")
     );
