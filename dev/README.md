@@ -1111,6 +1111,11 @@ Results:
 - 2026-12-17, release check of 0.1.3 (84dc9c8, LSF 952039): `ref/cm_report_diff.sh` with every
   option set (`CASES=all`), 11 model files x 16: 164 of 176 identical, 12 refused (snR75 local),
   none different.
+- 2026-12-17, release check of 0.1.3 with cmscan merged (c7c379f, mmft 0.9.0): the same
+  `cm_report_diff.sh` run, 164 of 176 identical and 12 refused (LSF 962013); `cmscan_diff.sh`,
+  98 of 102 identical, each also at `--cpu 4`, 4 refused (962014); and tRNAscan-SE's 17 cases
+  with an isotype step, with its cmscan calls on mmhm too: 17 of 17 identical (962015-6;
+  `trnascan/README.md`).
 
 ## cmscan: `ref/cmscan_golden.sh` and `ref/cmscan_diff.sh`
 

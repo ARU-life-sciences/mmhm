@@ -1,0 +1,18 @@
+id	dataset	args	threads	order	host	identical	raw_identical	files	differing	raw_differing	base_exit	var_exit	var_calls_mmhm	var_calls_infernal	var_calls_cmscan	help_calls	base_wall_s	var_wall_s	speedup	base_rss_mb	var_rss_mb	base_cmsearch_s	base_notrunc_s	base_notrunc_n	base_trunc_s	base_trunc_n	base_cmscan_s	base_other_s	var_mmhm_s	var_infernal_s	var_cmscan_s	var_other_s	base_max_call_rss_mb	var_mmhm_max_rss_mb	nonzero_call_exits
+ado8.E.t1	ado8	-E	1	mmhm>infernal	node-13-13	yes	no	9	-	stats.txt	0	0	13	1	2	1+1	32.10	25.42	1.26	51.5	77.3	26.8	25.5	13	1.4	1	3.1	2.1	19.8	1.4	2.6	1.7	51.5	77.3	0
+ado8.E.t4	ado8	-E	4	infernal>mmhm	node-13-14	yes	no	9	-	stats.txt	0	0	13	1	2	1+1	12.60	8.59	1.47	111.0	92.2	9.8	9.0	13	0.8	1	1.4	1.4	5.8	0.8	0.7	1.3	111.0	92.2	0
+ado8.E_mid.t1	ado8	-E --mid	1	infernal>mmhm	node-13-13	yes	no	9	-	stats.txt	0	0	11	1	2	1+1	23.11	16.86	1.37	83.2	83.3	19.0	18.1	11	0.9	1	2.2	2.0	12.3	0.9	1.8	1.8	51.4	77.6	0
+ex1.E.t1	ex1	-E	1	mmhm>infernal	node-13-13	yes	no	9	-	stats.txt	0	0	4	1	2	1+1	3.31	3.16	1.05	46.9	26.3	1.3	1.1	4	0.2	1	1.1	0.9	0.9	0.2	1.0	1.0	46.9	20.2	0
+ex1.E_max.t1	ex1	-E --max	1	mmhm>infernal	node-13-13	yes	no	9	-	stats.txt	0	0	2	1	2	1+1	46.88	29.77	1.57	47.2	26.3	45.5	45.4	2	0.1	1	0.7	0.8	28.2	0.1	0.6	0.9	47.2	15.8	0
+ex1.E_mid.t1	ex1	-E --mid	1	infernal>mmhm	node-13-13	yes	no	9	-	stats.txt	0	0	2	1	2	1+1	2.39	3.09	0.77	19.6	25.4	0.5	0.3	2	0.2	1	1.1	0.8	0.3	0.2	1.5	1.0	14.1	13.5	0
+ex2.E.t1	ex2	-E	1	infernal>mmhm	node-13-13	yes	no	9	-	stats.txt	0	0	24	6	7	1+1	5.08	5.10	1.00	46.7	22.1	1.6	1.3	24	0.3	6	1.4	2.1	1.1	0.3	1.6	2.1	46.7	15.8	0
+ex2.E_max.t1	ex2	-E --max	1	mmhm>infernal	node-13-13	yes	no	9	-	stats.txt	0	0	12	6	7	1+1	4.71	4.37	1.08	46.8	22.2	1.5	1.2	12	0.3	6	1.5	1.7	0.9	0.3	1.6	1.6	46.8	15.9	0
+ex2.E_mid.t1	ex2	-E --mid	1	infernal>mmhm	node-13-13	yes	no	9	-	stats.txt	0	0	12	6	7	1+1	3.61	3.96	0.91	19.6	22.1	0.5	0.2	12	0.3	6	1.5	1.6	0.2	0.3	1.6	1.8	10.0	9.7	0
+mrum.A.t1	mrum	-A	1	mmhm>infernal	node-13-13	yes	no	9	-	stats.txt	0	0	59	1	2	1+1	54.43	45.52	1.20	49.5	31.0	35.3	30.6	59	4.8	1	15.6	3.5	23.8	4.9	13.2	3.7	49.5	31.0	0
+mrum.B.t1	mrum	-B	1	mmhm>infernal	node-13-13	yes	no	9	-	stats.txt	0	0	22	1	2	1+1	34.84	29.64	1.18	27.6	28.3	19.4	14.7	22	4.7	1	13.3	2.1	12.2	4.6	10.8	2.0	27.6	28.3	0
+mrum.B.t4	mrum	-B	4	mmhm>infernal	node-13-14	yes	no	9	-	stats.txt	0	0	22	1	2	1+1	19.49	13.85	1.41	63.0	48.4	12.8	9.7	22	3.1	1	4.9	1.8	4.1	4.9	3.1	1.7	63.0	48.4	0
+mrum.B_max.t1	mrum	-B --max	1	infernal>mmhm	node-13-13	yes	no	9	-	stats.txt	0	0	24	1	2	1+1	4143.95	2502.31	1.66	44.6	44.7	4121.7	4113.6	24	8.1	1	19.1	3.2	2475.7	8.2	15.4	3.1	39.6	13.9	0
+mrum.B_mid.t1	mrum	-B --mid	1	infernal>mmhm	node-13-13	yes	no	9	-	stats.txt	0	0	20	1	2	1+1	33.04	27.27	1.21	44.5	44.1	16.1	11.2	20	4.9	1	14.7	2.2	8.3	5.0	11.8	2.2	27.0	28.5	0
+sqv8.E.t1	sqv8	-E	1	mmhm>infernal	node-13-13	yes	no	9	-	stats.txt	0	0	588	1	2	1+1	300.31	256.86	1.17	131.0	180.4	194.5	170.3	588	24.2	1	77.0	28.8	143.8	24.3	60.8	27.9	131.0	180.4	0
+sqv8.E_mid.t1	sqv8	-E --mid	1	infernal>mmhm	node-13-13	yes	no	9	-	stats.txt	0	0	549	1	2	1+1	152.41	123.97	1.23	131.7	180.4	82.0	70.5	549	11.4	1	41.9	28.5	51.3	11.6	31.7	29.4	131.7	180.4	0
+sqv_unpl35.E.t1	sqv_unpl35	-E	1	mmhm>infernal	node-13-13	yes	no	9	-	stats.txt	0	0	90	6	7	1+1	7.27	7.60	0.96	46.7	21.5	2.9	2.7	90	0.2	6	0.7	3.7	2.3	0.3	1.0	4.0	46.7	15.7	0

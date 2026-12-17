@@ -4,9 +4,10 @@ Does tRNAscan-SE 2.0.12 give the same results when the cmsearch it calls is mmhm
 sooner? tRNAscan-SE finds Infernal through `infernal_dir` in its config file, so a config copy
 points it at `wrap/`, whose `cmsearch` sends every call with `--notrunc` to `mmhm cmsearch` and
 the rest (the `-h` version check, the truncated-tRNA search) to Infernal 1.1.5; `wrap/cmscan`
-is always Infernal's (tRNAscan-SE's isotype step; mmhm has no cmscan yet). With `ENGINE=infernal`
-every call goes to Infernal through the same shim (the baseline), and `ENGINE=all` sends every
-call, `-h` included, to mmhm. `CMSHIM_LOG=FILE` logs one line per call (engine, wall s, peak
+(tRNAscan-SE's isotype step) sends its `--notrunc` calls, which are all of them but `-h`, to
+`mmhm cmscan`, or keeps them on Infernal with `CMSCAN_ENGINE=infernal` (as for the first
+results below, from before mmhm had cmscan). With `ENGINE=infernal` every call goes to Infernal
+through the same shim (the baseline), and `ENGINE=all` sends every call, `-h` included, to mmhm. `CMSHIM_LOG=FILE` logs one line per call (engine, wall s, peak
 RSS, user and system s, exit code, arguments).
 
 Each row of `cases.tsv` is a dataset and a tRNAscan-SE mode; `run_case.sh` (an LSF array, one
@@ -62,3 +63,18 @@ run on Infernal. By option set (`calls_by_option.tsv`), mmhm is 1.7x faster for 
 `--nohmm` (4,070 s -> 2,339 s over 54 calls) and 1.9x for the per-candidate `--nohmm --toponly
 -T 0` rescoring, but only 1.1-1.3x for `--mid`, where it also uses more memory than Infernal
 (up to 202 MB against 132 MB); everywhere else it uses less.
+
+## The isotype step on mmhm too (2026-12-17, mmhm c7c379f)
+
+`results_cmscan.tsv` here. The 17 cases whose mode runs the isotype step (`-E`, `-B`, `-A`,
+with `--mid` and `--max`; 15 at one thread, 2 at four; LSF 962015 and 962016), rerun with
+`wrap/cmscan` sending tRNAscan-SE's cmscan calls to mmhm: all 17 identical (153 files). The
+shim runs made 1,467 cmsearch calls and 37 cmscan calls on mmhm (one cmscan call per sequence
+with tRNAs: `-g --mid --toponly --notrunc --fmt 2 --tblout`); only the 37 truncated-tRNA
+searches and the `-h` checks went to Infernal.
+
+The cmscan calls took 161 s on mmhm against 201 s on Infernal (1.25x; per mode 1.2-1.3x at one
+thread, 1.6-2.0x at four), at up to 49 MB peak against Infernal's 25 MB. The whole runs were
+1.17x (`-E`) to 1.66x (`-B --max`) faster, within the spread of the first results: these jobs
+shared their nodes with each other, and the baselines took up to 1.6x longer than in the first
+runs, so the first table's speedups are the cleaner numbers.

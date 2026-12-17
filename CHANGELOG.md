@@ -32,7 +32,8 @@
   reaching a model without base pairs). tRNAscan-SE's isotype search (440 tRNAs against the 22
   eukaryotic isotype models, `-g --mid --toponly --notrunc`) takes 58.6 s against Infernal's
   75.6 s on one thread and 25.6 s against 51.2 s on four, in up to twice Infernal's memory
-  (79 MB against 42 MB on one thread).
+  (79 MB against 42 MB on one thread). With mmhm as its cmscan as well, tRNAscan-SE wrote the
+  same files as with Infernal in the 17 runs of `dev/trnascan/` that have an isotype step.
 - mmft 0.9.0 and mm-io 0.2.1: `--log FILE` is refused when FILE is one of the inputs, instead of
   emptying it. The tables are unchanged.
 
