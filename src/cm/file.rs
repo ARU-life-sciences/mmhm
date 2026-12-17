@@ -209,6 +209,10 @@ impl<R: BufRead> CmReader<R> {
             pnum: Vec::new(),
             ndtype: Vec::new(),
             nodemap: Vec::new(),
+            node_cons: Vec::new(),
+            node_rf: Vec::new(),
+            has_cons: false,
+            has_rf: false,
             t: Vec::new(),
             e: Vec::new(),
             null: [0.25; 4],
@@ -288,6 +292,8 @@ impl<R: BufRead> CmReader<R> {
                     }
                     have_null = true;
                 }
+                "RF" => cm.has_rf = tok(1).is_some_and(|t| t.eq_ignore_ascii_case("yes")),
+                "CONS" => cm.has_cons = tok(1).is_some_and(|t| t.eq_ignore_ascii_case("yes")),
                 "GA" => cm.ga = Some(atof(tok(1).unwrap_or("")) as f32),
                 "TC" => cm.tc = Some(atof(tok(1).unwrap_or("")) as f32),
                 "NC" => cm.nc = Some(atof(tok(1).unwrap_or("")) as f32),
@@ -351,6 +357,8 @@ impl<R: BufRead> CmReader<R> {
         cm.dmin2 = vec![0; m];
         cm.dmax2 = vec![0; m];
         cm.ndtype = vec![0; cm.nodes];
+        cm.node_cons = vec![(b'-', b'-'); cm.nodes];
+        cm.node_rf = vec![(b'-', b'-'); cm.nodes];
         cm.nodemap = vec![0; cm.nodes];
 
         let mut ndx: Option<usize> = None;
@@ -376,6 +384,9 @@ impl<R: BufRead> CmReader<R> {
                 }
                 let n = n as usize;
                 cm.ndtype[n] = t;
+                let ch = |i: usize| toks.get(i).map_or(b'-', |t| t.as_bytes()[0]);
+                cm.node_cons[n] = (ch(6), ch(7));
+                cm.node_rf[n] = (ch(8), ch(9));
                 clen += match t {
                     nd::MATP => 2,
                     nd::MATL | nd::MATR => 1,

@@ -17,6 +17,8 @@
 use rayon::prelude::*;
 
 use super::config::{Configured, Mode};
+use super::display::{AliDisplay, ModelDisplay, alidisplay};
+use super::dpsmall::cyk_align;
 use super::exp_mode;
 use super::scan::{Bands, ScanModel, ScanOpts, cyk_scan, fcount, inside_scan, null3_of_seq};
 use crate::alphabet::Alphabet;
@@ -119,6 +121,10 @@ pub struct CmResult {
     /// Windows that passed the CYK filter, and the residues in them (both strands).
     pub past_cyk: u64,
     pub past_cyk_res: u64,
+    /// Residues searched: each residue once per strand searched.
+    pub nres_searched: u64,
+    /// The alignment of each reported hit, by index into `hits`.
+    pub ali: Vec<Option<AliDisplay>>,
 }
 
 /// One window of a sequence (`esl_sqio_ReadWindow()`): residues `start..=end`, of which the
@@ -243,10 +249,8 @@ impl Plan<'_> {
                     fcount(&mut act, x);
                 }
                 let gc = (act[1] + act[2]) / res.len() as f32;
-                let (cfrom, cto) = match self.c.mode {
-                    Mode::Glocal => (1, cm.clen as i32),
-                    Mode::Local => unreachable!("local mode is refused in cmsearch()"),
-                };
+                // the model coordinates come from the hit's alignment (align_reported())
+                let (cfrom, cto) = (0, 0);
                 out.hits.push(CmHit {
                     seq,
                     start: h.start,
@@ -272,11 +276,6 @@ impl Plan<'_> {
 /// Searches `seqs` (digital RNA) with one configured model, as cmsearch does.
 pub fn cmsearch(c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult> {
     let cm = &c.cm;
-    if c.mode == Mode::Local {
-        return Err(Error::Input(
-            "local mode needs hit alignments, which mmhm does not do yet: use -g".into(),
-        ));
-    }
     let Some(exp) = &cm.exp else {
         return Err(Error::Input(format!(
             "model {} has no E-value parameters (ECM lines): run cmcalibrate on it first",
@@ -321,6 +320,9 @@ pub fn cmsearch(c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult
         .flat_map(|w| [(w, false), (w, true)])
         .filter(|&(_, rc)| if rc { o.bottom } else { o.top })
         .collect();
+    // every residue once per strand searched: Infernal counts each window and then takes its
+    // context back off (cm_pli_AdjustNresForOverlaps())
+    let nres_searched = nres * (o.top as u64 + o.bottom as u64);
     let found: Vec<StrandHits> = tasks
         .par_iter()
         .map(|&(w, in_rc)| {
@@ -432,7 +434,7 @@ pub fn cmsearch(c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult
         nreported += h.reported as usize;
         nincluded += h.included as usize;
     }
-    Ok(CmResult {
+    let mut res = CmResult {
         hits,
         order,
         nreported,
@@ -444,5 +446,66 @@ pub fn cmsearch(c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult
         nres,
         past_cyk,
         past_cyk_res,
-    })
+        nres_searched,
+        ali: Vec::new(),
+    };
+    align_reported(c, seqs, o, &mut res);
+    Ok(res)
+}
+
+/// The residues of a hit on its strand, digital.
+pub fn hit_residues(h: &CmHit, seqs: &[Seq]) -> Vec<u8> {
+    let dsq = &seqs[h.seq].dsq;
+    if !h.in_rc {
+        dsq[(h.start - 1) as usize..h.stop as usize].to_vec()
+    } else {
+        dsq[(h.stop - 1) as usize..h.start as usize]
+            .iter()
+            .rev()
+            .map(|&x| Alphabet::Rna.complement(x).unwrap_or(x))
+            .collect()
+    }
+}
+
+/// `pli_align_hit()` for the reported hits: the CYK parse of each hit in small memory (within
+/// the final stage's bands for `--nohmm`, unbanded for `--max`), its display, and the model
+/// coordinates it spans. Infernal aligns every hit; only reported ones are shown, and the
+/// alignment depends on nothing but the hit's residues.
+fn align_reported(c: &Configured, seqs: &[Seq], o: &SearchOpts, res: &mut CmResult) {
+    let md = ModelDisplay::new(c);
+    let bands = match o.strategy {
+        Strategy::NoHmm => Some((&c.cm.dmin2[..], &c.cm.dmax2[..])),
+        Strategy::Max => None,
+    };
+    let todo: Vec<usize> = (0..res.hits.len())
+        .filter(|&i| res.hits[i].reported)
+        .collect();
+    let done: Vec<(usize, AliDisplay)> = todo
+        .par_iter()
+        .map(|&i| {
+            let h = &res.hits[i];
+            let hs = hit_residues(h, seqs);
+            let (sc, tr) = cyk_align(c, &hs, bands);
+            let sc = if o.null3 { sc - h.bias } else { sc };
+            let ad = alidisplay(
+                c,
+                &md,
+                &tr,
+                None,
+                sc,
+                0.0,
+                &hs,
+                &seqs[h.seq].name,
+                h.start,
+                h.stop,
+            );
+            (i, ad)
+        })
+        .collect();
+    res.ali = vec![None; res.hits.len()];
+    for (i, ad) in done {
+        res.hits[i].cfrom = ad.cfrom_emit;
+        res.hits[i].cto = ad.cto_emit;
+        res.ali[i] = Some(ad);
+    }
 }

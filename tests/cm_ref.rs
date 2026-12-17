@@ -7,6 +7,8 @@
 //!   score's bits) of tRNA5 over `targets.fa` and its reverse complement, in five modes.
 //! - `cmsearch.txt`: cmsearch's `--tblout` (trailer removed) for targets and sets of options,
 //!   against `mmhm cmsearch`; `boundary.fa.gz` has a hit across the end of the first window.
+//! - `cmsearch_report.txt`: cmsearch's text report, hit alignments included, glocal and local,
+//!   `--nohmm` and `--max`, against `mmhm cmsearch` (lines 2-4 and the CPU time removed).
 
 use std::path::Path;
 
@@ -141,16 +143,68 @@ fn cmsearch_tables_match_infernal() {
     assert_eq!(n, 5);
 }
 
+/// The text report without what Infernal and mmhm write differently on purpose: lines 2-4
+/// (version, copyright and licence; mmhm names itself there) and the CPU time line.
+fn report_body(t: &str) -> String {
+    t.lines()
+        .enumerate()
+        .filter(|(i, l)| !(1..=3).contains(i) && !l.starts_with("# CPU time:"))
+        .map(|(_, l)| format!("{l}\n"))
+        .collect()
+}
+
+#[test]
+fn cmsearch_reports_match_infernal() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let want = std::fs::read_to_string(data.join("ref/cmsearch_report.txt")).unwrap();
+    let mut n = 0;
+    for case in want.split("== ").skip(1) {
+        let (head, report) = case.split_once('\n').unwrap();
+        let (target, opts) = head.split_once(' ').unwrap();
+        // as the golden was made: in tests/data/cm, with these arguments, so the header names
+        // the same files
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_mmhm"))
+            .current_dir(data.join("cm"))
+            .arg("cmsearch")
+            .args(["--cpu", "1"])
+            .args(opts.split(' '))
+            .args(["tRNA5.c.cm", target])
+            .env("MM_NO_PROVENANCE", "1")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{opts}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let got = report_body(&String::from_utf8(out.stdout).unwrap());
+        if got != report {
+            let line = got
+                .lines()
+                .zip(report.lines())
+                .position(|(a, b)| a != b)
+                .unwrap_or(got.lines().count().min(report.lines().count()));
+            panic!(
+                "cmsearch {opts} on {target}: report differs from line {} of the case:\n  mmhm:     {:?}\n  Infernal: {:?}",
+                line + 1,
+                got.lines().nth(line),
+                report.lines().nth(line)
+            );
+        }
+        n += 1;
+    }
+    assert_eq!(n, 7);
+}
+
 #[test]
 fn cmsearch_refuses_what_it_does_not_offer_and_empty_targets() {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/cm");
     let empty = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cmsearch_empty.fa");
     std::fs::write(&empty, "").unwrap();
     for (opts, msg) in [
-        ("--nohmm --notrunc", "use -g"),
         ("-g --notrunc", "use --nohmm or --max"),
-        ("-g --nohmm", "add --notrunc"),
-        ("-g --max --notrunc --F6 0.01", "only --nohmm"),
+        ("--max --F6 0.01", "only --nohmm"),
+        ("--nohmm --textw 100", "100 is not in 120.."),
         ("-g --max --notrunc", "is empty or misformatted"),
     ] {
         let out = std::process::Command::new(env!("CARGO_BIN_EXE_mmhm"))

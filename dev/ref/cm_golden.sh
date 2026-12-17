@@ -47,3 +47,21 @@ targets.fa -g --max --notrunc -T -5 --incT 10 --bottomonly
 targets.fa -g --nohmm --notrunc -Z 5 --incE 1e-10 --toponly --nonull3
 boundary.fa.gz -g --nohmm --notrunc -E 1000
 CASES
+
+# cmsearch_report.txt: cmsearch's text report on stdout (`== TARGET OPTS`), run in tests/data/cm
+# as `cmsearch --cpu 1 OPTS tRNA5.c.cm TARGET`, without lines 2-4 (Infernal's version, copyright
+# and licence, where mmhm names itself) and the "# CPU time:" line
+while read -r target opts; do
+  echo "== $target $opts"
+  # shellcheck disable=SC2086
+  (cd "$data/cm" && "$I/src/cmsearch" --cpu 1 $opts tRNA5.c.cm "$target") | sed '2,4d' |
+    grep -v '^# CPU time:'
+done <<'CASES' > "$data/ref/cmsearch_report.txt"
+targets.fa -g --nohmm -E 1000
+targets.fa --nohmm --notrunc -E 1000
+targets.fa --max -E 100 --bottomonly
+targets.fa -g --max -T -2 --acc --textw 130
+targets.fa --nohmm --noali --toponly
+targets.fa --nohmm --notextw -T 20 --incT 40
+boundary.fa.gz --nohmm -E 1000
+CASES

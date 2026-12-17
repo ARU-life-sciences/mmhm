@@ -6,7 +6,11 @@
 //! `dev/ref/cmref.c` dumps Infernal's values for comparison.
 
 pub mod config;
+pub mod display;
+pub mod dpsmall;
 pub mod file;
+pub mod parsetree;
+pub mod report;
 pub mod scan;
 pub mod search;
 pub mod tblout;
@@ -157,6 +161,13 @@ pub struct Cm {
     pub ndtype: Vec<u8>,
     /// First state of each node.
     pub nodemap: Vec<usize>,
+    /// Consensus residues on each node line (left, right; `-` where none), used when
+    /// `has_cons` (`CONS yes`).
+    pub node_cons: Vec<(u8, u8)>,
+    /// Reference annotation on each node line, used when `has_rf` (`RF yes`).
+    pub node_rf: Vec<(u8, u8)>,
+    pub has_cons: bool,
+    pub has_rf: bool,
     /// Transition probabilities, `cnum` of them per state.
     pub t: Vec<[f32; MAXCONNECT]>,
     /// Emission probabilities: 4 for singlets, 16 (left*4+right) for pairs.

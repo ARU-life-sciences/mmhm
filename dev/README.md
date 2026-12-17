@@ -1015,6 +1015,19 @@ score's bits; `cmdump scan` does the same with `src/cm/scan.rs`.
 `mmhm cmsearch` itself is compared with Infernal's cmsearch on the tblout, without the trailer
 (`head -n -10`), and `MM_NO_PROVENANCE=1`.
 
+The text report (hit list, hit alignments, pipeline statistics) is compared whole, less lines 2-4
+of the banner (Infernal's version, copyright and licence, where mmhm names itself) and the
+`# CPU time:` line: `tests/data/ref/cmsearch_report.txt` (7 cases on tRNA5.c.cm, made by
+`ref/cm_golden.sh`) under `cargo test`, and `ref/cm_report_diff.sh` on the farm: for each of 11
+calibrated model files (tRNA5 and Infernal's testsuite: 4 and 5 models per file in `4.c.cm` and
+`5.c.cm`, CLEN 71 to 307) it emits 4 glocal and 4 local sequences with cmemit, embeds them in
+1,000 random residues, reverse-complements every third and sprinkles IUPAC codes, then runs both
+tools with 8 sets of options (local and `-g`, `--nohmm` and `--max`, `--toponly`/`--bottomonly`,
+`-T`/`--incT`/`-Z`/`--incE`/`--F6`, `--acc`, `--noali`, `--textw`/`--notextw`, `--nonull3`) and
+compares the reports and tables:
+
+    bq -a 1-11 -m 3G -t 12h -J cmrep -- "$PWD/dev/ref/cm_report_diff.sh" FROZEN_MMHM WORKDIR
+
 Results:
 - 2026-12-16, scanners: CYK and Inside, in every band set, with and without null3, local and
   glocal, are identical to Infernal's: 20 combinations with tRNA5 and minifam over the tutorial's

@@ -141,7 +141,7 @@ fn iexpect(x: u8, sc: &[i32], p: &[f32; 4]) -> i32 {
 }
 
 /// `esl_abc_FAvgScore`: mean score over the residues `x` stands for.
-fn favg(x: u8, sc: &[f32]) -> f32 {
+pub(crate) fn favg(x: u8, sc: &[f32]) -> f32 {
     if !ABC.is_residue(x) {
         return 0.0;
     }
@@ -156,7 +156,7 @@ fn favg(x: u8, sc: &[f32]) -> f32 {
 }
 
 /// `esl_abc_FCount(abc, ct, x, 1.)` into a zeroed vector.
-fn fcount(x: u8) -> [f32; 4] {
+pub(crate) fn fcount(x: u8) -> [f32; 4] {
     let mut ct = [0.0f32; 4];
     if ABC.is_canonical(x) {
         ct[x as usize] += 1.0;

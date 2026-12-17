@@ -1,10 +1,13 @@
-//! `mmhm cmsearch`: Infernal's cmsearch for the options phase A offers (`-g --notrunc` with
-//! `--nohmm` or `--max`), its `--tblout` identical to Infernal 1.1.5's.
+//! `mmhm cmsearch`: Infernal's cmsearch with `--nohmm` or `--max` (which search without
+//! truncated hits), local or glocal (`-g`): its text report and `--tblout` as Infernal 1.1.5
+//! writes them.
 
 use std::io::{self, Write};
 
 use clap::Args;
 use mmhm::Alphabet;
+use mmhm::cfmt::g;
+use mmhm::cm::report::{self, Layout, Stats};
 use mmhm::cm::search::{SearchOpts, Strategy, cmsearch as search};
 use mmhm::cm::{CmReader, Mode, config::configure, tblout};
 use mmhm::seqfile::{decode_threads, open_input, read_fasta_from};
@@ -15,19 +18,36 @@ use super::{
 };
 
 #[derive(Args)]
-#[command(arg_required_else_help = true)]
+#[command(
+    arg_required_else_help = true,
+    // as Infernal's banner line, which tRNAscan-SE checks (`cmsearch -h | grep INFERNAL`)
+    before_help = concat!("# mmhm ", env!("CARGO_PKG_VERSION"), ", reimplementing INFERNAL 1.1.5 (Sep 2023)")
+)]
 pub struct CmsearchArgs {
     /// Query covariance model(s), Infernal 1.1 format (calibrated: E-values need the ECM lines)
     pub cmfile: String,
     /// Target sequences, FASTA
     pub seqfile: String,
 
-    /// Write the per-model summary to FILE, not stdout
+    /// Write the report to FILE, not stdout
     #[arg(short = 'o', value_name = "FILE", help_heading = "Output")]
     pub output: Option<String>,
     /// Save a table of hits to FILE
     #[arg(long, value_name = "FILE", help_heading = "Output")]
     pub tblout: Option<String>,
+    /// Prefer accessions over names in the report
+    #[arg(long, help_heading = "Output")]
+    pub acc: bool,
+    /// Don't show the alignments of hits in the report
+    #[arg(long, help_heading = "Output")]
+    pub noali: bool,
+    /// Unlimited line width in the report
+    #[arg(long, help_heading = "Output", conflicts_with = "textw")]
+    pub notextw: bool,
+    /// Maximum line width of the report [default: 120]
+    #[arg(long, value_name = "N", help_heading = "Output",
+          value_parser = clap::value_parser!(u32).range(120..))]
+    pub textw: Option<u32>,
     /// Don't write the provenance line (#mm {json}) at the top of output files (also
     /// MM_NO_PROVENANCE=1); use it for byte-for-byte comparisons with Infernal
     #[arg(long, help_heading = "Output")]
@@ -67,7 +87,7 @@ pub struct CmsearchArgs {
           value_parser = positive)]
     pub z: Option<f64>,
 
-    /// Glocal alignment of the model (needed: local mode is not offered yet)
+    /// Glocal alignment of the model (default: local)
     #[arg(short = 'g', help_heading = "Pipeline")]
     pub glocal: bool,
     /// No filters: Inside over every window, without bands
@@ -76,7 +96,7 @@ pub struct CmsearchArgs {
     /// No HMM filters: a banded CYK filter, then banded Inside
     #[arg(long, help_heading = "Pipeline")]
     pub nohmm: bool,
-    /// No truncated hits (needed: they are not offered yet)
+    /// No truncated hits (--nohmm and --max never look for them)
     #[arg(long, help_heading = "Pipeline")]
     pub notrunc: bool,
     /// P-value threshold of the CYK filter (--nohmm) [default: 1e-4]
@@ -99,13 +119,6 @@ pub struct CmsearchArgs {
 
 impl CmsearchArgs {
     fn options(&self) -> Result<SearchOpts, String> {
-        if !self.glocal {
-            return Err(
-                "local mode is not offered yet (it needs hit alignments for the model \
-                        coordinates): use -g"
-                    .into(),
-            );
-        }
         let strategy = if self.max {
             Strategy::Max
         } else if self.nohmm {
@@ -117,18 +130,17 @@ impl CmsearchArgs {
                     .into(),
             );
         };
-        if !self.notrunc {
-            return Err(
-                "truncated hits (Infernal's default) are not offered yet: add --notrunc".into(),
-            );
-        }
         if self.f6.is_some() && strategy != Strategy::NoHmm {
             return Err("--F6 is the CYK filter's threshold, which only --nohmm runs".into());
         }
         let d = SearchOpts::default();
         Ok(SearchOpts {
             strategy,
-            mode: Mode::Glocal,
+            mode: if self.glocal {
+                Mode::Glocal
+            } else {
+                Mode::Local
+            },
             by_e: self.t.is_none(),
             e: self.e.unwrap_or(d.e),
             t: self.t.unwrap_or(d.t),
@@ -163,6 +175,17 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
         write_provenance(&prov, p, t)?;
     }
     let io_err = |e: io::Error| format!("write failed: {e}");
+    let lay = Layout {
+        textw: if a.notextw {
+            0
+        } else {
+            a.textw.unwrap_or(120) as usize
+        },
+        show_acc: a.acc,
+    };
+    let mut text = String::new();
+    header(&mut text, a, a.cpu.unwrap_or(nt));
+    out.write_all(text.as_bytes()).map_err(io_err)?;
 
     let mut reader = CmReader::open(&a.cmfile).map_err(|e| e.to_string())?;
     step!("reading the target sequences in {}", a.seqfile);
@@ -187,32 +210,62 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
     let (mut nquery, mut nhits) = (0, 0);
     while let Some(cm) = reader.read().map_err(|e| format!("{}: {e}", a.cmfile))? {
         nquery += 1;
+        let clock = std::time::Instant::now();
+        let (user0, sys0) = report::process_cpu();
         step!("searching with {} (CLEN {}, W {})", cm.name, cm.clen, cm.w);
+        let mut text = String::new();
+        report::query(
+            &mut text,
+            &cm.name,
+            cm.clen,
+            cm.acc.as_deref(),
+            cm.desc.as_deref(),
+        );
         let c = configure(&cm, opts.mode, betas).map_err(|e| e.to_string())?;
         let res = search(&c, &seqs, &opts).map_err(|e| e.to_string())?;
         nhits += res.nreported;
+        report::targets(&mut text, &res, &res.ali, &seqs, lay);
+        text.push_str("\n\n");
+        if !a.noali {
+            report::hit_alignments(&mut text, &res, &res.ali, &seqs, lay);
+            text.push_str("\n\n");
+        }
         if let Some(t) = &mut tbl {
             tblout::targets(t, &cm.name, cm.acc.as_deref(), &res, &seqs, nquery == 1)
                 .map_err(io_err)?;
+            t.flush().map_err(io_err)?;
         }
-        writeln!(
-            out,
-            "{}\tclen={}\tW={}\tmaxW={}\ttargets={}\tresidues={}\tZ={}\tT={:.2}\tpast_cyk={}\tpast_cyk_res={}\thits={}\treported={}\tincluded={}",
-            cm.name,
-            cm.clen,
-            c.w,
-            res.max_w,
-            res.nseqs,
-            res.nres,
-            res.z,
-            res.t,
-            res.past_cyk,
-            res.past_cyk_res,
-            res.hits.iter().filter(|h| !h.removed).count(),
-            res.nreported,
-            res.nincluded
-        )
-        .map_err(io_err)?;
+        let (mut n_output, mut pos_output) = (0u64, 0u64);
+        for h in &res.hits {
+            if h.reported || h.included {
+                n_output += 1;
+                pos_output += h.start.abs_diff(h.stop) + 1;
+            }
+        }
+        let stats = Stats {
+            clen: cm.clen,
+            nseqs: res.nseqs,
+            nres: res.nres_searched,
+            cyk: (opts.strategy == Strategy::NoHmm).then_some((
+                res.past_cyk,
+                res.past_cyk_res,
+                opts.f6,
+            )),
+            glocal: opts.mode == Mode::Glocal,
+            n_output,
+            pos_output,
+            ..Stats::default()
+        };
+        report::statistics(&mut text, &stats);
+        let (user1, sys1) = report::process_cpu();
+        report::cpu_time(
+            &mut text,
+            user1 - user0,
+            sys1 - sys0,
+            clock.elapsed().as_secs_f64(),
+        );
+        text.push_str("//\n");
+        out.write_all(text.as_bytes()).map_err(io_err)?;
     }
     if nquery == 0 {
         return Err(format!("{}: no models", a.cmfile));
@@ -228,6 +281,104 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
         tblout::tail(t, &a.cmfile, &a.seqfile, &cmdline, &cwd, &ctime_utc()).map_err(io_err)?;
         t.flush().map_err(io_err)?;
     }
+    out.write_all(b"[ok]\n").map_err(io_err)?;
     out.flush().map_err(io_err)?;
     Ok(())
+}
+
+/// The run header (`output_header()` in cmsearch.c): the options given, in Infernal's order
+/// and words.
+fn header(o: &mut String, a: &CmsearchArgs, ncpus: usize) {
+    use report::header_line as line;
+    report::banner(o);
+    line(o, "query CM file", &a.cmfile);
+    line(o, "target sequence database", &a.seqfile);
+    if a.glocal {
+        line(o, "CM configuration", "glocal");
+    }
+    if let Some(z) = a.z {
+        line(o, "database size is set to", &format!("{z:.1} Mb"));
+    }
+    if let Some(p) = &a.output {
+        line(o, "output directed to file", p);
+    }
+    if let Some(p) = &a.tblout {
+        line(o, "tabular output of hits", p);
+    }
+    if a.acc {
+        line(o, "prefer accessions over names", "yes");
+    }
+    if a.noali {
+        line(o, "show alignments in output", "no");
+    }
+    if a.notextw {
+        line(o, "max ASCII text line length", "unlimited");
+    }
+    if let Some(w) = a.textw {
+        line(o, "max ASCII text line length", &w.to_string());
+    }
+    if let Some(e) = a.e {
+        line(
+            o,
+            "sequence reporting threshold",
+            &format!("E-value <= {}", g(e, 0, 6)),
+        );
+    }
+    if let Some(t) = a.t {
+        line(
+            o,
+            "sequence reporting threshold",
+            &format!("score >= {}", g(t, 0, 6)),
+        );
+    }
+    if let Some(e) = a.inc_e {
+        line(
+            o,
+            "sequence inclusion threshold",
+            &format!("E-value <= {}", g(e, 0, 6)),
+        );
+    }
+    if let Some(t) = a.inc_t {
+        line(
+            o,
+            "sequence inclusion threshold",
+            &format!("score >= {}", g(t, 0, 6)),
+        );
+    }
+    if a.max {
+        line(o, "Max sensitivity mode", "on [all heuristic filters off]");
+    }
+    if a.nohmm {
+        line(o, "CM-only mode", "on [HMM filters off]");
+    }
+    if a.notrunc {
+        line(o, "truncated sequence detection", "off");
+    }
+    if a.nonull3 {
+        line(o, "null3 bias corrections", "off");
+    }
+    if a.toponly {
+        line(o, "search top-strand only", "on");
+    }
+    if a.bottomonly {
+        line(o, "search bottom-strand only", "on");
+    }
+    if let Some(p) = a.f6 {
+        line(
+            o,
+            "CM CYK filter P threshold",
+            &format!("<= {}", g(p, 0, 6)),
+        );
+    }
+    if !a.notrunc {
+        if a.max {
+            line(o, "truncated hit detection", "off [due to --max]");
+        }
+        if a.nohmm {
+            line(o, "truncated hit detection", "off [due to --nohmm]");
+        }
+    }
+    let cpu = if a.cpu.is_some() { " [--cpu]" } else { "" };
+    line(o, "number of worker threads", &format!("{ncpus}{cpu}"));
+    report::header_end(o);
 }
