@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.3 (Cupania)
+
+- New subcommand `cmsearch`: Infernal 1.1.5's cmsearch for covariance models (RNA families),
+  without truncated hits. It reads Infernal 1.1 CM files (calibrated, as E-values need) and
+  writes Infernal's text report (hit list, alignments with posterior probabilities, pipeline
+  statistics) and `--tblout`, local or glocal (`-g`), with Infernal's default pipeline (HMM
+  filters, then the HMM-banded CYK filter, Inside and optimal-accuracy alignment), `--mid`,
+  `--rfam`, `--nohmm` or `--max`, and the threshold, strand, filter and output options of
+  those. Reports and tables are identical to Infernal 1.1.5's apart from the banner's version
+  lines and the CPU time: 20 reports and 8 tables under `cargo test`, and on the farm 11 model
+  files x 16 option sets, 164 cases identical and 12 refused (below). Truncated hits are not
+  offered yet, so the filtered pipelines need `--notrunc` (`--nohmm` and `--max` never look
+  for them), and a local search of a model without base pairs, which Infernal runs with its
+  HMM alone, is refused with a message (`-g` searches it with the CM). These are the searches
+  tRNAscan-SE runs, apart from its truncated-hit and isotype steps. One thread, the
+  *M. ruminantium* genome and a tRNA model: the local default pipeline 1.34 s against
+  Infernal's 1.49 s, `-g --mid` 2.45 s against 3.04 s; with `--nohmm` and `--max` 1.6 and 1.5
+  times faster at 4 threads (`dev/README.md` has the tables). The scanners run each window and
+  strand as a task on `--cpu` threads.
+- mmft 0.8.0 and mm-io 0.2.1: `--log FILE` is refused when FILE is one of the inputs, instead of
+  emptying it. The tables are unchanged.
+
 ## 0.1.2 (Quasiantennaria)
 
 - A run log on stderr, mm-io 0.2's, as every mm* tool now writes: a start line (version,
