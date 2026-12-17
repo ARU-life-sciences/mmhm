@@ -224,10 +224,12 @@ struct Model {
     cache: SearchCache,
 }
 
-/// Queries are searched in batches of about this many residues (all of a batch's searches
-/// on the thread pool at once), and reported in order.
+/// Queries are searched in batches (all of a batch's (query, model) searches on the thread
+/// pool at once), then reported in order: up to this many residues times models ...
 const BATCH_RESIDUES: usize = 1 << 20;
-const BATCH_QUERIES: usize = 256;
+/// ... and this many queries per thread (the results, alignments included, are held until
+/// the batch is reported).
+const BATCH_QUERIES_PER_THREAD: usize = 8;
 
 pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
     let opts = a.options()?;
@@ -368,7 +370,7 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
         while last < seqs.len() && (last == first || res < BATCH_RESIDUES) {
             res += seqs[last].dsq.len().max(1) * models.len();
             last += 1;
-            if last - first >= BATCH_QUERIES {
+            if last - first >= BATCH_QUERIES_PER_THREAD * nt {
                 break;
             }
         }

@@ -33,6 +33,18 @@ has the table).
 mmhm cmsearch -g --mid --notrunc --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt
 ```
 
+`mmhm cmscan` is Infernal's cmscan on the same terms: each query sequence against every model of a
+CM database, with cmsearch's pipelines and options, the report and `--tblout` (`--fmt 1`, `2` or
+`3`; format 2 marks the hits that overlap a better one of another model, with `--clanin`,
+`--oclan` and `--oskip`). It reads the database's text, so it needs no `cmpress` (Infernal's
+cmscan does). Reports and tables are identical to Infernal 1.1.5's on the cases compared
+(`tests/data/ref/cmscan.txt`, `dev/README.md`), at any `--cpu`, tRNAscan-SE's isotype search
+among them:
+
+```sh
+mmhm cmscan -g --mid --toponly --notrunc --cpu 4 --fmt 2 --tblout iso.tbl -o iso.out TRNAinf-euk-iso tRNAs.fa
+```
+
 The scans need no pressing: they read the `.hmm` text. For a big database read often, press it once:
 
 ```sh
