@@ -198,6 +198,36 @@ fn cmscan_output_does_not_depend_on_threads() {
     assert!(n >= 2);
 }
 
+/// The header's thread count is Infernal's: `--cpu` defaults to 4, and `--cpu 4` is not
+/// marked as given (Easel compares it with the default); without `--cpu` it is 4 (or the CPUs
+/// online, if fewer), whatever mmhm runs on.
+#[test]
+fn cmscan_header_counts_threads_as_infernal() {
+    let (dir, _) = workdir("header");
+    let line = |cpu: Option<&str>| -> String {
+        let out = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+            .current_dir(&dir)
+            .arg("cmscan")
+            .args(cpu.map(|c| vec!["--cpu", c]).unwrap_or_default())
+            .args(["--notrunc", "--noali", "duo.cm", "longdesc.fa"])
+            .env("MM_NO_PROVENANCE", "1")
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        let text = String::from_utf8(out.stdout).unwrap();
+        let l = text
+            .lines()
+            .find(|l| l.starts_with("# number of worker threads:"))
+            .unwrap();
+        l.split(':').nth(1).unwrap().trim().to_string()
+    };
+    let online = line(None);
+    assert!(["1", "2", "3", "4"].contains(&online.as_str()), "{online}");
+    assert_eq!(line(Some("4")), online);
+    assert_eq!(line(Some("1")), "1 [--cpu]");
+    assert_eq!(line(Some("0")), "0 [--cpu]");
+}
+
 #[test]
 fn cmscan_refuses_what_it_does_not_offer_and_bad_input() {
     let (dir, _) = workdir("refusals");

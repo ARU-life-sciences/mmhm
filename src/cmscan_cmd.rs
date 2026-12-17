@@ -335,7 +335,7 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
         show_acc: a.acc,
     };
     let mut text = String::new();
-    header(&mut text, a, a.cpu.unwrap_or(nt));
+    header(&mut text, a);
     out.write_all(text.as_bytes()).map_err(io_err)?;
 
     let nmodels = models.len() as i64;
@@ -468,9 +468,32 @@ fn search_space(a: &CmscanArgs, sq: &Seq, nmodels: i64) -> i64 {
     }
 }
 
+/// The number of CPUs online, as `esl_threads_GetCPUCount()` (`sysconf(_SC_NPROCESSORS_ONLN)`)
+/// counts them: from `/sys/devices/system/cpu/online` (`0-51,64-67`), else the CPUs this
+/// process may use.
+fn cpus_online() -> usize {
+    let count = |s: &str| -> Option<usize> {
+        let mut n = 0;
+        for r in s.trim().split(',') {
+            n += match r.split_once('-') {
+                Some((a, b)) => b.parse::<usize>().ok()? + 1 - a.parse::<usize>().ok()?,
+                None => r.parse::<usize>().map(|_| 1).ok()?,
+            };
+        }
+        Some(n)
+    };
+    std::fs::read_to_string("/sys/devices/system/cpu/online")
+        .ok()
+        .and_then(|s| count(&s))
+        .filter(|&n| n > 0)
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
+}
+
 /// The run header (`output_header()` in cmscan.c): the options given, in Infernal's order
-/// and words.
-fn header(o: &mut String, a: &CmscanArgs, ncpus: usize) {
+/// and words. The thread count is Infernal's: `--cpu` (default 4, `CMNCPU`) up to the CPUs
+/// online, marked `[--cpu]` when it is given another value than the default
+/// (`esl_opt_IsUsed()`).
+fn header(o: &mut String, a: &CmscanArgs) {
     use report::header_line as line;
     cmscan::banner(o);
     line(o, "query sequence file", &a.seqfile);
@@ -584,7 +607,12 @@ fn header(o: &mut String, a: &CmscanArgs, ncpus: usize) {
             line(o, "truncated hit detection", "off [due to --nohmm]");
         }
     }
-    let cpu = if a.cpu.is_some() { " [--cpu]" } else { "" };
+    let ncpus = a.cpu.unwrap_or(4).min(cpus_online());
+    let cpu = if a.cpu.is_some_and(|n| n != 4) {
+        " [--cpu]"
+    } else {
+        ""
+    };
     line(o, "number of worker threads", &format!("{ncpus}{cpu}"));
     report::header_end(o);
 }
