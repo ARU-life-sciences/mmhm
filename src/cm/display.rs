@@ -707,22 +707,13 @@ pub fn alidisplay_tr(
                 l[pos..pos + numwidth + 4].fill(b'~');
             }
             if let (Some(l), Some(pp)) = (ad.ppline.as_mut(), ppstr) {
-                let mut ppavg = 0.0f32;
-                for x in tr.emitl[ti]..=tr.emitr[ti] {
-                    ppavg += post_code_to_avg_pp(pp[(x - 1) as usize]);
-                }
-                ppavg /= (tr.emitr[ti] - tr.emitl[ti] + 1) as f32;
                 l[pos] = b'.';
                 l[pos + 1] = b'.';
                 for x in 0..numwidth - 1 {
                     l[pos + 2 + x] = b'.';
                 }
                 l[pos + numwidth + 1] = if tr.emitl[ti] <= tr.emitr[ti] {
-                    if ppavg + 0.05 >= 1.0 {
-                        b'*'
-                    } else {
-                        ((ppavg + 0.05) * 10.0) as u8 + b'0'
-                    }
+                    el_pp_code(&pp[(tr.emitl[ti] - 1) as usize..tr.emitr[ti] as usize])
                 } else {
                     b'.'
                 };
@@ -931,6 +922,23 @@ fn degenerate_pair(esc: &[f32; 16], a: u8, b: u8) -> f32 {
     sc
 }
 
+/// The PP code of a local end's residues (`cm_alidisplay_Create()`): the average of their
+/// codes' average posteriors, a float, then `ppavg + 0.05` in double, as C promotes it (in
+/// float, an average of 0.95 would round up to '*').
+fn el_pp_code(pp: &[u8]) -> u8 {
+    let mut ppavg = 0.0f32;
+    for &c in pp {
+        ppavg += post_code_to_avg_pp(c);
+    }
+    ppavg /= pp.len() as i32 as f32;
+    let p = ppavg as f64 + 0.05;
+    if p >= 1.0 {
+        b'*'
+    } else {
+        (p * 10.0) as u8 + b'0'
+    }
+}
+
 /// `post_code_to_avg_pp()`.
 fn post_code_to_avg_pp(c: u8) -> f32 {
     match c {
@@ -1098,5 +1106,21 @@ pub fn print_alidisplay(
             i1 -= ni;
         }
         pos += cur_aliwidth;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::el_pp_code;
+
+    /// A local end's PP code adds 0.05 in double, as C promotes it: "9**" averages 0.95f,
+    /// which stays just under 1.0 that way, so '9' (in float it would be '*'). Found by the
+    /// farm differential (TRNAinf-euk, `--rfam`, a 3-residue local end).
+    #[test]
+    fn el_pp_code_adds_in_double() {
+        assert_eq!(el_pp_code(b"9**"), b'9');
+        assert_eq!(el_pp_code(b"***"), b'*');
+        assert_eq!(el_pp_code(b"5"), b'5');
+        assert_eq!(el_pp_code(b"0"), b'0');
     }
 }
