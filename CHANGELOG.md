@@ -33,7 +33,7 @@
   eukaryotic isotype models, `-g --mid --toponly --notrunc`) takes 58.6 s against Infernal's
   75.6 s on one thread and 25.6 s against 51.2 s on four, in up to twice Infernal's memory
   (79 MB against 42 MB on one thread).
-- mmft 0.8.0 and mm-io 0.2.1: `--log FILE` is refused when FILE is one of the inputs, instead of
+- mmft 0.9.0 and mm-io 0.2.1: `--log FILE` is refused when FILE is one of the inputs, instead of
   emptying it. The tables are unchanged.
 
 ## 0.1.2 (Quasiantennaria)
