@@ -5,10 +5,11 @@
 //! `tandem.fa` holds tRNAs of `mrum-tRNAs10.fa` back to back, so that envelope definition has to
 //! split regions by stochastic traceback.
 //!
-//! Off glibc the tandem cases are ignored: their dumps hold values Infernal works out with
-//! `logf`/`expf`/`exp` (bias filter scores, P-values), recorded with glibc, and macOS's libm rounds
-//! a few of them one unit in the last place differently (seen on the Intel runner, 2026-12-17).
-//! The reports and tables built from them are still compared there (`tests/cm_ref.rs`).
+//! Off glibc the dumps are not compared: they hold values Infernal works out with
+//! `logf`/`expf`/`exp` (Forward and bias filter scores, P-values), recorded with glibc, and
+//! macOS's libm rounds a few of them one unit in the last place differently (on the Intel runner
+//! in the tandem cases, on Apple silicon a Forward score in the targets cases; 2026-12-17). The
+//! reports and tables built from them are still compared there (`tests/cm_ref.rs`).
 
 #[path = "../dev/cmp7dump_fmt.rs"]
 mod fmt;
@@ -31,11 +32,19 @@ fn check(golden: &str, seqs: &str, opts: &str) {
 }
 
 #[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_env = "gnu")),
+    ignore = "Infernal's values were recorded with glibc; another libm rounds some exp/log results differently"
+)]
 fn targets_default() {
     check("cm_p7_targets.tsv", "tests/data/cm/targets.fa", "");
 }
 
 #[test]
+#[cfg_attr(
+    not(all(target_os = "linux", target_env = "gnu")),
+    ignore = "Infernal's values were recorded with glibc; another libm rounds some exp/log results differently"
+)]
 fn targets_viterbi_tier() {
     check("cm_p7_targets_Z30.tsv", "tests/data/cm/targets.fa", "-Z 30");
 }
