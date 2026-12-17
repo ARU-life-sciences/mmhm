@@ -22,26 +22,28 @@ the build order and the compatibility contract are in [`scope.md`](scope.md).
 
 ## cmsearch
 
-`mmhm cmsearch` is Infernal's cmsearch without truncated hits: it reads Infernal 1.1 covariance
-models (calibrated, as E-values need) and writes Infernal 1.1.5's text report (hit list,
-alignments with posterior probabilities, pipeline statistics) and `--tblout`, local or glocal
-(`-g`), with Infernal's default pipeline (HMM filters, then the HMM-banded CYK filter, Inside and
-optimal-accuracy alignment), `--mid`, `--rfam`, `--nohmm` or `--max`. Reports and tables are
-identical to Infernal's on the cases compared (`tests/data/ref`, `dev/README.md`), apart from the
-banner's version lines and the CPU time. Truncated hits are not offered yet, so the filtered
-pipelines need `--notrunc` (`--nohmm` and `--max` imply it), and a local search of a model without
-base pairs (Infernal searches those with the HMM alone) is refused with a message;
-[`cm-scope/cm-scope.typ`](cm-scope/cm-scope.typ) has the plan. These are the searches
-tRNAscan-SE runs, apart from its truncated-tRNA search (the default pipeline with truncated hits);
-its isotype step is `cmscan` (below). With mmhm as its cmsearch (and Infernal for that one search),
+`mmhm cmsearch` is Infernal's cmsearch: it reads Infernal 1.1 covariance models (calibrated, as
+E-values need) and writes Infernal 1.1.5's text report (hit list, alignments with posterior
+probabilities, pipeline statistics) and `--tblout`, local or glocal (`-g`), with Infernal's
+default pipeline (HMM filters, then the HMM-banded CYK filter, Inside and optimal-accuracy
+alignment), `--mid`, `--rfam`, `--nohmm` or `--max`, and hits truncated at the ends of the
+targets (as Infernal, unless `--notrunc`; `--nohmm` and `--max` never look for them). Reports and
+tables are identical to Infernal's on the cases compared (`tests/data/ref`, `dev/README.md`),
+apart from the banner's version lines and the CPU time. Not offered yet: `--anytrunc` (truncated
+hits anywhere in the targets), and a local search of a model without base pairs (Infernal
+searches those with the HMM alone); both are refused with a message.
+[`cm-scope/cm-scope.typ`](cm-scope/cm-scope.typ) has the plan. These cover the searches
+tRNAscan-SE runs; its isotype step is `cmscan` (below). With mmhm as its cmsearch (and Infernal for that one search),
 tRNAscan-SE 2.0.12 wrote the same output as with Infernal in 61 of 61 runs, and with mmhm as its
 cmscan as well in the 17 of them that have an isotype step (`dev/trnascan/`). With `--nohmm`
 and `--max` it is 1.6 and 1.5 times faster than Infernal 1.1.5 on an archaeal genome (4 threads
 each), and with the HMM filters 1.1 to 1.2 times faster on one thread (local default 1.34 s
-against 1.49 s, `-g --mid` 2.45 s against 3.04 s; `dev/README.md` has the table).
+against 1.49 s, `-g --mid` 2.45 s against 3.04 s; `dev/README.md` has the table). With truncated hits it is 1.0 to 1.3 times as fast on one thread (`-g` 1.05 s
+against 1.15 s, `--mid` 3.43 s against 4.15 s; tRNAscan-SE's `-g --toponly --notextw` on 1,120
+tRNAs with flanks, 26.6 s against 32.6 s).
 
 ```sh
-mmhm cmsearch -g --mid --notrunc --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt
+mmhm cmsearch -g --mid --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt
 ```
 
 ## cmscan

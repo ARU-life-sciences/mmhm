@@ -244,6 +244,8 @@ impl CmscanArgs {
             inc_e: self.inc_e.unwrap_or(d.inc_e),
             inc_t: self.inc_t.unwrap_or(d.inc_t),
             z: None,
+            // refused above unless --notrunc (or --nohmm/--max, which never look for them)
+            trunc: false,
             top: !self.bottomonly,
             bottom: !self.toponly,
             null3: !self.nonull3,

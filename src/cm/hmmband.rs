@@ -14,10 +14,13 @@
 
 #![allow(clippy::needless_range_loop, clippy::too_many_arguments)]
 
-use super::config::{Configured, prob2score};
-use super::cp9::{Cp9, Cp9Map, o};
+use super::config::{Configured, prob2score, sre_exp2};
+use super::cp9::{Cp9, Cp9Map, EmitMap, emit_map, o};
 use super::scan::ilogsum;
-use super::{Cm, NEG_INFTY, nd, sid, st, state_delta, state_left_delta};
+use super::trunc::{
+    allows_truncation, enforces_final_res, enforces_first_res, fill_from_pass, pass,
+};
+use super::{Cm, NEG_INFTY, nd, sid, st, state_delta, state_left_delta, state_right_delta};
 
 const IMAX: i32 = i32::MAX;
 const IMIN: i32 = i32::MIN;
@@ -318,7 +321,12 @@ pub fn backward(h: &Cp9, dsq: &[u8], i0: usize, j0: usize, do_scan: bool, mx: &m
     s
 }
 
-/// HMM and CM bands for one subsequence (`CP9Bands_t`, standard pass only).
+/// `DEFAULT_CP9BANDS_THRESH1`, `DEFAULT_CP9BANDS_THRESH2`: occupancy thresholds of HMM
+/// positions 'maybe used' and 'likely used' in a truncated hit.
+pub const THRESH1: f32 = 0.01;
+pub const THRESH2: f32 = 0.98;
+
+/// HMM and CM bands for one subsequence (`CP9Bands_t`).
 #[derive(Clone, Debug)]
 pub struct Bands {
     pub hmm_m: usize,
@@ -339,6 +347,24 @@ pub struct Bands {
     /// d bands per state and j (index j - jmin[v]).
     pub hdmin: Vec<Vec<i32>>,
     pub hdmax: Vec<Vec<i32>>,
+    /// Truncated passes: the occupancy thresholds (raised and lowered as tau is),
+    /// the first and last HMM positions above them (`sp1`, `ep1`: thresh1; `sp2`, `ep2`:
+    /// thresh2), and the i band of right and j band of left marginal alignments.
+    pub thresh1: f32,
+    pub thresh2: f32,
+    pub sp1: i32,
+    pub sp2: i32,
+    pub ep1: i32,
+    pub ep2: i32,
+    pub rmarg_imin: i32,
+    pub rmarg_imax: i32,
+    pub lmarg_jmin: i32,
+    pub lmarg_jmax: i32,
+    /// Per state (0..=M, M the EL state): whether its J, L, R and T matrices are needed.
+    pub jvalid: Vec<bool>,
+    pub lvalid: Vec<bool>,
+    pub rvalid: Vec<bool>,
+    pub tvalid: Vec<bool>,
 }
 
 impl Bands {
@@ -359,11 +385,26 @@ impl Bands {
             jmax: vec![0; cm_m],
             hdmin: vec![Vec::new(); cm_m],
             hdmax: vec![Vec::new(); cm_m],
+            thresh1: THRESH1,
+            thresh2: THRESH2,
+            sp1: -1,
+            sp2: -1,
+            ep1: -1,
+            ep2: -1,
+            rmarg_imin: -1,
+            rmarg_imax: -2,
+            lmarg_jmin: -1,
+            lmarg_jmax: -2,
+            jvalid: vec![true; cm_m + 1],
+            lvalid: vec![true; cm_m + 1],
+            rvalid: vec![true; cm_m + 1],
+            tvalid: (0..=cm_m).map(|v| v < cm_m).collect(),
         }
     }
 
-    /// `ij2d_bands()` (not truncated), after `cp9_GrowHDBands()`.
-    fn ij2d(&mut self, sttype: &[u8]) {
+    /// `ij2d_bands()`, after `cp9_GrowHDBands()`; `do_trunc`: for truncated alignment, where
+    /// an MP state may emit only one residue.
+    fn ij2d(&mut self, sttype: &[u8], do_trunc: bool) {
         for v in 0..self.cm_m {
             let n = (self.jmax[v] - self.jmin[v] + 1).max(0) as usize;
             let (hn, hx) = (&mut self.hdmin[v], &mut self.hdmax[v]);
@@ -373,7 +414,12 @@ impl Bands {
                 hn.resize(n, 0);
                 hx.resize(n, 0);
             } else {
-                let dn = state_delta(sttype[v]) as i32;
+                let t = sttype[v];
+                let dn = if do_trunc {
+                    state_left_delta(t).max(state_right_delta(t)) as i32
+                } else {
+                    state_delta(t) as i32
+                };
                 for jp in 0..n as i32 {
                     let j = jp + self.jmin[v];
                     let hdn = j - self.imax[v] + 1;
@@ -393,14 +439,21 @@ impl Bands {
     /// `cp9_ShiftCMBands(cm, i, j, FALSE)`: bands for the hit `i..=j` in its own coordinates
     /// (1..=j-i+1).
     pub fn shift(&mut self, sttype: &[u8], i: i64, j: i64) {
+        self.shift_tr(sttype, i, j, false)
+    }
+
+    /// `cp9_ShiftCMBands(cm, i, j, do_trunc)`.
+    pub fn shift_tr(&mut self, sttype: &[u8], i: i64, j: i64, do_trunc: bool) {
         let ip = (i - 1) as i32;
         let lp = (j - i + 1) as i32;
         for v in 0..self.cm_m {
-            let sd = state_delta(sttype[v]) as i32;
+            let t = sttype[v];
+            let sd = state_delta(t) as i32;
+            let sdlr = state_left_delta(t).max(state_right_delta(t)) as i32;
             if self.imin[v] > 0 {
                 let min_i = 1;
-                let max_i = lp + 1 - sd;
-                let min_j = sd;
+                let max_i = if do_trunc { lp + 1 - sdlr } else { lp + 1 - sd };
+                let min_j = if do_trunc { sdlr } else { sd };
                 let max_j = lp.max(min_j);
                 self.imin[v] = (self.imin[v] - ip).max(min_i);
                 self.imax[v] = (self.imax[v] - ip).min(max_i);
@@ -418,7 +471,7 @@ impl Bands {
                 }
             }
         }
-        self.ij2d(sttype);
+        self.ij2d(sttype, do_trunc);
     }
 
     /// `cm_hb_mx_SizeNeeded()`: cells and megabytes of the banded matrix for a subsequence of
@@ -444,7 +497,54 @@ impl Bands {
         mb = (mb as f64 * 0.000001) as f32;
         (ncells, mb)
     }
+
+    /// `cm_tr_hb_mx_SizeNeeded()`: megabytes of the truncated banded matrix (J, L, R and T
+    /// decks of the valid states) for a subsequence of length `l`.
+    pub fn tr_hb_mx_size(&self, l: usize, local_end: bool) -> f32 {
+        let m = self.cm_m;
+        let (mut jn, mut ln, mut rn, mut tn) = (0i64, 0i64, 0i64, 0i64);
+        let mut mb = (SIZEOF_CM_TR_HB_MX + 4 * (m + 1) * 8 + 4 * (m + 1) * 4) as f32;
+        for v in 0..m {
+            let jbw = self.jmax[v] - self.jmin[v];
+            let cells = || -> i64 {
+                (0..=jbw)
+                    .map(|jp| (self.hdmax[v][jp as usize] - self.hdmin[v][jp as usize] + 1) as i64)
+                    .sum()
+            };
+            for (valid, n) in [
+                (self.jvalid[v], &mut jn),
+                (self.lvalid[v], &mut ln),
+                (self.rvalid[v], &mut rn),
+                (self.tvalid[v], &mut tn),
+            ] {
+                if valid {
+                    mb += (8i64 * (jbw as i64 + 1)) as u64 as f32;
+                    *n += cells();
+                }
+            }
+        }
+        if local_end {
+            let el = (((l as i64 + 2) * (l as i64 + 1)) as f64 * 0.5) as i64;
+            for (valid, n) in [
+                (self.jvalid[m], &mut jn),
+                (self.lvalid[m], &mut ln),
+                (self.rvalid[m], &mut rn),
+            ] {
+                if valid {
+                    mb += (8 * (l + 1)) as f32;
+                    *n += el;
+                }
+            }
+        }
+        for n in [jn, ln, rn, tn] {
+            mb += (4i64.wrapping_mul(n)) as u64 as f32;
+        }
+        (mb as f64 * 0.000001) as f32
+    }
 }
+
+/// `sizeof(CM_TR_HB_MX)` in Infernal 1.1.5 on x86-64, for `cm_tr_hb_mx_SizeNeeded()`.
+pub const SIZEOF_CM_TR_HB_MX: usize = 192;
 
 /// `StateIsDetached()`.
 fn detached(cm: &Cm, v: usize) -> bool {
@@ -1016,6 +1116,7 @@ fn hmm2ij(
     i0: i32,
     j0: i32,
     doing_search: bool,
+    do_trunc: bool,
 ) {
     let hm = b.hmm_m;
     let hmm_is_localized = h.local_begin || h.local_end || h.el;
@@ -1026,6 +1127,8 @@ fn hmm2ij(
     b.jmax.fill(-2);
     let r = enforce_valid_parse(h, b, i0, j0, doing_search);
     let (imin, imax, jmin, jmax) = (&mut b.imin, &mut b.imax, &mut b.jmin, &mut b.jmax);
+    let (lvalid, rvalid, tvalid) = (&b.lvalid, &b.rvalid, &b.tvalid);
+    let jvalid = &mut b.jvalid;
     let mut lpos: i32 = 0;
     let mut rpos: i32 = 0;
     let mut nd_pda: Vec<usize> = vec![0, 0];
@@ -1043,12 +1146,13 @@ fn hmm2ij(
                     imax[v] = if imax[w] != -2 { imax[w] } else { imax[y] };
                     jmin[v] = if jmin[y] != -1 { jmin[y] } else { jmin[w] };
                     jmax[v] = if jmax[y] != -2 { jmax[y] } else { jmax[w] };
-                    if imin[w] == -1
-                        || jmin[w] == -1
-                        || imin[y] == -1
-                        || jmin[y] == -1
-                        || imax[w] == -2
-                        || jmax[y] == -2
+                    if !do_trunc
+                        && (imin[w] == -1
+                            || jmin[w] == -1
+                            || imin[y] == -1
+                            || jmin[y] == -1
+                            || imax[w] == -2
+                            || jmax[y] == -2)
                     {
                         for s in [v, w, y, y + 1] {
                             imin[s] = -1;
@@ -1254,6 +1358,34 @@ fn hmm2ij(
             }
         }
     }
+    if do_trunc {
+        for v in 0..m {
+            if lvalid[v] || tvalid[v] {
+                jmin[v] = if jmin[v] == -1 {
+                    b.lmarg_jmin
+                } else {
+                    jmin[v].min(b.lmarg_jmin)
+                };
+                jmax[v] = if jmax[v] == -2 {
+                    b.lmarg_jmax
+                } else {
+                    jmax[v].max(b.lmarg_jmax)
+                };
+            }
+            if rvalid[v] || tvalid[v] {
+                imin[v] = if imin[v] == -1 {
+                    b.rmarg_imin
+                } else {
+                    imin[v].min(b.rmarg_imin)
+                };
+                imax[v] = if imax[v] == -2 {
+                    b.rmarg_imax
+                } else {
+                    imax[v].max(b.rmarg_imax)
+                };
+            }
+        }
+    }
     if !doing_search {
         imin[0] = i0;
         if imin[1] != -1 {
@@ -1280,6 +1412,9 @@ fn hmm2ij(
             imax[v] = -2;
             jmax[v] = -2;
         }
+        if do_trunc {
+            continue;
+        }
         if cm.sttype[v] == st::MP {
             if jmax[v] == i0 {
                 imin[v] = -1;
@@ -1302,6 +1437,9 @@ fn hmm2ij(
         }
     }
     if hmm_is_localized && local_cm {
+        if do_trunc {
+            jvalid[0] = true;
+        }
         if imin[0] == -1 {
             imin[0] = i0;
             imax[0] = i0;
@@ -1320,6 +1458,11 @@ fn hmm2ij(
             let v = cm.nodemap[n];
             let w = cm.cfirst[v] as usize;
             let y = cm.cnum[v] as usize;
+            if do_trunc {
+                jvalid[v] = true;
+                jvalid[w] = true;
+                jvalid[y] = true;
+            }
             if imin[v] != -1 && imin[w] != -1 && imin[y] != -1 {
                 if !doing_search {
                     imin[v] = imin[v].min(i0);
@@ -1368,6 +1511,9 @@ fn hmm2ij(
         } else {
             assert!(matches!(cm.ndtype[n], nd::MATL | nd::MATP | nd::MATR));
             let v = cm.nodemap[n];
+            if do_trunc {
+                jvalid[v] = true;
+            }
             if !doing_search {
                 if imin[v] == -1 {
                     imin[v] = i0;
@@ -1395,16 +1541,238 @@ fn hmm2ij(
     }
 }
 
+/// `Score2Prob(sc, 1.)`.
+fn score2prob(sc: i32) -> f32 {
+    if sc == NEG_INFTY {
+        0.0
+    } else {
+        (1.0f64 * sre_exp2((sc as f32) as f64 / 1000.0)) as f32
+    }
+}
+
+/// `cp9_PredictStartAndEndPositions()`: from the posteriors `pmx` (rows 0..=L of `i0..=j0`),
+/// the first and last HMM nodes whose occupancy exceeds `thresh1` and `thresh2`, and from
+/// their bands the i band of right and j band of left marginal alignments.
+fn predict_start_end(pmx: &Cp9Mx, b: &mut Bands, i0: i32, j0: i32) {
+    let hm = b.hmm_m as i32;
+    let l = (j0 - i0 + 1) as usize;
+    let w = pmx.m + 1;
+    let unreachable =
+        |b: &Bands, k: usize| b.pn_min_m[k] == -1 && b.pn_min_i[k] == -1 && b.pn_min_d[k] == -1;
+    let occ = |k: usize| -> f32 {
+        let mut iocc = NEG_INFTY;
+        for i in 0..=l {
+            iocc = il(iocc, il(pmx.mmx[i * w + k], pmx.dmx[i * w + k]));
+        }
+        score2prob(iocc)
+    };
+    let mut k = 1i32;
+    b.sp1 = -1;
+    b.sp2 = -1;
+    while k <= hm && (b.sp1 == -1 || b.sp2 == -1) {
+        if !unreachable(b, k as usize) {
+            let pocc = occ(k as usize);
+            if b.sp1 == -1 && pocc > b.thresh1 {
+                b.sp1 = k;
+            }
+            if b.sp2 == -1 && pocc > b.thresh2 {
+                b.sp2 = k;
+            }
+        }
+        k += 1;
+    }
+    if k == hm + 1 {
+        if b.sp1 == -1 {
+            b.sp1 = hm + 1;
+        }
+        if b.sp2 == -1 {
+            b.sp2 = hm + 1;
+        }
+    }
+    if b.sp1 == hm + 1 && b.sp2 == hm + 1 {
+        b.ep1 = 0;
+        b.ep2 = 0;
+    } else {
+        b.ep1 = -1;
+        b.ep2 = -1;
+        k = hm;
+        while k >= 1 && (b.ep1 == -1 || b.ep2 == -1) {
+            if !unreachable(b, k as usize) {
+                let pocc = occ(k as usize);
+                if b.ep1 == -1 && pocc > b.thresh1 {
+                    b.ep1 = k;
+                }
+                if b.ep2 == -1 && pocc > b.thresh2 {
+                    b.ep2 = k;
+                }
+            }
+            k -= 1;
+        }
+        if k == 0 {
+            if b.ep1 == -1 {
+                b.ep1 = 0;
+            }
+            if b.ep2 == -1 {
+                b.ep2 = 0;
+            }
+        }
+    }
+    let (sp1, sp2, ep1, ep2) = (b.sp1, b.sp2, b.ep1, b.ep2);
+    // the HMM bands of node k that are set (>= 0); deletes are off by one in j
+    let bands_of = |b: &Bands, k: i32, max: bool, del_off: i32| -> [Option<i32>; 3] {
+        let k = k as usize;
+        let (m, i, d) = if max {
+            (b.pn_max_m[k], b.pn_max_i[k], b.pn_max_d[k])
+        } else {
+            (b.pn_min_m[k], b.pn_min_i[k], b.pn_min_d[k])
+        };
+        [
+            (m >= 0).then_some(m),
+            (i >= 0).then_some(i),
+            (d >= 0).then_some(d - del_off),
+        ]
+    };
+    if sp1 == hm + 1 {
+        b.rmarg_imin = i0;
+    } else {
+        let mut x = IMAX;
+        for kk in [sp1, sp2] {
+            if kk != hm + 1 {
+                for v in bands_of(b, kk, false, 0).into_iter().flatten() {
+                    x = x.min(v);
+                }
+            }
+        }
+        if x == IMAX || sp1 == hm + 1 || sp2 == hm + 1 {
+            x = i0;
+        }
+        b.rmarg_imin = x.max(i0).min(j0 + 1);
+    }
+    if sp1 == hm + 1 {
+        b.rmarg_imax = j0;
+    } else {
+        let mut x = IMIN;
+        for kk in [sp1, sp2] {
+            if kk != hm + 1 {
+                for v in bands_of(b, kk, true, 0).into_iter().flatten() {
+                    x = x.max(v);
+                }
+            }
+        }
+        if x == IMIN || sp1 == hm + 1 || sp2 == hm + 1 {
+            x = j0 + 1;
+        }
+        b.rmarg_imax = x.max(i0).min(j0 + 1);
+    }
+    if ep1 == 0 {
+        b.lmarg_jmin = i0 - 1;
+    } else {
+        let mut x = IMAX;
+        for kk in [ep1, ep2] {
+            if kk != 0 {
+                for v in bands_of(b, kk, false, 1).into_iter().flatten() {
+                    x = x.min(v);
+                }
+            }
+        }
+        if x == IMAX || ep1 == 0 || ep2 == 0 {
+            x = i0 - 1;
+        }
+        b.lmarg_jmin = x.max(i0 - 1).min(j0);
+    }
+    if ep1 == 0 {
+        b.lmarg_jmax = j0;
+    } else {
+        let mut x = IMIN;
+        for kk in [ep1, ep2] {
+            if kk != 0 {
+                for v in bands_of(b, kk, true, 1).into_iter().flatten() {
+                    x = x.max(v);
+                }
+            }
+        }
+        if x == IMIN || ep1 == 0 || ep2 == 0 {
+            x = j0;
+        }
+        b.lmarg_jmax = x.max(i0 - 1).min(j0);
+    }
+}
+
+/// `cp9_MarginalCandidatesFromStartEndPositions()`: for each state, whether joint (J), left
+/// (L), right (R) and terminal (T) marginal alignments through it are possible in pass `p`.
+fn marginal_candidates(cm: &Cm, emap: &EmitMap, b: &mut Bands, p: usize, local_end: bool) {
+    let (allow_l, allow_r, allow_t) = fill_from_pass(p).expect("truncated pass");
+    for v in 0..b.cm_m {
+        let n = cm.ndidx[v];
+        let t = cm.ndtype[n];
+        let lpos = if matches!(t, nd::MATP | nd::MATL) {
+            emap.lpos[n]
+        } else {
+            emap.lpos[n] + 1
+        };
+        let rpos = if matches!(t, nd::MATP | nd::MATR) {
+            emap.rpos[n]
+        } else {
+            emap.rpos[n] - 1
+        };
+        b.jvalid[v] = lpos >= b.sp1 && rpos <= b.ep1;
+        b.lvalid[v] = allow_l && (lpos >= b.sp1 && lpos <= b.ep1) && rpos > b.ep2;
+        b.rvalid[v] = allow_r && (rpos <= b.ep1 && rpos >= b.sp1) && lpos < b.sp2;
+        b.tvalid[v] = cm.sttype[v] == st::B && allow_t && lpos < b.sp2 && rpos > b.ep2;
+    }
+    let mut v = 0;
+    while v < b.cm_m {
+        let (j, l, r, t) = (b.jvalid[v], b.lvalid[v], b.rvalid[v], b.tvalid[v]);
+        match cm.sttype[v] {
+            st::B => {
+                b.jvalid[0] |= j;
+                b.lvalid[0] |= l;
+                b.rvalid[0] |= r;
+                b.tvalid[0] |= t;
+            }
+            st::MP => {
+                b.jvalid[0] |= j;
+                b.lvalid[0] |= l;
+                b.rvalid[0] |= r;
+            }
+            st::ML | st::IL => {
+                b.jvalid[0] |= j;
+                b.lvalid[0] |= l;
+            }
+            st::MR | st::IR => {
+                b.jvalid[0] |= j;
+                b.rvalid[0] |= r;
+            }
+            _ => {}
+        }
+        if b.jvalid[0] && b.lvalid[0] && b.rvalid[0] && b.tvalid[0] {
+            v = b.cm_m;
+        }
+        v += 1;
+    }
+    if local_end {
+        let m = cm.m;
+        b.jvalid[m] = true;
+        b.lvalid[m] = true;
+        b.rvalid[m] = true;
+    }
+}
+
 /// Work space for computing bands: the CP9 Forward and Backward matrices.
 #[derive(Clone, Debug, Default)]
 pub struct BandWork {
     pub fmx: Cp9Mx,
     pub bmx: Cp9Mx,
+    /// The model's emit map, for truncated passes.
+    pub emap: Option<EmitMap>,
 }
 
-/// `cp9_Seq2Bands()` for the standard pass (not truncated), at tail loss `tau`, for residues
-/// `i0..=j0` of `dsq` (1-based). `doing_search`: scanning Forward/Backward (bands for a
-/// search), else bands for aligning the whole subsequence.
+/// `cp9_Seq2Bands()` for pipeline pass `p` at tail loss `tau`, for residues `i0..=j0` of
+/// `dsq` (1-based), with `h` the CP9 of the pass (`cm->cp9` for the standard pass, else
+/// `Rcp9` for 5' truncation, `Lcp9` for 3', `Tcp9` for both). `doing_search`: scanning
+/// Forward/Backward (bands for a search), else bands for aligning the whole subsequence; a
+/// truncated pass that forces the first (final) residue into hits does not scan Forward
+/// (Backward).
 pub fn seq2bands(
     c: &Configured,
     h: &Cp9,
@@ -1413,14 +1781,20 @@ pub fn seq2bands(
     j0: usize,
     tau: f64,
     doing_search: bool,
+    p: usize,
     b: &mut Bands,
     work: &mut BandWork,
 ) {
     assert!(i0 <= j0 && i0 >= 1);
     assert!(tau <= 0.5);
-    let do_scan = doing_search;
-    forward(h, dsq, i0, j0, do_scan, &mut work.fmx);
-    backward(h, dsq, i0, j0, do_scan, &mut work.bmx);
+    let do_trunc = allows_truncation(p);
+    let (do_fwd_scan, do_bck_scan) = if doing_search {
+        (!enforces_first_res(p), !enforces_final_res(p))
+    } else {
+        (false, false)
+    };
+    forward(h, dsq, i0, j0, do_fwd_scan, &mut work.fmx);
+    backward(h, dsq, i0, j0, do_bck_scan, &mut work.bmx);
     fb2hmmbands(
         h,
         dsq,
@@ -1430,8 +1804,18 @@ pub fn seq2bands(
         i0,
         j0,
         1.0 - tau,
-        do_scan,
+        do_fwd_scan,
     );
+    if do_trunc {
+        predict_start_end(&work.bmx, b, i0 as i32, j0 as i32);
+        let emap = work.emap.get_or_insert_with(|| emit_map(&c.cm));
+        marginal_candidates(&c.cm, emap, b, p, c.local());
+    } else {
+        b.jvalid.fill(true);
+        b.lvalid.fill(false);
+        b.rvalid.fill(false);
+        b.tvalid.fill(false);
+    }
     hmm2ij(
         &c.cm,
         c.local(),
@@ -1441,8 +1825,9 @@ pub fn seq2bands(
         i0 as i32,
         j0 as i32,
         doing_search,
+        do_trunc,
     );
-    b.ij2d(&c.cm.sttype);
+    b.ij2d(&c.cm.sttype, do_trunc);
     b.tau = tau;
 }
 
@@ -1469,18 +1854,80 @@ pub fn iterate_seq2bands(
     b: &mut Bands,
     work: &mut BandWork,
 ) -> Result<f32, TooBig> {
+    iterate_seq2bands_pass(
+        c,
+        h,
+        dsq,
+        i0,
+        j0,
+        pass::STD_ANY,
+        tau,
+        maxtau,
+        size_limit,
+        do_iterate,
+        b,
+        work,
+    )
+}
+
+/// [`iterate_seq2bands`] for pipeline pass `p` with `h` its CP9 (see [`seq2bands`]). In a
+/// truncated pass the occupancy thresholds are loosened along with tau (`thresh1` up by
+/// 0.02 to 0.5, `thresh2` down by 0.01 to 0.75), from their defaults: `pli_dispatch_cm_search()`
+/// restores them after every envelope.
+pub fn iterate_seq2bands_pass(
+    c: &Configured,
+    h: &Cp9,
+    dsq: &[u8],
+    i0: usize,
+    j0: usize,
+    p: usize,
+    tau: f64,
+    maxtau: f64,
+    size_limit: f32,
+    do_iterate: bool,
+    b: &mut Bands,
+    work: &mut BandWork,
+) -> Result<f32, TooBig> {
+    let do_trunc = allows_truncation(p);
     let mut tau = tau;
     let mut tau_at_limit = false;
+    let mut thresh1_at_limit = !do_trunc;
+    let mut thresh2_at_limit = !do_trunc;
+    b.thresh1 = THRESH1;
+    b.thresh2 = THRESH2;
     let mb = loop {
-        seq2bands(c, h, dsq, i0, j0, tau, true, b, work);
-        let (_, mb) = b.hb_mx_size(j0 + 1 - i0, c.local());
-        if mb < size_limit || !do_iterate || tau_at_limit {
+        seq2bands(c, h, dsq, i0, j0, tau, true, p, b, work);
+        let mb = if do_trunc {
+            b.tr_hb_mx_size(j0 + 1 - i0, c.local())
+        } else {
+            b.hb_mx_size(j0 + 1 - i0, c.local()).1
+        };
+        if mb < size_limit || !do_iterate {
             break mb;
         }
-        tau *= 2.0;
-        if tau >= maxtau {
-            tau = maxtau;
-            tau_at_limit = true;
+        if tau_at_limit && thresh1_at_limit && thresh2_at_limit {
+            break mb;
+        }
+        if !tau_at_limit {
+            tau *= 2.0;
+            if tau >= maxtau {
+                tau = maxtau;
+                tau_at_limit = true;
+            }
+        }
+        if !thresh1_at_limit {
+            b.thresh1 = (b.thresh1 as f64 + 0.02) as f32;
+            if b.thresh1 as f64 >= 0.50 {
+                b.thresh1 = 0.50;
+                thresh1_at_limit = true;
+            }
+        }
+        if !thresh2_at_limit {
+            b.thresh2 = (b.thresh2 as f64 - 0.01) as f32;
+            if b.thresh2 as f64 <= 0.75 {
+                b.thresh2 = 0.75;
+                thresh2_at_limit = true;
+            }
         }
     };
     if mb > size_limit {

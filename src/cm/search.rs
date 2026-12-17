@@ -1,5 +1,7 @@
-//! cmsearch's pipeline without truncated hits (`cm_Pipeline()` in `cm_pipeline.c`,
-//! `serial_loop()` in `cmsearch.c`): the default, `--mid`, `--rfam`, `--nohmm` and `--max`.
+//! cmsearch's pipeline (`cm_Pipeline()` in `cm_pipeline.c`, `serial_loop()` in `cmsearch.c`):
+//! the default, `--mid`, `--rfam`, `--nohmm` and `--max`, with or without the passes that look
+//! for hits truncated at the ends of the targets (the HMM pipelines only; see
+//! [`super::trunc`]).
 //!
 //! Each target sequence is read in windows of 100,000 new residues with up to `maxW` residues
 //! of the window before as context (`esl_sqio_ReadWindow()`), and each window is searched on
@@ -17,6 +19,12 @@
 //! posteriors: `pli_align_hit()`). Bands are tightened up to tau 0.05 until their matrix fits
 //! the size limit; an envelope whose matrix never fits is skipped, as in Infernal.
 //!
+//! Unless `--notrunc`, a window that holds the 5' end of its target is searched again, its
+//! first maxW residues, for hits that the target's start truncates (pass 2); the 3' end
+//! likewise (pass 3); and a window that holds both ends and is no longer than maxW, for hits
+//! truncated at both (pass 4). These passes use the truncated profiles of the filter HMM,
+//! the truncated CP9s for bands and the truncated CM scanners and alignment.
+//!
 //! Windows are searched on the thread pool and their hits put back in Infernal's order (window
 //! by window, top strand then bottom), which decides ties when the hits are sorted. Then, as
 //! cmsearch: E-values, greedy removal of overlapping hits (from overlapping windows too),
@@ -28,16 +36,19 @@ use rayon::prelude::*;
 
 use super::Cm;
 use super::align_hb::{AlignWork, align_hit};
+use super::align_trhb::{TrAlignWork, tr_align_hit};
 use super::config::{Configured, Mode};
 use super::cp9::Cp9;
-use super::display::{AliDisplay, ModelDisplay, alidisplay};
+use super::display::{AliDisplay, ModelDisplay, TrInfo, alidisplay, alidisplay_tr};
 use super::dpsmall::cyk_align;
 use super::exp_mode;
-use super::hmmband::{self, BandWork, iterate_seq2bands, mxsize_limit_from_w};
-use super::p7filter::{Counts, FilterWork, Overrides, P7Filter, Pipeline, Thresholds};
+use super::hmmband::{self, BandWork, iterate_seq2bands_pass, mxsize_limit_from_w};
+use super::p7filter::{Counts, Envelope, FilterWork, Overrides, P7Filter, Pipeline, Thresholds};
 use super::parsetree::Parsetree;
 use super::scan::{Bands, ScanModel, ScanOpts, cyk_scan, fcount, inside_scan, null3_of_seq};
 use super::scan_hb::{HbMx, cyk_scan_hb, inside_scan_hb};
+use super::scan_trhb::{TrHbMx, ftr_inside_scan_hb, tr_cyk_scan_hb};
+use super::trunc::{TrPenalties, cp9_for_pass, enforces_final_res, enforces_first_res, pass};
 use crate::alphabet::Alphabet;
 use crate::error::{Error, Result};
 use crate::evd::exp_surv;
@@ -108,6 +119,9 @@ pub struct SearchOpts {
     pub f6: Option<f64>,
     /// `--FZ`: the filters of a search space of this many Mb.
     pub fz: Option<f64>,
+    /// Look for hits truncated at the ends of the targets too (cmsearch without
+    /// `--notrunc`); the HMM pipelines only, as `--nohmm` and `--max` never do.
+    pub trunc: bool,
 }
 
 impl Default for SearchOpts {
@@ -126,6 +140,7 @@ impl Default for SearchOpts {
             null3: true,
             f6: None,
             fz: None,
+            trunc: false,
         }
     }
 }
@@ -148,6 +163,9 @@ pub struct CmHit {
     pub cto: i32,
     pub pvalue: f64,
     pub evalue: f64,
+    /// The pipeline pass that found it (`pass_idx`): 1 for the standard pass, 2 to 4 for
+    /// hits truncated 5', 3' or both ([`pass`]).
+    pub pass: usize,
     /// Removed as overlapping a better hit.
     pub removed: bool,
     pub reported: bool,
@@ -175,8 +193,11 @@ pub struct CmResult {
     /// The filters' switches and thresholds, and what passed the HMM stages.
     pub th: Thresholds,
     pub counts: Counts,
-    /// Residues searched: each residue once per strand searched.
+    /// Residues searched, by every pass: each residue once per strand searched, and the
+    /// residues searched again for truncated hits.
     pub nres_searched: u64,
+    /// The residues searched again for truncated hits (the passes after the first).
+    pub nres_researched: u64,
     /// The alignment of each reported hit, by index into `hits`.
     pub ali: Vec<Option<AliDisplay>>,
 }
@@ -235,6 +256,14 @@ struct HbStages {
     fcyk_lambda: f64,
     /// `pli_mxsize_limit_from_W()`, Mb.
     mxsize: f32,
+    /// What the passes of truncated hits need, if they run.
+    tr: Option<TrStages>,
+}
+
+/// The truncation penalties and the truncated CP9 HMMs (`Lcp9`, `Rcp9`, `Tcp9`).
+struct TrStages {
+    trp: TrPenalties,
+    cp9s: [Cp9; 3],
 }
 
 /// What [`cmsearch`] sets up for a configured model before its HMM banded stages (the filter
@@ -270,6 +299,8 @@ struct HbWork {
     bw: BandWork,
     mx: HbMx,
     aw: AlignWork,
+    trmx: TrHbMx,
+    traw: TrAlignWork,
 }
 
 /// An alignment made in the final stage, for the display once the hit's place is known.
@@ -278,6 +309,7 @@ struct HbAli {
     ppstr: Option<Vec<u8>>,
     avgpp: f32,
     sc: f32,
+    tri: TrInfo,
 }
 
 /// Hits of one strand of one window, in the window's coordinates, and the filter counts.
@@ -288,6 +320,9 @@ struct StrandHits {
     past_cyk: u64,
     past_cyk_res: u64,
     counts: Counts,
+    /// Residues searched by the standard pass and by the others (`nres_top`, `nres_bot`).
+    nres_std: u64,
+    nres_re: u64,
 }
 
 impl StrandHits {
@@ -298,6 +333,8 @@ impl StrandHits {
             past_cyk: 0,
             past_cyk_res: 0,
             counts: Counts::default(),
+            nres_std: 0,
+            nres_re: 0,
         }
     }
 }
@@ -398,6 +435,7 @@ impl Plan<'_> {
                     cto,
                     pvalue: exp_surv(h.score as f64, self.final_mu, self.final_lambda),
                     evalue: 0.0,
+                    pass: pass::STD_ANY,
                     removed: false,
                     reported: false,
                     included: false,
@@ -409,7 +447,13 @@ impl Plan<'_> {
 
     /// `cm_Pipeline()` on one strand of a window with the HMM filters and the HMM banded CM
     /// stages (`pli_p7_filter()`, `pli_p7_env_def()`, `pli_cyk_env_filter()`,
-    /// `pli_final_stage()` with `pli_align_hit()`).
+    /// `pli_final_stage()` with `pli_align_hit()`), pass by pass. With truncated hits on,
+    /// the passes that look for them run where the window holds an end of the target
+    /// (`have5term`, `have3term`: the strand's 5' and 3' ends), unless no window of the
+    /// standard pass got past the local Forward filters. Their hits come after the standard
+    /// pass's, as in Infernal, which runs the HMM stages of every pass before the CM stages
+    /// of any: the order of the stages within a pass is all that matters.
+    #[allow(clippy::too_many_arguments)]
     fn strand_hb(
         &self,
         hb: &HbStages,
@@ -417,27 +461,108 @@ impl Plan<'_> {
         w: &[u8],
         seq: usize,
         in_rc: bool,
+        have5term: bool,
+        have3term: bool,
     ) -> Result<StrandHits> {
-        let c = self.c;
         let mut out = StrandHits::new();
         if w.is_empty() {
             return Ok(out);
         }
-        let envs = hb.p7.envelopes(&mut wk.fw, w, &mut out.counts, None)?;
+        let n = w.len();
+        let max_w = hb.p7.max_w;
+        let tr = hb.tr.is_some();
+        // cm_pipeline_Reuse(), which cmsearch calls after each cm_Pipeline()
+        hb.p7.reuse(&mut wk.fw);
+        let mut nwin_pass_std_any = None;
+        for p in [
+            pass::STD_ANY,
+            pass::P5_ONLY_FORCE,
+            pass::P3_ONLY_FORCE,
+            pass::P5_AND_3P_FORCE,
+        ] {
+            let on = match p {
+                pass::STD_ANY => true,
+                pass::P5_ONLY_FORCE => tr && have5term,
+                pass::P3_ONLY_FORCE => tr && have3term,
+                _ => tr && have5term && have3term && n <= max_w,
+            };
+            if !on {
+                continue;
+            }
+            // residues searched by the pass (nres_top/bot): all but in the terminal passes
+            if p == pass::STD_ANY {
+                out.nres_std += n as u64;
+            } else {
+                out.nres_re += max_w.min(n) as u64;
+            }
+            // no window survived the local Forward filters: the ends won't have any either
+            if p != pass::STD_ANY && nwin_pass_std_any == Some(0) {
+                continue;
+            }
+            // sq2search, and the offset of its first residue in the window
+            let (sq, offset) = if p == pass::STD_ANY || p == pass::P5_AND_3P_FORCE || n <= max_w {
+                (w, 0)
+            } else if p == pass::P5_ONLY_FORCE {
+                (&w[..max_w], 0)
+            } else {
+                (&w[n - max_w..], (n - max_w) as i64)
+            };
+            let (nwin, envs) = hb
+                .p7
+                .envelopes_pass(&mut wk.fw, sq, p, &mut out.counts, None)?;
+            if p == pass::STD_ANY {
+                nwin_pass_std_any = Some(nwin);
+            }
+            self.cm_stages(hb, wk, sq, offset, p, &envs, seq, in_rc, &mut out)?;
+        }
+        Ok(out)
+    }
+
+    /// The CM stages of pass `p` (`pli_cyk_env_filter()`, `pli_final_stage()` with
+    /// `pli_align_hit()`) on `sq`, the sequence the pass searches, which starts `offset`
+    /// residues into the window: the hits are added to `out` in the window's coordinates.
+    /// The truncated passes use the truncated CP9 of the pass for bands, the truncated
+    /// scanners and the truncated alignment; the envelope the CYK filter narrows keeps the
+    /// end the pass forces into its hits.
+    #[allow(clippy::too_many_arguments)]
+    fn cm_stages(
+        &self,
+        hb: &HbStages,
+        wk: &mut HbWork,
+        sq: &[u8],
+        offset: i64,
+        p: usize,
+        envs: &[Envelope],
+        seq: usize,
+        in_rc: bool,
+        out: &mut StrandHits,
+    ) -> Result<()> {
+        let c = self.c;
+        let tr = if p == pass::STD_ANY {
+            None
+        } else {
+            Some(hb.tr.as_ref().expect("truncated passes need their CP9s"))
+        };
+        let cp9 = match tr {
+            Some(t) => cp9_for_pass(&hb.cp9, &t.cp9s, p),
+            None => &hb.cp9,
+        };
+        let (enforce_i0, enforce_j0) = (enforces_first_res(p), enforces_final_res(p));
         // pli_cyk_env_filter(): envelopes that pass, narrowed to the CYK hits' envelope
         let mut surv: Vec<(i64, i64)> = Vec::with_capacity(envs.len());
-        for e in &envs {
+        for e in envs {
             if !hb.p7.th.do_fcyk {
                 surv.push((e.start, e.end));
                 continue;
             }
             let (i0, j0) = (e.start, e.end);
-            if iterate_seq2bands(
+            if iterate_seq2bands_pass(
                 c,
-                &hb.cp9,
-                w,
+                cp9,
+                sq,
                 i0 as usize,
                 j0 as usize,
+                p,
                 FCYK_TAU,
                 MAXTAU,
                 hb.mxsize,
@@ -450,35 +575,66 @@ impl Plan<'_> {
                 // the banded matrix is too big even at maxtau (n_overflow_fcyk)
                 continue;
             }
-            let r = cyk_scan_hb(
-                c,
-                &wk.b,
-                &mut wk.mx,
-                w,
-                i0,
-                j0,
-                0.0,
-                self.o.null3,
-                hb.cyk_env_cutoff,
-            );
-            let p = exp_surv(r.scan.best as f64, hb.fcyk_mu, hb.fcyk_lambda);
-            if p > hb.f6 {
+            let (best, env) = match tr {
+                Some(t) => {
+                    let r = tr_cyk_scan_hb(
+                        c,
+                        &t.trp,
+                        &wk.b,
+                        &mut wk.trmx,
+                        p,
+                        sq,
+                        i0,
+                        j0,
+                        0.0,
+                        self.o.null3,
+                        hb.cyk_env_cutoff,
+                    );
+                    (r.scan.best, r.env)
+                }
+                None => {
+                    let r = cyk_scan_hb(
+                        c,
+                        &wk.b,
+                        &mut wk.mx,
+                        sq,
+                        i0,
+                        j0,
+                        0.0,
+                        self.o.null3,
+                        hb.cyk_env_cutoff,
+                    );
+                    (r.scan.best, r.env)
+                }
+            };
+            let pv = exp_surv(best as f64, hb.fcyk_mu, hb.fcyk_lambda);
+            if pv > hb.f6 {
                 continue;
             }
-            surv.push(r.env.unwrap_or((i0, j0)));
+            let (mut es, mut ee) = (i0, j0);
+            if let Some((ei, ej)) = env {
+                if !enforce_i0 {
+                    es = ei;
+                }
+                if !enforce_j0 {
+                    ee = ej;
+                }
+            }
+            surv.push((es, ee));
         }
         if hb.p7.th.do_fcyk {
-            out.past_cyk = surv.len() as u64;
-            out.past_cyk_res = surv.iter().map(|&(s, e)| (e - s + 1) as u64).sum();
+            out.past_cyk += surv.len() as u64;
+            out.past_cyk_res += surv.iter().map(|&(s, e)| (e - s + 1) as u64).sum::<u64>();
         }
         // pli_final_stage()
         for &(es, ee) in &surv {
-            if iterate_seq2bands(
+            if iterate_seq2bands_pass(
                 c,
-                &hb.cp9,
-                w,
+                cp9,
+                sq,
                 es as usize,
                 ee as usize,
+                p,
                 FINAL_TAU,
                 MAXTAU,
                 hb.mxsize,
@@ -491,42 +647,84 @@ impl Plan<'_> {
                 // n_overflow_final
                 continue;
             }
-            let r = inside_scan_hb(
-                c,
-                &wk.b,
-                &mut wk.mx,
-                w,
-                es,
-                ee,
-                self.t as f32,
-                self.o.null3,
-                0.0,
-            );
-            for h in r.scan.hits {
-                let res = &w[(h.start - 1) as usize..h.stop as usize];
+            let hits = match tr {
+                Some(t) => {
+                    ftr_inside_scan_hb(
+                        c,
+                        &t.trp,
+                        &wk.b,
+                        &mut wk.trmx,
+                        p,
+                        sq,
+                        es,
+                        ee,
+                        self.t as f32,
+                        self.o.null3,
+                        0.0,
+                    )
+                    .scan
+                    .hits
+                }
+                None => {
+                    inside_scan_hb(
+                        c,
+                        &wk.b,
+                        &mut wk.mx,
+                        sq,
+                        es,
+                        ee,
+                        self.t as f32,
+                        self.o.null3,
+                        0.0,
+                    )
+                    .scan
+                    .hits
+                }
+            };
+            for h in hits {
+                let res = &sq[(h.start - 1) as usize..h.stop as usize];
                 let (bias, gc) = bias_gc(c, self.o.null3, res);
                 // pli_align_hit() with the bands of the envelope's scan
-                let a = align_hit(c, &wk.b, w, h.start, h.stop, hb.mxsize, &mut wk.aw).map_err(
-                    |e| {
-                        Error::Input(format!(
-                            "aligning a hit of {} residues needs a {:.1} Mb matrix, more than twice the {:.1} Mb its search used",
-                            res.len(),
-                            e.mb,
-                            hb.mxsize
-                        ))
-                    },
-                )?;
+                let a = match tr {
+                    Some(t) => tr_align_hit(
+                        c,
+                        &t.trp,
+                        &wk.b,
+                        sq,
+                        h.start,
+                        h.stop,
+                        h.mode,
+                        p,
+                        hb.mxsize,
+                        &mut wk.traw,
+                    )
+                    .map(|(a, _)| a),
+                    None => align_hit(c, &wk.b, sq, h.start, h.stop, hb.mxsize, &mut wk.aw),
+                }
+                .map_err(|e| {
+                    Error::Input(format!(
+                        "aligning a hit of {} residues needs a {:.1} Mb matrix, more than twice the {:.1} Mb its search used",
+                        res.len(),
+                        e.mb,
+                        hb.mxsize
+                    ))
+                })?;
                 let sc = if self.o.null3 { a.sc - bias } else { a.sc };
                 out.ali.push(Some(HbAli {
                     tr: a.tr,
                     ppstr: a.ppstr,
                     avgpp: a.avgpp,
                     sc,
+                    tri: TrInfo {
+                        pass: p,
+                        have_i0: h.start == 1,
+                        have_j0: h.stop == sq.len() as i64,
+                    },
                 }));
                 out.hits.push(CmHit {
                     seq,
-                    start: h.start,
-                    stop: h.stop,
+                    start: h.start + offset,
+                    stop: h.stop + offset,
                     in_rc,
                     score: h.score,
                     bias,
@@ -535,13 +733,14 @@ impl Plan<'_> {
                     cto: 0,
                     pvalue: exp_surv(h.score as f64, self.final_mu, self.final_lambda),
                     evalue: 0.0,
+                    pass: p,
                     removed: false,
                     reported: false,
                     included: false,
                 });
             }
         }
-        Ok(out)
+        Ok(())
     }
 }
 
@@ -617,6 +816,10 @@ pub fn cmsearch_cached(
             fcyk_mu: fe.mu_extrap,
             fcyk_lambda: fe.lambda,
             mxsize: mxsize_limit_from_w(c.w),
+            tr: o.trunc.then(|| TrStages {
+                trp: TrPenalties::new(raw),
+                cp9s: Cp9::truncated(raw, c),
+            }),
         })
     } else {
         None
@@ -642,7 +845,7 @@ pub fn cmsearch_cached(
         .collect();
     // every residue once per strand searched: Infernal counts each window and then takes its
     // context back off (cm_pli_AdjustNresForOverlaps())
-    let nres_searched = nres * (o.top as u64 + o.bottom as u64);
+    let nres_std = nres * (o.top as u64 + o.bottom as u64);
     let found: Vec<(StrandHits, Vec<Option<AliDisplay>>)> = tasks
         .par_iter()
         .map_init(
@@ -653,6 +856,8 @@ pub fn cmsearch_cached(
                     bw: BandWork::default(),
                     mx: HbMx::default(),
                     aw: AlignWork::default(),
+                    trmx: TrHbMx::default(),
+                    traw: TrAlignWork::default(),
                 })
             },
             |wk, &(w, in_rc)| -> Result<_> {
@@ -668,8 +873,15 @@ pub fn cmsearch_cached(
                 } else {
                     res
                 };
+                // the ends of the target the window holds, on the strand searched
+                // (sq->start == 1, sq->end == sq->L, swapped on the reverse strand)
+                let srcl = seqs[w.seq].dsq.len();
+                let (first, last) = (w.start == 1, w.end == srcl);
+                let (have5term, have3term) = if in_rc { (last, first) } else { (first, last) };
                 let mut sh = match (&plan.hb, wk.as_mut()) {
-                    (Some(hb), Some(wk)) => plan.strand_hb(hb, wk, strand, w.seq, in_rc)?,
+                    (Some(hb), Some(wk)) => {
+                        plan.strand_hb(hb, wk, strand, w.seq, in_rc, have5term, have3term)?
+                    }
                     _ => plan.strand(strand, w.seq, in_rc),
                 };
                 let mut ads = Vec::with_capacity(sh.hits.len());
@@ -686,7 +898,7 @@ pub fn cmsearch_cached(
                     }
                     let ad = a.take().map(|a| {
                         let hb = plan.hb.as_ref().expect("HMM banded alignments");
-                        let ad = alidisplay(
+                        let ad = alidisplay_tr(
                             c,
                             &hb.md,
                             &a.tr,
@@ -697,6 +909,7 @@ pub fn cmsearch_cached(
                             &seqs[h.seq].name,
                             h.start,
                             h.stop,
+                            a.tri,
                         );
                         h.cfrom = ad.cfrom_emit;
                         h.cto = ad.cto_emit;
@@ -711,10 +924,12 @@ pub fn cmsearch_cached(
     let mut hits = Vec::new();
     let mut alis = Vec::new();
     let (mut past_cyk, mut past_cyk_res) = (0, 0);
+    let mut nres_researched = 0;
     let mut counts = Counts::default();
     for (s, ads) in found {
         past_cyk += s.past_cyk;
         past_cyk_res += s.past_cyk_res;
+        nres_researched += s.nres_re;
         counts.add(&s.counts);
         hits.extend(s.hits);
         alis.extend(ads);
@@ -774,6 +989,7 @@ pub fn cmsearch_cached(
             )
             .then(x.seq.cmp(&y.seq))
             .then(x.start.cmp(&y.start))
+            .then(y.pass.cmp(&x.pass))
     });
     // cm_tophits_Threshold()
     let (mut nreported, mut nincluded) = (0, 0);
@@ -810,7 +1026,8 @@ pub fn cmsearch_cached(
         past_cyk_res,
         th,
         counts,
-        nres_searched,
+        nres_searched: nres_std + nres_researched,
+        nres_researched,
         ali: alis,
     };
     if !o.strategy.hmm() {

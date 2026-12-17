@@ -1195,6 +1195,7 @@ mod tests {
                             cto: 1,
                             pvalue: 1.0,
                             evalue: 1.0,
+                            pass: crate::cm::trunc::pass::STD_ANY,
                             removed: rnd(10) == 0,
                             reported: true,
                             included: false,

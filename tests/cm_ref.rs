@@ -9,6 +9,14 @@
 //!   against `mmhm cmsearch`; `boundary.fa.gz` has a hit across the end of the first window.
 //! - `cmsearch_report.txt`: cmsearch's text report, hit alignments included, glocal and local,
 //!   `--nohmm` and `--max`, against `mmhm cmsearch` (lines 2-4 and the CPU time removed).
+//!
+//! The cases without `--notrunc` look for hits truncated at the ends of the targets too:
+//! `trunc.fa` and `trunc_long.fa.gz` (`dev/ref/make_trunc_targets.py`) have tRNAs cut at the 5'
+//! end, the 3' end or both, on both strands, in sequences shorter and longer than maxW and in
+//! the last window of a long one; `trunc_emit_tRNA5.fa` and `trunc_emit_snR75.fa` are the
+//! farm differential's truncation targets for those two models (`CASES=trunc
+//! dev/ref/cm_report_diff.sh`), which catch mutants of the truncated passes that `trunc.fa`
+//! doesn't.
 
 use std::path::Path;
 
@@ -140,7 +148,7 @@ fn cmsearch_tables_match_infernal() {
         assert_eq!(got, table, "cmsearch {opts} on {target}: table differs");
         n += 1;
     }
-    assert_eq!(n, 8);
+    assert_eq!(n, 15);
 }
 
 /// The text report without what Infernal and mmhm write differently on purpose: lines 2-4
@@ -199,7 +207,7 @@ fn cmsearch_reports_match_infernal() {
         }
         n += 1;
     }
-    assert_eq!(n, 20);
+    assert_eq!(n, 30);
 }
 
 #[test]
@@ -208,8 +216,8 @@ fn cmsearch_refuses_what_it_does_not_offer_and_empty_targets() {
     let empty = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cmsearch_empty.fa");
     std::fs::write(&empty, "").unwrap();
     for (opts, msg) in [
-        ("-g", "add --notrunc"),
-        ("--mid --Fmid 0.1", "add --notrunc"),
+        ("--anytrunc", "not offered"),
+        ("-g --anytrunc", "cannot be used with"),
         ("--max --F6 0.01", "cannot be used with"),
         ("--Fmid 0.1 --notrunc", "--mid"),
         // local, without base pairs: Infernal's HMM-only search

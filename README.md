@@ -27,8 +27,8 @@ mmhm nhmmer --cpu 8 --tblout hits.tbl telomere.hmm genome.fa.gz
 # each protein against every profile; press a big database once so scans load it faster
 mmhm hmmpress Pfam-A.hmm
 mmhm hmmscan --cpu 16 --tblout hits.tbl --domtblout hits.dom Pfam-A.hmm proteins.fa
-# RNA covariance models (Infernal), glocal, without truncated hits; Infernal's report on stdout
-mmhm cmsearch -g --mid --notrunc --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt
+# RNA covariance models (Infernal), glocal; Infernal's report on stdout
+mmhm cmsearch -g --mid --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt
 ```
 
 Each subcommand takes HMMER's or Infernal's options (`-E`, `-T`, `--cut_ga`, `--max`, `--cpu`,
@@ -116,8 +116,9 @@ well in the 17 of them that have an isotype step (`dev/trnascan/`).
 
 ## Limitations
 
-- **No truncated hits** in cmsearch or cmscan: the filtered pipelines need `--notrunc` (`--nohmm`
-  and `--max` imply it). tRNAscan-SE's truncated-tRNA search still needs Infernal.
+- **Truncated hits:** cmsearch finds hits cut off by the ends of the targets, as Infernal does,
+  but `--anytrunc` (truncated hits anywhere) is refused with a message. cmscan doesn't look for
+  them yet: its filtered pipelines need `--notrunc` (`--nohmm` and `--max` imply it).
 - **A local search of a covariance model without base pairs** is refused with a message (Infernal
   searches it with the HMM alone); `-g` searches it with the CM.
 - **Searches only:** build models with HMMER's `hmmbuild` and Infernal's `cmbuild` and

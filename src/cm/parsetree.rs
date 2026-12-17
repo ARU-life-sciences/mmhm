@@ -32,6 +32,20 @@ impl Parsetree {
     /// `InsertTraceNode`: add a node under node `y` (-1 for the root) on side `whichway`;
     /// returns its index.
     pub fn insert(&mut self, y: i32, whichway: i32, emitl: i32, emitr: i32, state: i32) -> i32 {
+        self.insert_with_mode(y, whichway, emitl, emitr, state, TRMODE_J)
+    }
+
+    /// `InsertTraceNodewithMode`: [`Parsetree::insert`] of a node in truncation mode `mode`
+    /// (`trunc::trmode` values).
+    pub fn insert_with_mode(
+        &mut self,
+        y: i32,
+        whichway: i32,
+        emitl: i32,
+        emitr: i32,
+        state: i32,
+        mode: u8,
+    ) -> i32 {
         let n = self.state.len() as i32;
         let a = if y >= 0 {
             if whichway == LEFT {
@@ -45,7 +59,7 @@ impl Parsetree {
         self.emitl.push(emitl);
         self.emitr.push(emitr);
         self.state.push(state);
-        self.mode.push(TRMODE_J);
+        self.mode.push(mode);
         self.nxtl.push(a);
         self.nxtr.push(-1);
         self.prv.push(y);

@@ -13,7 +13,8 @@ use std::fmt::Write;
 use mmhm::Alphabet;
 use mmhm::cm::Configured;
 use mmhm::cm::cp9::Cp9;
-use mmhm::cm::hmmband::{BandWork, Bands, iterate_seq2bands, mxsize_limit_from_w};
+use mmhm::cm::hmmband::{BandWork, Bands, iterate_seq2bands_pass, mxsize_limit_from_w};
+use mmhm::cm::trunc::{TrPenalties, cp9_for_pass, pass};
 
 fn ws(it: impl Iterator<Item = u64>) -> u64 {
     let mut n = 0u64;
@@ -94,7 +95,7 @@ pub fn cp9(c: &Configured, h: &Cp9) -> String {
     out
 }
 
-fn dump_bands(out: &mut String, tag: &str, b: &Bands) {
+fn dump_bands(out: &mut String, tag: &str, b: &Bands, p: usize) {
     for k in 0..=b.hmm_m {
         writeln!(
             out,
@@ -120,6 +121,32 @@ fn dump_bands(out: &mut String, tag: &str, b: &Bands) {
         )
         .unwrap();
     }
+    if p != pass::STD_ANY {
+        let flags: String = (0..=b.cm_m)
+            .map(|v| {
+                let f = b.jvalid[v] as u8
+                    | (b.lvalid[v] as u8) << 1
+                    | (b.rvalid[v] as u8) << 2
+                    | (b.tvalid[v] as u8) << 3;
+                char::from_digit(f as u32, 16).unwrap()
+            })
+            .collect();
+        writeln!(
+            out,
+            "{tag}\ttr\t{:08x},{:08x}\t{},{},{},{}\t{},{}\t{},{}\t{flags}",
+            b.thresh1.to_bits(),
+            b.thresh2.to_bits(),
+            b.sp1,
+            b.sp2,
+            b.ep1,
+            b.ep2,
+            b.rmarg_imin,
+            b.rmarg_imax,
+            b.lmarg_jmin,
+            b.lmarg_jmax
+        )
+        .unwrap();
+    }
 }
 
 /// Options of `cmref_hb bands|scan|align`.
@@ -132,6 +159,8 @@ pub struct Opts {
     pub cutoff: f32,
     /// Alignment size limit in Mb (`--amx`; 0: the limit from W).
     pub amx: f32,
+    /// Pipeline pass (`--pass`; 1 the standard pass, 2-5 truncated).
+    pub pass: usize,
 }
 
 /// The envelopes of a strand of length `n`: the whole strand, or windows of `win` every
@@ -153,10 +182,17 @@ fn envelopes(n: usize, win: usize) -> Vec<(usize, usize)> {
     v
 }
 
+/// The model's truncated pass data: its penalties and CP9s (`[Lcp9, Rcp9, Tcp9]`).
+pub struct Trunc {
+    pub trp: TrPenalties,
+    pub cp9s: [Cp9; 3],
+}
+
 /// `cmref_hb bands`, `scan` or `align` (`cmd` 'b', 's' or 'a').
 pub fn run(
     c: &Configured,
     h: &Cp9,
+    tr: &Trunc,
     seqs: &[mmhm::seqfile::Seq],
     cmd: char,
     o: &Opts,
@@ -178,8 +214,9 @@ pub fn run(
             }
             for (st, en) in envelopes(dsq.len(), o.win) {
                 let tag = format!("{}\t{}\t{strand}\t{st}\t{en}", c.cm.name, sq.name);
-                let r = iterate_seq2bands(
-                    c, h, dsq, st, en, o.tau, 0.05, mxsize, true, &mut b, &mut work,
+                let hp = cp9_for_pass(h, &tr.cp9s, o.pass);
+                let r = iterate_seq2bands_pass(
+                    c, hp, dsq, st, en, o.pass, o.tau, 0.05, mxsize, true, &mut b, &mut work,
                 );
                 let (status, mb) = match r {
                     Ok(mb) => (0, mb),
@@ -197,10 +234,14 @@ pub fn run(
                     continue;
                 }
                 if cmd == 'b' {
-                    dump_bands(out, &tag, &b);
+                    dump_bands(out, &tag, &b, o.pass);
                     continue;
                 }
-                scan_env(c, dsq, st, en, &b, cmd, o, mxsize, &tag, out);
+                if o.pass != pass::STD_ANY {
+                    tr_scan_env(c, tr, dsq, st, en, &b, cmd, o, mxsize, &tag, out);
+                } else {
+                    scan_env(c, dsq, st, en, &b, cmd, o, mxsize, &tag, out);
+                }
             }
         }
     }
@@ -252,6 +293,172 @@ fn scan_env(
     }
 }
 
+/// The truncated scan of one envelope (and, for `align`, its hits' alignments).
+fn tr_scan_env(
+    c: &Configured,
+    tr: &Trunc,
+    dsq: &[u8],
+    st: usize,
+    en: usize,
+    b: &Bands,
+    cmd: char,
+    o: &Opts,
+    mxsize: f32,
+    tag: &str,
+    out: &mut String,
+) {
+    use mmhm::cm::scan_trhb::{TrHbMx, ftr_inside_scan_hb, tr_cyk_scan_hb};
+    // DEV OPTION: MMHM_TR_HITS=FILE takes this envelope's `scan` and `hit` lines from FILE (a
+    // `cmref_hb align` output for the same arguments) instead of scanning, prints them as
+    // they are and aligns those hits: the truncated alignment tested on Infernal's hits.
+    if let Some(lines) = tr_hits_from_env(tag) {
+        let mut hits = Vec::new();
+        for line in lines {
+            writeln!(out, "{line}").unwrap();
+            if line.starts_with("hit\t") {
+                let f: Vec<&str> = line.split('\t').collect();
+                let n = f.len();
+                hits.push(mmhm::cm::scan::ScanHit {
+                    start: f[n - 6].parse().unwrap(),
+                    stop: f[n - 5].parse().unwrap(),
+                    root: f[n - 4].parse().unwrap(),
+                    score: f32::from_bits(u32::from_str_radix(f[n - 3], 16).unwrap()),
+                    mode: f[n - 1].parse().unwrap(),
+                });
+            }
+        }
+        if cmd == 'a' {
+            let amx = if o.amx > 0.0 { o.amx } else { mxsize };
+            tr_align_hits(c, tr, dsq, b, &hits, amx, o.pass, tag, out);
+        }
+        return;
+    }
+    let mut mx = TrHbMx::default();
+    let (i0, j0) = (st as i64, en as i64);
+    let r = if cmd == 'a' || o.inside {
+        ftr_inside_scan_hb(
+            c, &tr.trp, b, &mut mx, o.pass, dsq, i0, j0, o.cutoff, o.null3, 0.0,
+        )
+    } else {
+        tr_cyk_scan_hb(
+            c, &tr.trp, b, &mut mx, o.pass, dsq, i0, j0, o.cutoff, o.null3, 0.0,
+        )
+    };
+    let (ei, ej) = r.env.unwrap_or((-1, -1));
+    writeln!(
+        out,
+        "scan\t{tag}\t{:08x}\t{ei}\t{ej}\t{}",
+        r.scan.best.to_bits(),
+        r.mode
+    )
+    .unwrap();
+    for h in &r.scan.hits {
+        writeln!(
+            out,
+            "hit\t{tag}\t{}\t{}\t{}\t{:08x}\t{:.4}\t{}",
+            h.start,
+            h.stop,
+            h.root,
+            h.score.to_bits(),
+            h.score,
+            h.mode
+        )
+        .unwrap();
+    }
+    if cmd == 'a' {
+        let amx = if o.amx > 0.0 { o.amx } else { mxsize };
+        tr_align_hits(c, tr, dsq, b, &r.scan.hits, amx, o.pass, tag, out);
+    }
+}
+
+/// The `scan` and `hit` lines of envelope `tag` in the file named by `MMHM_TR_HITS`, if set
+/// (read once).
+fn tr_hits_from_env(tag: &str) -> Option<&'static [String]> {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    static LINES: OnceLock<Option<HashMap<String, Vec<String>>>> = OnceLock::new();
+    let map = LINES.get_or_init(|| {
+        let path = std::env::var("MMHM_TR_HITS").ok()?;
+        let text = std::fs::read_to_string(&path).expect("MMHM_TR_HITS: cannot read the file");
+        let mut map: HashMap<String, Vec<String>> = HashMap::new();
+        for line in text.lines() {
+            let f: Vec<&str> = line.split('\t').collect();
+            if (f[0] == "scan" || f[0] == "hit") && f.len() > 6 {
+                map.entry(f[1..6].join("\t"))
+                    .or_default()
+                    .push(line.to_string());
+            }
+        }
+        Some(map)
+    });
+    let map = map.as_ref()?;
+    Some(map.get(tag).map_or(&[][..], |v| v.as_slice()))
+}
+
+/// [`align_hits`] for truncated hits: `pli_align_hit()` with `cm_TrAlignHB()`; the line ends
+/// with the alignment's mode.
+fn tr_align_hits(
+    c: &Configured,
+    tr: &Trunc,
+    dsq: &[u8],
+    b: &Bands,
+    hits: &[mmhm::cm::scan::ScanHit],
+    mxsize: f32,
+    p: usize,
+    tag: &str,
+    out: &mut String,
+) {
+    use mmhm::cm::align_trhb::{TrAlignWork, tr_align_hit};
+    let mut work = TrAlignWork::default();
+    for h in hits {
+        let (a, mode) = match tr_align_hit(
+            c, &tr.trp, b, dsq, h.start, h.stop, h.mode, p, mxsize, &mut work,
+        ) {
+            Ok(a) => a,
+            Err(e) => {
+                writeln!(
+                    out,
+                    "toobig\t{tag}\t{}\t{}\t{:08x}",
+                    h.start,
+                    h.stop,
+                    e.mb.to_bits()
+                )
+                .unwrap();
+                continue;
+            }
+        };
+        let pp = a
+            .ppstr
+            .as_ref()
+            .map_or("-".to_string(), |p| String::from_utf8_lossy(p).into_owned());
+        writeln!(
+            out,
+            "aln\t{tag}\t{}\t{}\t{}\t{:08x}\t{:08x}\t{:08x}\t{pp}\t{mode}",
+            h.start,
+            h.stop,
+            a.optacc as i32,
+            a.sc.to_bits(),
+            a.avgpp.to_bits(),
+            a.mb.to_bits()
+        )
+        .unwrap();
+        print_tree(&a.tr, out);
+    }
+}
+
+fn print_tree(t: &mmhm::cm::parsetree::Parsetree, out: &mut String) {
+    write!(out, "tr\t{}", t.n()).unwrap();
+    for x in 0..t.n() {
+        write!(
+            out,
+            "\t{},{},{},{},{},{},{}",
+            t.emitl[x], t.emitr[x], t.state[x], t.nxtl[x], t.nxtr[x], t.prv[x], t.mode[x]
+        )
+        .unwrap();
+    }
+    out.push('\n');
+}
+
 /// Each hit aligned as `pli_align_hit()` does: its score, average PP, matrix size, PP string
 /// and parse tree.
 fn align_hits(
@@ -295,17 +502,7 @@ fn align_hits(
             a.mb.to_bits()
         )
         .unwrap();
-        let t = &a.tr;
-        write!(out, "tr\t{}", t.n()).unwrap();
-        for x in 0..t.n() {
-            write!(
-                out,
-                "\t{},{},{},{},{},{},{}",
-                t.emitl[x], t.emitr[x], t.state[x], t.nxtl[x], t.nxtr[x], t.prv[x], t.mode[x]
-            )
-            .unwrap();
-        }
-        out.push('\n');
+        print_tree(&a.tr, out);
     }
 }
 
@@ -320,6 +517,7 @@ pub fn parse_opts(opts: &[String]) -> Result<(bool, Opts), String> {
         null3: false,
         cutoff: 0.0,
         amx: 0.0,
+        pass: 1,
     };
     let mut i = 0;
     let num = |i: usize| -> Result<&str, String> {
@@ -336,9 +534,18 @@ pub fn parse_opts(opts: &[String]) -> Result<(bool, Opts), String> {
             "--win" => o.win = num(i)?.parse().map_err(|e| format!("--win: {e}"))?,
             "-T" => o.cutoff = num(i)?.parse().map_err(|e| format!("-T: {e}"))?,
             "--amx" => o.amx = num(i)?.parse().map_err(|e| format!("--amx: {e}"))?,
+            "--pass" => {
+                o.pass = num(i)?.parse().map_err(|e| format!("--pass: {e}"))?;
+                if !(1..=5).contains(&o.pass) {
+                    return Err("--pass must be 1-5".into());
+                }
+            }
             a => return Err(format!("unknown option {a}")),
         }
-        if matches!(opts[i].as_str(), "--tau" | "--win" | "-T" | "--amx") {
+        if matches!(
+            opts[i].as_str(),
+            "--tau" | "--win" | "-T" | "--amx" | "--pass"
+        ) {
             i += 1;
         }
         i += 1;
@@ -370,8 +577,29 @@ pub fn dump(
         let h = Cp9::for_model(&cm, &c);
         if cmd == 'c' {
             out.push_str(&cp9(&c, &h));
+            if o.pass != pass::STD_ANY {
+                for t in &Cp9::truncated(&cm, &c) {
+                    out.push_str(&cp9(&c, t));
+                }
+                let trp = TrPenalties::new(&cm);
+                for idx in 0..3 {
+                    for v in 0..c.cm.m {
+                        writeln!(
+                            out,
+                            "trp\t{idx}\t{v}\t{:08x}\t{:08x}",
+                            trp.g[idx][v].to_bits(),
+                            trp.l[idx][v].to_bits()
+                        )
+                        .unwrap();
+                    }
+                }
+            }
         } else {
-            run(&c, &h, &seqs, cmd, o, &mut out);
+            let tr = Trunc {
+                trp: TrPenalties::new(&cm),
+                cp9s: Cp9::truncated(&cm, &c),
+            };
+            run(&c, &h, &tr, &seqs, cmd, o, &mut out);
         }
     }
     Ok(out)

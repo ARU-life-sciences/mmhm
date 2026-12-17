@@ -10,9 +10,14 @@
 //! F1..F5 come from the search space size and the options ([`Thresholds::new`]), as in
 //! `cm_pipeline_Create()`.
 //!
-//! Not covered: truncated hits (the other passes of `cm_Pipeline()`; this is the standard pass,
-//! all of cmsearch's search with `--notrunc`), `--null2`, `--localenv`, HMM-only searches of
-//! models without base pairs, and `--seed 0`.
+//! [`P7Filter::envelopes_pass`] does the same for any pass of `cm_Pipeline()` but the one that
+//! allows truncated hits anywhere: the passes that look for hits truncated at the ends of the
+//! target define envelopes with the truncated profiles ([`TruncProfiles`]), only in windows
+//! that reach the end(s) of the target the pass forces into its hits, and score them with the
+//! local Forward statistics.
+//!
+//! Not covered: `--anytrunc`'s pass (local envelope definition), `--null2`, `--localenv`,
+//! HMM-only searches of models without base pairs, and `--seed 0`.
 //!
 //! The counters ([`Counts`]) are `CM_PLI_ACCT`'s `n_past_*` and `pos_past_*`, from which
 //! cmsearch's "Internal CM pipeline statistics summary" is printed.
@@ -22,6 +27,10 @@ use std::io::Cursor;
 use super::Cm;
 use super::gdp::{GMatrix, g_backward, g_forward};
 use super::p7envdef::GlocalDef;
+use super::trunc::{
+    TruncProfiles, enforces_final_res, enforces_first_res, pass, reconfig_length_3p_trunc,
+    reconfig_length_5p_trunc,
+};
 use crate::alphabet::Alphabet;
 use crate::bg::Bg;
 use crate::dp::Filters;
@@ -423,6 +432,8 @@ pub struct P7Filter {
     pub cm_w: usize,
     om: OProfile,
     gm: Profile,
+    /// `Rgm`, `Lgm` and `Tgm`.
+    tr: TruncProfiles,
     bg: Bg,
     sd: ScoreData,
     ssv_rows: Option<SsvRows>,
@@ -435,6 +446,7 @@ pub struct P7Filter {
 pub struct FilterWork {
     om: OProfile,
     gm: Profile,
+    tr: TruncProfiles,
     bg: Bg,
     filters: Filters,
     /// The Forward filter's matrices, one per window of a chunk ([`FWD_CHUNK`]).
@@ -475,6 +487,7 @@ impl P7Filter {
         let lgm = Profile::config(&hmm, &bg, 100, Mode::Local);
         let mut om = OProfile::convert(&lgm);
         let gm = Profile::config(&hmm, &bg, 100, Mode::Glocal);
+        let tr = TruncProfiles::new(&lgm, &gm);
         if th.do_msvbias || th.do_vitbias || th.do_fwdbias || th.do_gfwdbias || th.do_edefbias {
             let compo = hmm
                 .compo
@@ -501,6 +514,7 @@ impl P7Filter {
             cm_w,
             om,
             gm,
+            tr,
             bg,
             sd,
             ssv_rows,
@@ -514,6 +528,7 @@ impl P7Filter {
         FilterWork {
             om: self.om.clone(),
             gm: self.gm.clone(),
+            tr: self.tr.clone(),
             bg: self.bg.clone(),
             filters: Filters::new(&self.om),
             fwds: Vec::new(),
@@ -580,21 +595,48 @@ impl P7Filter {
         ws: &mut FilterWork,
         dsq: &[u8],
         counts: &mut Counts,
-        mut detail: Option<&mut Detail>,
+        detail: Option<&mut Detail>,
     ) -> Result<Vec<Envelope>> {
+        // cm_pipeline_Reuse() after each call of cm_Pipeline(): the envelope definition's
+        // counters start again
+        self.reuse(ws);
+        Ok(self
+            .envelopes_pass(ws, dsq, pass::STD_ANY, counts, detail)?
+            .1)
+    }
+
+    /// Clears what the envelope definition keeps between windows and passes
+    /// (`cm_pipeline_Reuse()`, after each window and strand).
+    pub fn reuse(&self, ws: &mut FilterWork) {
+        ws.ddef.reuse();
+    }
+
+    /// Pass `p` of the HMM stages (`pli_p7_filter()` and `pli_p7_env_def()` with
+    /// `pli->cur_pass_idx` = `p`) on `dsq`, the sequence that pass searches: the number of
+    /// windows that survived the local Forward filters, merged (`nwin`), and the envelopes.
+    /// Passes 1 to 4. The caller calls [`Self::reuse`] once per window and strand, before its
+    /// first pass, as cmsearch calls `cm_pipeline_Reuse()` after each `cm_Pipeline()`.
+    pub fn envelopes_pass(
+        &self,
+        ws: &mut FilterWork,
+        dsq: &[u8],
+        p: usize,
+        counts: &mut Counts,
+        mut detail: Option<&mut Detail>,
+    ) -> Result<(usize, Vec<Envelope>)> {
         let th = &self.th;
         if !th.do_edef {
             return Err(Error::Input(
                 "the HMM filter stages are off (--max or --nohmm)".into(),
             ));
         }
+        if !(pass::STD_ANY..=pass::P5_AND_3P_FORCE).contains(&p) {
+            return Err(Error::Input(format!("pipeline pass {p} is not offered")));
+        }
         let n = dsq.len() as i64;
         if n == 0 {
-            return Ok(Vec::new());
+            return Ok((0, Vec::new()));
         }
-        // cm_pipeline_Reuse() after each call of cm_Pipeline(): the envelope definition's
-        // counters start again
-        ws.ddef.reuse();
 
         // pli_p7_filter(): windows
         let wins: Vec<(i64, i64)> = if th.do_msv {
@@ -767,13 +809,17 @@ impl P7Filter {
         // pli_p7_env_def()
         let mut envs = Vec::new();
         for (i, &(s, e, _)) in merged.iter().enumerate() {
+            // a window without the residue the pass forces into its hits doesn't survive
+            if enforces_first_res(p) && s != 1 || enforces_final_res(p) && e != n {
+                continue;
+            }
             let sub = &dsq[(s - 1) as usize..e as usize];
-            let g = self.glocal_stages(ws, sub, i, s, e, counts, &mut envs);
+            let g = self.glocal_stages(ws, sub, i, s, e, p, counts, &mut envs)?;
             if let Some(d) = detail.as_deref_mut() {
                 d.glocal.push(g);
             }
         }
-        Ok(envs)
+        Ok((merged.len(), envs))
     }
 
     /// One window's local stages before Forward: F1b (MSV bias, off by default), F2 and F2b
@@ -898,9 +944,12 @@ impl P7Filter {
         Ok(())
     }
 
-    /// One merged window's glocal stages (`pli_p7_env_def()`, standard pass): glocal Forward
+    /// One merged window's glocal stages (`pli_p7_env_def()`) in pass `pidx`: glocal Forward
     /// (F4) and its bias filter (F4b), then envelope definition and each envelope's P-value
     /// (F5; F5b off by default). Kept envelopes are appended to `envs`, in window coordinates.
+    /// The standard pass uses the glocal profile and the glocal Forward statistics; the
+    /// passes of truncated hits use `Rgm`, `Lgm` or `Tgm` and the local Forward statistics,
+    /// `Lgm`'s scores corrected by log(1/M) for its begins, which are not equiprobable.
     #[allow(clippy::too_many_arguments)]
     fn glocal_stages(
         &self,
@@ -909,13 +958,15 @@ impl P7Filter {
         i: usize,
         s: i64,
         e: i64,
+        pidx: usize,
         counts: &mut Counts,
         envs: &mut Vec<Envelope>,
-    ) -> GlocalDetail {
+    ) -> Result<GlocalDetail> {
         let (th, ev) = (&self.th, &self.ev);
         let wlen = sub.len();
         let FilterWork {
             gm,
+            tr,
             bg,
             gxf,
             gxb,
@@ -924,11 +975,35 @@ impl P7Filter {
         } = ws;
         let bits = |sc: f32, null: f32| to_f32(ftz(sc - null) as f64 / LOG2);
         let gsurv = |x: f32| exp_surv(x as f64, ev.gfmu as f64, ev.gflambda as f64);
+        let lsurv = |x: f32| exp_surv(x as f64, ev.lftau as f64, ev.lflambda as f64);
         bg.set_length(wlen);
         let nullsc = bg.null_one(wlen);
-        gm.reconfig_length(wlen);
+        // use_gm, use_Rgm, use_Lgm or use_Tgm, and for Rgm and Lgm the correction of their
+        // scores (Rgm_correction is 0)
+        let (gm, rl_corr): (&mut Profile, Option<f32>) = match pidx {
+            pass::P5_ONLY_FORCE => {
+                reconfig_length_5p_trunc(&mut tr.rgm, wlen);
+                (&mut tr.rgm, Some(0.0))
+            }
+            pass::P3_ONLY_FORCE => {
+                reconfig_length_3p_trunc(&mut tr.lgm, wlen);
+                // Lgm_correction = log(1./Lgm->M)
+                let corr = to_f32(log(1.0 / tr.lgm.m as i32 as f64));
+                (&mut tr.lgm, Some(corr))
+            }
+            // Tgm: no length reconfiguration
+            pass::P5_AND_3P_FORCE => (&mut tr.tgm, None),
+            _ => {
+                gm.reconfig_length(wlen);
+                (gm, None)
+            }
+        };
+        let local_stats = pidx != pass::STD_ANY;
+        let surv = |x: f32| if local_stats { lsurv(x) } else { gsurv(x) };
         let fwdsc = g_forward(sub, gm, gxf);
-        let p = gsurv(bits(fwdsc, nullsc));
+        // safe_lfwdsc, a score <= the local Forward score
+        let safe_lfwdsc = rl_corr.map(|c| ftz(fwdsc + c));
+        let p = surv(bits(safe_lfwdsc.unwrap_or(fwdsc), nullsc));
         let mut g = GlocalDetail {
             i,
             ws: s,
@@ -941,23 +1016,27 @@ impl P7Filter {
             doms: Vec::new(),
         };
         if p > th.f4 {
-            return g;
+            return Ok(g);
         }
         counts.n_past_gfwd += 1;
         counts.pos_past_gfwd += wlen as i64;
         if th.do_gfwdbias {
             let fs = bg.filter_score(sub);
-            let p = gsurv(bits(fwdsc, fs));
+            // with Rgm and Lgm, Infernal's bias filter leaves the bias score out
+            let p = match safe_lfwdsc {
+                Some(safe) => surv(bits(safe, nullsc)),
+                None => surv(bits(fwdsc, fs)),
+            };
             g.bias = Some((fs, p));
             if p > th.f4b {
-                return g;
+                return Ok(g);
             }
             counts.n_past_gfwdbias += 1;
             counts.pos_past_gfwdbias += wlen as i64;
         }
         let bcksc = g_backward(sub, gm, gxb);
         ddef.dcl.clear();
-        ddef.by_posterior_heuristics(sub, gm, gxf, gxb);
+        ddef.by_posterior_heuristics(sub, gm, gxf, gxb)?;
         g.edef = Some((
             bcksc,
             [
@@ -969,15 +1048,20 @@ impl P7Filter {
             ],
         ));
         if ddef.nregions == 0 || ddef.nenvelopes == 0 {
-            return g;
+            return Ok(g);
         }
+        // env_sc_for_pvalue += Rgm_correction (or Lgm_correction) / eslCONST_LOG2
+        let correct = |sc: f32| match rl_corr {
+            Some(c) => to_f32(sc as f64 + c as f64 / LOG2),
+            None => sc,
+        };
         // log((float) wlen / (float) (wlen+3)), the length penalty for residues outside
         let lpen = log((wlen as i32 as f32 / (wlen as i32 + 3) as f32) as f64);
         for dom in ddef.dcl.iter() {
             let env_len = dom.jenv - dom.ienv + 1;
             let env_sc = to_f32(dom.envsc as f64 + (wlen - env_len) as f64 * lpen);
-            let mut sc = bits(env_sc, nullsc);
-            let p = gsurv(sc);
+            let mut sc = correct(bits(env_sc, nullsc));
+            let p = surv(sc);
             g.doms.push(DomDetail {
                 ienv: dom.ienv,
                 jenv: dom.jenv,
@@ -995,8 +1079,8 @@ impl P7Filter {
                 // the bias filter's score of the whole window; the envelope keeps the
                 // score of this stage
                 let fs = bg.filter_score(sub);
-                sc = bits(env_sc, fs);
-                let p = gsurv(sc);
+                sc = correct(bits(env_sc, fs));
+                let p = surv(sc);
                 if p > th.f5b {
                     continue;
                 }
@@ -1011,6 +1095,6 @@ impl P7Filter {
             g.doms.last_mut().unwrap().kept = Some(env);
             envs.push(env);
         }
-        g
+        Ok(g)
     }
 }

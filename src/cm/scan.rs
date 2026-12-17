@@ -233,6 +233,8 @@ pub struct ScanHit {
     /// Root state of the best parse: 0, or the state of a local begin.
     pub root: i32,
     pub score: f32,
+    /// Truncation mode of the best parse (`TRMODE_J` but in truncated scans).
+    pub mode: u8,
 }
 
 /// What a scan found: hits with overlaps removed, best first, and the best score of any
@@ -889,6 +891,7 @@ pub(crate) fn report_greedily(
             stop: j,
             root: bestr[d as usize],
             score: sc,
+            mode: super::trunc::trmode::J,
         });
         max_reported = sc;
     }

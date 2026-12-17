@@ -379,8 +379,12 @@ pub type Filter = Option<(u64, u64, f64)>;
 pub struct Stats {
     pub clen: usize,
     pub nseqs: usize,
-    /// Residues searched, both strands, windows' context included.
+    /// Residues searched by every pass, both strands (`nres_top` + `nres_bot` of the summed
+    /// pass), and those of them searched again for truncated hits.
     pub nres: u64,
+    pub nres_researched: u64,
+    /// Whether truncated hits were looked for (at the ends of the targets).
+    pub trunc: bool,
     pub ssv: Filter,
     pub vit: Filter,
     pub vitbias: Filter,
@@ -391,13 +395,18 @@ pub struct Stats {
     pub edef: Filter,
     pub cyk: Filter,
     pub glocal: bool,
-    /// Hits reported or included, and the residues in them.
+    /// Hits reported or included, and the residues in them; and those found by the passes
+    /// of truncated hits.
     pub n_output: u64,
     pub pos_output: u64,
+    pub n_output_trunc: u64,
+    pub pos_output_trunc: u64,
 }
 
-/// `cm_pli_Statistics()` for a run without truncated hits, up to and including the blank
-/// line before the CPU time line.
+/// `cm_pli_Statistics()` (`pli_pass_statistics()` for the summed pass), up to and including
+/// the blank line before the CPU time line. The fractions are of every residue searched,
+/// re-searched ones included, and the hits' one counts the truncated hits' residues twice,
+/// as Infernal does.
 pub fn statistics(out: &mut String, s: &Stats) {
     let frac = |pos: u64| {
         if s.nres == 0 {
@@ -416,12 +425,14 @@ pub fn statistics(out: &mut String, s: &Stats) {
     let _ = writeln!(
         out,
         "Target sequences:                                  {:>15}  ({} residues searched)",
-        s.nseqs, s.nres
+        s.nseqs,
+        s.nres - s.nres_researched
     );
     let _ = writeln!(
         out,
         "Target sequences re-searched for truncated hits:   {:>15}  ({} residues re-searched)",
-        0, 0
+        if s.trunc { s.nseqs } else { 0 },
+        s.nres_researched
     );
     let mut line = |label: &str, flt: &Filter| match flt {
         Some((n, pos, p)) => {
@@ -477,8 +488,8 @@ pub fn statistics(out: &mut String, s: &Stats) {
         out,
         "Total CM hits reported:                            {:>15}  ({}); includes {} truncated hit(s)",
         s.n_output,
-        g(frac(s.pos_output), 0, 4),
-        0
+        g(frac(s.pos_output + s.pos_output_trunc), 0, 4),
+        s.n_output_trunc
     );
     out.push('\n');
 }
