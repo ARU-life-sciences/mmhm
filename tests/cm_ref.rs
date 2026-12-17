@@ -13,7 +13,10 @@
 //! The cases without `--notrunc` look for hits truncated at the ends of the targets too:
 //! `trunc.fa` and `trunc_long.fa.gz` (`dev/ref/make_trunc_targets.py`) have tRNAs cut at the 5'
 //! end, the 3' end or both, on both strands, in sequences shorter and longer than maxW and in
-//! the last window of a long one.
+//! the last window of a long one; `trunc_emit_tRNA5.fa` and `trunc_emit_snR75.fa` are the
+//! farm differential's truncation targets for those two models (`CASES=trunc
+//! dev/ref/cm_report_diff.sh`), which catch mutants of the truncated passes that `trunc.fa`
+//! doesn't.
 
 use std::path::Path;
 
@@ -204,7 +207,7 @@ fn cmsearch_reports_match_infernal() {
         }
         n += 1;
     }
-    assert_eq!(n, 28);
+    assert_eq!(n, 30);
 }
 
 #[test]

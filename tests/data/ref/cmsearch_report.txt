@@ -4533,3 +4533,664 @@ Total CM hits reported:                                          0  (0); include
 
 //
 [ok]
+== trunc_emit_tRNA5.fa -g -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              trunc_emit_tRNA5.fa
+# CM configuration:                      glocal
+# sequence reporting threshold:          E-value <= 1000
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence                  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  ------------------------ ------ ------   --- ----- ----  -----------
+  (1) !   5.5e-13   67.0   0.0  t2_tRNA5-sample3/628-699    373    302 -  cm    no 0.53  emitted seq 2 of tRNA5-sample3/628-699
+  (2) !   2.3e-11   58.5   0.0  t7_tRNA5-sample4/860-932    860    932 +  cm    no 0.55  -
+  (3) !   9.9e-10   49.9   0.0  t0_tRNA5-sample1/6-77         6     77 +  cm    no 0.57  emitted seq 0 of tRNA5-sample1/6-77
+  (4) !   1.9e-09   48.4   0.0  t1_tRNA5-sample2/508-580    508    580 +  cm    no 0.51  -
+  (5) !   2.3e-09   48.0   0.0  t3_tRNA5-sample4/708-779    708    779 +  cm    no 0.58  -
+  (6) !   2.8e-09   47.6   0.0  c5_3p_tRNA5-sample6          69      1 -  cm    3' 0.48  -
+  (7) !   1.4e-08   44.0   0.0  t4_tRNA5-sample1/154-228    154    228 +  cm    no 0.56  emitted seq 4 of tRNA5-sample1/154-228
+  (8) !   1.7e-08   43.4   0.0  t5_tRNA5-sample2/809-878    192    123 -  cm    no 0.56  -
+  (9) !   6.8e-08   40.3   0.0  c15_ends_tRNA5-sample8        1     69 +  cm    5' 0.45  -
+ (10) !   6.9e-08   40.3   0.0  c15_ends_tRNA5-sample8      154    218 +  cm    3' 0.45  -
+ (11) !   1.7e-07   38.2   0.0  c3_ends_tRNA5-sample4         1     68 +  cm    5' 0.46  -
+ (12) !   3.1e-07   36.8   0.0  c3_ends_tRNA5-sample4       134    199 +  cm    3' 0.44  -
+ (13) !     1e-05   28.8   0.0  c0_5p_tRNA5-sample1           1     67 +  cm    5' 0.57  -
+ (14) !   1.4e-05   28.1   0.0  c4_5p_tRNA5-sample5           1     45 +  cm    5' 0.53  -
+ (15) !   6.2e-05   24.8   0.0  c9_3p_tRNA5-sample2          31     88 +  cm    3' 0.63  -
+ (16) !   0.00011   23.5   0.0  c8_5p_tRNA5-sample1          88     31 -  cm    no 0.52  -
+ (17) !   0.00012   23.3   0.0  c12_5p_tRNA5-sample5          1     50 +  cm    5' 0.51  -
+ (18) !   0.00023   21.8   0.0  t6_tRNA5-sample3/329-386    331    384 +  cm    no 0.43  emitted seq 6 of tRNA5-sample3/329-386
+ (19) !   0.00024   21.6   0.0  c7_ends_tRNA5-sample8         1     49 +  cm    5' 0.59  -
+ (20) !    0.0015   17.5   0.0  c10_53p_tRNA5-sample3         1     48 +  cm 5'&3' 0.57  -
+ (21) !    0.0079   13.7   0.0  c1_3p_tRNA5-sample2          31     81 +  cm    3' 0.65  -
+ ------ inclusion threshold ------
+ (22) ?     0.012   12.7   0.0  c14_53p_tRNA5-sample7        36      1 -  cm 5'&3' 0.53  -
+ (23) ?     0.013   12.7   0.0  c11_ends_tRNA5-sample4      231    184 -  cm    5' 0.51  -
+ (24) ?     0.015   12.3   0.0  c2_53p_tRNA5-sample3         51      1 -  cm 5'&3' 0.48  -
+ (25) ?     0.037   10.2   0.0  c7_ends_tRNA5-sample8       120    170 +  cm    3' 0.63  -
+
+
+Hit alignments:
+>> t2_tRNA5-sample3/628-699  emitted seq 2 of tRNA5-sample3/628-699
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   5.5e-13   67.0   0.0  cm        1       72 []         373         302 - .. 1.00    no 0.53
+
+                                                                                                        NC
+                               (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                     tRNA5   1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                               GCC:G:AU+G:G:A+UGG A:C:C+:C::C+U+UC  G::G:AGG CC::GGUUCG UUCC::GU:C:GGC 
+  t2_tRNA5-sample3/628-699 373 GCCAGUAUGGUGAAAUGGCAUCACAACGACUUUUCCUGUCGUAGGACCUCGGUUCGGUUCCGAGUACUGGCU 302
+                               ************************************************************************ PP
+
+>> t7_tRNA5-sample4/860-932  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   2.3e-11   58.5   0.0  cm        1       72 []         860         932 + .. 1.00    no 0.55
+
+                                     v                                                          v        NC
+                               (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                     tRNA5   1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                               GC:G:C  +G :CA+U GGUAG: CG:::G +UG+  A C:::AGGUCCG::GUUCGAUUC::CG G:C:GCA
+  t7_tRNA5-sample4/860-932 860 GCUGUCUGGGACCAAUcGGUAGGUCGUUCGUUUGAGUAGCGAAAGGUCCGUCGUUCGAUUCGACGUGACAGCA 932
+                               ************************************************************************* PP
+
+>> t0_tRNA5-sample1/6-77  emitted seq 0 of tRNA5-sample1/6-77
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !   9.9e-10   49.9   0.0  cm        1       72 []           6          77 + .. 1.00    no 0.57
+
+                             v v      v         v                                            v v    NC
+                           (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                  tRNA5  1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                           G: : CAU+G: CAGU G AG :C ::::C+UG ++AG::::AG+U C:GGGUUCGAUUCCC:GUG : :C 
+  t0_tRNA5-sample1/6-77  6 GUCCACAUGGUCCAGUUGGAGUACUUAUCCUUGGAGAGGAUGAGAUGCCGGGUUCGAUUCCCGGUGGGCACC 77
+                           ****************999***************************************************** PP
+
+>> t1_tRNA5-sample2/508-580  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   1.9e-09   48.4   0.0  cm        1       72 []         508         580 + .. 1.00    no 0.51
+
+                               vv                            v       v                               vv  NC
+                               (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                     tRNA5   1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                                 ::::AUAG::CAGU GGUAG::CGC::: CUG  AA :::G GG  CG:GGUU GAUUCC:CGU::::   
+  t1_tRNA5-sample2/508-580 508 AUGGAUAUAGUACAGUaGGUAGUACGCGCUGCUGCGAAAAGCGUGGGACGCGGUUUGAUUCCGCGUAUUCUGU 580
+                               ************************************************************************* PP
+
+>> t3_tRNA5-sample4/708-779  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   2.3e-09   48.0   0.0  cm        1       72 []         708         779 + .. 1.00    no 0.58
+
+                                                                                                         NC
+                               (((((((,,<<<<______._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                     tRNA5   1 gCcggcAUAGcgcAgUGGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                               : ::: :U GCGC  UGG  AGCGCGCC:::  + CAA:::GG GG CC:::GUUCGAUUC:::G: ::: : 
+  t3_tRNA5-sample4/708-779 708 UGGGUGUUUGCGCUUUGGCcAGCGCGCCCUGACUGCAACAGGGUGG-CCUCAGUUCGAUUCUGGGAUGUCUAU 779
+                               **********************************************.************************** PP
+
+>> c5_3p_tRNA5-sample6  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   2.8e-09   47.6   0.0  cm        1       70 [~          69           1 - .~ 1.00    3' 0.48
+
+                         ?                            v       v           v           v              NC
+                         (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))~~~~~ CS
+                tRNA5  1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgG*[2]> 72
+                         GCC:::AU+GC::A+UGG  ::GCG::AG CU UCA+ CU:: GG CC: :GUUC AU C: :GU:::GG     
+  c5_3p_tRNA5-sample6 69 GCCCAUAUGGCUUAAUGGCGUAGCGUUAGGCUAUCACACUAACGG-CCUCAGUUCAAUACUAAGUAUGGG*[0]> 1 
+                         *******************9*************************.************************..... PP
+
+>> t4_tRNA5-sample1/154-228  emitted seq 4 of tRNA5-sample1/154-228
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !   1.4e-08   44.0   0.0  cm        1       72 []         154         228 + .. 0.96    no 0.56
+
+                                                                                                           NC
+                               (((((((,,<<<<.._______>>>>,<<<<<___.____>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                     tRNA5   1 gCcggcAUAGcgc..AgUGGuAgcgCgccagccUg.ucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                               ::CG::AU+ C C  AGUGG AG G +:C G:+U  UCAA:C G:AG+UC:G:GGUUC AU+CC:C:U::CG::A
+  t4_tRNA5-sample1/154-228 154 CGCGAUAUGUCUCgcAGUGGCAGGGGAGCGGUUUCcUCAAACUGCAGAUCUGUGGUUCAAUCCCACAUACCGCGA 228
+                               *********9997779*****************96379************************************* PP
+
+>> t5_tRNA5-sample2/809-878  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) !   1.7e-08   43.4   0.0  cm        1       72 []         192         123 - .. 0.97    no 0.56
+
+                                                           v           v                                 NC
+                               (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                     tRNA5   1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                                :CGG:AUAGCGCAG  GG AGCGC C: G C   C A C :GAG  CC:G:GU CGAU+C:C:GU:CCG: A
+  t5_tRNA5-sample2/809-878 192 GUCGGAAUAGCGCAGCuGGAAGCGCCCUUGUC---CUAGCUAGAGUGCCUGUGUACGAUCCACAGUUCCGAUA 123
+                               *****************************986...6679********************************** PP
+
+>> c15_ends_tRNA5-sample8  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) !   6.8e-08   40.3   0.0  cm        4       72 ~]           1          69 + ~. 1.00    5' 0.45
+
+                                  v                                           v  v       v  v   v ???  NC
+                            ~~~~~((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                   tRNA5  1 <[3]*ggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                                 G :AUA::G AGUGG A C::G::A::CU+UCA+::U::AGGUC: GG  UCGA U CC :U: C GC 
+  c15_ends_tRNA5-sample8  1 <[0]*GAGAUAGUGGAGUGGCAUCAUGUUAUGCUUUCACCAUAAAGGUCAUGGAGUCGAAUCCCUUUCACAGCU 69
+                            .....********************************************************************* PP
+
+>> c15_ends_tRNA5-sample8  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) !   6.9e-08   40.3   0.0  cm        1       65 [~         154         218 + .~ 1.00    3' 0.45
+
+                             ??????                                          v  v       v  v        NC
+                             (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>)~~~~~ CS
+                   tRNA5   1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGU*[7]> 72 
+                             GC G  AUA::G AGUGG A C::G::A::CU+UCA+::U::AGGUC: GG  UCGA U CC :U     
+  c15_ends_tRNA5-sample8 154 GCUGAGAUAGUGGAGUGGCAUCAUGUUAUGCUUUCACCAUAAAGGUCAUGGAGUCGAAUCCCUUU*[0]> 218
+                             *****************************************************************..... PP
+
+>> c3_ends_tRNA5-sample4  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) !   1.7e-07   38.2   0.0  cm        4       72 ~]           1          68 + ~. 1.00    5' 0.46
+
+                                                                              v           v      ???  NC
+                           ~~~~~((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                  tRNA5  1 <[3]*ggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                                G:::U+G :CA+U GUAG: C+::::CCUG CA+G::::  G  :: GGUUC AU+CC :::::C GC+
+  c3_ends_tRNA5-sample4  1 <[0]*GAUCUGGAACAAUAGUAGUUCAGAUACCUGGCACGUAUCUAG-AAUUGGUUCAAUCCCCAUGAUCCGCG 68
+                           .....****************************************99.9************************* PP
+
+>> c3_ends_tRNA5-sample4  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (12) !   3.1e-07   36.8   0.0  cm        1       67 [~         134         199 + .~ 1.00    3' 0.44
+
+                            ????                                             v           v           NC
+                            (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>)))~~~~~ CS
+                  tRNA5   1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgc*[5]> 72 
+                            GC G:::U+G :CA+U GUAG: C+::::CCUG CA+G::::  G  :: GGUUC AU+CC :::::     
+  c3_ends_tRNA5-sample4 134 GCGGAUCUGGAACAAUAGUAGUUCAGAUACCUGGCACGUAUCUAG-AAUUGGUUCAAUCCCCAUGAU*[0]> 199
+                            *******************************************99.9********************..... PP
+
+>> c0_5p_tRNA5-sample1  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (13) !     1e-05   28.8   0.0  cm        5       72 ~]           1          67 + ~] 0.99    5' 0.57
+
+                                                                                             ????  NC
+                         ~~~~~(((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                tRNA5  1 <[4]*gcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                              ::A +G GCAGUGG AGC CG:C:G:C + +A :C:G: G   CG:GG UCG UUCC:CGU::C    
+  c0_5p_tRNA5-sample1  1 <[0]*UUACGGGGCAGUGGCAGCCCGGCUGACCUCAAUUCAGCGGUGUCGAGGAUCG-UUCCUCGUAACAUAU 67
+                         .....***************************************************9.89************* PP
+
+>> c4_5p_tRNA5-sample5  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (14) !   1.4e-05   28.1   0.0  cm       28       72 ~]           1          45 + ~] 1.00    5' 0.53
+
+                                            ??                      ???????  NC
+                         ~~~~~~<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                tRNA5  1 <[27]*agccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                               :::+UG CAA:::GGAGGUC:::GGU C AUUCC:::U    GC 
+  c4_5p_tRNA5-sample5  1 <[ 0]*GCGUUGGCAACGCGGAGGUCUUUGGUACUAUUCCGGAUAUGAGCU 45
+                         ......********************************************* PP
+
+>> c9_3p_tRNA5-sample2  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (15) !   6.2e-05   24.8   0.0  cm        1       57 [~          31          88 + .~ 1.00    3' 0.63
+
+                         ???????    v          v   v               v     ?????            NC
+                         (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_____~~~~~~ CS
+                tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGA*[15]> 72
+                         G  GGC  AGC CAG  GGUAG GCG ::G CUGU++A C::  GG CC G GUU GA      
+  c9_3p_tRNA5-sample2 31 GGAGGCGAAGCUCAGCcGGUAGUGCGNUCGUCUGUAGAGCGAGUGGCCCUGUGUUGGA*[ 0]> 88
+                         **********************************************************...... PP
+
+>> c8_5p_tRNA5-sample1  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (16) !   0.00011   23.5   0.0  cm        1       72 []          88          31 - [. 0.99    no 0.52
+
+                            v     v             v                                           v     NC
+                         (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                tRNA5  1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                         GC:  ::UA               +::A C+U+U++AG U:: G+ CC::GGUUC AU CC::G::  :GCA
+  c8_5p_tRNA5-sample1 88 GCGGGUCUA--------------GAGAAUCUUUUAGAGGUUCUGAACCUCGGUUCCAUGCCGAGGGUAUGCA 31
+                         *********..............3************************************************ PP
+
+>> c12_5p_tRNA5-sample5  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (17) !   0.00012   23.3   0.0  cm       23       72 ~]           1          50 + ~] 1.00    5' 0.51
+
+                                ??                                        ???????  NC
+                          ~~~~~~>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                 tRNA5  1 <[22]*gCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                                 C+CCAG:+ + C++:CUGG G+U C:G: U C AUU :C:GUG    CA
+  c12_5p_tRNA5-sample5  1 <[ 0]*UCACCAGGUNUCCGCCCUGGUGAUUCCGUAUCCAAUUUACGGUGGUUACA 50
+                          ......************************************************** PP
+
+>> t6_tRNA5-sample3/329-386  emitted seq 6 of tRNA5-sample3/329-386
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (18) !   0.00023   21.8   0.0  cm        1       72 []         331         384 + .. 0.98    no 0.43
+
+                                                                                                        NC
+                               (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                     tRNA5   1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                               :         ::CAG    AG::  :::::CUG++AA:::::AG+ CC:G:GUUCG U C:C:G      : 
+  t6_tRNA5-sample3/329-386 331 U--------CUUCAG---AAGAAGUAUCAACUGAAAAUUGAUAGA-CCCGUGUUCGGUGCACGG------AU 384
+                               *........*****5...79*************************.******************......** PP
+
+>> c7_ends_tRNA5-sample8  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (19) !   0.00024   21.6   0.0  cm       24       72 ~]           1          49 + ~. 0.99    5' 0.59
+
+                                 ?                                        ???????  NC
+                           ~~~~~~>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                  tRNA5  1 <[23]*CgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                                   :C:::+U+  A+:::G:AGG CC:G:G UC AUUC:C:G  C  G A
+  c7_ends_tRNA5-sample8  1 <[ 0]*GUGCCCAUUUGGACUGGGCAGGGCCAGUGCUCAAUUCACUGCACGAGGA 49
+                           ......88*********************************************** PP
+
+>> c10_53p_tRNA5-sample3  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (20) !    0.0015   17.5   0.0  cm        7       57 ~~           1          48 + ~~ 0.96 5'&3' 0.57
+
+                                ?                    v           v       ?????            NC
+                           ~~~~~(,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_____~~~~~~ CS
+                  tRNA5  1 <[6]*AUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGA*[15]> 72
+                                 U+G:G A+UG  A C:CGCC G:+UGUC  :C GG GG C  GGGUUCGA      
+  c10_53p_tRNA5-sample3  1 <[0]*GUGGUGGAAUGNGAUCACGCCAGUUUGUC--ACAGGGGG-CAUGGGUUCGA*[ 0]> 48
+                           .....****************************9..666*****.***********...... PP
+
+>> c1_3p_tRNA5-sample2  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (21) !    0.0079   13.7   0.0  cm        1       50 [~          31          81 + .~ 0.98    3' 0.65
+
+                         ???????                                         ???       NC
+                         (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<~~~~~~ CS
+                tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgg*[22]> 72
+                         GC      +GC:: G  GGUA::GC+CC::  U++C++ ::GG GGUCCGG      
+  c1_3p_tRNA5-sample2 31 GCUUCUCAGGCCUCGGuGGUAUGGCACCGAGGUUACGCUUCGGUGGUCCGG*[ 0]> 81
+                         *************8877*****************************99999...... PP
+
+>> c14_53p_tRNA5-sample7  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (22) ?     0.012   12.7   0.0  cm       23       58 ~~          36           1 - ~~ 0.99 5'&3' 0.53
+
+                                 ??                       ?????             NC
+                           ~~~~~~>>,<<<<<_______>>>>>,,,,,<<<<<______~~~~~~ CS
+                  tRNA5  1 <[22]*gCgccagccUgucAagcuggAGgUCCgggGUUCGAU*[14]> 72
+                                   +:: G:CU+UC  :C ::AGGUCC  GGUUCGAU      
+  c14_53p_tRNA5-sample7 36 <[ 0]*UGAUUGGGCUUUCCGCCUAGAGGUCCUUGGUUCGAU*[ 0]> 1 
+                           ......889*********************************...... PP
+
+>> c11_ends_tRNA5-sample4  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (23) ?     0.013   12.7   0.0  cm       25       72 ~]         231         184 - ~. 1.00    5' 0.51
+
+                                    v v           v v        v         v   ???????  NC
+                             ~~~~~~,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+                   tRNA5   1 <[24]*gccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                                   G C ::CU ++A :: G  GGUC :G GUUCGAUUC C:       C 
+  c11_ends_tRNA5-sample4 231 <[ 0]*GGCYCUCUAAAAUAGCGGGGGUCUUGUGUUCGAUUCUCAGCUGUCACU 184
+                             ......************************************************ PP
+
+>> c2_53p_tRNA5-sample3  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (24) ?     0.015   12.3   0.0  cm        5       55 ~~          51           1 - ~~ 0.99 5'&3' 0.48
+
+                               ???                  v               v     ?????          NC
+                          ~~~~~(((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<___~~~~~~ CS
+                 tRNA5  1 <[4]*gcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUC*[17]> 72
+                                 AU G:G:A UG  A:C:C+ C:: CUGUCA  ::G AGGU C GGG  C      
+  c2_53p_tRNA5-sample3 51 <[0]*AUAUUGUGAACUGANAUCACACCCAUCUGUCAUGUGGUAGGUACUGGGGGC*[ 0]> 1 
+                          .....************************************************999...... PP
+
+>> c7_ends_tRNA5-sample8  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (25) ?     0.037   10.2   0.0  cm        1       50 [~         120         170 + .~ 0.96    3' 0.63
+
+                            ???????    v           v                         ???       NC
+                            (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<~~~~~~ CS
+                  tRNA5   1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgg*[22]> 72 
+                             C  G  UA:C CA+U  GG AG G: :C:::+U+  A+:::G:AGG CC G      
+  c7_ends_tRNA5-sample8 120 CCACGUGUAGCCCAAUuuGGGAGCGU-GCCCAUUUGGACUGGGCAGGGCCAG*[ 0]> 170
+                            *****************999999998.9*******************89888...... PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                               24  (19168 residues searched)
+Target sequences re-searched for truncated hits:                24  (8682 residues re-searched)
+Windows   passing  local HMM SSV           filter:             110  (0.3315); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:              71  (0.1884); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:              71  (0.1884); expected (0.02)
+Windows   passing glocal HMM Forward       filter:              51  (0.1425); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:              51  (0.1425); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:              50  (0.1085); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:              40  (0.08941); expected (0.0001)
+Total CM hits reported:                                         25  (0.08621); includes 16 truncated hit(s)
+
+//
+[ok]
+== snR75.c.cm trunc_emit_snR75.fa -g -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         snR75.c.cm
+# target sequence database:              trunc_emit_snR75.fa
+# CM configuration:                      glocal
+# sequence reporting threshold:          E-value <= 1000
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       snR75  [CLEN=88]
+Accession:   RF01185
+Description: Small nucleolar RNA snR75
+Hit scores:
+ rank     E-value  score  bias  sequence                  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  ------------------------ ------ ------   --- ----- ----  -----------
+  (1) !   3.6e-09   50.8   0.0  t3_snR75-sample4/123-205    115    205 +  cm    no 0.37  -
+  (2) !   8.2e-08   43.5   0.0  c5_3p_snR75-sample6          95      1 -  cm    no 0.42  -
+  (3) !   3.1e-07   40.4   0.0  t1_snR75-sample2/507-609    507    609 +  cm    no 0.53  -
+  (4) !   3.2e-06   35.0   0.0  t2_snR75-sample3/207-289    796    712 -  cm    no 0.48  emitted seq 2 of snR75-sample3/207-289
+  (5) !     2e-05   30.7   0.0  c4_5p_snR75-sample5           1     69 +  cm    5' 0.52  -
+  (6) !   3.9e-05   29.1   0.0  t0_snR75-sample1/356-437    357    442 +  cm    no 0.48  emitted seq 0 of snR75-sample1/356-437
+  (7) !   0.00011   26.8   0.0  c11_ends_snR75-sample4      174    130 -  cm    5' 0.33  -
+  (8) !   0.00016   25.9   0.0  c0_5p_snR75-sample1           1     90 +  cm    5' 0.44  -
+  (9) !   0.00022   25.1   0.0  c7_ends_snR75-sample8         1     82 +  cm    5' 0.48  -
+ (10) !   0.00032   24.3   0.0  c1_3p_snR75-sample2           1     55 +  cm    3' 0.42  -
+ (11) !    0.0018   20.3   0.0  c2_53p_snR75-sample3         57      1 -  cm 5'&3' 0.42  -
+ (12) !    0.0039   18.4   0.0  c7_ends_snR75-sample8       137    211 +  cm    3' 0.47  -
+ ------ inclusion threshold ------
+ (13) ?      0.07   11.7   0.0  c3_ends_snR75-sample4         1     62 +  cm    5' 0.34  -
+ (14) ?      0.42    7.6   0.0  c12_5p_snR75-sample5          1     47 +  cm    5' 0.41  -
+ (15) ?      0.52    7.1   0.0  c9_3p_snR75-sample2          17     44 +  cm    3' 0.61  -
+
+
+Hit alignments:
+>> t3_snR75-sample4/123-205  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   3.6e-09   50.8   0.0  cm        1       88 []         115         205 + .. 0.91    no 0.37
+
+                                                                                                                     NC
+                               :::::::::.:::::::::::::::::::::::::::::::::::::::::::::::::::.:::::::::::::::::::::.: CS
+                     snR75   1 uuauGAUGA.guuuuuuUAGAUGACGAGUCugAuucGaGuUuuCcauGauGAcAaaacuuU.UUUuaUUACCAUUCAUGCaUU.U 82 
+                               UU   AU A   +U U+UAGAUGACGAGUCUGAU CGA  UU+  AUGAUGA AAA  U+    U+   ACCAUUCAUGC U  U
+  t3_snR75-sample4/123-205 115 UUUAUAUAAaAGAUGUCUAGAUGACGAGUCUGAUCCGAUCUUCUUAUGAUGAGAAAGAUCGcACUACAAACCAUUCAUGCGUGaU 199
+                               ********99999***************************************987765554256666669************99* PP
+                               uuauGAUGA.gauuuuuUAGAUGACGAGUCUgAUucGaGuUUuccauGAaGAcAaaAcUuU.UUUuAuUACCAUUCAUGCaUU.U RF
+
+                                      NC
+                               :::::: CS
+                     snR75  83 CUGAaa 88 
+                               CUG ++
+  t3_snR75-sample4/123-205 200 CUGGUU 205
+                               ****** PP
+                               CUGAaa RF
+
+>> c5_3p_snR75-sample6  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   8.2e-08   43.5   0.0  cm        1       88 []          95           1 - [] 0.91    no 0.42
+
+                                                                                                                      NC
+                         ::::::::....::::::::::::::::::::::::::::::::::::::.:::::::::::::::::::::..::::::::::::::.::: CS
+                snR75  1 uuauGAUG....AguuuuuuUAGAUGACGAGUCugAuucGaGuUuuCcau.GauGAcAaaacuuUUUUuaUU..ACCAUUCAUGCaUU.UCU 84
+                         U+A GA G    AG  U+++UAGAUGACGAGUCU+A  C +  U++C+AU GAUGA AA+A+U+U  U+A U  A CAUU AUGC UU UCU
+  c5_3p_snR75-sample6 95 UCACGAGGcucuAGGCUCCCUAGAUGACGAGUCUUACCCUUCGUYCCGAUaGAUGAAAACAUUAUCAUAACUugAUCAUUGAUGCUUUuUCU 4 
+                         *****999666666678999*************************999999*******9999999777776667*************99*** PP
+                         uuauGAUG....AgauuuuuUAGAUGACGAGUCUgAUucGaGuUUuccau.GAaGAcAaaAcUuUUUUuAuU..ACCAUUCAUGCaUU.UCU RF
+
+                              NC
+                         :::: CS
+                snR75 85 GAaa 88
+                         GA+ 
+  c5_3p_snR75-sample6  3 GAU- 1 
+                         **9. PP
+                         GAaa RF
+
+>> t1_snR75-sample2/507-609  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !   3.1e-07   40.4   0.0  cm        1       88 []         507         609 + .. 0.78    no 0.53
+
+                                                                                                                     NC
+                               ::::::::::::::::::::::::::::::::::::::::::::::...................:::::::::::::::::::: CS
+                     snR75   1 uuauGAUGAguuuuuuUAGAUGACGAGUCugAuucGaGuUuuCcau...................GauGAcAaaacuuUUUUuaU 66 
+                                +  GAUGA  U++ U  GAUGACGAGUCUGAU   AGUUU+ CA                    G UGAC +A CU+U UU+AU
+  t1_snR75-sample2/507-609 507 GCCGGAUGA--UCCAUACGAUGACGAGUCUGAUAG-AGUUUCACAAagggcggcgggcgagcuugGGUGACCCACCUCUGUUAAU 588
+                               *********..6666677**************985.55555444333444444444444555555899***99999998888888 PP
+                               uuauGAUGAgauuuuuUAGAUGACGAGUCUgAUucGaGuUUuccau...................GAaGAcAaaAcUuUUUUuAu RF
+
+                                                      NC
+                               :::::::::::::::::::::: CS
+                     snR75  67 UACCAUUCAUGCaUUUCUGAaa 88 
+                                ACCAUUC  GC U  CUGAAA
+  t1_snR75-sample2/507-609 589 -ACCAUUCCCGCUUACCUGAAA 609
+                               .9******************** PP
+                               UACCAUUCAUGCaUUUCUGAaa RF
+
+>> t2_snR75-sample3/207-289  emitted seq 2 of snR75-sample3/207-289
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   3.2e-06   35.0   0.0  cm        1       88 []         796         712 - .. 0.92    no 0.48
+
+                                                                                                                     NC
+                               :::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::..:::::::::::::::: CS
+                     snR75   1 uuauGAUGAguuuuuuUAGAUGACGAGUCugAuucGaGuUuuCcauGauGAcAaaacuuUUUUuaUU..ACCAUUCAUGCaUUUC 83 
+                                +  G  GA     ++UAGAUGA GAGUCUGAU   AGUUU   +UG UGA  +  CU+ UU +A U  ACCA U AUGC+U  C
+  t2_snR75-sample3/207-289 796 CCCAGUCGA-----CCUAGAUGAUGAGUCUGAUCGAAGUUUAUAGUGGUGAGGCGCCUCCUUGAAAUcaACCACUAAUGCCUGAC 717
+                               ***998888.....779*****************************99999998888888887777777**************** PP
+                               uuauGAUGAgauuuuuUAGAUGACGAGUCUgAUucGaGuUUuccauGAaGAcAaaAcUuUUUUuAuU..ACCAUUCAUGCaUUUC RF
+
+                                     NC
+                               ::::: CS
+                     snR75  84 UGAaa 88 
+                               UGA A
+  t2_snR75-sample3/207-289 716 UGAGA 712
+                               ***** PP
+                               UGAaa RF
+
+>> c4_5p_snR75-sample5  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !     2e-05   30.7   0.0  cm       17       88 ~]           1          69 + ~. 0.77    5' 0.52
+
+                                                                                                        NC
+                         ~~~~~~:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: CS
+                snR75  1 <[16]*UAGAUGACGAGUCugAuucGaGuUuuCcauGauGAcAaaacuuUUUUuaUUACCAUUCAUGCaUUUCUGAaa 88
+                               U GAUGACGAG CU      A  U +CC  G  GACA++   + UU+ +UUACCA UCAUGCAUU CUGA+A
+  c4_5p_snR75-sample5  1 <[ 0]*UCGAUGACGAGGCUCGCG-UAUCUGCCCUCGGGGACACCC--AGUUACUUUACCACUCAUGCAUUACUGAUA 69
+                         ......99*********9873211.222333444459999999887..6667777789******************** PP
+                               UAGAUGACGAGUCUgAUucGaGuUUuccauGAaGAcAaaAcUuUUUUuAuUACCAUUCAUGCaUUUCUGAaa RF
+
+>> t0_snR75-sample1/356-437  emitted seq 0 of snR75-sample1/356-437
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   3.9e-05   29.1   0.0  cm        1       88 []         357         442 + .. 0.81    no 0.48
+
+                                                                                                                     NC
+                               :::::::::::::::::::::::::::::::::::.....::::::::::::::::::::::::::::::::::::::::.:::: CS
+                     snR75   1 uuauGAUGAguuuuuuUAGAUGACGAGUCugAuuc.....GaGuUuuCcauGauGAcAaaacuuUUUUuaUUACCAUUCA.UGCa 79 
+                                 A GA GA  ++ + U GAUGACGAGUC GA  C     G+GU UUC++UG   ACA     +UUU+ +UUACCAU  A UGCA
+  t0_snR75-sample1/356-437 357 GAAAGACGAAGACGCAUCGAUGACGAGUCCGACCCcggggGUGUGUUCYGUG---ACA-----CUUUACUUUACCAUCUAuUGCA 433
+                               *********99999*******************9977665555666665554...333.....5556666779999988846*** PP
+                               uuauGAUGAgauuuuuUAGAUGACGAGUCUgAUuc.....GaGuUUuccauGAaGAcAaaAcUuUUUUuAuUACCAUUCA.UGCa RF
+
+                                         NC
+                               ::::::::: CS
+                     snR75  80 UUUCUGAaa 88 
+                               UUUCU A+ 
+  t0_snR75-sample1/356-437 434 UUUCUUAUG 442
+                               ********* PP
+                               UUUCUGAaa RF
+
+>> c11_ends_snR75-sample4  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !   0.00011   26.8   0.0  cm       45       88 ~]         174         130 - ~. 0.94    5' 0.33
+
+                                                                                 NC
+                             ~~~~~~:::::::::::::::::::::::::::::::::::::.::::::: CS
+                   snR75   1 <[44]*auGauGAcAaaacuuUUUUuaUUACCAUUCAUGCaUU.UCUGAaa 88 
+                                    UGA+GACA +    UU UU+UUACCAUUCAUGCAUU UCU AAA
+  c11_ends_snR75-sample4 174 <[ 0]*UUGAAGACAGCCACGUUGUUUUUACCAUUCAUGCAUUaUCUAAAA 130
+                             ......66*******99989999999999********************** PP
+                                   auGAaGAcAaaAcUuUUUUuAuUACCAUUCAUGCaUU.UCUGAaa RF
+
+>> c0_5p_snR75-sample1  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) !   0.00016   25.9   0.0  cm        5       88 ~]           1          90 + ~] 0.89    5' 0.44
+
+                                                                                                                      NC
+                         ~~~~~:::::.:::::::::::::::::::::::::::::::::::::....:::::::::::::::::::::::::::::::::::.:::: CS
+                snR75  1 <[4]*GAUGA.guuuuuuUAGAUGACGAGUCugAuucGaGuUuuCcau....GauGAcAaaacuuUUUUuaUUACCAUUCAUGCaUU.UCUG 85
+                               AUGA  U     U GAU ACG GUCUGA       UU C+      GA+GAC ++A   U  ++   ACCAUU AUGC UU UCUG
+  c0_5p_snR75-sample1  1 <[0]*UAUGAgUUCAAGGUUGAUAACGYGUCUGAACGUCCCUUACGUAugagGAAGACUCCAACGUGCAAGCCACCAUUAAUGCUUUgUCUG 87
+                         .....9****7777788899***************99888777776667777999999999999999999999******************* PP
+                              GAUGA.gauuuuuUAGAUGACGAGUCUgAUucGaGuUUuccau....GAaGAcAaaAcUuUUUUuAuUACCAUUCAUGCaUU.UCUG RF
+
+                             NC
+                         ::: CS
+                snR75 86 Aaa 88
+                         AA+
+  c0_5p_snR75-sample1 88 AAU 90
+                         *** PP
+                         Aaa RF
+
+>> c7_ends_snR75-sample8  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) !   0.00022   25.1   0.0  cm       10       88 ~]           1          82 + ~. 0.89    5' 0.48
+
+                                                                                                                   NC
+                           ~~~~~::::::::::::::::.::::::::::::::::::::::::::::::::::::::::::.::::::::::::::.::::::: CS
+                  snR75  1 <[9]*guuuuuuUAGAUGACG.AGUCugAuucGaGuUuuCcauGauGAcAaaacuuUUUUuaUU.ACCAUUCAUGCaUU.UCUGAaa 88
+                                 U   ++U GAUGACG AGUC +A   G GU UU  +UGAUG  A A + UU U +AU   CCAUU AUGC U  UCUGA A
+  c7_ends_snR75-sample8  1 <[0]*AUCGACCUCGAUGACGcAGUCCUAAGGGCGUGUUGUGUGAUGCGAUAUUCUUGUCAAUCaGCCAUUGAUGCUUAcUCUGACA 82
+                           .....577889999*********************************9998887777555555437********************* PP
+                                gauuuuuUAGAUGACG.AGUCUgAUucGaGuUUuccauGAaGAcAaaAcUuUUUUuAuU.ACCAUUCAUGCaUU.UCUGAaa RF
+
+>> c1_3p_snR75-sample2  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) !   0.00032   24.3   0.0  cm        1       54 [~           1          55 + [~ 0.98    3' 0.42
+
+                                                                                       NC
+                         :::::::::.:::::::::::::::::::::::::::::::::::::::::::::~~~~~~ CS
+                snR75  1 uuauGAUGA.guuuuuuUAGAUGACGAGUCugAuucGaGuUuuCcauGauGAcAa*[34]> 88
+                         U AU  UGA  +++U+ UAG UGACGAGUCU+A UC +  U  CCAUG+UGA A+      
+  c1_3p_snR75-sample2  1 UAAUUGUGAcCAACUCAUAGGUGACGAGUCUUAAUCUUUCUCGCCAUGCUGAAAC*[ 0]> 55
+                         *****************************************************99...... PP
+                         uuauGAUGA.gauuuuuUAGAUGACGAGUCUgAUucGaGuUUuccauGAaGAcAa       RF
+
+>> c2_53p_snR75-sample3  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) !    0.0018   20.3   0.0  cm       25       83 ~~          57           1 - ~~ 0.94 5'&3' 0.42
+
+                                                                                                 NC
+                          ~~~~~~:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::~~~~~ CS
+                 snR75  1 <[24]*GAGUCugAuucGaGuUuuCcauGauGAcAaaacuuUUUUuaUUACCAUUCAUGCaUUUC*[5]> 88
+                                GAGUC GA    A UUUU +  GA G CA AACU+UU  + U   CAUUCAUGC  UUC     
+  c2_53p_snR75-sample3 57 <[ 0]*GAGUCCGAAGUUAUUUUUGGCAGACGCCAUAACUCUUCGAGU--UCAUUCAUGCUAUUC*[0]> 1 
+                          ......***************999999999999999999999988888..6**************..... PP
+                                GAGUCUgAUucGaGuUUuccauGAaGAcAaaAcUuUUUUuAuUACCAUUCAUGCaUUUC      RF
+
+>> c7_ends_snR75-sample8  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (12) !    0.0039   18.4   0.0  cm        1       73 [~         137         211 + .~ 0.89    3' 0.47
+
+                                                                                                              NC
+                            :::::::::::::::::::::::::.::::::::::::::::::::::::::::::::::::::::::.::::::~~~~~~ CS
+                  snR75   1 uuauGAUGAguuuuuuUAGAUGACG.AGUCugAuucGaGuUuuCcauGauGAcAaaacuuUUUUuaUU.ACCAUU*[15]> 88 
+                            +U   AUGA U   ++U GAUGACG AGUC +A   G GU UU  +UGAUG  A A + UU U +AU   CCAUU      
+  c7_ends_snR75-sample8 137 AUUGCAUGAAUCGACCUCGAUGACGcAGUCCUAAGGGCGUGUUGUGUGAUGCGAUAUUCUUGUCAAUCaGCCAUU*[ 0]> 211
+                            *********99999*************************************99988877775555554369****...... PP
+                            uuauGAUGAgauuuuuUAGAUGACG.AGUCUgAUucGaGuUUuccauGAaGAcAaaAcUuUUUUuAuU.ACCAUU       RF
+
+>> c3_ends_snR75-sample4  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (13) ?      0.07   11.7   0.0  cm       27       88 ~]           1          62 + ~. 0.84    5' 0.34
+
+                                                                                                          NC
+                           ~~~~~~:::::::::.....::::::::::::::::::::::::::::::::::::::::::::::.:::....:::: CS
+                  snR75  1 <[26]*GUCugAuuc.....GaGuUuuCcauGauGAcAaaacuuUUUUuaUUACCAUUCAUGCaUU.UCU....GAaa 88
+                                 GUCU AU       GAGUUU+    GA+GA A+AA       +AUUACCAUUCAU C+U  UCU    GAA+
+  c3_ends_snR75-sample4  1 <[ 0]*GUCUAAUCUacuuaGAGUUUCU---GAAGAAACAA-------AAUUACCAUUCAUCCCUCuUCUcaagGAAU 62
+                           ......***9998766665577887777...9999999887.......6778**********9997789899999*** PP
+                                 GUCUgAUuc.....GaGuUUuccauGAaGAcAaaAcUuUUUUuAuUACCAUUCAUGCaUU.UCU....GAaa RF
+
+>> c12_5p_snR75-sample5  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (14) ?      0.42    7.6   0.0  cm       47       88 ~]           1          47 + ~] 0.71    5' 0.41
+
+                                                                                NC
+                          ~~~~~~:::::::::::::::::::::.....::::::::::::::::::::: CS
+                 snR75  1 <[46]*GauGAcAaaacuuUUUUuaUU.....ACCAUUCAUGCaUUUCUGAaa 88
+                                GAUG  AA A+UUUU  +A        CCA UCAU C+   CUGA+A
+  c12_5p_snR75-sample5  1 <[ 0]*GAUGGGAAGAUUUUUANAACCcacccUCCAGUCAUACCAAACUGAUA 47
+                          ......8888888777666655554322111247899**************** PP
+                                GAaGAcAaaAcUuUUUUuAuU.....ACCAUUCAUGCaUUUCUGAaa RF
+
+>> c9_3p_snR75-sample2  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (15) ?      0.52    7.1   0.0  cm        1       27 [~          17          44 + .~ 0.98    3' 0.61
+
+                                                            NC
+                         :::::::::.::::::::::::::::::~~~~~~ CS
+                snR75  1 uuauGAUGA.guuuuuuUAGAUGACGAG*[61]> 88
+                             G  GA G U+UU+UAGAUGACGA       
+  c9_3p_snR75-sample2 17 GGGCGGCGAgGGUCUUCUAGAUGACGAU*[ 0]> 44
+                         ***************************8...... PP
+                         uuauGAUGA.gauuuuuUAGAUGACGAG       RF
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (88 consensus positions)
+Target sequences:                                               24  (18942 residues searched)
+Target sequences re-searched for truncated hits:                24  (12840 residues re-searched)
+Windows   passing  local HMM SSV           filter:              93  (0.3905); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:              62  (0.206); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:              60  (0.2018); expected (0.02)
+Windows   passing glocal HMM Forward       filter:              40  (0.1572); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:              40  (0.1572); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:              41  (0.09062); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:              27  (0.06523); expected (0.0001)
+Total CM hits reported:                                         15  (0.05286); includes 10 truncated hit(s)
+
+//
+[ok]
