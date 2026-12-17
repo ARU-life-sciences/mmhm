@@ -1017,7 +1017,7 @@ score's bits; `cmdump scan` does the same with `src/cm/scan.rs`.
 
 The text report (hit list, hit alignments, pipeline statistics) is compared whole, less lines 2-4
 of the banner (Infernal's version, copyright and licence, where mmhm names itself) and the
-`# CPU time:` line: `tests/data/ref/cmsearch_report.txt` (20 cases on tRNA5.c.cm and snR75.c.cm,
+`# CPU time:` line: `tests/data/ref/cmsearch_report.txt` (30 cases on tRNA5.c.cm and snR75.c.cm,
 made by `ref/cm_golden.sh`) under `cargo test`, and `ref/cm_report_diff.sh` on the farm: for each of 11
 calibrated model files (tRNA5 and Infernal's testsuite: 4 and 5 models per file in `4.c.cm` and
 `5.c.cm`, CLEN 71 to 307) it emits 4 glocal and 4 local sequences with cmemit, embeds them in
@@ -1102,3 +1102,131 @@ Results:
   in the same class (0, 1, 2 or more), which is all the display uses. The others change an
   alignment only when a local end or an exact tie decides it, which none of these targets
   produced; they stay untested.
+
+### Truncated hits (December 2026)
+
+Without `--notrunc`, Infernal's `cm_Pipeline()` also looks for hits cut by the ends of the
+target. Per window and strand it runs the standard pass (`PLI_PASS_STD_ANY`), then, where the
+window holds the strand's 5' end (`have5term`), the 5' pass (`PLI_PASS_5P_ONLY_FORCE`) over
+the window's first maxW residues; where it holds the 3' end, the 3' pass over the last maxW
+(hits shifted back); and where it holds both and has at most maxW residues, the 5'&3' pass.
+The truncated passes are skipped when no window of the standard pass got past the local
+Forward filters (`nwin_pass_std_any == 0`); their residues are counted anyway (the
+"re-searched" line of the statistics). `--nohmm` and `--max` never look for truncated hits.
+mmhm does the same (`Plan::strand_hb` in `src/cm/search.rs`, pass by pass):
+
+- HMM stages (`src/cm/p7filter.rs`, `src/cm/trunc.rs`): the filters (SSV to local Forward) are
+  the standard pass's; the glocal Forward filter and the envelope definition use Infernal's
+  truncated profiles (`cm_p7_modelconfig_trunc.c`: Rgm uniform 1/M entry, Lgm uniform exit,
+  Tgm both, each with its own length model and the local Forward statistics), the Lgm score
+  correction log(1/M) (and the gFwd bias computed with it, an Infernal quirk), and drop windows
+  that don't reach the residue the pass forces (first for 5', last for 3'). The envelope
+  definition never reconfigures a unihit profile, as Infernal (it dies on a multidomain region
+  there: "unexpected failure during glocal envelope defn").
+- CM stages: the pass's truncated CP9 (Lcp9, Rcp9, Tcp9) and HMM bands, `TrCYKScanHB` (the
+  narrowed envelope keeps the forced end), `FTrInsideScanHB`, and the truncated optimal
+  accuracy alignment (`src/cm/scan_trhb.rs`, `src/cm/align_trhb.rs`).
+- Output: the alignment display follows the parse tree's modes, with Infernal's guess of the
+  span of a truncated begin (`ParsetreeToCMBounds()`: `<[n]*` and `*[n]>` blocks); `--tblout`
+  has the pass and truncation columns; the statistics count the re-searched residues and the
+  truncated hits (and their residues, twice, as Infernal); the E-value sort breaks the last
+  ties by pass, as Infernal.
+
+`--anytrunc` (pass 5, `PLI_PASS_5P_AND_3P_ANY`: every window re-searched for hits truncated
+anywhere, with HMMER's local envelope definition, `p7_domaindef_ByPosteriorHeuristics`) is
+refused with a message: it is local only, tRNAscan-SE doesn't use it, and it needs the
+domain definition wired into the CM pipeline with its own accounting. Infernal's developer
+options `--5trunc`, `--3trunc`, `--onlytrunc` and `--trmF3` aren't offered either.
+
+Targets: `tests/data/cm/trunc.fa` (`ref/make_trunc_targets.py`: tutorial tRNAs cut at the 5'
+end, the 3' end or both, on both strands, in sequences of 20 to 199 nt, two of them 90 and 91
+nt either side of maxW, one with a tRNA's tail and another's head), `trunc_long.fa.gz` (a
+tRNA cut by each end of a 100,150-nt sequence, so in the first and the last window), and
+`trunc_emit_tRNA5.fa` and `trunc_emit_snR75.fa` (the targets `CASES=trunc` below makes for
+its models 1 and 7, kept because they catch mutants that `trunc.fa` doesn't).
+`ref/cm_report_diff.sh` with `CASES=trunc` runs the HMM option sets without `--notrunc`, and
+tRNAscan-SE's `-g --toponly --notextw [-T 10]`, on emitted sequences cut at either end or
+both (or the tail of one and the head of another around random sequence, longer than maxW)
+added to the usual targets, for the 11 model files and six of tRNAscan-SE's models
+(TRNAinf-arch, -bact, -euk, -mito-vert-SerGCT, -arch-5h, -mito-vert-Cys-no-darm, indexes
+12-17); cases.tsv now also has Infernal's hit count and how many are truncated.
+
+    bq -a 1-17%6 -m 4G -t 12h -J cmtr -- env CASES=trunc "$PWD/dev/ref/cm_report_diff.sh" FROZEN_MMHM WORKDIR
+
+Results:
+- 2026-12-17, the scanners (`TrCYKScanHB`, `FTrInsideScanHB`) against `cmref_hb scan
+  --pass P` (passes 2-5, local and glocal, CYK and Inside, with and without null3, `-T`,
+  `--win`): 1,728 of 1,728 dumps identical (tRNA5 and three tRNAscan-SE models on four sets
+  of cut tRNAs, srp-euk and rnaseP-eubact on cut emissions), every mode (J, L, R, T) among
+  the hits. The alignment (`cm_TrAlignHB`) against `cmref_hb align --pass P` on Infernal's
+  own hits (`MMHM_TR_HITS`): 768 of 768 dumps identical, 30,815 alignments (2,319 by the
+  TrCYK fallback) and 6,117 hits too big to align.
+- 2026-12-17, cmsearch: goldens (7 tables and 10 reports without `--notrunc`) identical. Local
+  matrix: tRNA5 and five tRNAscan-SE models x `trunc.fa`, `trunc_long.fa.gz`, `targets.fa`,
+  `boundary.fa.gz`, `hb_targets.fa` x 12 option sets (`-g --toponly --notextw [-T 10]`, local,
+  `-g`, `--mid`, `--rfam`, `--bottomonly`, `--nonull3`, `--noali`, `-Z`, `--incE`, `--F6`,
+  `--FZ`): 360 of 360 reports and tables identical. `CASES=trunc` (17 model files x 10 option
+  sets): 158 of 170 identical, the other 12 the local searches of snR75 that mmhm refuses
+  (above; every model before it in `4.c` and `5.c` identical); 3,889 hits in the identical
+  cases, 2,464 of them truncated. The first run had one more difference, in a hit that
+  isn't truncated: the PP code of a local end whose residues average exactly 0.95 (`9`,
+  `*`, `*`), which C rounds in double and mmhm did in float (fixed; a unit test in
+  `display.rs`). The HMM-stage statistics (filters, residues searched and re-searched) were
+  checked separately first, against Infernal, on the same targets: identical.
+- 2026-12-17, *M. ruminantium* and short targets, one thread, median of 3 on one farm node
+  (AMD EPYC 7713; user + system seconds). Every report and table identical to Infernal's.
+  The `--notrunc` modes before (962d3c1) and after this work, `-E 100`:
+
+  | mode            | Infernal 1.1.5 | mmhm before | mmhm after |
+  |-----------------|---------------:|------------:|-----------:|
+  | local default   | 1.27           | 1.08        | 1.04       |
+  | `-g` default    | 1.01           | 0.94        | 0.96       |
+  | `-g --mid`      | 3.46           | 2.69        | 2.71       |
+  | `--mid`         | 4.15           | 3.58        | 3.53       |
+  | `--rfam`        | 0.87           | 0.75        | 0.74       |
+
+  With truncated hits (the default without `--notrunc`); the genome is one sequence, so the
+  truncated passes run only at its ends; `pieces200.fa` is the genome in 14,687 pieces of 200
+  nt and `trna20.fa` its 56 tRNA5 `-g` hits with 40 nt either side, 20 copies (1,120
+  sequences), where they run on every sequence; tRNAscan-SE's call is `-g --toponly
+  --notextw -T 10` with TRNAinf-arch.cm:
+
+  | target, mode                     | hits (truncated) | Infernal 1.1.5 | mmhm  |
+  |----------------------------------|-----------------:|---------------:|------:|
+  | genome, local                    | 59 (0)           | 1.61           | 1.46  |
+  | genome, `-g`                     | 56 (0)           | 1.15           | 1.05  |
+  | genome, `-g --mid`               | 57 (0)           | 3.45           | 2.68  |
+  | genome, `--mid`                  | 61 (0)           | 4.15           | 3.43  |
+  | genome, `--rfam`                 | 52 (0)           | 0.85           | 0.75  |
+  | genome, tRNAscan-SE's call       | 12 (0)           | 0.36           | 0.31  |
+  | pieces200, `-g`                  | 60 (26)          | 1.86           | 1.81  |
+  | pieces200, local                 | 60 (25)          | 2.40           | 2.30  |
+  | pieces200, tRNAscan-SE's call    | 14 (7)           | 1.55           | 1.35  |
+  | trna20, `-g`                     | 1,380 (260)      | 11.55          | 9.36  |
+  | trna20, local                    | 1,380 (260)      | 16.55          | 14.36 |
+  | trna20, `--mid`                  | 1,420 (300)      | 17.65          | 15.27 |
+  | trna20, tRNAscan-SE's call       | 220 (0)          | 32.60          | 26.57 |
+
+  Peak memory: Infernal 12-31 MB, mmhm 18-55 MB.
+- 2026-12-17, mutation checks of the truncation code (`dev/cm_mutate.py`: 19 one-line changes
+  in the truncated profiles, the pass loop, the envelope definition, the scanners, the
+  alignment, the display and the statistics, each built and run against `tests/cm_ref.rs`):
+  12 caught by the goldens as they were. The other 7 were frozen and run through
+  `CASES=trunc` (17 model files x 10 option sets, against the run before the PP fix above,
+  whose one difference they all share): 5 changed other cases there. The Rgm entry 1/(M+1)
+  and the truncated length model's L+2 move windows across the glocal Forward threshold (6
+  and 11 cases; on `tRNA.c` 30 windows pass instead of 29); the gFwd bias filter scored with
+  the bias for Rgm and Lgm (Infernal leaves it out there) drops windows (38 cases); the 5'
+  span guess left out changes the `<[n]*` blocks of the display (75 cases, none with tRNA5);
+  the glocal L mode allowed at any first position finds other hits (51 cases). The
+  differential's targets for tRNA5 and snR75 then went into the goldens (`trunc_emit_*.fa`,
+  two reports), which catch 4 of these 5: 16 of 19 are caught under `cargo test`, and the
+  Rgm entry only on the farm (in `--mid` and `--FZ` cases of `4.c`, `5.c`, `tRNA.c` and a
+  tRNAscan-SE model).
+  Two survive everything: the pass as the last key of the E-value sort ascending instead of
+  descending (it decides only between hits with equal E-value, score, sequence and start,
+  which overlap removal leaves only on opposite strands), and the TrCYK fallback of the
+  alignment at once instead of twice the matrix limit (cmsearch sets the limit from W, as
+  Infernal does without `--mxsize`, which mmhm doesn't offer, and no hit of these models comes
+  near it; the fallback itself is checked by `cmref_hb align --amx`, above: 2,319
+  alignments).

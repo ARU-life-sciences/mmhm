@@ -117,7 +117,8 @@ for default `cmsearch --notrunc`, and for `--mid`.
 near sequence ends in the default pipeline. This gives identical tables for
 `cmsearch` as tol_telomeres runs it. The pipeline report shows how little sequence it touches
 (2,440 to 6,040 residues per model per chromosome), so it is mainly a matter of matching
-Infernal, not of speed.
+Infernal, not of speed. Done 2026-12-17 (with the truncated alignment and its display; not
+`--anytrunc`, which is refused; `dev/README.md`).
 
 *Phase D, a separate decision: tRNAscan-SE.* Both its passes read cmsearch's text report, the
 second for its alignments, so replacing it means either writing that report (for `--nohmm`,
