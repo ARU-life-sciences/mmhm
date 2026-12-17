@@ -33,12 +33,12 @@ pipelines need `--notrunc` (`--nohmm` and `--max` imply it), and a local search 
 base pairs (Infernal searches those with the HMM alone) is refused with a message;
 [`cm-scope/cm-scope.typ`](cm-scope/cm-scope.typ) has the plan. These are the searches
 tRNAscan-SE runs, apart from its truncated-tRNA search (the default pipeline with truncated hits);
-its isotype step is `cmscan` (below). With mmhm as its cmsearch (and Infernal for that one search
-and cmscan), tRNAscan-SE 2.0.12 wrote the same output as with Infernal in 61 of 61 runs
-(`dev/trnascan/`). With `--nohmm` and `--max` it is 1.6 and 1.5 times faster than Infernal 1.1.5
-on a bacterial genome (4 threads each), and with the HMM filters 1.1 to 1.2 times faster on one
-thread (local default 1.34 s against 1.49 s, `-g --mid` 2.45 s against 3.04 s; `dev/README.md`
-has the table).
+its isotype step is `cmscan` (below). With mmhm as its cmsearch (and Infernal for that one search),
+tRNAscan-SE 2.0.12 wrote the same output as with Infernal in 61 of 61 runs, and with mmhm as its
+cmscan as well in the 17 of them that have an isotype step (`dev/trnascan/`). With `--nohmm`
+and `--max` it is 1.6 and 1.5 times faster than Infernal 1.1.5 on an archaeal genome (4 threads
+each), and with the HMM filters 1.1 to 1.2 times faster on one thread (local default 1.34 s
+against 1.49 s, `-g --mid` 2.45 s against 3.04 s; `dev/README.md` has the table).
 
 ```sh
 mmhm cmsearch -g --mid --notrunc --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt

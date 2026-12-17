@@ -97,7 +97,7 @@ Seconds; the reference is HMMER 3.4 or Infernal 1.1.5, at the thread counts show
 | hmmsearch: Pfam-A × 200 proteins | 222.6 (16 threads) | 48.1 (1 thread), 6.2 (16) |
 | nhmmer: 52 telomere-repeat models × *A. thaliana* (139 Mb) | 58.1 (16) | 27.5 (16) |
 | hmmscan: Pfam-A × 2,000 ORFs | 848.4 (1) | 52.1 (1), 5.7 (16) |
-| cmsearch `-g --mid`: tRNA models × a bacterial genome | 3.04 (1) | 2.45 (1) |
+| cmsearch `-g --mid`: a tRNA model × an archaeal genome (2.9 Mb) | 3.04 (1) | 2.45 (1) |
 | cmscan: 440 tRNAs × 22 eukaryotic isotype models | 75.6 (1), 51.2 (4) | 58.6 (1), 25.6 (4) |
 
 Within a row every run was on the same node (hmmsearch and nhmmer: Xeon Gold 6226R; hmmscan:
@@ -110,8 +110,9 @@ in [`dev/README.md`](dev/README.md).
 cases in `tests/data`, and cluster runs of Pfam-A, Dfam, rRNA and telomere-repeat models against
 proteins, organelle genomes and whole assemblies, at 1 to 16 threads. cmsearch and cmscan
 reports and tables match Infernal 1.1.5's, apart from the banner's version lines and the CPU time.
-With mmhm as its cmsearch (Infernal still running cmscan and the truncated-tRNA search),
-tRNAscan-SE 2.0.12 wrote the same output as with Infernal in 61 of 61 runs (`dev/trnascan/`).
+With mmhm as its cmsearch (Infernal still running the truncated-tRNA search), tRNAscan-SE
+2.0.12 wrote the same output as with Infernal in 61 of 61 runs, and with mmhm as its cmscan as
+well in the 17 of them that have an isotype step (`dev/trnascan/`).
 
 ## Limitations
 

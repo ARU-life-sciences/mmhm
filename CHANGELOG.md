@@ -16,7 +16,7 @@
   HMM alone, is refused with a message (`-g` searches it with the CM). These are the searches
   tRNAscan-SE runs, apart from its truncated-tRNA search: with mmhm as its cmsearch for the
   rest, tRNAscan-SE 2.0.12 wrote the same files as with Infernal in 61 of 61 runs (plant
-  organelles, a bacterial genome, pieces of two eukaryote genomes; `-O`, `-E`, `-B`, `-A`, `-M`,
+  organelles, an archaeal genome, pieces of two eukaryote genomes; `-O`, `-E`, `-B`, `-A`, `-M`,
   with `--mid` and `--max`; `dev/trnascan/`). One thread, the
   *M. ruminantium* genome and a tRNA model: the local default pipeline 1.34 s against
   Infernal's 1.49 s, `-g --mid` 2.45 s against 3.04 s; with `--nohmm` and `--max` 1.6 and 1.5

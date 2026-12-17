@@ -79,6 +79,10 @@ These are the same pipelines with the loops swapped. Keep all models in memory a
 - A full Infernal port: truncated hits, local CM mode and HMM bands. `hmmband.c` alone is 5,600 lines.
 - tRNAscan-SE's general and isotype modes (`-G`, `-E`, `-B`, `-M`, isotype CMs), which no project uses.
 
+  (2026-12-17: the covariance-model engine above grew into `cmsearch` and `cmscan` in 0.1.3, with
+  Infernal's pipelines, local CM mode and HMM bands, and tRNAscan-SE's `-E`, `-B`, `-A` and isotype
+  step run on them; truncated hits are still not ported. `dev/README.md` has how each was checked.)
+
 ## The compatibility contract and how to test it
 
 Use the `testing` skill (`~/.claude/skills/testing/`).
