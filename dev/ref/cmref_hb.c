@@ -7,7 +7,7 @@
  *   cmref_hb cp9   [-g] MODELS.cm
  *   cmref_hb bands [-g] [--tau X] [--win N] MODELS.cm SEQS.fa
  *   cmref_hb scan  [-g] [--tau X] [--win N] [--inside] [--null3] [-T BITS] MODELS.cm SEQS.fa
- *   cmref_hb align [-g] [--tau X] [--win N] [-T BITS] MODELS.cm SEQS.fa
+ *   cmref_hb align [-g] [--tau X] [--win N] [-T BITS] [--amx MB] MODELS.cm SEQS.fa
  *
  * Models are configured as the default cmsearch pipeline configures them (local unless -g, no
  * truncated hits). Each sequence and its reverse complement is cut into envelopes (the whole
@@ -31,6 +31,7 @@
 #include "hmmer.h"
 #include "infernal.h"
 
+static float g_amx = 0.; /* --amx: alignment size limit, instead of the one from W */
 static uint32_t fbits(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
 static unsigned long long dbits(double d) { uint64_t u; memcpy(&u, &d, 8); return (unsigned long long) u; }
 
@@ -172,16 +173,22 @@ static void envelope(CM_t *cm, int cmd, ESL_DSQ *dsq, int64_t L, const char *sqn
       char *ppstr = NULL;
       float asc = 0., avgpp = 0., totmb = 0.;
       int optacc = 1;
-      status = cm_AlignSizeNeededHB(cm, errbuf, Lh, mxsize, FALSE, TRUE, NULL, NULL, NULL, NULL, &totmb, NULL);
+      float amx = g_amx > 0. ? g_amx : mxsize;
+      status = cm_AlignSizeNeededHB(cm, errbuf, Lh, amx, FALSE, TRUE, NULL, NULL, NULL, NULL, &totmb, NULL);
       if (status == eslOK)
-        status = cm_AlignHB(cm, errbuf, sub, Lh, mxsize, TRUE, FALSE, cm->hb_mx, cm->hb_shmx, cm->hb_omx, cm->hb_emx, NULL,
+        status = cm_AlignHB(cm, errbuf, sub, Lh, amx, TRUE, FALSE, cm->hb_mx, cm->hb_shmx, cm->hb_omx, cm->hb_emx, NULL,
                             &ppstr, &tr, &avgpp, &asc);
       if (status == eslERANGE) {
         optacc = 0;
-        status = cm_AlignSizeNeededHB(cm, errbuf, Lh, 2 * mxsize, FALSE, FALSE, NULL, NULL, NULL, NULL, &totmb, NULL);
+        status = cm_AlignSizeNeededHB(cm, errbuf, Lh, 2 * amx, FALSE, FALSE, NULL, NULL, NULL, NULL, &totmb, NULL);
         if (status == eslOK)
-          status = cm_AlignHB(cm, errbuf, sub, Lh, 2 * mxsize, FALSE, FALSE, cm->hb_mx, cm->hb_shmx, cm->hb_omx, cm->hb_emx, NULL,
+          status = cm_AlignHB(cm, errbuf, sub, Lh, 2 * amx, FALSE, FALSE, cm->hb_mx, cm->hb_shmx, cm->hb_omx, cm->hb_emx, NULL,
                               NULL, &tr, NULL, &asc);
+      }
+      if (status == eslERANGE) { /* Infernal's pipeline stops here ("shouldn't happen") */
+        printf("toobig\t%s\t%" PRId64 "\t%" PRId64 "\t%08x\n", tag, hit->start, hit->stop, fbits(totmb));
+        esl_sq_Destroy(sq2aln);
+        continue;
       }
       if (status != eslOK) cm_Fail("align: %s", errbuf);
       printf("aln\t%s\t%" PRId64 "\t%" PRId64 "\t%d\t%08x\t%08x\t%08x\t%s\n", tag, hit->start, hit->stop, optacc, fbits(asc), fbits(avgpp),
@@ -238,7 +245,10 @@ int main(int argc, char **argv)
   double tau = 5e-6;
   float cutoff = 0.;
   if (argc < 2) usage();
-  if (strcmp(argv[1], "sizes") == 0) { printf("sizeof_CM_HB_MX\t%zu\n", sizeof(CM_HB_MX)); return 0; }
+  if (strcmp(argv[1], "sizes") == 0) {
+    printf("sizeof_CM_HB_MX\t%zu\nsizeof_CM_HB_SHADOW_MX\t%zu\nsizeof_CM_HB_EMIT_MX\t%zu\n", sizeof(CM_HB_MX), sizeof(CM_HB_SHADOW_MX), sizeof(CM_HB_EMIT_MX));
+    return 0;
+  }
   if      (strcmp(argv[1], "cp9") == 0)   cmd = 'c';
   else if (strcmp(argv[1], "bands") == 0) cmd = 'b';
   else if (strcmp(argv[1], "scan") == 0)  cmd = 's';
@@ -253,6 +263,7 @@ int main(int argc, char **argv)
     else if (strcmp(argv[i], "--tau") == 0 && i + 1 < argc - nfiles) tau = atof(argv[++i]);
     else if (strcmp(argv[i], "--win") == 0 && i + 1 < argc - nfiles) win = atoi(argv[++i]);
     else if (strcmp(argv[i], "-T") == 0 && i + 1 < argc - nfiles)    cutoff = atof(argv[++i]);
+    else if (strcmp(argv[i], "--amx") == 0 && i + 1 < argc - nfiles) g_amx = atof(argv[++i]);
     else { fprintf(stderr, "unknown option %s\n", argv[i]); return 1; }
   }
 

@@ -16,7 +16,7 @@ use mmhm::seqfile::read_fasta;
 mod fmt;
 
 const USAGE: &str = "usage: cmdump_hb cp9 [-g] MODELS.cm\n       \
-    cmdump_hb bands|scan|align [-g] [--tau X] [--win N] [--inside] [--null3] [-T BITS] MODELS.cm SEQS.fa";
+    cmdump_hb bands|scan|align [-g] [--tau X] [--win N] [--inside] [--null3] [-T BITS] [--amx MB] MODELS.cm SEQS.fa";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -41,6 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         inside: false,
         null3: false,
         cutoff: 0.0,
+        amx: 0.0,
     };
     let opts = &args[1..args.len() - nfiles];
     let mut i = 0;
@@ -56,6 +57,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "--win" if i + 1 < opts.len() => {
                 i += 1;
                 o.win = opts[i].parse()?;
+            }
+            "--amx" if i + 1 < opts.len() => {
+                i += 1;
+                o.amx = opts[i].parse()?;
             }
             "-T" if i + 1 < opts.len() => {
                 i += 1;

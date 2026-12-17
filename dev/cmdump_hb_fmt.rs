@@ -130,6 +130,8 @@ pub struct Opts {
     pub inside: bool,
     pub null3: bool,
     pub cutoff: f32,
+    /// Alignment size limit in Mb (`--amx`; 0: the limit from W).
+    pub amx: f32,
 }
 
 /// The envelopes of a strand of length `n`: the whole strand, or windows of `win` every
@@ -204,17 +206,105 @@ pub fn run(
     }
 }
 
-/// Filled in with the HB scanners and alignment.
+/// The scan of one envelope (and, for `align`, its hits' alignments).
 fn scan_env(
-    _c: &Configured,
-    _dsq: &[u8],
-    _st: usize,
-    _en: usize,
-    _b: &Bands,
-    _cmd: char,
-    _o: &Opts,
-    _mxsize: f32,
-    _tag: &str,
-    _out: &mut String,
+    c: &Configured,
+    dsq: &[u8],
+    st: usize,
+    en: usize,
+    b: &Bands,
+    cmd: char,
+    o: &Opts,
+    mxsize: f32,
+    tag: &str,
+    out: &mut String,
 ) {
+    use mmhm::cm::scan_hb::{HbMx, cyk_scan_hb, inside_scan_hb};
+    let mut mx = HbMx::default();
+    let (i0, j0) = (st as i64, en as i64);
+    let r = if cmd == 'a' || o.inside {
+        inside_scan_hb(c, b, &mut mx, dsq, i0, j0, o.cutoff, o.null3, 0.0)
+    } else {
+        cyk_scan_hb(c, b, &mut mx, dsq, i0, j0, o.cutoff, o.null3, 0.0)
+    };
+    let (ei, ej) = r.env.unwrap_or((-1, -1));
+    writeln!(
+        out,
+        "scan\t{tag}\t{:08x}\t{ei}\t{ej}",
+        r.scan.best.to_bits()
+    )
+    .unwrap();
+    for h in &r.scan.hits {
+        writeln!(
+            out,
+            "hit\t{tag}\t{}\t{}\t{}\t{:08x}\t{:.4}",
+            h.start,
+            h.stop,
+            h.root,
+            h.score.to_bits(),
+            h.score
+        )
+        .unwrap();
+    }
+    if cmd == 'a' {
+        let amx = if o.amx > 0.0 { o.amx } else { mxsize };
+        align_hits(c, dsq, b, &r.scan.hits, amx, tag, out);
+    }
+}
+
+/// Each hit aligned as `pli_align_hit()` does: its score, average PP, matrix size, PP string
+/// and parse tree.
+fn align_hits(
+    c: &Configured,
+    dsq: &[u8],
+    b: &Bands,
+    hits: &[mmhm::cm::scan::ScanHit],
+    mxsize: f32,
+    tag: &str,
+    out: &mut String,
+) {
+    use mmhm::cm::align_hb::{AlignWork, align_hit};
+    let mut work = AlignWork::default();
+    for h in hits {
+        let a = match align_hit(c, b, dsq, h.start, h.stop, mxsize, &mut work) {
+            Ok(a) => a,
+            Err(e) => {
+                writeln!(
+                    out,
+                    "toobig\t{tag}\t{}\t{}\t{:08x}",
+                    h.start,
+                    h.stop,
+                    e.mb.to_bits()
+                )
+                .unwrap();
+                continue;
+            }
+        };
+        let pp = a
+            .ppstr
+            .as_ref()
+            .map_or("-".to_string(), |p| String::from_utf8_lossy(p).into_owned());
+        writeln!(
+            out,
+            "aln\t{tag}\t{}\t{}\t{}\t{:08x}\t{:08x}\t{:08x}\t{pp}",
+            h.start,
+            h.stop,
+            a.optacc as i32,
+            a.sc.to_bits(),
+            a.avgpp.to_bits(),
+            a.mb.to_bits()
+        )
+        .unwrap();
+        let t = &a.tr;
+        write!(out, "tr\t{}", t.len()).unwrap();
+        for x in 0..t.len() {
+            write!(
+                out,
+                "\t{},{},{},{},{},{},{}",
+                t.emitl[x], t.emitr[x], t.state[x], t.nxtl[x], t.nxtr[x], t.prv[x], t.mode[x]
+            )
+            .unwrap();
+        }
+        out.push('\n');
+    }
 }
