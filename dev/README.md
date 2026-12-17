@@ -1102,3 +1102,87 @@ Results:
   in the same class (0, 1, 2 or more), which is all the display uses. The others change an
   alignment only when a local end or an exact tie decides it, which none of these targets
   produced; they stay untested.
+
+## cmscan: `ref/cmscan_golden.sh` and `ref/cmscan_diff.sh`
+
+`mmhm cmscan` (`src/cmscan_cmd.rs`, `src/cm/cmscan.rs`) searches each (query, model) pair as
+cmsearch searches one model (`cmsearch_cached`), with cmscan's search space: the number of
+models times the query's length, twice unless `--toponly` or `--bottomonly`, or `-Z` Mb. The
+pairs of 8 queries per thread run on the pool at once; the hits are then put back in the order
+serial cmscan finds them (every model's top-strand hits, then every model's bottom-strand
+hits), the overlaps are marked (`cm_tophits_SortForOverlapMarkup()`, then
+`cm_tophits_RemoveOrMarkOverlaps()`: the pairwise method for sets of fewer than 5,000 hits,
+the per-residue one for bigger sets, as Infernal chooses; they give the same marks, which the
+unit test `fast_markup_marks_as_the_pairwise_one` checks, since no golden reaches 5,000 hits),
+sorted by E-value and thresholded, and the report and table written. Clans (`--clanin`,
+`--oclan`, `--oskip`) are ported. The database is read from its text, so it needs no
+`cmpress`. Infernal's cmscan reads the pressed files, and every comparison below (Infernal on
+the pressed files, mmhm on the text) is identical, so both give the same models and filter
+HMMs. Per model, `SearchCache` (`src/cm/search.rs`) keeps the filter HMM with its thresholds
+(rebuilt when a query's search space changes them), the CP9 HMM and the display lines. It does
+not keep the `--nohmm`/`--max` scan model ((W+1)·M·24 bytes a model, too much for a database
+the size of Rfam) or the work spaces (pooled, they cost 261 MB on 440 queries for no speed).
+
+`ref/cmscan_golden.sh` makes `tests/data/ref/cmscan.txt` (16 cases, 225 kB) from Infernal
+1.1.5's cmscan alone: the report without banner lines 2-4 and the `# CPU time:` lines, and the
+tblout without its comment lines (the column header lines are kept). The databases are tRNA5 +
+tRNA (+ snR75, without base pairs) from `tests/data/cm`, and tRNAscan-SE's TRNAinf-euk-iso and
+TRNAinf-mito-mammal, whose cases `tests/cmscan_ref.rs` skips when `TRNASCAN_MODELS` does not
+have them. The test also runs every case at `--cpu 3`, checks the header's thread count, a bad
+record after good queries (the queries before it are reported, as cmscan reads one at a time),
+and the refusals.
+
+`ref/cmscan_diff.sh` runs both tools on one database per array task: tRNAscan-SE's four
+TRNAinf databases (22-23 models), Infernal's minifam.cm (3) and testsuite 5.c.cm (5, snR75 among
+them), and mix8 (tRNA5 and 7 testsuite models, 117 to 408 residues wide). The queries are 2
+glocal and 1 local cmemit emissions per model (the mature tRNAs for the TRNAinf databases,
+otherwise inside 800 random residues), every third reverse-complemented, every fourth in random
+flanks, some with IUPAC codes, then 5 real tRNAs, 500 random residues, a 4-residue and an empty
+sequence (17 to 77 queries). The 14 option sets are tRNAscan-SE's five (`-g --mid --toponly`,
+`-g --nohmm --toponly`, `-g --mid`, `-g --mid -T 10`, `-g --nohmm`, all `--notrunc --fmt 2`)
+and local, `-g`, `--rfam`, `--nohmm`, `--mid`, `--fmt 1|2|3`, `-E`, `-T`, `--incE`, `--incT`,
+`-Z`, `--acc`, `--noali`, `--textw`, `--notextw`, `--bottomonly`, `--F6`, `--FZ`, `--nonull3`,
+`--clanin` with `--oclan` and `--oskip` (random clans); the TRNAinf databases add
+`-g --max --noali`. mmhm runs again at `--cpu 4`, compared with its `--cpu 1` run.
+
+    bq -a 1-7%6 -n 4 -m 4G -t 12h -J cmscandiff -- "$PWD/dev/ref/cmscan_diff.sh" FROZEN_MMHM WORKDIR
+
+Results:
+- 2026-12-17, differential (7 databases, 102 cases): 98 identical reports and tables, each
+  also identical at `--cpu 4`; 4 refused (5.c.cm's local HMM-filtered searches, which reach
+  snR75); none different. Infernal took 3,410 s over the 98, mmhm 2,805 s (one thread each).
+- Found on the way, both fixed: the PP code of a local end's residues (7eb4bf7): C adds 0.05
+  to the float average in double, so an average of 0.95 is '9', where mmhm had '*' (also in
+  cmsearch; the `mito_q22.fa` golden); and the header's thread count (875935b): Infernal's
+  `--cpu` defaults to 4 and is marked `[--cpu]` only when it differs from that, with the count
+  capped at the CPUs online, in cmsearch's header as in cmscan's.
+- tRNAscan-SE's isotype search on 440 tRNAs emitted from TRNAinf-euk-iso, and on *M.
+  ruminantium*'s genome (2.9 Mb, 1,037 hits) against TRNAinf-arch-iso, `-g --mid --notrunc
+  --fmt 2 --cpu 4`: identical. A 42,992-nt query of the 440 tRNAs in a row (`-g --mid --toponly
+  -T -50 --noali`, more than 5,000 hits, so the per-residue overlap method): identical;
+  Infernal 140 s, mmhm 93 s (4 threads).
+- Memory: mmhm cmscan's peak does not grow with the number of queries (79.2, 79.2 and 79.8 MB
+  for 440, 1,320 and 2,200 tRNAs against TRNAinf-euk-iso, one thread; Infernal 41 MB): the
+  extra is the per-model caches and work spaces. A 586-nt query against TRNAinf-arch-iso
+  (local, `--notrunc`) takes 431 MB in mmhm and 231 MB in Infernal; mmhm cmsearch does the same
+  (425 against 232 MB), so it is the HMM-banded matrices, not cmscan.
+- Speed, 2026-12-17 (d89e737's cmscan; one farm node for both tools, 3 runs each; median wall
+  seconds and peak MB; every report and table identical). The isotype queries are 440 (or 29)
+  tRNAs emitted from TRNAinf-euk-iso, as tRNAscan-SE searches them (`-g --mid --toponly
+  --notrunc --fmt 2`; `--nohmm` instead of `--mid` in its other mode):
+
+  | case                                          | threads | Infernal s | mmhm s | Infernal MB | mmhm MB |
+  |-----------------------------------------------|--------:|-----------:|-------:|------------:|--------:|
+  | 440 tRNAs x TRNAinf-euk-iso, `--mid`          | 1       | 75.6       | 58.6   | 41.5        | 79.4    |
+  |                                               | 4       | 51.2       | 25.6   | 90.2        | 134.3   |
+  | 29 tRNAs x TRNAinf-euk-iso, `--nohmm`         | 1       | 23.9       | 17.7   | 30.7        | 27.7    |
+  |                                               | 4       | 13.3       | 10.8   | 99.8        | 62.4    |
+  | *M. ruminantium* x TRNAinf-arch-iso, `-g --mid --notrunc` | 1 | 74.7 | 48.2   | 48.5        | 64.8    |
+  |                                               | 4       | 36.2       | 20.6   | 129.7       | 133.8   |
+  | metag-example (3 seqs) x minifam, `--notrunc` | 1       | 0.07       | 0.07   | 8.3         | 14.7    |
+  |                                               | 4       | 0.06       | 0.06   | 12.0        | 19.1    |
+
+  mmhm is 1.3 to 1.6 times faster on one thread and 1.2 to 2.0 times on four (Infernal's
+  cmscan hands its threads blocks of models, mmhm (query, model) pairs). With the HMM filters it
+  uses 1.0 to 1.9 times Infernal's memory (the per-model caches above, on a base of about 15
+  MB against Infernal's 8); with `--nohmm`, less than Infernal.

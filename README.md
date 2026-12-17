@@ -39,7 +39,9 @@ CM database, with cmsearch's pipelines and options, the report and `--tblout` (`
 `--oclan` and `--oskip`). It reads the database's text, so it needs no `cmpress` (Infernal's
 cmscan does). Reports and tables are identical to Infernal 1.1.5's on the cases compared
 (`tests/data/ref/cmscan.txt`, `dev/README.md`), at any `--cpu`, tRNAscan-SE's isotype search
-among them:
+among them. On that search (440 tRNAs against the 22 eukaryotic isotype models) it takes 58.6
+s against Infernal's 75.6 s on one thread and 25.6 s against 51.2 s on four, using 79 MB
+against 42 MB:
 
 ```sh
 mmhm cmscan -g --mid --toponly --notrunc --cpu 4 --fmt 2 --tblout iso.tbl -o iso.out TRNAinf-euk-iso tRNAs.fa
