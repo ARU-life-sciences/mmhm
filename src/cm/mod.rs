@@ -6,6 +6,7 @@
 //! `dev/ref/cmref.c` dumps Infernal's values for comparison.
 
 pub mod align_hb;
+pub mod align_trhb;
 pub mod config;
 pub mod cp9;
 pub mod display;
@@ -19,8 +20,10 @@ pub mod parsetree;
 pub mod report;
 pub mod scan;
 pub mod scan_hb;
+pub mod scan_trhb;
 pub mod search;
 pub mod tblout;
+pub mod trunc;
 
 pub use config::{Configured, Mode};
 pub use file::{CmReader, read_cms};

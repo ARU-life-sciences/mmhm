@@ -245,6 +245,24 @@ impl Cp9Map {
     }
 }
 
+/// The probability of a local end (EL) used by `cp9_EL_local_ends_config()`: that of the
+/// first state that can end locally.
+fn to_el_prob(c: &Configured) -> f32 {
+    let cm = &c.cm;
+    for v in 0..cm.m {
+        let n = cm.ndidx[v];
+        if matches!(
+            cm.ndtype[n],
+            nd::MATP | nd::MATL | nd::MATR | nd::BEGL | nd::BEGR
+        ) && cm.ndtype[n + 1] != nd::END
+            && cm.nodemap[n] == v
+        {
+            return c.end[v];
+        }
+    }
+    0.0
+}
+
 /// A CM plan 9 HMM (`CP9_t`) with its probabilities and scaled integer scores.
 #[derive(Clone, Debug)]
 pub struct Cp9 {
@@ -658,22 +676,28 @@ impl Cp9 {
         if c.local() {
             let cm = &c.cm;
             self.sw_config(cm.pbegin, cm.pbegin);
-            let mut to_el_prob = 0.0f32;
-            for v in 0..cm.m {
-                let n = cm.ndidx[v];
-                if matches!(
-                    cm.ndtype[n],
-                    nd::MATP | nd::MATL | nd::MATR | nd::BEGL | nd::BEGR
-                ) && cm.ndtype[n + 1] != nd::END
-                    && cm.nodemap[n] == v
-                {
-                    to_el_prob = c.end[v];
-                    break;
-                }
-            }
-            self.el_config(to_el_prob);
+            self.el_config(to_el_prob(c));
         }
         self.logoddsify();
+    }
+
+    /// The CP9 HMMs of the truncated passes, `[Lcp9, Rcp9, Tcp9]`, as `cm_Configure()` makes
+    /// them with `CM_CONFIG_TRUNC`: copies of the global HMM of `raw` with begins into node 1
+    /// and equiprobable ends (L, for 3' truncation), equiprobable begins and ends out of node
+    /// M (R, 5' truncation) or both equiprobable (T), with EL local ends in local mode.
+    pub fn truncated(raw: &Cm, c: &Configured) -> [Cp9; 3] {
+        let base = Cp9::build(raw);
+        let m = base.m as f32;
+        let sw = ((m as f64 - 1.0) / m as f64) as f32;
+        [(0.0, sw), (sw, 0.0), (sw, sw)].map(|(entry, exit)| {
+            let mut h = base.clone();
+            h.sw_config(entry, exit);
+            if c.local() {
+                h.el_config(to_el_prob(c));
+            }
+            h.logoddsify();
+            h
+        })
     }
 
     /// Build and configure the CP9 of `raw` (the model as read) for `c`, its configuration.

@@ -4,10 +4,18 @@
  * what it computed. examples/cmdump_hb.rs writes the same format from mmhm.
  *
  *   cmref_hb sizes
- *   cmref_hb cp9   [-g] MODELS.cm
- *   cmref_hb bands [-g] [--tau X] [--win N] MODELS.cm SEQS.fa
- *   cmref_hb scan  [-g] [--tau X] [--win N] [--inside] [--null3] [-T BITS] MODELS.cm SEQS.fa
- *   cmref_hb align [-g] [--tau X] [--win N] [-T BITS] [--amx MB] MODELS.cm SEQS.fa
+ *   cmref_hb cp9   [-g] [--pass P] MODELS.cm (with --pass also Lcp9, Rcp9, Tcp9 and the
+ *                  truncation penalties)
+ *   cmref_hb bands [-g] [--tau X] [--win N] [--pass P] MODELS.cm SEQS.fa
+ *   cmref_hb scan  [-g] [--tau X] [--win N] [--pass P] [--inside] [--null3] [-T BITS] MODELS.cm SEQS.fa
+ *   cmref_hb align [-g] [--tau X] [--win N] [--pass P] [-T BITS] [--amx MB] MODELS.cm SEQS.fa
+ *
+ * --pass P (2-5) runs pipeline pass P (PLI_PASS_*) instead of the standard pass 1: the model
+ * is configured for truncated hits (CM_CONFIG_TRUNC, as cmsearch without --notrunc), bands
+ * come from the pass's CP9 (cp9_IterateSeq2Bands() with pass P), the scans are TrCYKScanHB()
+ * and FTrInsideScanHB() and alignments cm_TrAlignHB() with the hit's mode, after
+ * cp9_ShiftCMBands(..., TRUE). Bands then also print the truncation fields (thresholds,
+ * sp/ep, marginal bands and the J/L/R/T valid flags), hits and alignments their mode.
  *
  * Models are configured as the default cmsearch pipeline configures them (local unless -g, no
  * truncated hits). Each sequence and its reverse complement is cut into envelopes (the whole
@@ -32,6 +40,7 @@
 #include "infernal.h"
 
 static float g_amx = 0.; /* --amx: alignment size limit, instead of the one from W */
+static int g_pass = PLI_PASS_STD_ANY; /* --pass */
 static uint32_t fbits(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
 static unsigned long long dbits(double d) { uint64_t u; memcpy(&u, &d, 8); return (unsigned long long) u; }
 
@@ -43,6 +52,7 @@ static void configure(CM_t *cm, int glocal)
   char errbuf[eslERRBUFSIZE];
   double fcyk_beta = 1e-7, final_beta = 1e-15;
   cm->config_opts = CM_CONFIG_SCANMX;
+  if (g_pass != PLI_PASS_STD_ANY) cm->config_opts |= CM_CONFIG_TRUNC;
   if (!glocal) cm->config_opts |= CM_CONFIG_LOCAL | CM_CONFIG_HMMLOCAL | CM_CONFIG_HMMEL;
   cm->align_opts = CM_ALIGN_HBANDED | CM_ALIGN_POST | CM_ALIGN_OPTACC;
   cm->search_opts = 0;
@@ -54,9 +64,8 @@ static void configure(CM_t *cm, int glocal)
   if (cm_Configure(cm, errbuf, -1) != eslOK) cm_Fail("cm_Configure: %s", errbuf);
 }
 
-static void dump_cp9(CM_t *cm)
+static void dump_cp9(CM_t *cm, CP9_t *h)
 {
-  CP9_t *h = cm->cp9;
   int K = cm->abc->K, Kp = cm->abc->Kp, k, x, c;
   printf("cp9\t%s\tM=%d\tflags=%x\tel_self=%08x\tel_selfsc=%d\tnull=%08x,%08x,%08x,%08x\n", cm->name, h->M,
          h->flags & (CPLAN9_LOCAL_BEGIN | CPLAN9_LOCAL_END | CPLAN9_EL), fbits(h->el_self), h->el_selfsc,
@@ -104,6 +113,12 @@ static void dump_bands(CM_t *cm, const char *tag)
     printf("%s\tst\t%d\t%d,%d\t%d,%d\t%016llx\n", tag, v, b->imin[v], b->imax[v], b->jmin[v], b->jmax[v],
            (unsigned long long) w.h);
   }
+  if (g_pass != PLI_PASS_STD_ANY) {
+    printf("%s\ttr\t%08x,%08x\t%d,%d,%d,%d\t%d,%d\t%d,%d\t", tag, fbits(b->thresh1), fbits(b->thresh2), b->sp1, b->sp2,
+           b->ep1, b->ep2, b->Rmarg_imin, b->Rmarg_imax, b->Lmarg_jmin, b->Lmarg_jmax);
+    for (v = 0; v <= cm->M; v++) printf("%x", b->Jvalid[v] | b->Lvalid[v] << 1 | b->Rvalid[v] << 2 | b->Tvalid[v] << 3);
+    printf("\n");
+  }
 }
 
 /* pli_mxsize_limit_from_W() is static in cm_pipeline.c */
@@ -140,31 +155,42 @@ static void envelope(CM_t *cm, int cmd, ESL_DSQ *dsq, int64_t L, const char *sqn
   int status, h;
   snprintf(tag, sizeof(tag), "%s\t%s\t%c\t%" PRId64 "\t%" PRId64, cm->name, sqname, strand, start, stop);
   cm->tau = tau;
-  status = cp9_IterateSeq2Bands(cm, errbuf, dsq, start, stop, PLI_PASS_STD_ANY, mxsize, TRUE, FALSE, FALSE, TRUE, 0.05, &Mb);
+  int trunc = (g_pass != PLI_PASS_STD_ANY);
+  float save_thresh1 = cm->cp9b->thresh1, save_thresh2 = cm->cp9b->thresh2;
+  status = cp9_IterateSeq2Bands(cm, errbuf, dsq, start, stop, g_pass, mxsize, TRUE, FALSE, FALSE, TRUE, 0.05, &Mb);
   printf("env\t%s\t%d\t%08x\t%08x\t%016llx\n", tag, status, fbits(Mb), fbits(mxsize), dbits(cm->tau));
-  if (status == eslERANGE) { cm->tau = save_tau; return; }
+  if (status == eslERANGE) { cm->tau = save_tau; cm->cp9b->thresh1 = save_thresh1; cm->cp9b->thresh2 = save_thresh2; return; }
   if (status != eslOK) cm_Fail("bands: %s", errbuf);
-  if (cmd == 'b') { dump_bands(cm, tag); cm->tau = save_tau; return; }
+  if (cmd == 'b') { dump_bands(cm, tag); cm->tau = save_tau; cm->cp9b->thresh1 = save_thresh1; cm->cp9b->thresh2 = save_thresh2; return; }
 
   CM_TOPHITS *th = cm_tophits_Create();
   float sc = IMPOSSIBLE;
   int64_t envi = -1, envj = -1;
-  if (cmd == 'a' || inside)
+  char smode = TRMODE_J;
+  if (trunc && (cmd == 'a' || inside))
+    status = FTrInsideScanHB(cm, errbuf, cm->trhb_mx, mxsize, g_pass, dsq, start, stop, cutoff, th, null3, 0., &envi, &envj, &smode, &sc);
+  else if (trunc)
+    status = TrCYKScanHB(cm, errbuf, cm->trhb_mx, mxsize, g_pass, dsq, start, stop, cutoff, th, null3, 0., &envi, &envj, &smode, &sc);
+  else if (cmd == 'a' || inside)
     status = FastFInsideScanHB(cm, errbuf, cm->hb_mx, mxsize, dsq, start, stop, cutoff, th, null3, 0., &envi, &envj, &sc);
   else
     status = FastCYKScanHB(cm, errbuf, cm->hb_mx, mxsize, dsq, start, stop, cutoff, th, null3, 0., &envi, &envj, &sc);
   if (status != eslOK) cm_Fail("scan: %s", errbuf);
-  printf("scan\t%s\t%08x\t%" PRId64 "\t%" PRId64 "\n", tag, fbits(sc), envi, envj);
+  printf("scan\t%s\t%08x\t%" PRId64 "\t%" PRId64, tag, fbits(sc), envi, envj);
+  if (trunc) printf("\t%d", smode);
+  printf("\n");
   for (h = 0; h < th->N; h++) {
     CM_HIT *hit = &th->unsrt[h];
-    printf("hit\t%s\t%" PRId64 "\t%" PRId64 "\t%d\t%08x\t%.4f\n", tag, hit->start, hit->stop, hit->root, fbits(hit->score), hit->score);
+    printf("hit\t%s\t%" PRId64 "\t%" PRId64 "\t%d\t%08x\t%.4f", tag, hit->start, hit->stop, hit->root, fbits(hit->score), hit->score);
+    if (trunc) printf("\t%d", hit->mode);
+    printf("\n");
   }
   if (cmd == 'a' && th->N > 0) {
     CP9Bands_t *scan_cp9b = cp9_CloneBands(cm->cp9b, errbuf);
     for (h = 0; h < th->N; h++) {
       CM_HIT *hit = &th->unsrt[h];
       if (h > 0) { FreeCP9Bands(cm->cp9b); cm->cp9b = cp9_CloneBands(scan_cp9b, errbuf); }
-      cp9_ShiftCMBands(cm, hit->start, hit->stop, FALSE);
+      cp9_ShiftCMBands(cm, hit->start, hit->stop, trunc);
       int Lh = hit->stop - hit->start + 1;
       /* as pli_align_hit(): a digital copy of the hit, with sentinels */
       ESL_SQ *sq2aln = esl_sq_CreateDigitalFrom(cm->abc, "seq", dsq + hit->start - 1, Lh, NULL, NULL, NULL);
@@ -173,17 +199,33 @@ static void envelope(CM_t *cm, int cmd, ESL_DSQ *dsq, int64_t L, const char *sqn
       char *ppstr = NULL;
       float asc = 0., avgpp = 0., totmb = 0.;
       int optacc = 1;
+      char amode = TRMODE_J;
       float amx = g_amx > 0. ? g_amx : mxsize;
-      status = cm_AlignSizeNeededHB(cm, errbuf, Lh, amx, FALSE, TRUE, NULL, NULL, NULL, NULL, &totmb, NULL);
-      if (status == eslOK)
-        status = cm_AlignHB(cm, errbuf, sub, Lh, amx, TRUE, FALSE, cm->hb_mx, cm->hb_shmx, cm->hb_omx, cm->hb_emx, NULL,
-                            &ppstr, &tr, &avgpp, &asc);
-      if (status == eslERANGE) {
-        optacc = 0;
-        status = cm_AlignSizeNeededHB(cm, errbuf, Lh, 2 * amx, FALSE, FALSE, NULL, NULL, NULL, NULL, &totmb, NULL);
+      if (trunc) {
+        status = cm_TrAlignSizeNeededHB(cm, errbuf, Lh, amx, FALSE, TRUE, NULL, NULL, NULL, NULL, &totmb, NULL);
         if (status == eslOK)
-          status = cm_AlignHB(cm, errbuf, sub, Lh, 2 * amx, FALSE, FALSE, cm->hb_mx, cm->hb_shmx, cm->hb_omx, cm->hb_emx, NULL,
-                              NULL, &tr, NULL, &asc);
+          status = cm_TrAlignHB(cm, errbuf, sub, Lh, amx, hit->mode, g_pass, TRUE, FALSE, cm->trhb_mx, cm->trhb_shmx,
+                                cm->trhb_omx, cm->trhb_emx, NULL, &ppstr, &tr, &amode, &avgpp, &asc);
+        if (status == eslERANGE) {
+          optacc = 0;
+          status = cm_TrAlignSizeNeededHB(cm, errbuf, Lh, 2 * amx, FALSE, FALSE, NULL, NULL, NULL, NULL, &totmb, NULL);
+          if (status == eslOK)
+            status = cm_TrAlignHB(cm, errbuf, sub, Lh, 2 * amx, hit->mode, g_pass, FALSE, FALSE, cm->trhb_mx, cm->trhb_shmx,
+                                  cm->trhb_omx, cm->trhb_emx, NULL, NULL, &tr, &amode, NULL, &asc);
+        }
+      }
+      else {
+        status = cm_AlignSizeNeededHB(cm, errbuf, Lh, amx, FALSE, TRUE, NULL, NULL, NULL, NULL, &totmb, NULL);
+        if (status == eslOK)
+          status = cm_AlignHB(cm, errbuf, sub, Lh, amx, TRUE, FALSE, cm->hb_mx, cm->hb_shmx, cm->hb_omx, cm->hb_emx, NULL,
+                              &ppstr, &tr, &avgpp, &asc);
+        if (status == eslERANGE) {
+          optacc = 0;
+          status = cm_AlignSizeNeededHB(cm, errbuf, Lh, 2 * amx, FALSE, FALSE, NULL, NULL, NULL, NULL, &totmb, NULL);
+          if (status == eslOK)
+            status = cm_AlignHB(cm, errbuf, sub, Lh, 2 * amx, FALSE, FALSE, cm->hb_mx, cm->hb_shmx, cm->hb_omx, cm->hb_emx, NULL,
+                                NULL, &tr, NULL, &asc);
+        }
       }
       if (status == eslERANGE) { /* Infernal's pipeline stops here ("shouldn't happen") */
         printf("toobig\t%s\t%" PRId64 "\t%" PRId64 "\t%08x\n", tag, hit->start, hit->stop, fbits(totmb));
@@ -191,8 +233,10 @@ static void envelope(CM_t *cm, int cmd, ESL_DSQ *dsq, int64_t L, const char *sqn
         continue;
       }
       if (status != eslOK) cm_Fail("align: %s", errbuf);
-      printf("aln\t%s\t%" PRId64 "\t%" PRId64 "\t%d\t%08x\t%08x\t%08x\t%s\n", tag, hit->start, hit->stop, optacc, fbits(asc), fbits(avgpp),
+      printf("aln\t%s\t%" PRId64 "\t%" PRId64 "\t%d\t%08x\t%08x\t%08x\t%s", tag, hit->start, hit->stop, optacc, fbits(asc), fbits(avgpp),
              fbits(totmb), ppstr ? ppstr : "-");
+      if (trunc) printf("\t%d", amode);
+      printf("\n");
       print_tree(tr);
       FreeParsetree(tr);
       free(ppstr);
@@ -202,6 +246,8 @@ static void envelope(CM_t *cm, int cmd, ESL_DSQ *dsq, int64_t L, const char *sqn
   }
   cm_tophits_Destroy(th);
   cm->tau = save_tau;
+  cm->cp9b->thresh1 = save_thresh1;
+  cm->cp9b->thresh2 = save_thresh2;
 }
 
 static void run_seqs(CM_t *cm, int cmd, const char *seqfile, double tau, int win, int inside, int null3, float cutoff)
@@ -235,7 +281,7 @@ static void usage(void)
 {
   fprintf(stderr, "usage: cmref_hb sizes\n"
                   "       cmref_hb cp9 [-g] MODELS.cm\n"
-                  "       cmref_hb bands|scan|align [-g] [--tau X] [--win N] [--inside] [--null3] [-T BITS] MODELS.cm SEQS.fa\n");
+                  "       cmref_hb bands|scan|align [-g] [--tau X] [--win N] [--pass P] [--inside] [--null3] [-T BITS] MODELS.cm SEQS.fa\n");
   exit(1);
 }
 
@@ -247,6 +293,8 @@ int main(int argc, char **argv)
   if (argc < 2) usage();
   if (strcmp(argv[1], "sizes") == 0) {
     printf("sizeof_CM_HB_MX\t%zu\nsizeof_CM_HB_SHADOW_MX\t%zu\nsizeof_CM_HB_EMIT_MX\t%zu\n", sizeof(CM_HB_MX), sizeof(CM_HB_SHADOW_MX), sizeof(CM_HB_EMIT_MX));
+    printf("sizeof_CM_TR_HB_MX\t%zu\nsizeof_CM_TR_HB_SHADOW_MX\t%zu\nsizeof_CM_TR_HB_EMIT_MX\t%zu\n", sizeof(CM_TR_HB_MX), sizeof(CM_TR_HB_SHADOW_MX),
+           sizeof(CM_TR_HB_EMIT_MX));
     return 0;
   }
   if      (strcmp(argv[1], "cp9") == 0)   cmd = 'c';
@@ -264,6 +312,7 @@ int main(int argc, char **argv)
     else if (strcmp(argv[i], "--win") == 0 && i + 1 < argc - nfiles) win = atoi(argv[++i]);
     else if (strcmp(argv[i], "-T") == 0 && i + 1 < argc - nfiles)    cutoff = atof(argv[++i]);
     else if (strcmp(argv[i], "--amx") == 0 && i + 1 < argc - nfiles) g_amx = atof(argv[++i]);
+    else if (strcmp(argv[i], "--pass") == 0 && i + 1 < argc - nfiles) g_pass = atoi(argv[++i]);
     else { fprintf(stderr, "unknown option %s\n", argv[i]); return 1; }
   }
 
@@ -280,7 +329,18 @@ int main(int argc, char **argv)
   if (cm_file_Open(argv[argc - nfiles], NULL, FALSE, &cmfp, errbuf) != eslOK) cm_Fail("open: %s", errbuf);
   while ((status = cm_file_Read(cmfp, TRUE, &abc, &cm)) == eslOK) {
     configure(cm, glocal);
-    if (cmd == 'c') dump_cp9(cm);
+    if (cmd == 'c') {
+      dump_cp9(cm, cm->cp9);
+      if (g_pass != PLI_PASS_STD_ANY) {
+        int idx, v;
+        dump_cp9(cm, cm->Lcp9);
+        dump_cp9(cm, cm->Rcp9);
+        dump_cp9(cm, cm->Tcp9);
+        for (idx = 0; idx < NTRPENALTY; idx++)
+          for (v = 0; v < cm->M; v++)
+            printf("trp\t%d\t%d\t%08x\t%08x\n", idx, v, fbits(cm->trp->g_ptyAA[idx][v]), fbits(cm->trp->l_ptyAA[idx][v]));
+      }
+    }
     else run_seqs(cm, cmd, argv[argc - 1], tau, win, inside, null3, cutoff);
     FreeCM(cm);
   }
