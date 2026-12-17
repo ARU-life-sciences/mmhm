@@ -6,7 +6,9 @@
 //! `dev/ref/cmref.c` dumps Infernal's values for comparison.
 
 pub mod config;
+pub mod cp9;
 pub mod file;
+pub mod hmmband;
 pub mod scan;
 pub mod search;
 pub mod tblout;

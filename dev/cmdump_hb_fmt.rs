@@ -1,0 +1,220 @@
+//! Dump format shared by `examples/cmdump_hb.rs` and `tests/cm_hb_ref.rs`; the C side is
+//! `dev/ref/cmref_hb.c`, whose header describes the commands.
+
+#![allow(
+    dead_code,
+    clippy::needless_range_loop,
+    clippy::too_many_arguments,
+    clippy::explicit_counter_loop
+)]
+
+use std::fmt::Write;
+
+use mmhm::Alphabet;
+use mmhm::cm::Configured;
+use mmhm::cm::cp9::Cp9;
+use mmhm::cm::hmmband::{BandWork, Bands, iterate_seq2bands, mxsize_limit_from_w};
+
+fn ws(it: impl Iterator<Item = u64>) -> u64 {
+    let mut n = 0u64;
+    let mut h = 0u64;
+    for b in it {
+        h = h.wrapping_add(b.wrapping_mul(2 * n + 1));
+        n += 1;
+    }
+    h
+}
+
+fn join<T: std::fmt::Display>(it: impl Iterator<Item = T>, sep: &str) -> String {
+    it.map(|x| x.to_string()).collect::<Vec<_>>().join(sep)
+}
+
+fn hex(it: impl Iterator<Item = f32>) -> String {
+    it.map(|x| format!("{:08x}", x.to_bits()))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// `cmref_hb cp9`.
+pub fn cp9(c: &Configured, h: &Cp9) -> String {
+    let mut out = String::new();
+    let flags = (h.local_begin as u32) << 2 | (h.local_end as u32) << 3 | (h.el as u32) << 4;
+    writeln!(
+        out,
+        "cp9\t{}\tM={}\tflags={flags:x}\tel_self={:08x}\tel_selfsc={}\tnull={}",
+        c.cm.name,
+        h.m,
+        h.el_self.to_bits(),
+        h.el_selfsc,
+        hex(h.null.iter().copied())
+    )
+    .unwrap();
+    for k in 0..=h.m {
+        let z = |x: f32| if k == 0 { 0.0 } else { x };
+        write!(out, "k\t{k}\tt={}", hex(h.t[k].iter().copied())).unwrap();
+        write!(out, "\tmat={}", hex(h.mat[k].iter().map(|&x| z(x)))).unwrap();
+        write!(out, "\tins={}", hex(h.ins[k].iter().copied())).unwrap();
+        write!(
+            out,
+            "\tbegin={:08x}\tend={:08x}",
+            z(h.begin[k]).to_bits(),
+            z(h.end[k]).to_bits()
+        )
+        .unwrap();
+        write!(
+            out,
+            "\thas_el={}\tel_from={}",
+            h.has_el[k] as i32,
+            join(h.el_from_idx[k].iter(), ",")
+        )
+        .unwrap();
+        let msc: Vec<i32> = if k == 0 {
+            vec![0; h.msc[0].len()]
+        } else {
+            h.msc[k].to_vec()
+        };
+        write!(out, "\tmsc={}", join(msc.iter(), ",")).unwrap();
+        write!(out, "\tisc={}", join(h.isc[k].iter(), ",")).unwrap();
+        write!(out, "\totsc={}", join(h.otsc[k].iter(), ",")).unwrap();
+        let mp = &h.map.hns2cs[k];
+        writeln!(
+            out,
+            "\tmap={},{};{},{};{},{}",
+            mp[0][0], mp[0][1], mp[1][0], mp[1][1], mp[2][0], mp[2][1]
+        )
+        .unwrap();
+    }
+    writeln!(
+        out,
+        "k\t{}\tel_from={}",
+        h.m + 1,
+        join(h.el_from_idx[h.m + 1].iter(), ",")
+    )
+    .unwrap();
+    out
+}
+
+fn dump_bands(out: &mut String, tag: &str, b: &Bands) {
+    for k in 0..=b.hmm_m {
+        writeln!(
+            out,
+            "{tag}\tpn\t{k}\t{},{}\t{},{}\t{},{}",
+            b.pn_min_m[k],
+            b.pn_max_m[k],
+            b.pn_min_i[k],
+            b.pn_max_i[k],
+            b.pn_min_d[k],
+            b.pn_max_d[k]
+        )
+        .unwrap();
+    }
+    for v in 0..b.cm_m {
+        let h = ws(b.hdmin[v]
+            .iter()
+            .zip(&b.hdmax[v])
+            .flat_map(|(&n, &x)| [n as u32 as u64, x as u32 as u64]));
+        writeln!(
+            out,
+            "{tag}\tst\t{v}\t{},{}\t{},{}\t{h:016x}",
+            b.imin[v], b.imax[v], b.jmin[v], b.jmax[v]
+        )
+        .unwrap();
+    }
+}
+
+/// Options of `cmref_hb bands|scan|align`.
+#[derive(Clone, Copy, Debug)]
+pub struct Opts {
+    pub tau: f64,
+    pub win: usize,
+    pub inside: bool,
+    pub null3: bool,
+    pub cutoff: f32,
+}
+
+/// The envelopes of a strand of length `n`: the whole strand, or windows of `win` every
+/// `(win+1)/2`.
+fn envelopes(n: usize, win: usize) -> Vec<(usize, usize)> {
+    if win == 0 {
+        return vec![(1, n)];
+    }
+    let mut v = Vec::new();
+    let mut st = 1;
+    while st <= n {
+        let en = (st + win - 1).min(n);
+        v.push((st, en));
+        if en == n {
+            break;
+        }
+        st += win.div_ceil(2);
+    }
+    v
+}
+
+/// `cmref_hb bands`, `scan` or `align` (`cmd` 'b', 's' or 'a').
+pub fn run(
+    c: &Configured,
+    h: &Cp9,
+    seqs: &[mmhm::seqfile::Seq],
+    cmd: char,
+    o: &Opts,
+    out: &mut String,
+) {
+    let mut work = BandWork::default();
+    let mut b = Bands::new(h.m, c.cm.m);
+    let mxsize = mxsize_limit_from_w(c.w);
+    for sq in seqs {
+        let rc: Vec<u8> = sq
+            .dsq
+            .iter()
+            .rev()
+            .map(|&x| Alphabet::Rna.complement(x).unwrap())
+            .collect();
+        for (strand, dsq) in [('+', &sq.dsq), ('-', &rc)] {
+            if dsq.is_empty() {
+                continue;
+            }
+            for (st, en) in envelopes(dsq.len(), o.win) {
+                let tag = format!("{}\t{}\t{strand}\t{st}\t{en}", c.cm.name, sq.name);
+                let r = iterate_seq2bands(
+                    c, h, dsq, st, en, o.tau, 0.05, mxsize, true, &mut b, &mut work,
+                );
+                let (status, mb) = match r {
+                    Ok(mb) => (0, mb),
+                    Err(e) => (16, e.mb),
+                };
+                writeln!(
+                    out,
+                    "env\t{tag}\t{status}\t{:08x}\t{:08x}\t{:016x}",
+                    mb.to_bits(),
+                    mxsize.to_bits(),
+                    b.tau.to_bits()
+                )
+                .unwrap();
+                if status != 0 {
+                    continue;
+                }
+                if cmd == 'b' {
+                    dump_bands(out, &tag, &b);
+                    continue;
+                }
+                scan_env(c, dsq, st, en, &b, cmd, o, mxsize, &tag, out);
+            }
+        }
+    }
+}
+
+/// Filled in with the HB scanners and alignment.
+fn scan_env(
+    _c: &Configured,
+    _dsq: &[u8],
+    _st: usize,
+    _en: usize,
+    _b: &Bands,
+    _cmd: char,
+    _o: &Opts,
+    _mxsize: f32,
+    _tag: &str,
+    _out: &mut String,
+) {
+}
