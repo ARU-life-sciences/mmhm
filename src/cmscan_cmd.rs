@@ -15,7 +15,7 @@ use mmhm::Alphabet;
 use mmhm::cfmt::g;
 use mmhm::cm::cmscan::{self, Clans, Target};
 use mmhm::cm::report::{self, Layout};
-use mmhm::cm::search::{SearchOpts, Strategy, cmsearch as search};
+use mmhm::cm::search::{SearchCache, SearchOpts, Strategy, cmsearch_cached};
 use mmhm::cm::{Cm, Configured, Mode, config::configure, read_cms};
 use mmhm::seqfile::{Seq, decode_threads, open_input, read_fasta_from};
 use mmio::log::{Unit, step};
@@ -219,6 +219,8 @@ impl CmscanArgs {
 struct Model {
     raw: Cm,
     c: Configured,
+    /// What the searches set up for it, kept from one query to the next.
+    cache: SearchCache,
 }
 
 /// Queries are searched in batches of about this many residues (all of a batch's searches
@@ -272,7 +274,11 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
         .into_par_iter()
         .map(|raw| {
             let c = configure(&raw, opts.mode, betas).map_err(|e| e.to_string())?;
-            Ok(Model { raw, c })
+            Ok(Model {
+                raw,
+                c,
+                cache: SearchCache::default(),
+            })
         })
         .collect::<Result<_, String>>()?;
     let targets: Vec<Target> = models
@@ -356,7 +362,7 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
                 let mut o = opts.clone();
                 o.z = Some(search_space(a, &batch[q], nmodels));
                 let md = &models[m];
-                search(&md.raw, &md.c, sq, &o).map_err(|e| e.to_string())
+                cmsearch_cached(&md.cache, &md.raw, &md.c, sq, &o).map_err(|e| e.to_string())
             })
             .collect::<Result<_, String>>()?;
         let mut found = found.into_iter();
