@@ -119,7 +119,7 @@ fn fexpect(x: u8, sc: &[f32], p: &[f32; 4]) -> f32 {
 }
 
 /// `esl_abc_IExpectScore`.
-fn iexpect(x: u8, sc: &[i32], p: &[f32; 4]) -> i32 {
+pub(crate) fn iexpect(x: u8, sc: &[i32], p: &[f32; 4]) -> i32 {
     if !ABC.is_residue(x) {
         return 0;
     }

@@ -5,8 +5,8 @@
 pub const LEFT: i32 = 1;
 pub const RIGHT: i32 = 2;
 
-/// Truncation mode of a node (`TRMODE_J`: the whole subtree is aligned).
-pub const TRMODE_J: u8 = 1;
+/// Truncation mode of a node (`TRMODE_J`, Infernal's value: the whole subtree is aligned).
+pub const TRMODE_J: u8 = 3;
 
 /// A parse tree. Node 0 is the root; `state[n] == M` marks a local end (EL).
 #[derive(Clone, Debug, Default, PartialEq)]

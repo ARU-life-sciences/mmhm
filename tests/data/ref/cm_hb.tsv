@@ -1,0 +1,13 @@
+cp9		-	36808	000000128eb53ac5
+cp9	-g	-	37568	0000001307ddef0a
+bands		targets.fa	1249587	00004b8195ef1e89
+bands	-g	targets.fa	1254427	00004c1b92d2b62d
+bands	--win 40 --tau 1e-4	targets.fa	6496117	000815e7782284f2
+scan		hb_targets.fa	2676	0000000019a73162
+scan	--inside --null3	hb_targets.fa	2939	000000001ee3b9f5
+scan	-g --inside -T -10	hb_targets.fa	2681	0000000019eb0fc1
+scan	--win 40 -T -5	hb_targets.fa	23366	00000007d973103c
+align		hb_targets.fa	14162	0000000257535e72
+align	-T -20	hb_targets.fa	91596	00000068f590baa5
+align	-g -T -20	hb_targets.fa	33026	0000000c494ed5c4
+align	--win 60 --amx 0.2 -T -20	hb_targets.fa	197447	000001f4a29646ec

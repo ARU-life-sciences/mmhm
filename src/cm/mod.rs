@@ -5,16 +5,20 @@
 //! double arithmetic, so that every score is bit-identical to the one `cmsearch` uses.
 //! `dev/ref/cmref.c` dumps Infernal's values for comparison.
 
+pub mod align_hb;
 pub mod config;
+pub mod cp9;
 pub mod display;
 pub mod dpsmall;
 pub mod file;
 pub mod gdp;
+pub mod hmmband;
 pub mod p7envdef;
 pub mod p7filter;
 pub mod parsetree;
 pub mod report;
 pub mod scan;
+pub mod scan_hb;
 pub mod search;
 pub mod tblout;
 

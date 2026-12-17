@@ -112,7 +112,7 @@ pub fn fcount(ct: &mut [f32; 4], x: u8) {
 }
 
 /// `esl_abc_DCount(abc, ct, x, 1.)` for a nucleic residue (not a gap).
-fn dcount(ct: &mut [f64; 4], x: u8) {
+pub(crate) fn dcount(ct: &mut [f64; 4], x: u8) {
     let abc = Alphabet::Rna;
     if abc.is_canonical(x) {
         ct[x as usize] += 1.0;
@@ -835,7 +835,7 @@ fn scan<S: Semiring>(
 
 /// `ReportHitsGreedily()`: for each hit length d whose best parse ends at `j`, a hit if it
 /// scores above every shorter one reported at `j` (after null3) and at least the cutoff.
-fn report_greedily(
+pub(crate) fn report_greedily(
     c: &Configured,
     j: i64,
     dmin: i32,
