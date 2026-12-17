@@ -1121,7 +1121,7 @@ pub struct Clans {
 /// the second one a clan index with no name).
 pub fn read_clans(path: &str, models: &[&str]) -> Result<Clans, String> {
     let text = std::fs::read_to_string(path)
-        .map_err(|_| format!("failed to open {path} for reading clan information\n"))?;
+        .map_err(|e| format!("failed to open {path} for reading clan information: {e}"))?;
     let known: std::collections::HashSet<&str> = models.iter().copied().collect();
     let mut c = Clans::default();
     for line in text.lines() {
@@ -1137,7 +1137,7 @@ pub fn read_clans(path: &str, models: &[&str]) -> Result<Clans, String> {
         for fam in tok {
             if !known.contains(fam) {
                 return Err(format!(
-                    "unable to find model {fam} listed in {path} in SSI index file"
+                    "unable to find model {fam} listed in {path} in the database"
                 ));
             }
             if c.of.insert(fam.to_string(), idx).is_some() {
@@ -1146,7 +1146,7 @@ pub fn read_clans(path: &str, models: &[&str]) -> Result<Clans, String> {
         }
     }
     if c.names.is_empty() {
-        return Err(format!("Error reading {path}, no clans present in file\n"));
+        return Err(format!("Error reading {path}, no clans present in file"));
     }
     Ok(c)
 }

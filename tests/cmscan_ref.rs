@@ -1,0 +1,260 @@
+//! `mmhm cmscan` against Infernal 1.1.5's cmscan, from goldens that `dev/ref/cmscan_golden.sh`
+//! makes with Infernal itself: `tests/data/ref/cmscan.txt` has, per case (`== DB QUERY OPTS`),
+//! the text report without lines 2-4 (Infernal's version, copyright and licence; mmhm names
+//! itself there) and the CPU time lines, then `=- tblout` and the --tblout without its comment
+//! lines (the column header lines are kept). Cases with `-o /dev/null` check the table alone.
+//!
+//! The databases are made here as the script makes them, from `tests/data/cm`: `trio.cm` (tRNA5,
+//! tRNA and snR75, which has no base pairs) and `duo.cm` (tRNA5 and tRNA). The cases on
+//! tRNAscan-SE's isotype models (TRNAinf-euk-iso, 1.2 MB, not committed) run when tRNAscan-SE's
+//! copy is there (or `TRNAINF` names one), and are skipped otherwise.
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const TRNAINF: &str = "/software/team301/tRNAscan-SE/lib/models/TRNAinf-euk-iso";
+
+/// A directory set up as the golden script's: the databases, the clan file and the queries.
+/// `None` for the tRNAscan-SE database when it is missing.
+fn workdir(name: &str) -> (PathBuf, bool) {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/cm");
+    let w = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("cmscan_ref")
+        .join(name);
+    let _ = std::fs::remove_dir_all(&w);
+    std::fs::create_dir_all(&w).unwrap();
+    let read = |f: &str| std::fs::read(data.join(f)).unwrap();
+    let cat = |fs: &[&str]| fs.iter().flat_map(|f| read(f)).collect::<Vec<u8>>();
+    std::fs::write(
+        w.join("trio.cm"),
+        cat(&["tRNA5.c.cm", "tRNA.c.cm", "snR75.c.cm"]),
+    )
+    .unwrap();
+    std::fs::write(w.join("duo.cm"), cat(&["tRNA5.c.cm", "tRNA.c.cm"])).unwrap();
+    for f in [
+        "trio.clanin",
+        "hb_targets.fa",
+        "tandem.fa",
+        "longdesc.fa",
+        "boundary.fa.gz",
+        "trnascan.fa",
+    ] {
+        std::fs::copy(data.join(f), w.join(f)).unwrap();
+    }
+    let trnainf = std::env::var("TRNAINF").unwrap_or_else(|_| TRNAINF.into());
+    let have = Path::new(&trnainf).is_file();
+    if have {
+        std::os::unix::fs::symlink(&trnainf, w.join("TRNAinf-euk-iso")).unwrap();
+    }
+    (w, have)
+}
+
+/// The text report without what Infernal and mmhm write differently on purpose: lines 2-4
+/// (version, copyright and licence; mmhm names itself there) and the CPU time lines.
+fn report_body(t: &str) -> String {
+    t.lines()
+        .enumerate()
+        .filter(|(i, l)| !(1..=3).contains(i) && !l.starts_with("# CPU time:"))
+        .map(|(_, l)| format!("{l}\n"))
+        .collect()
+}
+
+/// The table without its comment lines (Infernal's trailer: options, directory and date).
+fn body(t: &str) -> String {
+    t.lines()
+        .filter(|l| !l.starts_with("# ") && *l != "#" && !l.starts_with("#mm "))
+        .map(|l| format!("{l}\n"))
+        .collect()
+}
+
+struct Case<'a> {
+    db: &'a str,
+    query: &'a str,
+    opts: &'a str,
+    report: &'a str,
+    table: &'a str,
+}
+
+fn cases(want: &str) -> Vec<Case<'_>> {
+    want.split("== ")
+        .skip(1)
+        .map(|case| {
+            let (head, rest) = case.split_once('\n').unwrap();
+            let (report, table) = rest.split_once("=- tblout\n").unwrap();
+            let mut w = head.splitn(3, ' ');
+            Case {
+                db: w.next().unwrap(),
+                query: w.next().unwrap(),
+                opts: w.next().unwrap(),
+                report,
+                table,
+            }
+        })
+        .collect()
+}
+
+/// Runs `mmhm cmscan --cpu CPU OPTS --tblout tbl DB QUERY` in `dir`: (report, table).
+fn run(dir: &Path, cpu: &str, c: &Case) -> (String, String) {
+    let _ = std::fs::remove_file(dir.join("tbl"));
+    let out = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+        .current_dir(dir)
+        .arg("cmscan")
+        .args(["--cpu", cpu])
+        .args(c.opts.split(' '))
+        .args(["--tblout", "tbl", c.db, c.query])
+        .env("MM_NO_PROVENANCE", "1")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "cmscan {} on {} {}: {}",
+        c.opts,
+        c.db,
+        c.query,
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report = report_body(&String::from_utf8(out.stdout).unwrap());
+    let table = body(&std::fs::read_to_string(dir.join("tbl")).unwrap());
+    (report, table)
+}
+
+/// Panics at the first line where `got` and `want` differ.
+fn same(what: &str, got: &str, want: &str) {
+    if got != want {
+        let line = got
+            .lines()
+            .zip(want.lines())
+            .position(|(a, b)| a != b)
+            .unwrap_or(got.lines().count().min(want.lines().count()));
+        panic!(
+            "{what} differs from line {} of the case:\n  mmhm:     {:?}\n  Infernal: {:?}",
+            line + 1,
+            got.lines().nth(line),
+            want.lines().nth(line)
+        );
+    }
+}
+
+#[test]
+fn cmscan_matches_infernal() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let want = std::fs::read_to_string(data.join("ref/cmscan.txt")).unwrap();
+    let (dir, have_trnainf) = workdir("golden");
+    let (mut n, mut skipped) = (0, 0);
+    for c in cases(&want) {
+        if c.db == "TRNAinf-euk-iso" && !have_trnainf {
+            skipped += 1;
+            continue;
+        }
+        let (report, table) = run(&dir, "1", &c);
+        let what = format!("cmscan {} on {} {}", c.opts, c.db, c.query);
+        same(&format!("{what}: report"), &report, c.report);
+        same(&format!("{what}: table"), &table, c.table);
+        n += 1;
+    }
+    if skipped > 0 {
+        eprintln!("skipped {skipped} cases on tRNAscan-SE's TRNAinf-euk-iso (not found)");
+    }
+    assert_eq!(n + skipped, 15);
+}
+
+/// The same results on several threads: the cases with the most hits and overlaps, with
+/// `--cpu 3` (the header's thread count apart).
+#[test]
+fn cmscan_output_does_not_depend_on_threads() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let want = std::fs::read_to_string(data.join("ref/cmscan.txt")).unwrap();
+    let (dir, have_trnainf) = workdir("threads");
+    let threads = |t: &str| -> String {
+        t.lines()
+            .filter(|l| !l.starts_with("# number of worker threads:"))
+            .map(|l| format!("{l}\n"))
+            .collect()
+    };
+    let mut n = 0;
+    for c in cases(&want) {
+        let pick = c.opts.starts_with("-g --notrunc --fmt 2")
+            || c.opts.contains("--oclan")
+            || (c.db == "TRNAinf-euk-iso" && have_trnainf);
+        if !pick {
+            continue;
+        }
+        let (report, table) = run(&dir, "3", &c);
+        let what = format!("cmscan --cpu 3 {} on {} {}", c.opts, c.db, c.query);
+        same(
+            &format!("{what}: report"),
+            &threads(&report),
+            &threads(c.report),
+        );
+        same(&format!("{what}: table"), &table, c.table);
+        n += 1;
+    }
+    assert!(n >= 2);
+}
+
+#[test]
+fn cmscan_refuses_what_it_does_not_offer_and_bad_input() {
+    let (dir, _) = workdir("refusals");
+    std::fs::write(dir.join("empty.fa"), "").unwrap();
+    std::fs::write(dir.join("empty.clanin"), "\n").unwrap();
+    std::fs::write(dir.join("unknown.clanin"), "CL1 tRNA5 nosuch\n").unwrap();
+    std::fs::write(dir.join("twice.clanin"), "CL1 tRNA5\nCL2 tRNA5 tRNA\n").unwrap();
+    for (db, query, opts, msg) in [
+        // truncated hits are not ported
+        ("duo.cm", "hb_targets.fa", "-g", "add --notrunc"),
+        ("duo.cm", "hb_targets.fa", "--mid", "add --notrunc"),
+        // local, without base pairs: Infernal's HMM-only search
+        ("trio.cm", "hb_targets.fa", "--notrunc", "no base pairs"),
+        (
+            "duo.cm",
+            "hb_targets.fa",
+            "--notrunc --fmt 1 --tblout t --clanin trio.clanin",
+            "with --clanin, the additional option of --fmt <n> is required with <n> == 2",
+        ),
+        (
+            "duo.cm",
+            "hb_targets.fa",
+            "--notrunc --fmt 3 --tblout t --oskip",
+            "with --oskip, the additional option",
+        ),
+        ("duo.cm", "hb_targets.fa", "--notrunc --oclan", "--fmt"),
+        ("duo.cm", "hb_targets.fa", "--notrunc --fmt 2", "--tblout"),
+        (
+            "duo.cm",
+            "hb_targets.fa",
+            "--notrunc --fmt 2 --tblout t --clanin empty.clanin",
+            "no clans present",
+        ),
+        (
+            "duo.cm",
+            "hb_targets.fa",
+            "--notrunc --fmt 2 --tblout t --clanin unknown.clanin",
+            "unable to find model nosuch",
+        ),
+        (
+            "duo.cm",
+            "hb_targets.fa",
+            "--notrunc --fmt 2 --tblout t --clanin twice.clanin",
+            "model tRNA5 listed twice",
+        ),
+        (
+            "duo.cm",
+            "empty.fa",
+            "--notrunc",
+            "is empty or misformatted",
+        ),
+        ("nosuch.cm", "hb_targets.fa", "--notrunc", "nosuch.cm"),
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+            .current_dir(&dir)
+            .arg("cmscan")
+            .args(opts.split(' '))
+            .args([db, query])
+            .output()
+            .unwrap();
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !out.status.success() && err.contains(msg),
+            "{opts} {db} {query}: {err}"
+        );
+    }
+}
