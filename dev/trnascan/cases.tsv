@@ -1,0 +1,62 @@
+id	dataset	threads	variant	iso	fasta	args
+ex2.E.t1	ex2	1	mmhm	y	/software/team301/tRNAscan-SE/Demo/Example2.fa	-E
+mme_mt.M_mammal.t1	mme_mt	1	mmhm	n	/lustre/scratch122/tol/data/9/9/f/1/6/d/Meles_meles/assembly/draft/mMelMel3.MAT.20210629/mMelMel3-MT.fa	-M mammal
+ex2.O_full.all.t1	ex2	1	all	n	/software/team301/tRNAscan-SE/Demo/Example2.fa	-O -I
+ex1.E.t1	ex1	1	mmhm	y	/software/team301/tRNAscan-SE/Demo/Example1.fa	-E
+ex1.E_mid.t1	ex1	1	mmhm	y	/software/team301/tRNAscan-SE/Demo/Example1.fa	-E --mid
+ex1.E_max.t1	ex1	1	mmhm	y	/software/team301/tRNAscan-SE/Demo/Example1.fa	-E --max
+ex2.E_mid.t1	ex2	1	mmhm	y	/software/team301/tRNAscan-SE/Demo/Example2.fa	-E --mid
+ex2.E_max.t1	ex2	1	mmhm	y	/software/team301/tRNAscan-SE/Demo/Example2.fa	-E --max
+ath_pltd.O_mid.t1	ath_pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_000932.1.pltd.fasta	-O -I --mid
+ath_pltd.O_full.t1	ath_pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_000932.1.pltd.fasta	-O -I
+mpo_pltd.O_mid.t1	mpo_pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_001319.1.pltd.fasta	-O -I --mid
+mpo_pltd.O_full.t1	mpo_pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_001319.1.pltd.fasta	-O -I
+ath_mito.O_mid.t1	ath_mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_037304.1.mito.fasta	-O -I --mid
+ath_mito.O_full.t1	ath_mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_037304.1.mito.fasta	-O -I
+bvu_mito.O_mid.t1	bvu_mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_002511.2.mito.fasta	-O -I --mid
+bvu_mito.O_full.t1	bvu_mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_002511.2.mito.fasta	-O -I
+vvi_mito.O_mid.t1	vvi_mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_012119.1.mito.fasta	-O -I --mid
+vvi_mito.O_full.t1	vvi_mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_012119.1.mito.fasta	-O -I
+oatk_a50.O_mid.t1	oatk_a50	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/recall/w3m25.mito.genomes/a50.fa	-O -I --mid
+oatk_a50.O_full.t1	oatk_a50	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/recall/w3m25.mito.genomes/a50.fa	-O -I
+mme_mt.M_vert.t1	mme_mt	1	mmhm	n	/lustre/scratch122/tol/data/9/9/f/1/6/d/Meles_meles/assembly/draft/mMelMel3.MAT.20210629/mMelMel3-MT.fa	-M vert
+mme_mt.M_mammal_max.t1	mme_mt	1	mmhm	n	/lustre/scratch122/tol/data/9/9/f/1/6/d/Meles_meles/assembly/draft/mMelMel3.MAT.20210629/mMelMel3-MT.fa	-M mammal --max
+mme_mt.O_full.t1	mme_mt	1	mmhm	n	/lustre/scratch122/tol/data/9/9/f/1/6/d/Meles_meles/assembly/draft/mMelMel3.MAT.20210629/mMelMel3-MT.fa	-O -I
+mrum.B.t1	mrum	1	mmhm	y	/software/team301/tRNAscan-SE/infernal-1.1.5/tutorial/mrum-genome.fa	-B
+mrum.B_mid.t1	mrum	1	mmhm	y	/software/team301/tRNAscan-SE/infernal-1.1.5/tutorial/mrum-genome.fa	-B --mid
+mrum.A.t1	mrum	1	mmhm	y	/software/team301/tRNAscan-SE/infernal-1.1.5/tutorial/mrum-genome.fa	-A
+mrum.B_max.t1	mrum	1	mmhm	y	/software/team301/tRNAscan-SE/infernal-1.1.5/tutorial/mrum-genome.fa	-B --max
+ado8.E.t1	ado8	1	mmhm	y	$WORK/data/ado_8mb.fa	-E
+ado8.E_mid.t1	ado8	1	mmhm	y	$WORK/data/ado_8mb.fa	-E --mid
+vvi_mito.O_full.t4	vvi_mito	4	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_012119.1.mito.fasta	-O -I
+oatk_a50.O_full.t4	oatk_a50	4	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/recall/w3m25.mito.genomes/a50.fa	-O -I
+mrum.B.t4	mrum	4	mmhm	y	/software/team301/tRNAscan-SE/infernal-1.1.5/tutorial/mrum-genome.fa	-B
+ado8.E.t4	ado8	4	mmhm	y	$WORK/data/ado_8mb.fa	-E
+sqv8.E.t1	sqv8	1	mmhm	y	$WORK/data/sqv_8mb.fa	-E
+sqv8.E_mid.t1	sqv8	1	mmhm	y	$WORK/data/sqv_8mb.fa	-E --mid
+sqv_unpl35.E.t1	sqv_unpl35	1	mmhm	y	$WORK/data/sqv_unpl35.fa	-E
+sqv_mt.M_mammal.t1	sqv_mt	1	mmhm	n	$WORK/data/sqv_mt.fa	-M mammal
+sqv_mt.M_vert.t1	sqv_mt	1	mmhm	n	$WORK/data/sqv_mt.fa	-M vert
+NC_001320.1.pltd.O_mid.t1	NC_001320.1.pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_001320.1.pltd.fasta	-O -I --mid
+NC_001631.1.pltd.O_mid.t1	NC_001631.1.pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_001631.1.pltd.fasta	-O -I --mid
+NC_001666.2.pltd.O_mid.t1	NC_001666.2.pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_001666.2.pltd.fasta	-O -I --mid
+NC_001879.2.pltd.O_mid.t1	NC_001879.2.pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_001879.2.pltd.fasta	-O -I --mid
+NC_002202.1.pltd.O_mid.t1	NC_002202.1.pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_002202.1.pltd.fasta	-O -I --mid
+NC_004766.1.pltd.O_mid.t1	NC_004766.1.pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_004766.1.pltd.fasta	-O -I --mid
+NC_005086.1.pltd.O_mid.t1	NC_005086.1.pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_005086.1.pltd.fasta	-O -I --mid
+NC_005087.2.pltd.O_mid.t1	NC_005087.2.pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_005087.2.pltd.fasta	-O -I --mid
+NC_006581.1.mito.O_mid.t1	NC_006581.1.mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_006581.1.mito.fasta	-O -I --mid
+NC_007942.1.pltd.O_mid.t1	NC_007942.1.pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_007942.1.pltd.fasta	-O -I --mid
+NC_007957.1.pltd.O_mid.t1	NC_007957.1.pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_007957.1.pltd.fasta	-O -I --mid
+NC_007982.1.mito.O_mid.t1	NC_007982.1.mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_007982.1.mito.fasta	-O -I --mid
+NC_008326.1.pltd.O_mid.t1	NC_008326.1.pltd	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_008326.1.pltd.fasta	-O -I --mid
+NC_011033.1.mito.O_mid.t1	NC_011033.1.mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_011033.1.mito.fasta	-O -I --mid
+NC_014487.1.mito.O_mid.t1	NC_014487.1.mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_014487.1.mito.fasta	-O -I --mid
+NC_016740.1.mito.O_mid.t1	NC_016740.1.mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_016740.1.mito.fasta	-O -I --mid
+NC_017855.1.mito.O_mid.t1	NC_017855.1.mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_017855.1.mito.fasta	-O -I --mid
+NC_020455.1.mito.O_mid.t1	NC_020455.1.mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_020455.1.mito.fasta	-O -I --mid
+NC_021152.1.mito.O_mid.t1	NC_021152.1.mito	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/exon_val/fa/NC_021152.1.mito.fasta	-O -I --mid
+oatk_a33.O_mid.t1	oatk_a33	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/recall/w3m25.mito.genomes/a33.fa	-O -I --mid
+oatk_a62.O_mid.t1	oatk_a62	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/recall/w3m25.mito.genomes/a62.fa	-O -I --mid
+oatk_a145.O_mid.t1	oatk_a145	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/recall/w3m25.mito.genomes/a145.fa	-O -I --mid
+oatk_a193.O_mid.t1	oatk_a193	1	mmhm	n	/lustre/scratch122/tol/teams/blaxter/users/mb39/plant_organelle_annotator/build/recall/w3m25.mito.genomes/a193.fa	-O -I --mid

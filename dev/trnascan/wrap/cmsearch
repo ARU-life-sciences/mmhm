@@ -1,0 +1,31 @@
+#!/bin/bash
+# cmsearch shim for tRNAscan-SE (point tRNAscan-SE.conf's infernal_dir at this dir).
+#
+# Routing, by $ENGINE:
+#   mmhm (default) calls with --notrunc -> mmhm cmsearch; all others (-h, flag-6
+#                  truncation searches) -> Infernal 1.1.5 cmsearch
+#   infernal       everything -> Infernal (the baseline, through the same shim)
+#   all            everything -> mmhm, -h included (tRNAscan-SE's version check
+#                  then sees mmhm; calls without --notrunc are refused by mmhm)
+# If $CMSHIM_LOG is set, one tab-separated line per call is appended to it:
+#   engine  wall_s  maxrss_kb  user_s  sys_s  exit  args...
+# CMSHIM_MMHM is the mmhm binary (run_case.sh sets it); CMSHIM_INFERNAL Infernal's src/ dir.
+INF=${CMSHIM_INFERNAL:-/software/team301/tRNAscan-SE/infernal-1.1.5/src}/cmsearch
+MMHM=${CMSHIM_MMHM:?set CMSHIM_MMHM to the mmhm binary}
+
+engine=infernal
+case "${ENGINE:-mmhm}" in
+  infernal) ;;
+  all) engine=mmhm ;;
+  *) for a in "$@"; do [[ $a == --notrunc ]] && engine=mmhm; done ;;
+esac
+if [[ $engine == mmhm ]]; then cmd=("$MMHM" cmsearch "$@"); else cmd=("$INF" "$@"); fi
+export MM_LOG=quiet
+
+if [[ -z ${CMSHIM_LOG:-} ]]; then exec "${cmd[@]}"; fi
+tf=$(mktemp "${TMPDIR:-/tmp}/cmshim.XXXXXX")
+/usr/bin/time -f '%e	%M	%U	%S' -o "$tf" "${cmd[@]}"
+rc=$?
+printf '%s\t%s\t%s\t%s\n' "$engine" "$(tail -n1 "$tf")" "$rc" "$*" >> "$CMSHIM_LOG"
+rm -f "$tf"
+exit $rc

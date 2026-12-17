@@ -1102,3 +1102,9 @@ Results:
   in the same class (0, 1, 2 or more), which is all the display uses. The others change an
   alignment only when a local end or an exact tie decides it, which none of these targets
   produced; they stay untested.
+- 2026-12-17, tRNAscan-SE 2.0.12 end to end (`trnascan/`, with its README): its `--notrunc`
+  cmsearch calls sent to mmhm (962d3c1) through a shim, the rest to Infernal. 61 of 61 dataset x
+  mode cases gave identical outputs (505 files; poa's `-O -I --mid`, `-O -I`, `-E`, `-B`, `-A`,
+  `-M`, with `--mid`/`--max`; 1,644 calls on mmhm). Whole runs 1.0-2.1x faster (`-O -I` 1.39x,
+  `-B --max` 2.06x; poa's `--mid` 1.03x, a third of it Perl). The truncated-tRNA search (37
+  calls) and the isotype cmscan (98) still went to Infernal.

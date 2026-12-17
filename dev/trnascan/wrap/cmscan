@@ -1,0 +1,11 @@
+#!/bin/bash
+# cmscan shim for tRNAscan-SE: always Infernal 1.1.5's cmscan (mmhm has none).
+# If $CMSHIM_LOG is set, its time is logged as engine "cmscan" (same columns as cmsearch).
+INF=${CMSHIM_INFERNAL:-/software/team301/tRNAscan-SE/infernal-1.1.5/src}/cmscan
+if [[ -z ${CMSHIM_LOG:-} ]]; then exec "$INF" "$@"; fi
+tf=$(mktemp "${TMPDIR:-/tmp}/cmshim.XXXXXX")
+/usr/bin/time -f '%e	%M	%U	%S' -o "$tf" "$INF" "$@"
+rc=$?
+printf '%s\t%s\t%s\t%s\n' cmscan "$(tail -n1 "$tf")" "$rc" "$*" >> "$CMSHIM_LOG"
+rm -f "$tf"
+exit $rc

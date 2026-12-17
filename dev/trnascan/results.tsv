@@ -1,0 +1,62 @@
+id	dataset	args	threads	order	host	identical	raw_identical	files	differing	raw_differing	base_exit	var_exit	var_calls_mmhm	var_calls_infernal	var_calls_cmscan	help_calls	base_wall_s	var_wall_s	speedup	base_rss_mb	var_rss_mb	base_cmsearch_s	base_notrunc_s	base_notrunc_n	base_trunc_s	base_trunc_n	base_cmscan_s	base_other_s	var_mmhm_s	var_infernal_s	var_cmscan_s	var_other_s	base_max_call_rss_mb	var_mmhm_max_rss_mb	nonzero_call_exits
+NC_001320.1.pltd.O_mid.t1	NC_001320	-O -I --mid	1	infernal>mmhm	node-13-20	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.26	1.29	0.98	34.5	39.7	0.9	0.9	1	0.0	0	0.0	0.4	0.9	0.0	0.0	0.4	34.5	39.7	0
+NC_001631.1.pltd.O_mid.t1	NC_001631	-O -I --mid	1	mmhm>infernal	node-14-15	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.37	1.44	0.95	27.2	34.6	0.9	0.9	1	0.0	0	0.0	0.4	0.9	0.0	0.0	0.6	27.2	34.6	0
+NC_001666.2.pltd.O_mid.t1	NC_001666	-O -I --mid	1	infernal>mmhm	node-13-20	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.15	1.50	0.77	23.5	29.5	0.7	0.7	1	0.0	0	0.0	0.4	0.7	0.0	0.0	0.8	23.5	29.5	0
+NC_001879.2.pltd.O_mid.t1	NC_001879	-O -I --mid	1	mmhm>infernal	node-13-24	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.61	1.64	0.98	21.6	26.7	1.0	1.0	1	0.0	0	0.0	0.6	0.9	0.0	0.0	0.8	21.6	26.7	0
+NC_002202.1.pltd.O_mid.t1	NC_002202	-O -I --mid	1	infernal>mmhm	node-14-15	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	4.99	4.97	1.00	114.8	201.6	4.4	4.4	1	0.0	0	0.0	0.6	4.1	0.0	0.0	0.9	114.8	201.6	0
+NC_004766.1.pltd.O_mid.t1	NC_004766	-O -I --mid	1	mmhm>infernal	node-13-20	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.24	1.00	1.24	26.1	37.1	0.6	0.6	1	0.0	0	0.0	0.6	0.6	0.0	0.0	0.4	26.1	37.1	0
+NC_005086.1.pltd.O_mid.t1	NC_005086	-O -I --mid	1	infernal>mmhm	node-13-24	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.83	1.98	0.92	24.4	36.8	1.3	1.3	1	0.0	0	0.0	0.5	1.1	0.0	0.0	0.9	24.4	36.8	0
+NC_005087.2.pltd.O_mid.t1	NC_005087	-O -I --mid	1	mmhm>infernal	node-14-15	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	3.88	3.67	1.06	83.7	141.5	3.3	3.3	1	0.0	0	0.0	0.6	3.2	0.0	0.0	0.4	83.7	141.5	0
+NC_006581.1.mito.O_mid.t1	NC_006581	-O -I --mid	1	infernal>mmhm	node-13-24	yes	no	8	-	stats.txt	0	0	2	0	1	1+1	1.76	1.65	1.07	37.8	27.6	1.3	1.3	2	0.0	0	0.0	0.5	1.2	0.0	0.0	0.5	37.8	27.6	0
+NC_007942.1.pltd.O_mid.t1	NC_007942	-O -I --mid	1	mmhm>infernal	node-13-20	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.21	1.17	1.03	32.9	38.4	0.8	0.8	1	0.0	0	0.0	0.4	0.7	0.0	0.0	0.4	32.9	38.4	0
+NC_007957.1.pltd.O_mid.t1	NC_007957	-O -I --mid	1	infernal>mmhm	node-13-24	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.40	1.32	1.06	21.7	26.0	0.9	0.9	1	0.0	0	0.0	0.5	0.9	0.0	0.0	0.5	21.7	26.0	0
+NC_007982.1.mito.O_mid.t1	NC_007982	-O -I --mid	1	mmhm>infernal	node-13-24	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	2.58	2.31	1.12	30.5	43.8	2.0	2.0	1	0.0	0	0.0	0.6	1.7	0.0	0.0	0.6	30.5	43.8	0
+NC_008326.1.pltd.O_mid.t1	NC_008326	-O -I --mid	1	infernal>mmhm	node-13-20	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.41	2.01	0.70	31.2	44.6	1.0	1.0	1	0.0	0	0.0	0.4	1.3	0.0	0.0	0.7	31.2	44.6	0
+NC_011033.1.mito.O_mid.t1	NC_011033	-O -I --mid	1	mmhm>infernal	node-14-15	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	2.18	1.92	1.14	25.9	27.9	1.7	1.7	1	0.0	0	0.0	0.5	1.4	0.0	0.0	0.5	23.3	27.9	0
+NC_014487.1.mito.O_mid.t1	NC_014487	-O -I --mid	1	infernal>mmhm	node-13-24	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.56	1.35	1.16	22.8	29.2	0.8	0.8	1	0.0	0	0.0	0.8	0.7	0.0	0.0	0.6	21.5	29.2	0
+NC_016740.1.mito.O_mid.t1	NC_016740	-O -I --mid	1	mmhm>infernal	node-13-20	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	2.41	2.27	1.06	29.5	29.5	1.9	1.9	1	0.0	0	0.0	0.5	1.6	0.0	0.0	0.6	21.0	24.9	0
+NC_017855.1.mito.O_mid.t1	NC_017855	-O -I --mid	1	infernal>mmhm	node-14-15	yes	no	8	-	stats.txt	0	0	2	0	1	1+1	1.54	1.37	1.12	37.5	27.9	0.8	0.8	2	0.0	0	0.0	0.8	0.8	0.0	0.0	0.5	37.5	27.9	0
+NC_020455.1.mito.O_mid.t1	NC_020455	-O -I --mid	1	mmhm>infernal	node-13-24	yes	no	8	-	stats.txt	0	0	2	0	1	1+1	1.80	2.18	0.83	37.7	36.3	1.2	1.2	2	0.0	0	0.0	0.6	1.1	0.0	0.0	1.1	37.7	36.3	0
+NC_021152.1.mito.O_mid.t1	NC_021152	-O -I --mid	1	infernal>mmhm	node-13-20	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	2.25	2.05	1.10	26.5	31.0	1.7	1.7	1	0.0	0	0.0	0.5	1.5	0.0	0.0	0.5	23.6	31.0	0
+ado8.E.t1	ado8	-E	1	mmhm>infernal	node-13-09	yes	no	9	-	stats.txt	0	0	13	1	2	1+1	23.55	17.49	1.35	51.6	78.9	19.4	18.6	13	0.9	1	2.2	1.9	12.5	1.0	2.7	1.2	51.6	78.9	0
+ado8.E.t4	ado8	-E	4	infernal>mmhm	node-13-13	yes	no	9	-	stats.txt	0	0	13	1	2	1+1	10.32	7.17	1.44	111.0	105.6	7.7	6.8	13	0.9	1	0.9	1.7	4.1	0.9	0.9	1.2	111.0	105.6	0
+ado8.E_mid.t1	ado8	-E --mid	1	infernal>mmhm	node-14-07	yes	no	9	-	stats.txt	0	0	11	1	2	1+1	23.98	23.15	1.04	83.1	87.0	19.3	18.4	11	0.9	1	2.2	2.5	17.7	0.9	2.2	2.3	51.3	78.4	0
+ath_mito.O_full.t1	ath_mito	-O -I	1	mmhm>infernal	node-13-09	yes	no	8	-	stats.txt	0	0	2	0	1	1+1	198.86	148.44	1.34	38.9	24.6	198.0	198.0	2	0.0	0	0.0	0.9	147.7	0.0	0.0	0.8	38.9	16.9	0
+ath_mito.O_mid.t1	ath_mito	-O -I --mid	1	infernal>mmhm	node-13-09	yes	no	8	-	stats.txt	0	0	2	0	1	1+1	2.39	2.67	0.90	37.6	36.2	1.7	1.7	2	0.0	0	0.0	0.7	1.6	0.0	0.0	1.1	37.6	36.2	0
+ath_pltd.O_full.t1	ath_pltd	-O -I	1	mmhm>infernal	node-14-07	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	109.03	70.65	1.54	38.9	21.5	108.1	108.1	1	0.0	0	0.0	0.9	70.1	0.0	0.0	0.6	38.9	13.3	0
+ath_pltd.O_mid.t1	ath_pltd	-O -I --mid	1	infernal>mmhm	node-13-22	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.34	1.56	0.86	21.7	30.2	0.6	0.6	1	0.0	0	0.0	0.8	0.5	0.0	0.0	1.0	21.5	30.2	0
+bvu_mito.O_full.t1	bvu_mito	-O -I	1	mmhm>infernal	node-13-09	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	258.43	205.67	1.26	38.4	24.3	257.7	257.7	1	0.0	0	0.0	0.7	204.7	0.0	0.0	0.9	38.4	16.9	0
+bvu_mito.O_mid.t1	bvu_mito	-O -I --mid	1	infernal>mmhm	node-14-07	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	2.11	1.83	1.15	39.9	44.8	1.2	1.2	1	0.0	0	0.0	0.9	1.0	0.0	0.0	0.8	39.9	44.8	0
+ex1.E.t1	ex1	-E	1	mmhm>infernal	node-13-09	yes	no	9	-	stats.txt	0	0	4	1	2	1+1	2.92	2.95	0.99	46.7	20.3	1.0	0.8	4	0.1	1	0.8	1.1	0.8	0.1	0.8	1.3	46.7	20.3	0
+ex1.E_max.t1	ex1	-E --max	1	mmhm>infernal	node-13-22	yes	no	9	-	stats.txt	0	0	2	1	2	1+1	60.64	41.18	1.47	47.3	19.7	58.9	58.7	2	0.1	1	0.9	0.9	38.7	0.1	0.9	1.4	47.3	15.9	0
+ex1.E_mid.t1	ex1	-E --mid	1	infernal>mmhm	node-13-22	yes	no	9	-	stats.txt	0	0	2	1	2	1+1	1.81	1.68	1.08	19.6	19.7	0.3	0.2	2	0.1	1	0.6	0.9	0.2	0.1	0.6	0.8	13.9	19.4	0
+ex2.E.t1	ex2	-E	1	infernal>mmhm	node-14-07	yes	no	9	-	stats.txt	0	0	24	6	7	1+1	4.18	3.86	1.08	46.8	19.5	1.0	0.9	24	0.2	6	0.9	2.3	0.7	0.2	0.8	2.1	46.8	15.6	0
+ex2.E_max.t1	ex2	-E --max	1	mmhm>infernal	node-13-09	yes	no	9	-	stats.txt	0	0	12	6	7	1+1	3.38	3.89	0.87	46.9	19.5	1.1	0.9	12	0.2	6	0.9	1.4	0.6	0.2	0.9	2.1	46.9	16.0	0
+ex2.E_mid.t1	ex2	-E --mid	1	infernal>mmhm	node-13-09	yes	no	9	-	stats.txt	0	0	12	6	7	1+1	3.22	3.29	0.98	19.5	19.5	0.4	0.2	12	0.2	6	1.3	1.5	0.3	0.2	1.3	1.5	9.8	13.3	0
+ex2.O_full.all.t1	ex2	-O -I	1	infernal>all	node-13-09	yes	no	8	-	stats.txt	0	0	6	0	1	1+1	1.95	1.85	1.05	37.8	19.4	0.7	0.7	6	0.0	0	0.0	1.2	0.6	0.0	0.0	1.3	37.8	13.6	0
+mme_mt.M_mammal.t1	mme_mt	-M mammal	1	mmhm>infernal	node-14-07	yes	no	8	-	stats.txt	0	0	22	0	1	1+1	2.37	2.58	0.92	19.7	19.7	1.1	1.1	22	0.0	0	0.0	1.2	1.1	0.0	0.0	1.4	13.9	14.5	0
+mme_mt.M_mammal_max.t1	mme_mt	-M mammal --max	1	mmhm>infernal	node-13-22	yes	no	8	-	stats.txt	0	0	22	0	1	1+1	27.51	23.18	1.19	19.5	19.6	26.1	26.1	22	0.0	0	0.0	1.4	22.1	0.0	0.0	1.1	13.5	6.1	0
+mme_mt.M_vert.t1	mme_mt	-M vert	1	infernal>mmhm	node-13-22	yes	no	8	-	stats.txt	0	0	23	0	1	1+1	2.47	2.58	0.96	19.7	19.5	1.2	1.2	23	0.0	0	0.0	1.3	1.1	0.0	0.0	1.5	14.4	14.3	0
+mme_mt.O_full.t1	mme_mt	-O -I	1	infernal>mmhm	node-14-07	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	32.96	23.44	1.41	38.7	19.5	31.0	31.0	1	0.0	0	0.0	2.0	22.9	0.0	0.0	0.6	38.7	13.1	0
+mpo_pltd.O_full.t1	mpo_pltd	-O -I	1	mmhm>infernal	node-13-22	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	80.26	57.65	1.39	38.7	21.1	79.6	79.6	1	0.0	0	0.0	0.7	57.0	0.0	0.0	0.6	38.7	13.8	0
+mpo_pltd.O_mid.t1	mpo_pltd	-O -I --mid	1	infernal>mmhm	node-14-07	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	4.16	3.50	1.19	106.5	186.8	3.3	3.3	1	0.0	0	0.0	0.9	2.8	0.0	0.0	0.7	106.5	186.8	0
+mrum.A.t1	mrum	-A	1	mmhm>infernal	node-14-07	yes	no	9	-	stats.txt	0	0	59	1	2	1+1	36.77	29.86	1.23	49.7	37.0	23.7	20.3	59	3.3	1	10.2	2.9	13.5	3.2	10.2	3.0	49.7	37.0	0
+mrum.B.t1	mrum	-B	1	mmhm>infernal	node-13-22	yes	no	9	-	stats.txt	0	0	22	1	2	1+1	22.74	20.00	1.14	27.5	31.0	12.8	10.0	22	2.7	1	8.3	1.7	6.9	3.0	8.5	1.6	27.5	31.0	0
+mrum.B.t4	mrum	-B	4	mmhm>infernal	node-13-13	yes	no	9	-	stats.txt	0	0	22	1	2	1+1	15.94	11.17	1.43	63.1	55.2	10.9	6.8	22	4.0	1	3.4	1.7	2.7	2.7	3.6	2.1	63.1	55.2	0
+mrum.B_max.t1	mrum	-B --max	1	infernal>mmhm	node-13-22	yes	no	9	-	stats.txt	0	0	24	1	2	1+1	2517.77	1224.86	2.06	44.5	44.5	2506.4	2502.4	24	4.0	1	9.3	2.1	1210.0	3.9	9.2	1.7	39.8	14.8	0
+mrum.B_mid.t1	mrum	-B --mid	1	infernal>mmhm	node-13-22	yes	no	9	-	stats.txt	0	0	20	1	2	1+1	19.75	17.20	1.15	44.7	44.4	9.5	6.8	20	2.7	1	8.3	1.9	4.4	2.7	8.3	1.9	26.7	31.1	0
+oatk_a145.O_mid.t1	oatk_a145	-O -I --mid	1	mmhm>infernal	node-13-20	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.60	1.46	1.10	29.4	35.1	1.0	1.0	1	0.0	0	0.0	0.6	0.9	0.0	0.0	0.5	29.4	35.1	0
+oatk_a193.O_mid.t1	oatk_a193	-O -I --mid	1	infernal>mmhm	node-14-15	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.65	1.76	0.94	20.6	25.0	0.5	0.5	1	0.0	0	0.0	1.1	0.8	0.0	0.0	0.9	20.2	25.0	0
+oatk_a33.O_mid.t1	oatk_a33	-O -I --mid	1	mmhm>infernal	node-14-15	yes	no	8	-	stats.txt	0	0	2	0	1	1+1	1.92	1.98	0.97	37.6	34.9	1.1	1.1	2	0.0	0	0.0	0.8	1.0	0.0	0.0	1.0	37.6	34.9	0
+oatk_a50.O_full.t1	oatk_a50	-O -I	1	mmhm>infernal	node-13-22	yes	no	8	-	stats.txt	0	0	5	0	1	1+1	349.35	275.43	1.27	38.5	22.1	348.1	348.1	5	0.0	0	0.0	1.3	273.7	0.0	0.0	1.7	38.5	16.6	0
+oatk_a50.O_full.t4	oatk_a50	-O -I	4	infernal>mmhm	node-14-08	yes	no	8	-	stats.txt	0	0	5	0	1	1+1	224.92	109.22	2.06	90.1	27.0	223.2	223.2	5	0.0	0	0.0	1.7	107.5	0.0	0.0	1.7	90.1	27.0	0
+oatk_a50.O_mid.t1	oatk_a50	-O -I --mid	1	infernal>mmhm	node-13-22	yes	no	8	-	stats.txt	0	0	5	0	1	1+1	2.94	2.48	1.19	37.5	41.5	1.7	1.7	5	0.0	0	0.0	1.2	1.6	0.0	0.0	0.9	37.5	41.5	0
+oatk_a62.O_mid.t1	oatk_a62	-O -I --mid	1	infernal>mmhm	node-13-24	yes	no	8	-	stats.txt	0	0	1	0	1	1+1	1.02	1.42	0.72	20.9	24.2	0.5	0.5	1	0.0	0	0.0	0.5	0.4	0.0	0.0	1.0	19.1	24.2	0
+sqv8.E.t1	sqv8	-E	1	mmhm>infernal	node-14-13	yes	no	9	-	stats.txt	0	0	588	1	2	1+1	189.98	162.28	1.17	130.8	182.4	125.5	111.0	588	14.5	1	45.6	18.9	83.0	14.6	46.1	18.6	130.8	182.4	0
+sqv8.E_mid.t1	sqv8	-E --mid	1	infernal>mmhm	node-14-17	yes	no	9	-	stats.txt	0	0	549	1	2	1+1	156.51	142.57	1.10	131.6	182.3	84.5	72.6	549	11.9	1	44.3	27.7	54.4	11.5	47.4	29.2	131.6	182.3	0
+sqv_mt.M_mammal.t1	sqv_mt	-M mammal	1	infernal>mmhm	node-13-20	yes	no	8	-	stats.txt	0	0	22	0	1	1+1	2.28	2.43	0.94	19.7	20.1	1.6	1.6	22	0.0	0	0.0	0.7	1.6	0.0	0.0	0.8	18.6	20.1	0
+sqv_mt.M_vert.t1	sqv_mt	-M vert	1	mmhm>infernal	node-14-15	yes	no	8	-	stats.txt	0	0	23	0	1	1+1	2.98	2.89	1.03	19.7	19.7	1.9	1.9	23	0.0	0	0.0	1.1	1.8	0.0	0.0	1.1	13.1	13.7	0
+sqv_unpl35.E.t1	sqv_unpl35	-E	1	mmhm>infernal	node-13-24	yes	no	9	-	stats.txt	0	0	90	6	7	1+1	6.60	6.83	0.97	46.8	19.6	2.7	2.4	90	0.3	6	0.6	3.3	2.5	0.3	0.7	3.4	46.8	18.2	0
+vvi_mito.O_full.t1	vvi_mito	-O -I	1	mmhm>infernal	node-14-07	yes	no	8	-	stats.txt	0	0	2	0	1	1+1	461.21	293.00	1.57	38.7	29.9	459.4	459.4	2	0.0	0	0.0	1.9	292.1	0.0	0.0	0.9	38.7	16.6	0
+vvi_mito.O_full.t4	vvi_mito	-O -I	4	mmhm>infernal	node-13-13	yes	no	8	-	stats.txt	0	0	2	0	1	1+1	106.24	83.24	1.28	92.9	30.1	105.0	105.0	2	0.0	0	0.0	1.2	82.0	0.0	0.0	1.3	92.9	30.1	0
+vvi_mito.O_mid.t1	vvi_mito	-O -I --mid	1	infernal>mmhm	node-14-07	yes	no	8	-	stats.txt	0	0	2	0	1	1+1	2.40	1.77	1.36	37.7	35.6	1.4	1.4	2	0.0	0	0.0	0.9	1.2	0.0	0.0	0.5	37.7	35.6	0
