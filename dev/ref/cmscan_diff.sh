@@ -52,15 +52,15 @@ trna=0
 [[ $name == TRNAinf* ]] && trna=1
 
 # queries: per model 2 glocal and 1 local emissions (tRNA databases: the mature tRNAs, as
-# tRNAscan-SE's isotype step searches them; others: in 300 residues of random sequence), then
+# tRNAscan-SE's isotype step searches them; others: in 800 residues of random sequence), then
 # reverse-complement every third, put every fourth in random flanks of 5-60 residues, sprinkle
 # degenerate residues (seeded); then the real tRNAs, a random sequence, a short and an empty one
 if [ $trna = 1 ]; then
   "$I/src/cmemit" -N 2 --seed "$idx" db.cm > emit_g.fa
   "$I/src/cmemit" -N 1 -l --seed $((idx + 100)) db.cm > emit_l.fa
 else
-  "$I/src/cmemit" -N 2 -e 300 --seed "$idx" db.cm > emit_g.fa
-  "$I/src/cmemit" -N 1 -e 300 -l --seed $((idx + 100)) db.cm > emit_l.fa
+  "$I/src/cmemit" -N 2 -e 800 --seed "$idx" db.cm > emit_g.fa
+  "$I/src/cmemit" -N 1 -e 800 -l --seed $((idx + 100)) db.cm > emit_l.fa
 fi
 python3 - "$idx" emit_g.fa emit_l.fa "$root/tests/data/cm/trnascan.fa" > queries.fa <<'PY'
 import random, sys
