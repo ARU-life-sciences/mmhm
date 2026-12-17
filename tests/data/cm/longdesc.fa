@@ -1,0 +1,8 @@
+>t1 a tRNA in random flanks, with a description long enough to be cut at every text width the report offers: the hit list cuts it at 120 minus the name and position widths, the alignment header at 120 minus the name, and --notextw shows all of it
+AAGCCCAAUAAACCACUCUGACUGGCCGAAUAGGGAUAUAGGAGCUAUAGCUCAAUGGCA
+GAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUUUAGCCCCAGGCAACGA
+CAUGUGCGGCGACCCUUGCGACAGUGA
+>scaffold_0042_unplaced_with_a_long_sequence_name reverse strand tRNA; word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word end
+CGCUUUCGCCGUUGCCUAAACCUAUUUGAAGGAGUCUAGCAGCCGCAGUAUGGACCCACC
+GGGAUUUGAACCCGGGGCCUCUGCCUUGCAAGGGCAGCGCUCUCCCAACUGAGCUACGGG
+CCCAGGCACAAUACCUCGUCCGUGUUACCAGAC

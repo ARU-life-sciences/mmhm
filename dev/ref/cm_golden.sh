@@ -50,7 +50,8 @@ CASES
 
 # cmsearch_report.txt: cmsearch's text report on stdout (`== TARGET OPTS`), run in tests/data/cm
 # as `cmsearch --cpu 1 OPTS tRNA5.c.cm TARGET`, without lines 2-4 (Infernal's version, copyright
-# and licence, where mmhm names itself) and the "# CPU time:" line
+# and licence, where mmhm names itself) and the "# CPU time:" line; longdesc.fa has long
+# names and descriptions, so every place the report cuts text to its width is exercised
 while read -r target opts; do
   echo "== $target $opts"
   # shellcheck disable=SC2086
@@ -64,4 +65,7 @@ targets.fa -g --max -T -2 --acc --textw 130
 targets.fa --nohmm --noali --toponly
 targets.fa --nohmm --notextw -T 20 --incT 40
 boundary.fa.gz --nohmm -E 1000
+longdesc.fa --nohmm -E 1000
+longdesc.fa -g --max -E 1000 --textw 140
+longdesc.fa -g --nohmm --notextw -E 1000
 CASES

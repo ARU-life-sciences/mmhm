@@ -193,7 +193,7 @@ fn cmsearch_reports_match_infernal() {
         }
         n += 1;
     }
-    assert_eq!(n, 7);
+    assert_eq!(n, 10);
 }
 
 #[test]
