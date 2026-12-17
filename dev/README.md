@@ -1108,3 +1108,6 @@ Results:
   `-M`, with `--mid`/`--max`; 1,644 calls on mmhm). Whole runs 1.0-2.1x faster (`-O -I` 1.39x,
   `-B --max` 2.06x; poa's `--mid` 1.03x, a third of it Perl). The truncated-tRNA search (37
   calls) and the isotype cmscan (98) still went to Infernal.
+- 2026-12-17, release check of 0.1.3 (84dc9c8, LSF 952039): `ref/cm_report_diff.sh` with every
+  option set (`CASES=all`), 11 model files x 16: 164 of 176 identical, 12 refused (snR75 local),
+  none different.
