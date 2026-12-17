@@ -1925,3 +1925,1231 @@ Total CM hits reported:                                          2  (0.2417); in
 
 //
 [ok]
+== targets.fa -g --notrunc
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              targets.fa
+# CM configuration:                      glocal
+# truncated sequence detection:          off
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence      start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  ------------ ------ ------   --- ----- ----  -----------
+  (1) !   4.1e-16   81.3   0.0  trna_flank      301    373 +  cm    no 0.53  a tRNA between random flanks
+  (2) !   3.1e-14   71.5   0.0  mrum-tRNA.1       1     72 +  cm    no 0.50  -
+  (3) !   9.9e-14   68.8   0.0  mrum-tRNA.2       1     73 +  cm    no 0.67  -
+  (4) !   7.7e-13   64.2   0.0  mrum-tRNA.3       1     74 +  cm    no 0.59  -
+  (5) !   1.6e-12   62.5   0.0  mrum-tRNA.4       1     75 +  cm    no 0.61  -
+  (6) !   2.2e-12   61.7   0.0  mrum-tRNA.5       1     74 +  cm    no 0.53  -
+  (7) !   6.5e-12   59.3   0.0  mrum-tRNA.6       1     73 +  cm    no 0.51  -
+  (8) !   6.7e-12   59.2   0.0  trna_n            1     73 +  cm    no 0.53  -
+  (9) !   6.8e-12   59.2   0.0  mrum-tRNA.7       1     75 +  cm    no 0.60  -
+ (10) !   7.1e-12   59.1   0.0  mrum-tRNA.8       1     74 +  cm    no 0.59  -
+ (11) !   1.5e-11   57.4   0.0  mrum-tRNA.10      1     72 +  cm    no 0.42  -
+ (12) !    0.0031   13.8   0.0  mrum-tRNA.9       1    110 +  cm    no 0.61  -
+
+
+Hit alignments:
+>> trna_flank  a tRNA between random flanks
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   4.1e-16   81.3   0.0  cm        1       72 []         301         373 + .. 1.00    no 0.53
+
+                                                                                           NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+       tRNA5   1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                 GC:::::UAGC:CAGU GG AG:GCGCCAG:CUG+++A:CUGGAGGUCC:G:GUUCGAU+C:C:G:::::GCA
+  trna_flank 301 GCGGAUUUAGCUCAGUuGGGAGAGCGCCAGACUGAAGAUCUGGAGGUCCUGUGUUCGAUCCACAGAAUUCGCA 373
+                 ************************************************************************* PP
+
+>> mrum-tRNA.1  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   3.1e-14   71.5   0.0  cm        1       72 []           1          72 + [] 1.00    no 0.50
+
+                   v                                             v             v     v    NC
+                 (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G: G::AUAGC:CA+UGG AG:GCG:::G:CUG+CA :C:::AGGU : GGGUUCGAUUCCC :U::C :CA
+  mrum-tRNA.1  1 GGAGCUAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUUUAGCCCCA 72
+                 ************************************************************************ PP
+
+>> mrum-tRNA.2  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !   9.9e-14   68.8   0.0  cm        1       72 []           1          73 + [] 1.00    no 0.67
+
+                                                                                           NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G::::C UAGC:CAGU GG AG:GCGC:::CCU+ CAAG:::GAGG CC:GGGUUC A UCCC:G G::::CA
+  mrum-tRNA.2  1 GGGCCCGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUCCCGGUGGGUCCA 73
+                 ************************************************************************* PP
+
+>> mrum-tRNA.3  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   7.7e-13   64.2   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.59
+
+                                                                                            NC
+                 (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G::::CAUAGC::AG   GGUA::GCGC :G:CU + AA:C: GA GUC::GGGUUCGA UCCC::UG::::CA
+  mrum-tRNA.3  1 GGGCCCAUAGCUUAGCcaGGUAGAGCGCUCGGCUCAUAACCGGGAUGUCAUGGGUUCGAAUCCCAUUGGGCCCA 74
+                 ************************************************************************** PP
+
+>> mrum-tRNA.4  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   1.6e-12   62.5   0.0  cm        1       72 []           1          75 + [] 1.00    no 0.61
+
+                            v            v                                                   NC
+                 (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 :::::::U+GC CAG   GGU AG GCGC::G:CUG+ AA:C::GAGGUCC:GGGUUCGA UCCC:G:::::::A
+  mrum-tRNA.4  1 AGGCUAGUGGCACAGCcuGGUcAGCGCGCACGGCUGAUAACCGUGAGGUCCUGGGUUCGAAUCCCAGCUAGCCUA 75
+                 ***************999********************************************************* PP
+
+>> mrum-tRNA.5  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   2.2e-12   61.7   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.53
+
+                                                                                            NC
+                 (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 :CCG:C:UAGC:CA+U  GG AG:GCG:::G:CUGU++A:C:::A GU :::GGUUC A UCC::::G:CGG:A
+  mrum-tRNA.5  1 CCCGACUUAGCUCAAUuuGGCAGAGCGUUGGACUGUAGAUCCAAAUGUUGCUGGUUCAAGUCCGGCAGUCGGGA 74
+                 ************************************************************************** PP
+
+>> mrum-tRNA.6  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !   6.5e-12   59.3   0.0  cm        1       72 []           1          73 + [] 1.00    no 0.51
+
+                                                                                            NC
+                 (((((((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC::::AU+G G:A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU::::GCA
+  mrum-tRNA.6  1 GCUUCUAUGGGGUAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 73
+                 ***********************************************.9************************* PP
+
+>> trna_n  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) !   6.7e-12   59.2   0.0  cm        1       72 []           1          73 + [. 1.00    no 0.53
+
+                      vvv        vvv                          vv         vv           NC
+            (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+   tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+            GC:::::UAG   AGU GG     CGCCAG:CUG+++A:CUGGAGGUCC:  GUUCGAU+C  :G:::::GCA
+  trna_n  1 GCGGAUUUAGCUCAGUuGGGNNNNCGCCAGACUGAAGAUCUGGAGGUCCURYGUUCGAUCCACAGAAUUCGCA 73
+            ********************9**************************************************** PP
+
+>> mrum-tRNA.7  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) !   6.8e-12   59.2   0.0  cm        1       72 []           1          75 + [] 1.00    no 0.60
+
+                                                                                              NC
+                 (((((((,,<<<<___..___.._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu..AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC::::AU+::G:AGU  GG   A:C:: :C:GCCU+UC+AGC:G:AG+ C :GGGUUCGA UCCC: U::::GCA
+  mrum-tRNA.7  1 GCUCCGAUGGUGUAGUccGGCcaAUCAUUUCGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 75
+                 *************************************************.************************** PP
+
+>> mrum-tRNA.8  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) !   7.1e-12   59.1   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.59
+
+                             v          v                                                    NC
+                 (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC:G:::UAG:: AG   GGU A ::C C:A:CCUG CA+G:U:GAG+ CC:GGGUUC A UCCC:G:::C:GCA
+  mrum-tRNA.8  1 GCGGUGUUAGUCCAGCcuGGUuAAGACUCUAGCCUGCCACGUUAGAGA-CCCGGGUUCAAAUCCCGGACGCCGCA 74
+                 ***************999******************************.************************** PP
+
+>> mrum-tRNA.10  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) !   1.5e-11   57.4   0.0  cm        1       72 []           1          72 + [] 1.00    no 0.42
+
+                                            v               v                               NC
+                  (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+         tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                  G:::::AUAG:::A+  GGUA:::C+ C G:CUGU AA:C G AG+  :G :GUUCGA UC: C:U:::::C+
+  mrum-tRNA.10  1 GGUUCUAUAGUUUAACaGGUAAAACAACUGGCUGUUAACCGGCAGA-UAGGAGUUCGAAUCUUCUUAGAACCG 72
+                  **********************************************.9************************* PP
+
+>> mrum-tRNA.9  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (12) !    0.0031   13.8   0.0  cm        1       72 []           1         110 + [] 0.74    no 0.61
+
+                                                                                                                     NC
+                  (((((((,,<<<<___.___._>>>>,<<<<<__...................................._____>>>>>,,,,,<<<<<_______> CS
+        tRNA5   1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccU....................................gucAagcuggAGgUCCgggGUUCGAUUC 60 
+                  GCCGG::U+GC:CAG  GGU AG:GCGC::G:CU                                    G + A:C::GAG+UC::GGGUUCGA UC
+  mrum-tRNA.9   1 GCCGGGGUGGCUCAGCuGGUuAGAGCGCACGGCUcauaggguaacuaagcgugcucugacuuuuuuccugGGAUACCGUGAGAUCGCGGGUUCGAAUC 98 
+                  ********************************9844444433333333333333333333332222222223458*********************** PP
+
+                               NC
+                  >>>>))))))): CS
+        tRNA5  61 cccGUgccgGca 72 
+                  CC::::CCGGCA
+  mrum-tRNA.9  99 CCGCCCCCGGCA 110
+                  ************ PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                               38  (7756 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:              41  (0.448); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:              17  (0.1655); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:              16  (0.1596); expected (0.02)
+Windows   passing glocal HMM Forward       filter:              12  (0.1323); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:              12  (0.1323); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:              12  (0.1184); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:              12  (0.1184); expected (0.0001)
+Total CM hits reported:                                         12  (0.1184); includes 0 truncated hit(s)
+
+//
+[ok]
+== targets.fa --notrunc -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              targets.fa
+# sequence reporting threshold:          E-value <= 1000
+# truncated sequence detection:          off
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence      start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  ------------ ------ ------   --- ----- ----  -----------
+  (1) !   1.4e-24   81.2   0.0  trna_flank      301    373 +  cm    no 0.53  a tRNA between random flanks
+  (2) !   1.8e-21   71.4   0.0  mrum-tRNA.1       1     72 +  cm    no 0.50  -
+  (3) !   1.2e-20   68.7   0.0  mrum-tRNA.2       1     73 +  cm    no 0.67  -
+  (4) !   3.8e-19   64.1   0.0  mrum-tRNA.3       1     74 +  cm    no 0.59  -
+  (5) !   1.2e-18   62.5   0.0  mrum-tRNA.4       1     75 +  cm    no 0.61  -
+  (6) !   2.2e-18   61.7   0.0  mrum-tRNA.5       1     74 +  cm    no 0.53  -
+  (7) !   1.3e-17   59.2   0.0  mrum-tRNA.6       1     73 +  cm    no 0.51  -
+  (8) !   1.4e-17   59.2   0.0  trna_n            1     73 +  cm    no 0.53  -
+  (9) !   1.4e-17   59.2   0.0  mrum-tRNA.7       1     75 +  cm    no 0.60  -
+ (10) !   1.5e-17   59.0   0.0  mrum-tRNA.8       1     74 +  cm    no 0.59  -
+ (11) !   1.7e-17   58.9   0.0  mrum-tRNA.9       1    110 +  cm    no 0.61  -
+ (12) !   5.3e-17   57.3   0.0  mrum-tRNA.10      1     72 +  cm    no 0.42  -
+
+
+Hit alignments:
+>> trna_flank  a tRNA between random flanks
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   1.4e-24   81.2   0.0  cm        1       72 []         301         373 + .. 1.00    no 0.53
+
+                                                                                           NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+       tRNA5   1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                 GC:::::UAGC:CAGU GG AG:GCGCCAG:CUG+++A:CUGGAGGUCC:G:GUUCGAU+C:C:G:::::GCA
+  trna_flank 301 GCGGAUUUAGCUCAGUuGGGAGAGCGCCAGACUGAAGAUCUGGAGGUCCUGUGUUCGAUCCACAGAAUUCGCA 373
+                 ************************************************************************* PP
+
+>> mrum-tRNA.1  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   1.8e-21   71.4   0.0  cm        1       72 []           1          72 + [] 1.00    no 0.50
+
+                   v                                             v             v     v    NC
+                 (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G: G::AUAGC:CA+UGG AG:GCG:::G:CUG+CA :C:::AGGU : GGGUUCGAUUCCC :U::C :CA
+  mrum-tRNA.1  1 GGAGCUAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUUUAGCCCCA 72
+                 ************************************************************************ PP
+
+>> mrum-tRNA.2  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !   1.2e-20   68.7   0.0  cm        1       72 []           1          73 + [] 1.00    no 0.67
+
+                                                                                           NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G::::C UAGC:CAGU GG AG:GCGC:::CCU+ CAAG:::GAGG CC:GGGUUC A UCCC:G G::::CA
+  mrum-tRNA.2  1 GGGCCCGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUCCCGGUGGGUCCA 73
+                 ************************************************************************* PP
+
+>> mrum-tRNA.3  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   3.8e-19   64.1   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.59
+
+                                                                                            NC
+                 (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G::::CAUAGC::AG   GGUA::GCGC :G:CU + AA:C: GA GUC::GGGUUCGA UCCC::UG::::CA
+  mrum-tRNA.3  1 GGGCCCAUAGCUUAGCcaGGUAGAGCGCUCGGCUCAUAACCGGGAUGUCAUGGGUUCGAAUCCCAUUGGGCCCA 74
+                 ************************************************************************** PP
+
+>> mrum-tRNA.4  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   1.2e-18   62.5   0.0  cm        1       72 []           1          75 + [] 1.00    no 0.61
+
+                            v            v                                                   NC
+                 (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 :::::::U+GC CAG   GGU AG GCGC::G:CUG+ AA:C::GAGGUCC:GGGUUCGA UCCC:G:::::::A
+  mrum-tRNA.4  1 AGGCUAGUGGCACAGCcuGGUcAGCGCGCACGGCUGAUAACCGUGAGGUCCUGGGUUCGAAUCCCAGCUAGCCUA 75
+                 ***************999********************************************************* PP
+
+>> mrum-tRNA.5  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   2.2e-18   61.7   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.53
+
+                                                                                            NC
+                 (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 :CCG:C:UAGC:CA+U  GG AG:GCG:::G:CUGU++A:C:::A GU :::GGUUC A UCC::::G:CGG:A
+  mrum-tRNA.5  1 CCCGACUUAGCUCAAUuuGGCAGAGCGUUGGACUGUAGAUCCAAAUGUUGCUGGUUCAAGUCCGGCAGUCGGGA 74
+                 ************************************************************************** PP
+
+>> mrum-tRNA.6  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !   1.3e-17   59.2   0.0  cm        1       72 []           1          73 + [] 1.00    no 0.51
+
+                                                                                            NC
+                 (((((((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC::::AU+G G:A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU::::GCA
+  mrum-tRNA.6  1 GCUUCUAUGGGGUAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 73
+                 ***********************************************.9************************* PP
+
+>> trna_n  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) !   1.4e-17   59.2   0.0  cm        1       72 []           1          73 + [. 1.00    no 0.53
+
+                      vvv        vvv                          vv         vv           NC
+            (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+   tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+            GC:::::UAG   AGU GG     CGCCAG:CUG+++A:CUGGAGGUCC:  GUUCGAU+C  :G:::::GCA
+  trna_n  1 GCGGAUUUAGCUCAGUuGGGNNNNCGCCAGACUGAAGAUCUGGAGGUCCURYGUUCGAUCCACAGAAUUCGCA 73
+            *****************9999**************************************************** PP
+
+>> mrum-tRNA.7  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) !   1.4e-17   59.2   0.0  cm        1       72 []           1          75 + [] 0.99    no 0.60
+
+                                                                                              NC
+                 (((((((,,<<<<___..___.._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu..AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC::::AU+::G:AGU  GG   A:C:: :C:GCCU+UC+AGC:G:AG+ C :GGGUUCGA UCCC: U::::GCA
+  mrum-tRNA.7  1 GCUCCGAUGGUGUAGUccGGCcaAUCAUUUCGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 75
+                 ********************9999*************************.************************** PP
+
+>> mrum-tRNA.8  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) !   1.5e-17   59.0   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.59
+
+                             v          v                                                    NC
+                 (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC:G:::UAG:: AG   GGU A ::C C:A:CCUG CA+G:U:GAG+ CC:GGGUUC A UCCC:G:::C:GCA
+  mrum-tRNA.8  1 GCGGUGUUAGUCCAGCcuGGUuAAGACUCUAGCCUGCCACGUUAGAGA-CCCGGGUUCAAAUCCCGGACGCCGCA 74
+                 ***************999******************************.************************** PP
+
+>> mrum-tRNA.9  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) !   1.7e-17   58.9   0.0  cm        1       72 []           1         110 + [] 0.98    no 0.61
+
+                                                                                               NC
+                  (((((((,,<<<<___.___._>>>>,<<<<<___~~~~~~>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5   1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUg*[ 4]*gcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                  GCCGG::U+GC:CAG  GGU AG:GCGC::G:CU       :C::GAG+UC::GGGUUCGA UCCC::::CCGGCA
+  mrum-tRNA.9   1 GCCGGGGUGGCUCAGCuGGUuAGAGCGCACGGCUC*[40]*CCGUGAGAUCGCGGGUUCGAAUCCCGCCCCCGGCA 110
+                  ********************************995...*..*********************************** PP
+
+>> mrum-tRNA.10  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (12) !   5.3e-17   57.3   0.0  cm        1       72 []           1          72 + [] 1.00    no 0.42
+
+                                            v               v                               NC
+                  (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+         tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                  G:::::AUAG:::A+  GGUA:::C+ C G:CUGU AA:C G AG+  :G :GUUCGA UC: C:U:::::C+
+  mrum-tRNA.10  1 GGUUCUAUAGUUUAACaGGUAAAACAACUGGCUGUUAACCGGCAGA-UAGGAGUUCGAAUCUUCUUAGAACCG 72
+                  **********************************************.9************************* PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                               38  (7756 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:              41  (0.448); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:              17  (0.1655); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:              16  (0.1596); expected (0.02)
+Windows   passing glocal HMM Forward       filter:              12  (0.1323); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:              12  (0.1323); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:              12  (0.1184); expected (0.02)
+Envelopes passing  local CM  CYK           filter:              12  (0.1184); expected (0.0001)
+Total CM hits reported:                                         12  (0.1184); includes 0 truncated hit(s)
+
+//
+[ok]
+== targets.fa -g --mid --notrunc -T 5 --acc
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              targets.fa
+# CM configuration:                      glocal
+# prefer accessions over names:          yes
+# sequence reporting threshold:          score >= 5
+# HMM MSV and Viterbi filters:           off
+# truncated sequence detection:          off
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence      start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  ------------ ------ ------   --- ----- ----  -----------
+  (1) !   4.1e-16   81.3   0.0  trna_flank      301    373 +  cm    no 0.53  a tRNA between random flanks
+  (2) !   3.1e-14   71.5   0.0  mrum-tRNA.1       1     72 +  cm    no 0.50  -
+  (3) !   9.9e-14   68.8   0.0  mrum-tRNA.2       1     73 +  cm    no 0.67  -
+  (4) !   7.7e-13   64.2   0.0  mrum-tRNA.3       1     74 +  cm    no 0.59  -
+  (5) !   1.6e-12   62.5   0.0  mrum-tRNA.4       1     75 +  cm    no 0.61  -
+  (6) !   2.2e-12   61.7   0.0  mrum-tRNA.5       1     74 +  cm    no 0.53  -
+  (7) !   6.5e-12   59.3   0.0  mrum-tRNA.6       1     73 +  cm    no 0.51  -
+  (8) !   6.7e-12   59.2   0.0  trna_n            1     73 +  cm    no 0.53  -
+  (9) !   6.8e-12   59.2   0.0  mrum-tRNA.7       1     75 +  cm    no 0.60  -
+ (10) !   7.1e-12   59.1   0.0  mrum-tRNA.8       1     74 +  cm    no 0.59  -
+ (11) !   1.5e-11   57.4   0.0  mrum-tRNA.10      1     72 +  cm    no 0.42  -
+ (12) !    0.0031   13.8   0.0  mrum-tRNA.9       1    110 +  cm    no 0.61  -
+
+
+Hit alignments:
+>> trna_flank  a tRNA between random flanks
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   4.1e-16   81.3   0.0  cm        1       72 []         301         373 + .. 1.00    no 0.53
+
+                                                                                           NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+       tRNA5   1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                 GC:::::UAGC:CAGU GG AG:GCGCCAG:CUG+++A:CUGGAGGUCC:G:GUUCGAU+C:C:G:::::GCA
+  trna_flank 301 GCGGAUUUAGCUCAGUuGGGAGAGCGCCAGACUGAAGAUCUGGAGGUCCUGUGUUCGAUCCACAGAAUUCGCA 373
+                 ************************************************************************* PP
+
+>> mrum-tRNA.1  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   3.1e-14   71.5   0.0  cm        1       72 []           1          72 + [] 1.00    no 0.50
+
+                   v                                             v             v     v    NC
+                 (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G: G::AUAGC:CA+UGG AG:GCG:::G:CUG+CA :C:::AGGU : GGGUUCGAUUCCC :U::C :CA
+  mrum-tRNA.1  1 GGAGCUAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUUUAGCCCCA 72
+                 ************************************************************************ PP
+
+>> mrum-tRNA.2  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !   9.9e-14   68.8   0.0  cm        1       72 []           1          73 + [] 1.00    no 0.67
+
+                                                                                           NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G::::C UAGC:CAGU GG AG:GCGC:::CCU+ CAAG:::GAGG CC:GGGUUC A UCCC:G G::::CA
+  mrum-tRNA.2  1 GGGCCCGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUCCCGGUGGGUCCA 73
+                 ************************************************************************* PP
+
+>> mrum-tRNA.3  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   7.7e-13   64.2   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.59
+
+                                                                                            NC
+                 (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G::::CAUAGC::AG   GGUA::GCGC :G:CU + AA:C: GA GUC::GGGUUCGA UCCC::UG::::CA
+  mrum-tRNA.3  1 GGGCCCAUAGCUUAGCcaGGUAGAGCGCUCGGCUCAUAACCGGGAUGUCAUGGGUUCGAAUCCCAUUGGGCCCA 74
+                 ************************************************************************** PP
+
+>> mrum-tRNA.4  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   1.6e-12   62.5   0.0  cm        1       72 []           1          75 + [] 1.00    no 0.61
+
+                            v            v                                                   NC
+                 (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 :::::::U+GC CAG   GGU AG GCGC::G:CUG+ AA:C::GAGGUCC:GGGUUCGA UCCC:G:::::::A
+  mrum-tRNA.4  1 AGGCUAGUGGCACAGCcuGGUcAGCGCGCACGGCUGAUAACCGUGAGGUCCUGGGUUCGAAUCCCAGCUAGCCUA 75
+                 ***************999********************************************************* PP
+
+>> mrum-tRNA.5  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   2.2e-12   61.7   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.53
+
+                                                                                            NC
+                 (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 :CCG:C:UAGC:CA+U  GG AG:GCG:::G:CUGU++A:C:::A GU :::GGUUC A UCC::::G:CGG:A
+  mrum-tRNA.5  1 CCCGACUUAGCUCAAUuuGGCAGAGCGUUGGACUGUAGAUCCAAAUGUUGCUGGUUCAAGUCCGGCAGUCGGGA 74
+                 ************************************************************************** PP
+
+>> mrum-tRNA.6  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !   6.5e-12   59.3   0.0  cm        1       72 []           1          73 + [] 1.00    no 0.51
+
+                                                                                            NC
+                 (((((((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC::::AU+G G:A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU::::GCA
+  mrum-tRNA.6  1 GCUUCUAUGGGGUAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 73
+                 ***********************************************.9************************* PP
+
+>> trna_n  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) !   6.7e-12   59.2   0.0  cm        1       72 []           1          73 + [. 1.00    no 0.53
+
+                      vvv        vvv                          vv         vv           NC
+            (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+   tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+            GC:::::UAG   AGU GG     CGCCAG:CUG+++A:CUGGAGGUCC:  GUUCGAU+C  :G:::::GCA
+  trna_n  1 GCGGAUUUAGCUCAGUuGGGNNNNCGCCAGACUGAAGAUCUGGAGGUCCURYGUUCGAUCCACAGAAUUCGCA 73
+            ********************9**************************************************** PP
+
+>> mrum-tRNA.7  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) !   6.8e-12   59.2   0.0  cm        1       72 []           1          75 + [] 1.00    no 0.60
+
+                                                                                              NC
+                 (((((((,,<<<<___..___.._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu..AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC::::AU+::G:AGU  GG   A:C:: :C:GCCU+UC+AGC:G:AG+ C :GGGUUCGA UCCC: U::::GCA
+  mrum-tRNA.7  1 GCUCCGAUGGUGUAGUccGGCcaAUCAUUUCGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 75
+                 *************************************************.************************** PP
+
+>> mrum-tRNA.8  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) !   7.1e-12   59.1   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.59
+
+                             v          v                                                    NC
+                 (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC:G:::UAG:: AG   GGU A ::C C:A:CCUG CA+G:U:GAG+ CC:GGGUUC A UCCC:G:::C:GCA
+  mrum-tRNA.8  1 GCGGUGUUAGUCCAGCcuGGUuAAGACUCUAGCCUGCCACGUUAGAGA-CCCGGGUUCAAAUCCCGGACGCCGCA 74
+                 ***************999******************************.************************** PP
+
+>> mrum-tRNA.10  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) !   1.5e-11   57.4   0.0  cm        1       72 []           1          72 + [] 1.00    no 0.42
+
+                                            v               v                               NC
+                  (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+         tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                  G:::::AUAG:::A+  GGUA:::C+ C G:CUGU AA:C G AG+  :G :GUUCGA UC: C:U:::::C+
+  mrum-tRNA.10  1 GGUUCUAUAGUUUAACaGGUAAAACAACUGGCUGUUAACCGGCAGA-UAGGAGUUCGAAUCUUCUUAGAACCG 72
+                  **********************************************.9************************* PP
+
+>> mrum-tRNA.9  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (12) !    0.0031   13.8   0.0  cm        1       72 []           1         110 + [] 0.74    no 0.61
+
+                                                                                                                     NC
+                  (((((((,,<<<<___.___._>>>>,<<<<<__...................................._____>>>>>,,,,,<<<<<_______> CS
+        tRNA5   1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccU....................................gucAagcuggAGgUCCgggGUUCGAUUC 60 
+                  GCCGG::U+GC:CAG  GGU AG:GCGC::G:CU                                    G + A:C::GAG+UC::GGGUUCGA UC
+  mrum-tRNA.9   1 GCCGGGGUGGCUCAGCuGGUuAGAGCGCACGGCUcauaggguaacuaagcgugcucugacuuuuuuccugGGAUACCGUGAGAUCGCGGGUUCGAAUC 98 
+                  ********************************9844444433333333333333333333332222222223458*********************** PP
+
+                               NC
+                  >>>>))))))): CS
+        tRNA5  61 cccGUgccgGca 72 
+                  CC::::CCGGCA
+  mrum-tRNA.9  99 CCGCCCCCGGCA 110
+                  ************ PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                               38  (7756 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:                  (off)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:              15  (0.1631); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:              15  (0.1631); expected (0.02)
+Windows   passing glocal HMM Forward       filter:              12  (0.1443); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:              12  (0.1443); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:              12  (0.1184); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:              12  (0.1184); expected (0.0001)
+Total CM hits reported:                                         12  (0.1184); includes 0 truncated hit(s)
+
+//
+[ok]
+== targets.fa --mid --Fmid 0.1 --notrunc --notextw
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              targets.fa
+# max ASCII text line length:            unlimited
+# HMM MSV and Viterbi filters:           off
+# HMM Forward filter thresholds set to:  0.1
+# truncated sequence detection:          off
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence      start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  ------------ ------ ------   --- ----- ----  -----------
+  (1) !   1.4e-24   81.2   0.0  trna_flank      301    373 +  cm    no 0.53  a tRNA between random flanks
+  (2) !   1.8e-21   71.4   0.0  mrum-tRNA.1       1     72 +  cm    no 0.50  -
+  (3) !   1.2e-20   68.7   0.0  mrum-tRNA.2       1     73 +  cm    no 0.67  -
+  (4) !   3.8e-19   64.1   0.0  mrum-tRNA.3       1     74 +  cm    no 0.59  -
+  (5) !   1.2e-18   62.5   0.0  mrum-tRNA.4       1     75 +  cm    no 0.61  -
+  (6) !   2.2e-18   61.7   0.0  mrum-tRNA.5       1     74 +  cm    no 0.53  -
+  (7) !   1.3e-17   59.2   0.0  mrum-tRNA.6       1     73 +  cm    no 0.51  -
+  (8) !   1.4e-17   59.2   0.0  trna_n            1     73 +  cm    no 0.53  -
+  (9) !   1.4e-17   59.2   0.0  mrum-tRNA.7       1     75 +  cm    no 0.60  -
+ (10) !   1.5e-17   59.0   0.0  mrum-tRNA.8       1     74 +  cm    no 0.59  -
+ (11) !   1.7e-17   58.9   0.0  mrum-tRNA.9       1    110 +  cm    no 0.61  -
+ (12) !   5.3e-17   57.3   0.0  mrum-tRNA.10      1     72 +  cm    no 0.42  -
+
+
+Hit alignments:
+>> trna_flank  a tRNA between random flanks
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   1.4e-24   81.2   0.0  cm        1       72 []         301         373 + .. 1.00    no 0.53
+
+                                                                                           NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+       tRNA5   1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                 GC:::::UAGC:CAGU GG AG:GCGCCAG:CUG+++A:CUGGAGGUCC:G:GUUCGAU+C:C:G:::::GCA
+  trna_flank 301 GCGGAUUUAGCUCAGUuGGGAGAGCGCCAGACUGAAGAUCUGGAGGUCCUGUGUUCGAUCCACAGAAUUCGCA 373
+                 ************************************************************************* PP
+
+>> mrum-tRNA.1  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   1.8e-21   71.4   0.0  cm        1       72 []           1          72 + [] 1.00    no 0.50
+
+                   v                                             v             v     v    NC
+                 (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G: G::AUAGC:CA+UGG AG:GCG:::G:CUG+CA :C:::AGGU : GGGUUCGAUUCCC :U::C :CA
+  mrum-tRNA.1  1 GGAGCUAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUUUAGCCCCA 72
+                 ************************************************************************ PP
+
+>> mrum-tRNA.2  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !   1.2e-20   68.7   0.0  cm        1       72 []           1          73 + [] 1.00    no 0.67
+
+                                                                                           NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G::::C UAGC:CAGU GG AG:GCGC:::CCU+ CAAG:::GAGG CC:GGGUUC A UCCC:G G::::CA
+  mrum-tRNA.2  1 GGGCCCGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUCCCGGUGGGUCCA 73
+                 ************************************************************************* PP
+
+>> mrum-tRNA.3  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   3.8e-19   64.1   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.59
+
+                                                                                            NC
+                 (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G::::CAUAGC::AG   GGUA::GCGC :G:CU + AA:C: GA GUC::GGGUUCGA UCCC::UG::::CA
+  mrum-tRNA.3  1 GGGCCCAUAGCUUAGCcaGGUAGAGCGCUCGGCUCAUAACCGGGAUGUCAUGGGUUCGAAUCCCAUUGGGCCCA 74
+                 ************************************************************************** PP
+
+>> mrum-tRNA.4  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   1.2e-18   62.5   0.0  cm        1       72 []           1          75 + [] 1.00    no 0.61
+
+                            v            v                                                   NC
+                 (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 :::::::U+GC CAG   GGU AG GCGC::G:CUG+ AA:C::GAGGUCC:GGGUUCGA UCCC:G:::::::A
+  mrum-tRNA.4  1 AGGCUAGUGGCACAGCcuGGUcAGCGCGCACGGCUGAUAACCGUGAGGUCCUGGGUUCGAAUCCCAGCUAGCCUA 75
+                 ***************999********************************************************* PP
+
+>> mrum-tRNA.5  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   2.2e-18   61.7   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.53
+
+                                                                                            NC
+                 (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 :CCG:C:UAGC:CA+U  GG AG:GCG:::G:CUGU++A:C:::A GU :::GGUUC A UCC::::G:CGG:A
+  mrum-tRNA.5  1 CCCGACUUAGCUCAAUuuGGCAGAGCGUUGGACUGUAGAUCCAAAUGUUGCUGGUUCAAGUCCGGCAGUCGGGA 74
+                 ************************************************************************** PP
+
+>> mrum-tRNA.6  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !   1.3e-17   59.2   0.0  cm        1       72 []           1          73 + [] 1.00    no 0.51
+
+                                                                                            NC
+                 (((((((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC::::AU+G G:A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU::::GCA
+  mrum-tRNA.6  1 GCUUCUAUGGGGUAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 73
+                 ***********************************************.9************************* PP
+
+>> trna_n  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) !   1.4e-17   59.2   0.0  cm        1       72 []           1          73 + [. 1.00    no 0.53
+
+                      vvv        vvv                          vv         vv           NC
+            (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+   tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+            GC:::::UAG   AGU GG     CGCCAG:CUG+++A:CUGGAGGUCC:  GUUCGAU+C  :G:::::GCA
+  trna_n  1 GCGGAUUUAGCUCAGUuGGGNNNNCGCCAGACUGAAGAUCUGGAGGUCCURYGUUCGAUCCACAGAAUUCGCA 73
+            *****************9999**************************************************** PP
+
+>> mrum-tRNA.7  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) !   1.4e-17   59.2   0.0  cm        1       72 []           1          75 + [] 0.99    no 0.60
+
+                                                                                              NC
+                 (((((((,,<<<<___..___.._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu..AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC::::AU+::G:AGU  GG   A:C:: :C:GCCU+UC+AGC:G:AG+ C :GGGUUCGA UCCC: U::::GCA
+  mrum-tRNA.7  1 GCUCCGAUGGUGUAGUccGGCcaAUCAUUUCGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 75
+                 ********************9999*************************.************************** PP
+
+>> mrum-tRNA.8  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) !   1.5e-17   59.0   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.59
+
+                             v          v                                                    NC
+                 (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC:G:::UAG:: AG   GGU A ::C C:A:CCUG CA+G:U:GAG+ CC:GGGUUC A UCCC:G:::C:GCA
+  mrum-tRNA.8  1 GCGGUGUUAGUCCAGCcuGGUuAAGACUCUAGCCUGCCACGUUAGAGA-CCCGGGUUCAAAUCCCGGACGCCGCA 74
+                 ***************999******************************.************************** PP
+
+>> mrum-tRNA.9  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) !   1.7e-17   58.9   0.0  cm        1       72 []           1         110 + [] 0.98    no 0.61
+
+                                                                                               NC
+                  (((((((,,<<<<___.___._>>>>,<<<<<___~~~~~~>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5   1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUg*[ 4]*gcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                  GCCGG::U+GC:CAG  GGU AG:GCGC::G:CU       :C::GAG+UC::GGGUUCGA UCCC::::CCGGCA
+  mrum-tRNA.9   1 GCCGGGGUGGCUCAGCuGGUuAGAGCGCACGGCUC*[40]*CCGUGAGAUCGCGGGUUCGAAUCCCGCCCCCGGCA 110
+                  ********************************995...*..*********************************** PP
+
+>> mrum-tRNA.10  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (12) !   5.3e-17   57.3   0.0  cm        1       72 []           1          72 + [] 1.00    no 0.42
+
+                                            v               v                               NC
+                  (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+         tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                  G:::::AUAG:::A+  GGUA:::C+ C G:CUGU AA:C G AG+  :G :GUUCGA UC: C:U:::::C+
+  mrum-tRNA.10  1 GGUUCUAUAGUUUAACaGGUAAAACAACUGGCUGUUAACCGGCAGA-UAGGAGUUCGAAUCUUCUUAGAACCG 72
+                  **********************************************.9************************* PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                               38  (7756 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:                  (off)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:              31  (0.4146); expected (0.1)
+Windows   passing  local HMM Forward  bias filter:              31  (0.4146); expected (0.1)
+Windows   passing glocal HMM Forward       filter:              13  (0.1652); expected (0.1)
+Windows   passing glocal HMM Forward  bias filter:              13  (0.1652); expected (0.1)
+Envelopes passing glocal HMM envelope defn filter:              13  (0.1274); expected (0.1)
+Envelopes passing  local CM  CYK           filter:              12  (0.1184); expected (0.0001)
+Total CM hits reported:                                         12  (0.1184); includes 0 truncated hit(s)
+
+//
+[ok]
+== targets.fa -g --rfam --notrunc -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              targets.fa
+# CM configuration:                      glocal
+# sequence reporting threshold:          E-value <= 1000
+# Rfam pipeline mode:                    on [strict filtering]
+# truncated sequence detection:          off
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence      start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  ------------ ------ ------   --- ----- ----  -----------
+  (1) !   4.1e-16   81.3   0.0  trna_flank      301    373 +  cm    no 0.53  a tRNA between random flanks
+  (2) !   3.1e-14   71.5   0.0  mrum-tRNA.1       1     72 +  cm    no 0.50  -
+  (3) !   9.9e-14   68.8   0.0  mrum-tRNA.2       1     73 +  cm    no 0.67  -
+  (4) !   7.7e-13   64.2   0.0  mrum-tRNA.3       1     74 +  cm    no 0.59  -
+  (5) !   1.6e-12   62.5   0.0  mrum-tRNA.4       1     75 +  cm    no 0.61  -
+  (6) !   2.2e-12   61.7   0.0  mrum-tRNA.5       1     74 +  cm    no 0.53  -
+  (7) !   6.5e-12   59.3   0.0  mrum-tRNA.6       1     73 +  cm    no 0.51  -
+  (8) !   6.7e-12   59.2   0.0  trna_n            1     73 +  cm    no 0.53  -
+  (9) !   6.8e-12   59.2   0.0  mrum-tRNA.7       1     75 +  cm    no 0.60  -
+ (10) !   7.1e-12   59.1   0.0  mrum-tRNA.8       1     74 +  cm    no 0.59  -
+ (11) !   1.5e-11   57.4   0.0  mrum-tRNA.10      1     72 +  cm    no 0.42  -
+
+
+Hit alignments:
+>> trna_flank  a tRNA between random flanks
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   4.1e-16   81.3   0.0  cm        1       72 []         301         373 + .. 1.00    no 0.53
+
+                                                                                           NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+       tRNA5   1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+                 GC:::::UAGC:CAGU GG AG:GCGCCAG:CUG+++A:CUGGAGGUCC:G:GUUCGAU+C:C:G:::::GCA
+  trna_flank 301 GCGGAUUUAGCUCAGUuGGGAGAGCGCCAGACUGAAGAUCUGGAGGUCCUGUGUUCGAUCCACAGAAUUCGCA 373
+                 ************************************************************************* PP
+
+>> mrum-tRNA.1  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   3.1e-14   71.5   0.0  cm        1       72 []           1          72 + [] 1.00    no 0.50
+
+                   v                                             v             v     v    NC
+                 (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G: G::AUAGC:CA+UGG AG:GCG:::G:CUG+CA :C:::AGGU : GGGUUCGAUUCCC :U::C :CA
+  mrum-tRNA.1  1 GGAGCUAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUUUAGCCCCA 72
+                 ************************************************************************ PP
+
+>> mrum-tRNA.2  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !   9.9e-14   68.8   0.0  cm        1       72 []           1          73 + [] 1.00    no 0.67
+
+                                                                                           NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G::::C UAGC:CAGU GG AG:GCGC:::CCU+ CAAG:::GAGG CC:GGGUUC A UCCC:G G::::CA
+  mrum-tRNA.2  1 GGGCCCGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUCCCGGUGGGUCCA 73
+                 ************************************************************************* PP
+
+>> mrum-tRNA.3  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   7.7e-13   64.2   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.59
+
+                                                                                            NC
+                 (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 G::::CAUAGC::AG   GGUA::GCGC :G:CU + AA:C: GA GUC::GGGUUCGA UCCC::UG::::CA
+  mrum-tRNA.3  1 GGGCCCAUAGCUUAGCcaGGUAGAGCGCUCGGCUCAUAACCGGGAUGUCAUGGGUUCGAAUCCCAUUGGGCCCA 74
+                 ************************************************************************** PP
+
+>> mrum-tRNA.4  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   1.6e-12   62.5   0.0  cm        1       72 []           1          75 + [] 1.00    no 0.61
+
+                            v            v                                                   NC
+                 (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 :::::::U+GC CAG   GGU AG GCGC::G:CUG+ AA:C::GAGGUCC:GGGUUCGA UCCC:G:::::::A
+  mrum-tRNA.4  1 AGGCUAGUGGCACAGCcuGGUcAGCGCGCACGGCUGAUAACCGUGAGGUCCUGGGUUCGAAUCCCAGCUAGCCUA 75
+                 ***************999********************************************************* PP
+
+>> mrum-tRNA.5  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   2.2e-12   61.7   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.53
+
+                                                                                            NC
+                 (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 :CCG:C:UAGC:CA+U  GG AG:GCG:::G:CUGU++A:C:::A GU :::GGUUC A UCC::::G:CGG:A
+  mrum-tRNA.5  1 CCCGACUUAGCUCAAUuuGGCAGAGCGUUGGACUGUAGAUCCAAAUGUUGCUGGUUCAAGUCCGGCAGUCGGGA 74
+                 ************************************************************************** PP
+
+>> mrum-tRNA.6  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !   6.5e-12   59.3   0.0  cm        1       72 []           1          73 + [] 1.00    no 0.51
+
+                                                                                            NC
+                 (((((((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC::::AU+G G:A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU::::GCA
+  mrum-tRNA.6  1 GCUUCUAUGGGGUAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 73
+                 ***********************************************.9************************* PP
+
+>> trna_n  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) !   6.7e-12   59.2   0.0  cm        1       72 []           1          73 + [. 1.00    no 0.53
+
+                      vvv        vvv                          vv         vv           NC
+            (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+   tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+            GC:::::UAG   AGU GG     CGCCAG:CUG+++A:CUGGAGGUCC:  GUUCGAU+C  :G:::::GCA
+  trna_n  1 GCGGAUUUAGCUCAGUuGGGNNNNCGCCAGACUGAAGAUCUGGAGGUCCURYGUUCGAUCCACAGAAUUCGCA 73
+            ********************9**************************************************** PP
+
+>> mrum-tRNA.7  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) !   6.8e-12   59.2   0.0  cm        1       72 []           1          75 + [] 1.00    no 0.60
+
+                                                                                              NC
+                 (((((((,,<<<<___..___.._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu..AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC::::AU+::G:AGU  GG   A:C:: :C:GCCU+UC+AGC:G:AG+ C :GGGUUCGA UCCC: U::::GCA
+  mrum-tRNA.7  1 GCUCCGAUGGUGUAGUccGGCcaAUCAUUUCGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 75
+                 *************************************************.************************** PP
+
+>> mrum-tRNA.8  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) !   7.1e-12   59.1   0.0  cm        1       72 []           1          74 + [] 1.00    no 0.59
+
+                             v          v                                                    NC
+                 (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+        tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 GC:G:::UAG:: AG   GGU A ::C C:A:CCUG CA+G:U:GAG+ CC:GGGUUC A UCCC:G:::C:GCA
+  mrum-tRNA.8  1 GCGGUGUUAGUCCAGCcuGGUuAAGACUCUAGCCUGCCACGUUAGAGA-CCCGGGUUCAAAUCCCGGACGCCGCA 74
+                 ***************999******************************.************************** PP
+
+>> mrum-tRNA.10  
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) !   1.5e-11   57.4   0.0  cm        1       72 []           1          72 + [] 1.00    no 0.42
+
+                                            v               v                               NC
+                  (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+         tRNA5  1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                  G:::::AUAG:::A+  GGUA:::C+ C G:CUGU AA:C G AG+  :G :GUUCGA UC: C:U:::::C+
+  mrum-tRNA.10  1 GGUUCUAUAGUUUAACaGGUAAAACAACUGGCUGUUAACCGGCAGA-UAGGAGUUCGAAUCUUCUUAGAACCG 72
+                  **********************************************.9************************* PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                               38  (7756 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:              22  (0.2188); expected (0.06)
+Windows   passing  local HMM Viterbi       filter:              16  (0.1599); expected (0.02)
+Windows   passing  local HMM Viterbi  bias filter:              13  (0.1356); expected (0.02)
+Windows   passing  local HMM Forward       filter:              12  (0.1298); expected (0.0002)
+Windows   passing  local HMM Forward  bias filter:              12  (0.1298); expected (0.0002)
+Windows   passing glocal HMM Forward       filter:              12  (0.1298); expected (0.0002)
+Windows   passing glocal HMM Forward  bias filter:              12  (0.1298); expected (0.0002)
+Envelopes passing glocal HMM envelope defn filter:              12  (0.1155); expected (0.0002)
+Envelopes passing glocal CM  CYK           filter:              11  (0.1042); expected (0.0001)
+Total CM hits reported:                                         11  (0.1042); includes 0 truncated hit(s)
+
+//
+[ok]
+== targets.fa -g --notrunc --F6 0.01 --bottomonly -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              targets.fa
+# CM configuration:                      glocal
+# sequence reporting threshold:          E-value <= 1000
+# truncated sequence detection:          off
+# search bottom-strand only:             on
+# CM CYK filter P threshold:             <= 0.01
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+
+   [No hits detected that satisfy reporting thresholds]
+
+
+Hit alignments:
+
+   [No hits detected that satisfy reporting thresholds]
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                               38  (3878 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:              17  (0.37); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:               3  (0.03559); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:               2  (0.02372); expected (0.02)
+Windows   passing glocal HMM Forward       filter:               0  (0); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:               0  (0); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:               0  (0); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:               0  (0); expected (0.01)
+Total CM hits reported:                                          0  (0); includes 0 truncated hit(s)
+
+//
+[ok]
+== boundary.fa.gz -g --notrunc -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              boundary.fa.gz
+# CM configuration:                      glocal
+# sequence reporting threshold:          E-value <= 1000
+# truncated sequence detection:          off
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+  (1) !   1.6e-12   69.9   0.0  boundary 100015  99943 -  cm    no 0.70  tRNAs across the first window's end, one per strand
+
+
+Hit alignments:
+>> boundary  tRNAs across the first window's end, one per strand
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   1.6e-12   69.9   0.0  cm        1       72 []      100015       99943 - .. 1.00    no 0.70
+
+                                                                                            NC
+                  (((((((,,<<<<______._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+     tRNA5      1 gCcggcAUAGcgcAgUGGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+                  G::::C:U+G:::AGUGGU A:::CGCC::CCU++CAAG::GGAGG CC:GGGUUC A UCCC:G:G::::C+
+  boundary 100015 GGGCCCGUGGUCUAGUGGUuAUGACGCCGCCCUUACAAGGCGGAGGCCCCGGGUUCAAAUCCCGGCGGGCCCG 99943 
+                  ************************************************************************* PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                                1  (200400 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:             633  (0.3499); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:              47  (0.02707); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:              43  (0.02448); expected (0.02)
+Windows   passing glocal HMM Forward       filter:              20  (0.01236); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:              18  (0.01129); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:              17  (0.006742); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:               2  (0.0006786); expected (0.0001)
+Total CM hits reported:                                          1  (0.0003643); includes 0 truncated hit(s)
+
+//
+[ok]
+== longdesc.fa --notrunc -E 1000 --FZ 500
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              longdesc.fa
+# sequence reporting threshold:          E-value <= 1000
+# Filters set as if DB size in Mb is:    500.000000
+# truncated sequence detection:          off
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence                                          start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  ------------------------------------------------ ------ ------   --- ----- ----  -----------
+  (1) !   1.4e-22   71.4   0.0  t1                                                   41    112 +  cm    no 0.50  a tRNA in random flanks, with a 
+  (2) !   9.7e-22   68.7   0.0  scaffold_0042_unplaced_with_a_long_sequence_name    123     51 -  cm    no 0.67  reverse strand tRNA; word word w
+
+
+Hit alignments:
+>> t1  a tRNA in random flanks, with a description long enough to be cut at every text width the report offers: the hit 
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   1.4e-22   71.4   0.0  cm        1       72 []          41         112 + .. 1.00    no 0.50
+
+              v                                             v             v     v    NC
+            (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5   1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+            G: G::AUAGC:CA+UGG AG:GCG:::G:CUG+CA :C:::AGGU : GGGUUCGAUUCCC :U::C :CA
+     t1  41 GGAGCUAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUUUAGCCCCA 112
+            ************************************************************************ PP
+
+>> scaffold_0042_unplaced_with_a_long_sequence_name  reverse strand tRNA; word word word word word word word word word w
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   9.7e-22   68.7   0.0  cm        1       72 []         123          51 - .. 1.00    no 0.67
+
+                                                                                                                     NC
+                                                       (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______> CS
+                                             tRNA5   1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUC 60 
+                                                       G::::C UAGC:CAGU GG AG:GCGC:::CCU+ CAAG:::GAGG CC:GGGUUC A UC
+  scaffold_0042_unplaced_with_a_long_sequence_name 123 GGGCCCGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUC 63 
+                                                       ************************************************************* PP
+
+                                                                    NC
+                                                       >>>>))))))): CS
+                                             tRNA5  61 cccGUgccgGca 72 
+                                                       CC:G G::::CA
+  scaffold_0042_unplaced_with_a_long_sequence_name  62 CCGGUGGGUCCA 51 
+                                                       ************ PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                                2  (600 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:               3  (0.505); expected (0.15)
+Windows   passing  local HMM Viterbi       filter:               3  (0.505); expected (0.15)
+Windows   passing  local HMM Viterbi  bias filter:               3  (0.505); expected (0.15)
+Windows   passing  local HMM Forward       filter:               2  (0.3533); expected (0.0008)
+Windows   passing  local HMM Forward  bias filter:               2  (0.3533); expected (0.0008)
+Windows   passing glocal HMM Forward       filter:               2  (0.3533); expected (0.0008)
+Windows   passing glocal HMM Forward  bias filter:               2  (0.3533); expected (0.0008)
+Envelopes passing glocal HMM envelope defn filter:               2  (0.2417); expected (0.0008)
+Envelopes passing  local CM  CYK           filter:               2  (0.2417); expected (0.0001)
+Total CM hits reported:                                          2  (0.2417); includes 0 truncated hit(s)
+
+//
+[ok]
+== snR75.c.cm targets.fa -g --notrunc -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         snR75.c.cm
+# target sequence database:              targets.fa
+# CM configuration:                      glocal
+# sequence reporting threshold:          E-value <= 1000
+# truncated sequence detection:          off
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       snR75  [CLEN=88]
+Accession:   RF01185
+Description: Small nucleolar RNA snR75
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+
+   [No hits detected that satisfy reporting thresholds]
+
+
+Hit alignments:
+
+   [No hits detected that satisfy reporting thresholds]
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (88 consensus positions)
+Target sequences:                                               38  (7756 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:              12  (0.2033); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:               1  (0.009154); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:               1  (0.009154); expected (0.02)
+Windows   passing glocal HMM Forward       filter:               0  (0); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:               0  (0); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:               0  (0); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:               0  (0); expected (0.0001)
+Total CM hits reported:                                          0  (0); includes 0 truncated hit(s)
+
+//
+[ok]
+== snR75.c.cm targets.fa -g --mid --notrunc -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         snR75.c.cm
+# target sequence database:              targets.fa
+# CM configuration:                      glocal
+# sequence reporting threshold:          E-value <= 1000
+# HMM MSV and Viterbi filters:           off
+# truncated sequence detection:          off
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       snR75  [CLEN=88]
+Accession:   RF01185
+Description: Small nucleolar RNA snR75
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+
+   [No hits detected that satisfy reporting thresholds]
+
+
+Hit alignments:
+
+   [No hits detected that satisfy reporting thresholds]
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (88 consensus positions)
+Target sequences:                                               38  (7756 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:                  (off)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:               1  (0.009154); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:               1  (0.009154); expected (0.02)
+Windows   passing glocal HMM Forward       filter:               0  (0); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:               0  (0); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:               0  (0); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:               0  (0); expected (0.0001)
+Total CM hits reported:                                          0  (0); includes 0 truncated hit(s)
+
+//
+[ok]

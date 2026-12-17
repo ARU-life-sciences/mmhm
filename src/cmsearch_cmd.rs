@@ -1,6 +1,6 @@
-//! `mmhm cmsearch`: Infernal's cmsearch with `--nohmm` or `--max` (which search without
-//! truncated hits), local or glocal (`-g`): its text report and `--tblout` as Infernal 1.1.5
-//! writes them.
+//! `mmhm cmsearch`: Infernal's cmsearch without truncated hits (`--notrunc`, which `--nohmm`
+//! and `--max` imply), local or glocal (`-g`), with the default pipeline or `--mid`, `--rfam`,
+//! `--nohmm` or `--max`: its text report and `--tblout` as Infernal 1.1.5 writes them.
 
 use std::io::{self, Write};
 
@@ -91,15 +91,33 @@ pub struct CmsearchArgs {
     #[arg(short = 'g', help_heading = "Pipeline")]
     pub glocal: bool,
     /// No filters: Inside over every window, without bands
-    #[arg(long, help_heading = "Pipeline", conflicts_with = "nohmm")]
+    #[arg(long, help_heading = "Pipeline", conflicts_with_all = ["nohmm", "mid", "rfam", "fz", "f6"])]
     pub max: bool,
     /// No HMM filters: a banded CYK filter, then banded Inside
-    #[arg(long, help_heading = "Pipeline")]
+    #[arg(long, help_heading = "Pipeline", conflicts_with_all = ["mid", "rfam", "fz"])]
     pub nohmm: bool,
-    /// No truncated hits (--nohmm and --max never look for them)
+    /// No SSV or Viterbi HMM filter; the Forward filters at P <= --Fmid
+    #[arg(long, help_heading = "Pipeline", conflicts_with_all = ["rfam", "fz"])]
+    pub mid: bool,
+    /// With --mid, the P-value threshold of the HMM stages [default: 0.02]
+    #[arg(
+        long = "Fmid",
+        value_name = "X",
+        help_heading = "Pipeline",
+        requires = "mid"
+    )]
+    pub fmid: Option<f64>,
+    /// The filters of a search space of 20 Gb (Rfam's)
+    #[arg(long, help_heading = "Pipeline", conflicts_with = "fz")]
+    pub rfam: bool,
+    /// The filters of a search space of X Mb [default: the search space]
+    #[arg(long = "FZ", value_name = "X", help_heading = "Pipeline")]
+    pub fz: Option<f64>,
+    /// No truncated hits: needed by the default pipeline, --mid and --rfam, as mmhm does not
+    /// look for truncated hits (--nohmm and --max never do)
     #[arg(long, help_heading = "Pipeline")]
     pub notrunc: bool,
-    /// P-value threshold of the CYK filter (--nohmm) [default: 1e-4]
+    /// P-value threshold of the CYK filter [default: 1e-4]
     #[arg(long = "F6", value_name = "X", help_heading = "Pipeline", value_parser = positive)]
     pub f6: Option<f64>,
     /// Don't apply the null3 score correction
@@ -123,15 +141,19 @@ impl CmsearchArgs {
             Strategy::Max
         } else if self.nohmm {
             Strategy::NoHmm
+        } else if self.mid {
+            Strategy::Mid(self.fmid.unwrap_or(0.02))
+        } else if self.rfam {
+            Strategy::Rfam
         } else {
+            Strategy::Default
+        };
+        if strategy.hmm() && !self.notrunc {
             return Err(
-                "Infernal's default pipeline (HMM filters) is not offered yet: use \
-                        --nohmm or --max"
+                "without --notrunc Infernal also looks for hits truncated at the ends of \
+                 the targets, which mmhm does not offer yet: add --notrunc"
                     .into(),
             );
-        };
-        if self.f6.is_some() && strategy != Strategy::NoHmm {
-            return Err("--F6 is the CYK filter's threshold, which only --nohmm runs".into());
         }
         let d = SearchOpts::default();
         Ok(SearchOpts {
@@ -150,7 +172,8 @@ impl CmsearchArgs {
             top: !self.bottomonly,
             bottom: !self.toponly,
             null3: !self.nonull3,
-            f6: self.f6.unwrap_or(d.f6).min(1.0),
+            f6: self.f6,
+            fz: self.fz,
         })
     }
 }
@@ -205,7 +228,7 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
     // the bands stored with each model must be the ones --nohmm uses (--fbeta, --beta)
     let betas = match opts.strategy {
         Strategy::NoHmm => Some((1e-7, 1e-15)),
-        Strategy::Max => None,
+        _ => None,
     };
     let (mut nquery, mut nhits) = (0, 0);
     while let Some(cm) = reader.read().map_err(|e| format!("{}: {e}", a.cmfile))? {
@@ -222,7 +245,7 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
             cm.desc.as_deref(),
         );
         let c = configure(&cm, opts.mode, betas).map_err(|e| e.to_string())?;
-        let res = search(&c, &seqs, &opts).map_err(|e| e.to_string())?;
+        let res = search(&cm, &c, &seqs, &opts).map_err(|e| e.to_string())?;
         nhits += res.nreported;
         report::targets(&mut text, &res, &res.ali, &seqs, lay);
         text.push_str("\n\n");
@@ -242,19 +265,31 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
                 pos_output += h.start.abs_diff(h.stop) + 1;
             }
         }
+        let (th, k) = (&res.th, &res.counts);
+        let flt = |on: bool, n: u64, pos: i64, p: f64| on.then_some((n, pos as u64, p));
         let stats = Stats {
             clen: cm.clen,
             nseqs: res.nseqs,
             nres: res.nres_searched,
-            cyk: (opts.strategy == Strategy::NoHmm).then_some((
-                res.past_cyk,
-                res.past_cyk_res,
-                opts.f6,
-            )),
+            ssv: flt(th.do_msv, k.n_past_msv, k.pos_past_msv, th.f1),
+            vit: flt(th.do_vit, k.n_past_vit, k.pos_past_vit, th.f2),
+            vitbias: flt(th.do_vitbias, k.n_past_vitbias, k.pos_past_vitbias, th.f2b),
+            fwd: flt(th.do_fwd, k.n_past_fwd, k.pos_past_fwd, th.f3),
+            fwdbias: flt(th.do_fwdbias, k.n_past_fwdbias, k.pos_past_fwdbias, th.f3b),
+            gfwd: flt(th.do_gfwd, k.n_past_gfwd, k.pos_past_gfwd, th.f4),
+            gfwdbias: flt(
+                th.do_gfwdbias,
+                k.n_past_gfwdbias,
+                k.pos_past_gfwdbias,
+                th.f4b,
+            ),
+            edef: flt(th.do_edef, k.n_past_edef, k.pos_past_edef, th.f5),
+            cyk: th
+                .do_fcyk
+                .then_some((res.past_cyk, res.past_cyk_res, th.f6)),
             glocal: opts.mode == Mode::Glocal,
             n_output,
             pos_output,
-            ..Stats::default()
         };
         report::statistics(&mut text, &stats);
         let (user1, sys1) = report::process_cpu();
@@ -350,6 +385,18 @@ fn header(o: &mut String, a: &CmsearchArgs, ncpus: usize) {
     }
     if a.nohmm {
         line(o, "CM-only mode", "on [HMM filters off]");
+    }
+    if a.mid {
+        line(o, "HMM MSV and Viterbi filters", "off");
+    }
+    if a.rfam {
+        line(o, "Rfam pipeline mode", "on [strict filtering]");
+    }
+    if let Some(z) = a.fz {
+        line(o, "Filters set as if DB size in Mb is", &format!("{z:.6}"));
+    }
+    if let Some(f) = a.fmid {
+        line(o, "HMM Forward filter thresholds set to", &g(f, 0, 6));
     }
     if a.notrunc {
         line(o, "truncated sequence detection", "off");

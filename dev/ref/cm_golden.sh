@@ -46,16 +46,25 @@ targets.fa -g --max --notrunc -E 1000
 targets.fa -g --max --notrunc -T -5 --incT 10 --bottomonly
 targets.fa -g --nohmm --notrunc -Z 5 --incE 1e-10 --toponly --nonull3
 boundary.fa.gz -g --nohmm --notrunc -E 1000
+targets.fa -g --notrunc -E 1000
+targets.fa --mid --notrunc -E 1000
+boundary.fa.gz -g --notrunc -E 1000
 CASES
 
 # cmsearch_report.txt: cmsearch's text report on stdout (`== TARGET OPTS`), run in tests/data/cm
 # as `cmsearch --cpu 1 OPTS tRNA5.c.cm TARGET`, without lines 2-4 (Infernal's version, copyright
 # and licence, where mmhm names itself) and the "# CPU time:" line; longdesc.fa has long
-# names and descriptions, so every place the report cuts text to its width is exercised
+# names and descriptions, so every place the report cuts text to its width is exercised;
+# snR75.c.cm (Infernal's testsuite) has no base pairs, which -g searches with the CM
 while read -r target opts; do
   echo "== $target $opts"
+  # a case may start with its model (default tRNA5.c.cm)
+  model=tRNA5.c.cm
+  if [[ $target == *.cm ]]; then
+    model=$target target=${opts%% *} opts=${opts#* }
+  fi
   # shellcheck disable=SC2086
-  (cd "$data/cm" && "$I/src/cmsearch" --cpu 1 $opts tRNA5.c.cm "$target") | sed '2,4d' |
+  (cd "$data/cm" && "$I/src/cmsearch" --cpu 1 $opts "$model" "$target") | sed '2,4d' |
     grep -v '^# CPU time:'
 done <<'CASES' > "$data/ref/cmsearch_report.txt"
 targets.fa -g --nohmm -E 1000
@@ -68,4 +77,14 @@ boundary.fa.gz --nohmm -E 1000
 longdesc.fa --nohmm -E 1000
 longdesc.fa -g --max -E 1000 --textw 140
 longdesc.fa -g --nohmm --notextw -E 1000
+targets.fa -g --notrunc
+targets.fa --notrunc -E 1000
+targets.fa -g --mid --notrunc -T 5 --acc
+targets.fa --mid --Fmid 0.1 --notrunc --notextw
+targets.fa -g --rfam --notrunc -E 1000
+targets.fa -g --notrunc --F6 0.01 --bottomonly -E 1000
+boundary.fa.gz -g --notrunc -E 1000
+longdesc.fa --notrunc -E 1000 --FZ 500
+snR75.c.cm targets.fa -g --notrunc -E 1000
+snR75.c.cm targets.fa -g --mid --notrunc -E 1000
 CASES

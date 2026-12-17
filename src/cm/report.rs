@@ -105,7 +105,7 @@ pub fn targets(
     out.push_str("Hit scores:\n");
     let _ = writeln!(
         out,
-        " {:>rankw$} {:1} {:>9} {:>6} {:>5}  {:<namew$} {:>posw$} {:>posw$} {:1} {:>3} {:>5} {:>4}  {}",
+        " {:>rankw$} {:1} {:>9} {:>6} {:>5}  {:<namew$} {:>posw$} {:>posw$} {:1} {:>3} {:>5} {:>4}  description",
         "rank",
         "",
         "E-value",
@@ -118,11 +118,10 @@ pub fn targets(
         "mdl",
         "trunc",
         "gc",
-        "description"
     );
     let _ = writeln!(
         out,
-        " {:>rankw$} {:1} {:>9} {:>6} {:>5}  {:<namew$} {:>posw$} {:>posw$} {:1} {:>3} {:>5} {:>4}  {}",
+        " {:>rankw$} {:1} {:>9} {:>6} {:>5}  {:<namew$} {:>posw$} {:>posw$} {:1} {:>3} {:>5} {:>4}  -----------",
         "-".repeat(rankw),
         "",
         "---------",
@@ -135,7 +134,6 @@ pub fn targets(
         "---",
         "-----",
         "----",
-        "-----------"
     );
     let mut printed_inc = false;
     let mut nprinted = 0;

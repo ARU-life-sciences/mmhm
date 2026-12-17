@@ -1,5 +1,5 @@
-//! cmsearch's pipeline for `--max` and `--nohmm` without truncated hits (`cm_Pipeline()` in
-//! `cm_pipeline.c`, `serial_loop()` in `cmsearch.c`).
+//! cmsearch's pipeline without truncated hits (`cm_Pipeline()` in `cm_pipeline.c`,
+//! `serial_loop()` in `cmsearch.c`): the default, `--mid`, `--rfam`, `--nohmm` and `--max`.
 //!
 //! Each target sequence is read in windows of 100,000 new residues with up to `maxW` residues
 //! of the window before as context (`esl_sqio_ReadWindow()`), and each window is searched on
@@ -9,6 +9,14 @@
 //! the whole window is scanned with Inside, without bands. Hits are kept above the score that
 //! the reporting E-value implies, with the null3 correction.
 //!
+//! The other pipelines start with the filter HMM ([`P7Filter`]), whose envelopes go to the CM
+//! stages with HMM bands from the model's CP9 HMM (`pli_cyk_env_filter()`,
+//! `pli_final_stage()`): banded CYK at tau 1e-4 keeps an envelope if its best score has
+//! P <= F6 and narrows it to where the subsequences with P <= 10 F6 lie; banded Inside at
+//! tau 5e-6 finds the hits, each aligned at once with the same bands (optimal accuracy, with
+//! posteriors: `pli_align_hit()`). Bands are tightened up to tau 0.05 until their matrix fits
+//! the size limit; an envelope whose matrix never fits is skipped, as in Infernal.
+//!
 //! Windows are searched on the thread pool and their hits put back in Infernal's order (window
 //! by window, top strand then bottom), which decides ties when the hits are sorted. Then, as
 //! cmsearch: E-values, greedy removal of overlapping hits (from overlapping windows too),
@@ -16,11 +24,18 @@
 
 use rayon::prelude::*;
 
+use super::Cm;
+use super::align_hb::{AlignWork, align_hit};
 use super::config::{Configured, Mode};
+use super::cp9::Cp9;
 use super::display::{AliDisplay, ModelDisplay, alidisplay};
 use super::dpsmall::cyk_align;
 use super::exp_mode;
+use super::hmmband::{self, BandWork, iterate_seq2bands, mxsize_limit_from_w};
+use super::p7filter::{Counts, FilterWork, Overrides, P7Filter, Pipeline, Thresholds};
+use super::parsetree::Parsetree;
 use super::scan::{Bands, ScanModel, ScanOpts, cyk_scan, fcount, inside_scan, null3_of_seq};
+use super::scan_hb::{HbMx, cyk_scan_hb, inside_scan_hb};
 use crate::alphabet::Alphabet;
 use crate::error::{Error, Result};
 use crate::evd::exp_surv;
@@ -30,13 +45,44 @@ use crate::seqfile::Seq;
 pub const WINDOW: usize = 100_000;
 
 /// Which of cmsearch's pipelines.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Strategy {
     /// `--max`: Inside over every window, no bands.
     Max,
     /// `--nohmm`: banded CYK filter, then banded Inside.
     NoHmm,
+    /// The default: HMM filters set by the search space size, then the HMM banded CM stages.
+    Default,
+    /// `--mid`: no SSV or Viterbi filter; the Forward filters at P <= `--Fmid`.
+    Mid(f64),
+    /// `--rfam`: the filters of a 20 Gb search space.
+    Rfam,
 }
+
+impl Strategy {
+    pub fn pipeline(self) -> Pipeline {
+        match self {
+            Strategy::Max => Pipeline::Max,
+            Strategy::NoHmm => Pipeline::NoHmm,
+            Strategy::Default => Pipeline::Default,
+            Strategy::Mid(f) => Pipeline::Mid(f),
+            Strategy::Rfam => Pipeline::Rfam,
+        }
+    }
+
+    /// Whether the HMM filters and the HMM banded CM stages run.
+    pub fn hmm(self) -> bool {
+        !matches!(self, Strategy::Max | Strategy::NoHmm)
+    }
+}
+
+/// HMM band tail losses of the CYK filter (`--ftau`) and the final stage (`--tau`), and the
+/// most they are loosened to when a matrix is too big (`--maxtau`).
+const FCYK_TAU: f64 = 1e-4;
+const FINAL_TAU: f64 = 5e-6;
+const MAXTAU: f64 = 0.05;
+/// `--cykenvx`: envelopes are narrowed to the subsequences with P <= this times F6.
+const CYKENVX: f64 = 10.0;
 
 /// cmsearch's options that this pipeline offers.
 #[derive(Clone, Debug)]
@@ -56,8 +102,10 @@ pub struct SearchOpts {
     pub top: bool,
     pub bottom: bool,
     pub null3: bool,
-    /// P-value threshold of the CYK filter (`--F6`).
-    pub f6: f64,
+    /// P-value threshold of the CYK filter (`--F6`), if not the pipeline's.
+    pub f6: Option<f64>,
+    /// `--FZ`: the filters of a search space of this many Mb.
+    pub fz: Option<f64>,
 }
 
 impl Default for SearchOpts {
@@ -74,7 +122,8 @@ impl Default for SearchOpts {
             top: true,
             bottom: true,
             null3: true,
-            f6: 1e-4,
+            f6: None,
+            fz: None,
         }
     }
 }
@@ -121,6 +170,9 @@ pub struct CmResult {
     /// Windows that passed the CYK filter, and the residues in them (both strands).
     pub past_cyk: u64,
     pub past_cyk_res: u64,
+    /// The filters' switches and thresholds, and what passed the HMM stages.
+    pub th: Thresholds,
+    pub counts: Counts,
     /// Residues searched: each residue once per strand searched.
     pub nres_searched: u64,
     /// The alignment of each reported hit, by index into `hits`.
@@ -164,32 +216,90 @@ struct Plan<'a> {
     t: f64,
     final_mu: f64,
     final_lambda: f64,
+    hb: Option<HbStages>,
 }
 
-/// Hits of one strand of one window, in the window's coordinates, and the CYK filter counts.
+/// The HMM filters and the HMM banded CM stages of one model.
+struct HbStages {
+    p7: P7Filter,
+    cp9: Cp9,
+    md: ModelDisplay,
+    /// The CYK filter's threshold and the score of P = 10 F6 (`cyk_env_cutoff`), with the
+    /// filter's E-value parameters.
+    f6: f64,
+    cyk_env_cutoff: f32,
+    fcyk_mu: f64,
+    fcyk_lambda: f64,
+    /// `pli_mxsize_limit_from_W()`, Mb.
+    mxsize: f32,
+}
+
+/// Work space of the HMM banded path, one per task.
+struct HbWork {
+    fw: FilterWork,
+    b: hmmband::Bands,
+    bw: BandWork,
+    mx: HbMx,
+    aw: AlignWork,
+}
+
+/// An alignment made in the final stage, for the display once the hit's place is known.
+struct HbAli {
+    tr: Parsetree,
+    ppstr: Option<Vec<u8>>,
+    avgpp: f32,
+    sc: f32,
+}
+
+/// Hits of one strand of one window, in the window's coordinates, and the filter counts.
 struct StrandHits {
     hits: Vec<CmHit>,
+    /// The HMM banded path's alignment of each hit.
+    ali: Vec<Option<HbAli>>,
     past_cyk: u64,
     past_cyk_res: u64,
+    counts: Counts,
+}
+
+impl StrandHits {
+    fn new() -> StrandHits {
+        StrandHits {
+            hits: Vec::new(),
+            ali: Vec::new(),
+            past_cyk: 0,
+            past_cyk_res: 0,
+            counts: Counts::default(),
+        }
+    }
+}
+
+/// The null3 correction of a hit's residues and their G+C fraction, as `pli_align_hit()` and
+/// `cm_alidisplay_Create()` compute them.
+fn bias_gc(c: &Configured, null3: bool, res: &[u8]) -> (f32, f32) {
+    let cm = &c.cm;
+    let bias = if null3 {
+        null3_of_seq(&cm.null, res, cm.null3_omega)
+    } else {
+        0.0
+    };
+    let mut act = [0.0f32; 4];
+    for &x in res {
+        fcount(&mut act, x);
+    }
+    (bias, (act[1] + act[2]) / res.len() as f32)
 }
 
 impl Plan<'_> {
     /// `cm_Pipeline()` on one strand of a window: `w` is the window's residues on that strand.
     fn strand(&self, w: &[u8], seq: usize, in_rc: bool) -> StrandHits {
         let n = w.len() as i64;
-        let cm = &self.c.cm;
-        let mut out = StrandHits {
-            hits: Vec::new(),
-            past_cyk: 0,
-            past_cyk_res: 0,
-        };
+        let mut out = StrandHits::new();
         if n == 0 {
             return out;
         }
         // envelopes to search: pli_cyk_seq_filter(), or the whole window
         let mut env: Vec<(i64, i64)> = Vec::new();
         match self.o.strategy {
-            Strategy::Max => env.push((1, n)),
             Strategy::NoHmm => {
                 let o = ScanOpts {
                     bands: Bands::Tight,
@@ -224,12 +334,13 @@ impl Plan<'_> {
                     h += 1;
                 }
             }
+            _ => env.push((1, n)),
         }
         // pli_final_stage()
         let o = ScanOpts {
             bands: match self.o.strategy {
-                Strategy::Max => Bands::None,
                 Strategy::NoHmm => Bands::Loose,
+                _ => Bands::None,
             },
             cutoff: self.t as f32,
             null3: self.o.null3,
@@ -237,20 +348,11 @@ impl Plan<'_> {
         for &(es, ee) in &env {
             for h in inside_scan(self.c, &self.sm, w, es, ee, &o).hits {
                 let res = &w[(h.start - 1) as usize..h.stop as usize];
-                // pli_align_hit(): the null3 correction of the hit and its G+C, counted as
-                // cm_alidisplay_Create() does
-                let bias = if self.o.null3 {
-                    null3_of_seq(&cm.null, res, cm.null3_omega)
-                } else {
-                    0.0
-                };
-                let mut act = [0.0f32; 4];
-                for &x in res {
-                    fcount(&mut act, x);
-                }
-                let gc = (act[1] + act[2]) / res.len() as f32;
+                // pli_align_hit(): the null3 correction of the hit and its G+C
+                let (bias, gc) = bias_gc(self.c, self.o.null3, res);
                 // the model coordinates come from the hit's alignment (align_reported())
                 let (cfrom, cto) = (0, 0);
+                out.ali.push(None);
                 out.hits.push(CmHit {
                     seq,
                     start: h.start,
@@ -271,10 +373,148 @@ impl Plan<'_> {
         }
         out
     }
+
+    /// `cm_Pipeline()` on one strand of a window with the HMM filters and the HMM banded CM
+    /// stages (`pli_p7_filter()`, `pli_p7_env_def()`, `pli_cyk_env_filter()`,
+    /// `pli_final_stage()` with `pli_align_hit()`).
+    fn strand_hb(
+        &self,
+        hb: &HbStages,
+        wk: &mut HbWork,
+        w: &[u8],
+        seq: usize,
+        in_rc: bool,
+    ) -> Result<StrandHits> {
+        let c = self.c;
+        let mut out = StrandHits::new();
+        if w.is_empty() {
+            return Ok(out);
+        }
+        let envs = hb.p7.envelopes(&mut wk.fw, w, &mut out.counts, None)?;
+        // pli_cyk_env_filter(): envelopes that pass, narrowed to the CYK hits' envelope
+        let mut surv: Vec<(i64, i64)> = Vec::with_capacity(envs.len());
+        for e in &envs {
+            if !hb.p7.th.do_fcyk {
+                surv.push((e.start, e.end));
+                continue;
+            }
+            let (i0, j0) = (e.start, e.end);
+            if iterate_seq2bands(
+                c,
+                &hb.cp9,
+                w,
+                i0 as usize,
+                j0 as usize,
+                FCYK_TAU,
+                MAXTAU,
+                hb.mxsize,
+                true,
+                &mut wk.b,
+                &mut wk.bw,
+            )
+            .is_err()
+            {
+                // the banded matrix is too big even at maxtau (n_overflow_fcyk)
+                continue;
+            }
+            let r = cyk_scan_hb(
+                c,
+                &wk.b,
+                &mut wk.mx,
+                w,
+                i0,
+                j0,
+                0.0,
+                self.o.null3,
+                hb.cyk_env_cutoff,
+            );
+            let p = exp_surv(r.scan.best as f64, hb.fcyk_mu, hb.fcyk_lambda);
+            if p > hb.f6 {
+                continue;
+            }
+            surv.push(r.env.unwrap_or((i0, j0)));
+        }
+        if hb.p7.th.do_fcyk {
+            out.past_cyk = surv.len() as u64;
+            out.past_cyk_res = surv.iter().map(|&(s, e)| (e - s + 1) as u64).sum();
+        }
+        // pli_final_stage()
+        for &(es, ee) in &surv {
+            if iterate_seq2bands(
+                c,
+                &hb.cp9,
+                w,
+                es as usize,
+                ee as usize,
+                FINAL_TAU,
+                MAXTAU,
+                hb.mxsize,
+                true,
+                &mut wk.b,
+                &mut wk.bw,
+            )
+            .is_err()
+            {
+                // n_overflow_final
+                continue;
+            }
+            let r = inside_scan_hb(
+                c,
+                &wk.b,
+                &mut wk.mx,
+                w,
+                es,
+                ee,
+                self.t as f32,
+                self.o.null3,
+                0.0,
+            );
+            for h in r.scan.hits {
+                let res = &w[(h.start - 1) as usize..h.stop as usize];
+                let (bias, gc) = bias_gc(c, self.o.null3, res);
+                // pli_align_hit() with the bands of the envelope's scan
+                let a = align_hit(c, &wk.b, w, h.start, h.stop, hb.mxsize, &mut wk.aw).map_err(
+                    |e| {
+                        Error::Input(format!(
+                            "aligning a hit of {} residues needs a {:.1} Mb matrix, more than twice the {:.1} Mb its search used",
+                            res.len(),
+                            e.mb,
+                            hb.mxsize
+                        ))
+                    },
+                )?;
+                let sc = if self.o.null3 { a.sc - bias } else { a.sc };
+                out.ali.push(Some(HbAli {
+                    tr: a.tr,
+                    ppstr: a.ppstr,
+                    avgpp: a.avgpp,
+                    sc,
+                }));
+                out.hits.push(CmHit {
+                    seq,
+                    start: h.start,
+                    stop: h.stop,
+                    in_rc,
+                    score: h.score,
+                    bias,
+                    gc,
+                    cfrom: 0,
+                    cto: 0,
+                    pvalue: exp_surv(h.score as f64, self.final_mu, self.final_lambda),
+                    evalue: 0.0,
+                    removed: false,
+                    reported: false,
+                    included: false,
+                });
+            }
+        }
+        Ok(out)
+    }
 }
 
-/// Searches `seqs` (digital RNA) with one configured model, as cmsearch does.
-pub fn cmsearch(c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult> {
+/// Searches `seqs` (digital RNA) with one model, `raw` as read and `c` configured, as
+/// cmsearch does.
+pub fn cmsearch(raw: &Cm, c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult> {
     let cm = &c.cm;
     let Some(exp) = &cm.exp else {
         return Err(Error::Input(format!(
@@ -300,8 +540,36 @@ pub fn cmsearch(c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult
     } else {
         o.t
     };
-    let fcyk_cutoff = (fe.mu_extrap + o.f6.ln() / (-fe.lambda)) as f32;
+    let ov = Overrides {
+        f6: o.f6,
+        ..Overrides::default()
+    };
+    let th = Thresholds::new(o.strategy.pipeline(), z, o.fz, &ov);
+    let fcyk_cutoff = (fe.mu_extrap + th.f6.ln() / (-fe.lambda)) as f32;
     let max_w = (1.0f32 * c.w as f32).max(1.25f32 * cm.clen as f32) as usize;
+    let hb = if o.strategy.hmm() {
+        // cm_pli_NewModel(): a local search of a model without base pairs is HMM-only
+        if cm.nbp() == 0 && c.mode == Mode::Local {
+            return Err(Error::Input(format!(
+                "model {} has no base pairs: Infernal searches it locally with its filter HMM alone, which mmhm does not offer yet (-g searches it with the CM)",
+                cm.name
+            )));
+        }
+        // F6env = ESL_MIN(1.0, F6 * (float) cykenvx), and the score of that P-value
+        let f6env = (th.f6 * CYKENVX).min(1.0);
+        Some(HbStages {
+            p7: P7Filter::new(raw, c.w, th)?,
+            cp9: Cp9::for_model(raw, c),
+            md: ModelDisplay::new(c),
+            f6: th.f6,
+            cyk_env_cutoff: (fe.mu_extrap + f6env.ln() / (-fe.lambda)) as f32,
+            fcyk_mu: fe.mu_extrap,
+            fcyk_lambda: fe.lambda,
+            mxsize: mxsize_limit_from_w(c.w),
+        })
+    } else {
+        None
+    };
     let plan = Plan {
         c,
         sm: ScanModel::new(c),
@@ -310,6 +578,7 @@ pub fn cmsearch(c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult
         t,
         final_mu: fe_final.mu_extrap,
         final_lambda: fe_final.lambda,
+        hb,
     };
 
     let wins = windows(seqs, max_w);
@@ -323,39 +592,81 @@ pub fn cmsearch(c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult
     // every residue once per strand searched: Infernal counts each window and then takes its
     // context back off (cm_pli_AdjustNresForOverlaps())
     let nres_searched = nres * (o.top as u64 + o.bottom as u64);
-    let found: Vec<StrandHits> = tasks
+    let found: Vec<(StrandHits, Vec<Option<AliDisplay>>)> = tasks
         .par_iter()
-        .map(|&(w, in_rc)| {
-            let res = &seqs[w.seq].dsq[w.start - 1..w.end];
-            if !in_rc {
-                let mut top = plan.strand(res, w.seq, false);
-                for h in &mut top.hits {
-                    h.start += w.start as i64 - 1;
-                    h.stop += w.start as i64 - 1;
+        .map_init(
+            || {
+                plan.hb.as_ref().map(|hb| HbWork {
+                    fw: hb.p7.work(),
+                    b: hmmband::Bands::new(hb.cp9.m, cm.m),
+                    bw: BandWork::default(),
+                    mx: HbMx::default(),
+                    aw: AlignWork::default(),
+                })
+            },
+            |wk, &(w, in_rc)| -> Result<_> {
+                let res = &seqs[w.seq].dsq[w.start - 1..w.end];
+                let rc: Vec<u8>;
+                let strand = if in_rc {
+                    rc = res
+                        .iter()
+                        .rev()
+                        .map(|&x| Alphabet::Rna.complement(x).unwrap_or(x))
+                        .collect();
+                    &rc[..]
+                } else {
+                    res
+                };
+                let mut sh = match (&plan.hb, wk.as_mut()) {
+                    (Some(hb), Some(wk)) => plan.strand_hb(hb, wk, strand, w.seq, in_rc)?,
+                    _ => plan.strand(strand, w.seq, in_rc),
+                };
+                let mut ads = Vec::with_capacity(sh.hits.len());
+                for (h, a) in sh.hits.iter_mut().zip(sh.ali.iter_mut()) {
+                    let (ws, we) = (h.start, h.stop);
+                    if !in_rc {
+                        h.start += w.start as i64 - 1;
+                        h.stop += w.start as i64 - 1;
+                    } else {
+                        // cm_tophits_UpdateHitPositions(): the reverse complement starts at
+                        // `end`
+                        h.start = w.end as i64 - h.start + 1;
+                        h.stop = w.end as i64 - h.stop + 1;
+                    }
+                    let ad = a.take().map(|a| {
+                        let hb = plan.hb.as_ref().expect("HMM banded alignments");
+                        let ad = alidisplay(
+                            c,
+                            &hb.md,
+                            &a.tr,
+                            a.ppstr.as_deref(),
+                            a.sc,
+                            a.avgpp,
+                            &strand[(ws - 1) as usize..we as usize],
+                            &seqs[h.seq].name,
+                            h.start,
+                            h.stop,
+                        );
+                        h.cfrom = ad.cfrom_emit;
+                        h.cto = ad.cto_emit;
+                        ad
+                    });
+                    ads.push(ad);
                 }
-                top
-            } else {
-                let rc: Vec<u8> = res
-                    .iter()
-                    .rev()
-                    .map(|&x| Alphabet::Rna.complement(x).unwrap_or(x))
-                    .collect();
-                let mut bot = plan.strand(&rc, w.seq, true);
-                // cm_tophits_UpdateHitPositions(): the reverse complement starts at `end`
-                for h in &mut bot.hits {
-                    h.start = w.end as i64 - h.start + 1;
-                    h.stop = w.end as i64 - h.stop + 1;
-                }
-                bot
-            }
-        })
-        .collect();
+                Ok((sh, ads))
+            },
+        )
+        .collect::<Result<_>>()?;
     let mut hits = Vec::new();
+    let mut alis = Vec::new();
     let (mut past_cyk, mut past_cyk_res) = (0, 0);
-    for s in found {
+    let mut counts = Counts::default();
+    for (s, ads) in found {
         past_cyk += s.past_cyk;
         past_cyk_res += s.past_cyk_res;
+        counts.add(&s.counts);
         hits.extend(s.hits);
+        alis.extend(ads);
     }
 
     // cm_tophits_ComputeEvalues()
@@ -446,10 +757,14 @@ pub fn cmsearch(c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult
         nres,
         past_cyk,
         past_cyk_res,
+        th,
+        counts,
         nres_searched,
-        ali: Vec::new(),
+        ali: alis,
     };
-    align_reported(c, seqs, o, &mut res);
+    if !o.strategy.hmm() {
+        align_reported(c, seqs, o, &mut res);
+    }
     Ok(res)
 }
 
@@ -475,7 +790,7 @@ fn align_reported(c: &Configured, seqs: &[Seq], o: &SearchOpts, res: &mut CmResu
     let md = ModelDisplay::new(c);
     let bands = match o.strategy {
         Strategy::NoHmm => Some((&c.cm.dmin2[..], &c.cm.dmax2[..])),
-        Strategy::Max => None,
+        _ => None,
     };
     let todo: Vec<usize> = (0..res.hits.len())
         .filter(|&i| res.hits[i].reported)

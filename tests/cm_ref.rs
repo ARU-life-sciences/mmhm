@@ -56,7 +56,7 @@ fn configured_models_match_infernal() {
         );
         n += 1;
     }
-    assert_eq!(n, 4);
+    assert_eq!(n, 8);
 }
 
 #[test]
@@ -140,7 +140,7 @@ fn cmsearch_tables_match_infernal() {
         assert_eq!(got, table, "cmsearch {opts} on {target}: table differs");
         n += 1;
     }
-    assert_eq!(n, 5);
+    assert_eq!(n, 8);
 }
 
 /// The text report without what Infernal and mmhm write differently on purpose: lines 2-4
@@ -160,7 +160,13 @@ fn cmsearch_reports_match_infernal() {
     let mut n = 0;
     for case in want.split("== ").skip(1) {
         let (head, report) = case.split_once('\n').unwrap();
-        let (target, opts) = head.split_once(' ').unwrap();
+        let (mut target, mut opts) = head.split_once(' ').unwrap();
+        // a case may start with its model
+        let mut model = "tRNA5.c.cm";
+        if target.ends_with(".cm") {
+            model = target;
+            (target, opts) = opts.split_once(' ').unwrap();
+        }
         // as the golden was made: in tests/data/cm, with these arguments, so the header names
         // the same files
         let out = std::process::Command::new(env!("CARGO_BIN_EXE_mmhm"))
@@ -168,7 +174,7 @@ fn cmsearch_reports_match_infernal() {
             .arg("cmsearch")
             .args(["--cpu", "1"])
             .args(opts.split(' '))
-            .args(["tRNA5.c.cm", target])
+            .args([model, target])
             .env("MM_NO_PROVENANCE", "1")
             .output()
             .unwrap();
@@ -193,7 +199,7 @@ fn cmsearch_reports_match_infernal() {
         }
         n += 1;
     }
-    assert_eq!(n, 10);
+    assert_eq!(n, 20);
 }
 
 #[test]
@@ -202,15 +208,23 @@ fn cmsearch_refuses_what_it_does_not_offer_and_empty_targets() {
     let empty = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cmsearch_empty.fa");
     std::fs::write(&empty, "").unwrap();
     for (opts, msg) in [
-        ("-g --notrunc", "use --nohmm or --max"),
-        ("--max --F6 0.01", "only --nohmm"),
+        ("-g", "add --notrunc"),
+        ("--mid --Fmid 0.1", "add --notrunc"),
+        ("--max --F6 0.01", "cannot be used with"),
+        ("--Fmid 0.1 --notrunc", "--mid"),
+        // local, without base pairs: Infernal's HMM-only search
+        ("--notrunc", "no base pairs"),
         ("--nohmm --textw 100", "100 is not in 120.."),
         ("-g --max --notrunc", "is empty or misformatted"),
     ] {
         let out = std::process::Command::new(env!("CARGO_BIN_EXE_mmhm"))
             .arg("cmsearch")
             .args(opts.split(' '))
-            .arg(data.join("tRNA5.c.cm"))
+            .arg(data.join(if msg.contains("base pairs") {
+                "snR75.c.cm"
+            } else {
+                "tRNA5.c.cm"
+            }))
             .arg(if msg.contains("empty") {
                 empty.clone()
             } else {

@@ -1017,8 +1017,8 @@ score's bits; `cmdump scan` does the same with `src/cm/scan.rs`.
 
 The text report (hit list, hit alignments, pipeline statistics) is compared whole, less lines 2-4
 of the banner (Infernal's version, copyright and licence, where mmhm names itself) and the
-`# CPU time:` line: `tests/data/ref/cmsearch_report.txt` (7 cases on tRNA5.c.cm, made by
-`ref/cm_golden.sh`) under `cargo test`, and `ref/cm_report_diff.sh` on the farm: for each of 11
+`# CPU time:` line: `tests/data/ref/cmsearch_report.txt` (20 cases on tRNA5.c.cm and snR75.c.cm,
+made by `ref/cm_golden.sh`) under `cargo test`, and `ref/cm_report_diff.sh` on the farm: for each of 11
 calibrated model files (tRNA5 and Infernal's testsuite: 4 and 5 models per file in `4.c.cm` and
 `5.c.cm`, CLEN 71 to 307) it emits 4 glocal and 4 local sequences with cmemit, embeds them in
 1,000 random residues, reverse-complements every third and sprinkles IUPAC codes, then runs both
@@ -1050,3 +1050,23 @@ Results:
   tRNA5 `--nohmm` on boundary.fa.gz, Infernal 6.3 s, mmhm 5.4 s; `--max` on its first 20 kb,
   Infernal 16.3 s, mmhm 9.0 s. An AVX2 build of the scanner was slower (5.75 s against 5.1 s
   for SSE on the first; the cell loops are short), so there is none.
+- 2026-12-17, text report (phase D: D&C CYK alignments, `--nohmm`/`--max`, local and glocal):
+  `ref/cm_report_diff.sh`, 11 model files x 8 option sets: every case identical (87 of 87 at the
+  time of writing; the two multi-model files' `--max` cases take hours). *M. ruminantium*, one
+  thread each: local `--nohmm -E 100` (102 hits, 1,268-line report) identical, Infernal 180 s,
+  mmhm 168 s; `-g --max -E 100` (136 hits, 1,677 lines) identical, Infernal 1,967 s, mmhm
+  1,005 s.
+- 2026-12-17, the HMM pipelines (phase B: default, `--mid`, `--rfam`, `--FZ`, `--F6`, with
+  `--notrunc`): the same harness with 8 option sets of these (local and `-g`, `-T`/`--acc`,
+  `--toponly`/`--bottomonly`, `-Z`, `--nonull3`, `--Fmid`, `--notextw`): 76 of 88 identical; the
+  other 12 are the local searches of snR75, a model without base pairs, which Infernal searches
+  with the HMM alone and mmhm refuses (in `4.c` and `5.c` every model before it is identical;
+  `-g` searches snR75 with the CM, identical). *M. ruminantium*, `-E 100`, reports and tables
+  identical (56-59 hits); times one thread each (Infernal / mmhm, from the reports' CPU time):
+  local default 1.00 / 1.79 s, `-g --mid` 2.56 / 3.93 s, `-g` default 0.97 / 0.81 s; mmhm on 4
+  threads 0.71, 1.24 and 0.34 s.
+  Where the time goes (perf, one thread): with `--mid` Infernal spends 69% in its Forward filter
+  (1.8 s) and mmhm 78% (3.1 s): the same striped 4-lane Forward, with the flush to zero emulated
+  (two more instructions per multiply). In local default mode the HMM banded CM stages take
+  most of the time in both; mmhm's (Inside scan fill, Outside and optimal accuracy of the
+  alignments, the bands) take about 1.1 s, Infernal's 0.7 s.

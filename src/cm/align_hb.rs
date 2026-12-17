@@ -51,8 +51,8 @@ pub const SIZEOF_CM_HB_EMIT_MX: usize = 96;
 pub const USED_EL: u8 = 102;
 /// Shadow value: the root jumps to the local begin state (`USED_LOCAL_BEGIN`).
 pub const USED_LOCAL_BEGIN: u8 = 101;
-pub use super::parsetree::{Parsetree, TRMODE_J};
 use super::parsetree::{LEFT, RIGHT};
+pub use super::parsetree::{Parsetree, TRMODE_J};
 
 /// Posterior probabilities of each residue being emitted by each state (`CM_HB_EMIT_MX`):
 /// `l_pp[v][i-imin[v]]` for left emitters, `r_pp[v][j-jmin[v]]` for right emitters, and

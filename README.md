@@ -13,18 +13,24 @@ work too, with the same contract (hmmscan: Pfam-A against proteins and ORFs; nhm
 rRNA and telomere-repeat model databases against mitogenomes, plastomes and Arabidopsis). The
 scope, the build order and the compatibility contract are in [`docs/scope.md`](docs/scope.md).
 
-`mmhm cmsearch` is the start of Infernal's cmsearch: it reads Infernal 1.1 covariance models
-(calibrated, as E-values need) and writes Infernal 1.1.5's `--tblout`. It offers glocal searches
-without truncated hits, by either of Infernal's pipelines without HMM filters: `-g --notrunc
---nohmm` (a banded CYK filter, then banded Inside) or `-g --notrunc --max` (Inside everywhere).
-Their tables are byte-identical to Infernal's on the cases compared (`tests/data/cm`, `dev/README.md`).
-Local mode, truncated hits and Infernal's default pipeline (HMM filters first) are refused with a
-message for now; [`docs/cm-scope/cm-scope.typ`](docs/cm-scope/cm-scope.typ) has the plan. It
-is faster than Infernal 1.1.5: 1.6 times with `--nohmm` and 1.5 times with `--max` on a bacterial
-genome, 4 threads each.
+`mmhm cmsearch` is Infernal's cmsearch without truncated hits: it reads Infernal 1.1 covariance
+models (calibrated, as E-values need) and writes Infernal 1.1.5's text report (hit list,
+alignments with posterior probabilities, pipeline statistics) and `--tblout`, local or glocal
+(`-g`), with Infernal's default pipeline (HMM filters, then the HMM-banded CYK filter, Inside
+and optimal-accuracy alignment), `--mid`, `--rfam`, `--nohmm` or `--max`. Reports and tables
+are identical to Infernal's on the cases compared (`tests/data/ref`, `dev/README.md`), apart
+from the banner's version lines and the CPU time. Truncated hits are not offered yet, so the
+filtered pipelines need `--notrunc` (`--nohmm` and `--max` imply it), and a local search of a
+model without base pairs (Infernal searches those with the HMM alone) is refused with a
+message; [`docs/cm-scope/cm-scope.typ`](docs/cm-scope/cm-scope.typ) has the plan. These are the
+searches tRNAscan-SE runs, apart from its isotype step (the default pipeline with truncated
+hits). With `--nohmm` and `--max` it is 1.6 and 1.5 times faster than Infernal 1.1.5 on a
+bacterial genome (4 threads each). With the HMM filters it is not yet faster: on that genome,
+one thread each, glocal default 0.8 s against Infernal's 1.0 s, but local default 1.8 s against
+1.0 s and `-g --mid` 3.9 s against 2.6 s (`dev/README.md` says where the time goes).
 
 ```sh
-mmhm cmsearch -g --nohmm --notrunc --cpu 8 --tblout hits.tbl tRNA.cm genome.fa
+mmhm cmsearch -g --mid --notrunc --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt
 ```
 
 The scans need no pressing: they read the `.hmm` text. For a big database read often, press it once:

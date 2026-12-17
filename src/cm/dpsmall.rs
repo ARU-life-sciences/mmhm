@@ -12,6 +12,12 @@
 //! end takes the longest of equal-scoring spans, and Outside sets local-begin scores outside
 //! the bands.
 
+#![allow(
+    clippy::needless_range_loop,
+    clippy::manual_memcpy,
+    clippy::collapsible_match
+)]
+
 use super::config::{Configured, favg, fcount};
 use super::parsetree::{LEFT, Parsetree, RIGHT};
 use super::{IMPOSSIBLE, not_impossible, st, state_delta};
