@@ -7,8 +7,15 @@
 #   dev/ref/cm_report_diff.sh MMHM_BIN WORKDIR INDEX     # INDEX 1..N (models listed below)
 #   bq -a 1-11 -m 3G -t 6h -J cmrep -- "$PWD/dev/ref/cm_report_diff.sh" BIN WORK   # INDEX from LSF
 #
+# CASES=cm runs only the option sets without the HMM filters (--nohmm, --max; the multi-model
+# files' --max cases take hours), CASES=hmm only those with them (default, --mid, --rfam);
+# both by default.
+#
 # Writes WORKDIR/<model>/{cases.tsv,*.diff}; cases.tsv has one line per case: model, options,
-# "same" or "DIFF". Normalised, and nothing else: report lines 2-4 (Infernal's version,
+# "same", "DIFF", or "refused" when mmhm stops with a message that it does not offer the search
+# yet (local searches of models without base pairs, which Infernal runs with the HMM alone) and
+# its report up to there is Infernal's.
+# Normalised, and nothing else: report lines 2-4 (Infernal's version,
 # copyright, licence; mmhm names itself there), the "# CPU time:" line, and the tblout's
 # comment lines (its trailer has dates and paths; the column header lines are compared).
 set -euo pipefail
@@ -70,7 +77,7 @@ for k, (name, lines) in enumerate(recs):
         print(s[i:i + 60])
 PY
 
-cases=(
+cm_cases=(
   "-g --nohmm -E 1000"
   "--nohmm -E 1000"
   "-g --max -E 100"
@@ -80,6 +87,22 @@ cases=(
   "-g --nohmm --notextw -Z 3 --incE 1e-5 --F6 1e-3"
   "--max -T -2 --bottomonly"
 )
+hmm_cases=(
+  "-g --notrunc -E 1000"
+  "--notrunc -E 1000"
+  "-g --mid --notrunc -E 1000"
+  "--mid --notrunc -T 0 --acc --textw 150"
+  "--rfam --notrunc -E 1000 --toponly"
+  "-g --notrunc --F6 1e-2 -Z 3 --bottomonly"
+  "--notrunc --FZ 1000 -E 100 --nonull3"
+  "-g --mid --Fmid 0.2 --notrunc --notextw"
+)
+case ${CASES:-all} in
+  cm) cases=("${cm_cases[@]}") ;;
+  hmm) cases=("${hmm_cases[@]}") ;;
+  all) cases=("${cm_cases[@]}" "${hmm_cases[@]}") ;;
+  *) echo "CASES is cm, hmm or all" >&2; exit 2 ;;
+esac
 : > cases.tsv
 n=0
 for opts in "${cases[@]}"; do
@@ -93,7 +116,12 @@ for opts in "${cases[@]}"; do
     echo "mmhm failed: $(cat n/err)" >> "case$n.err"
   norm_out() { sed '2,4d' "$1" | grep -v '^# CPU time:' || true; }
   norm_tbl() { grep -v '^# ' "$1" | grep -v '^#$' || true; }
-  if diff <(norm_out r/out) <(norm_out n/out) > "case$n.out.diff" &&
+  # a refusal stops mmhm at that model: the reports of the models before it must be the same
+  if grep -q 'which mmhm does not offer yet' "case$n.err" 2>/dev/null &&
+     diff <(norm_out r/out | head -n "$(norm_out n/out | wc -l)") <(norm_out n/out) > /dev/null; then
+    printf '%s\t%s\trefused\n' "$name" "$opts" >> cases.tsv
+    rm -f "case$n.err"
+  elif diff <(norm_out r/out) <(norm_out n/out) > "case$n.out.diff" &&
      diff <(norm_tbl r/tbl) <(norm_tbl n/tbl) > "case$n.tbl.diff"; then
     printf '%s\t%s\tsame\n' "$name" "$opts" >> cases.tsv
     rm -f "case$n.out.diff" "case$n.tbl.diff"

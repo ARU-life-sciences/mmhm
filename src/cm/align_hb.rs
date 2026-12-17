@@ -38,7 +38,7 @@
 
 use super::config::{Configured, KP, sre_exp2};
 use super::hmmband::Bands;
-use super::scan::logsum2;
+use super::scan::{flogsum_table, logsum2_t};
 use super::scan_hb::{HbMx, fill};
 use super::{IMPOSSIBLE, not_impossible, sid, st, state_delta, state_right_delta};
 
@@ -267,6 +267,7 @@ fn full_cell(b: &Bands, v: usize, l: usize) -> Option<(usize, usize)> {
 
 /// `cm_InsideAlignHB()`: the Inside matrix in `mx`; returns the score.
 fn inside_align(c: &Configured, b: &Bands, dsq: &[u8], mx: &mut HbMx) -> f32 {
+    let lt = flogsum_table();
     let cm = &c.cm;
     let l = dsq.len();
     let (jp0, lp0) = root_cell(b, l);
@@ -287,13 +288,13 @@ fn inside_align(c: &Configured, b: &Bands, dsq: &[u8], mx: &mut HbMx) -> f32 {
             if not_impossible(c.beginsc[v])
                 && let Some((jp, lp)) = full_cell(b, v, l)
             {
-                bsc = logsum2(bsc, mx.dp[mx.at(v, jp, lp)] + c.beginsc[v]);
+                bsc = logsum2_t(lt, bsc, mx.dp[mx.at(v, jp, lp)] + c.beginsc[v]);
             }
         }
     }
     let r = mx.at(0, jp0, lp0);
     if not_impossible(bsc) {
-        mx.dp[r] = logsum2(mx.dp[r], bsc);
+        mx.dp[r] = logsum2_t(lt, mx.dp[r], bsc);
     }
     mx.dp[r]
 }
@@ -343,7 +344,25 @@ fn cyk_align(c: &Configured, b: &Bands, dsq: &[u8], work: &mut AlignWork) -> (i3
 
 /// `cm_OutsideAlignHB()` (no consistency check): the Outside matrix in `omx`, from the
 /// Inside matrix `ins`.
+/// A parent of an insert state in [`outside_align`], at one j of the insert state.
+#[derive(Clone, Copy)]
+struct InsParent {
+    /// 0 MP, 1 ML or IL, 2 MR or IR, 3 S, E or D.
+    kind: u8,
+    /// The parent's d is the insert state's d + `off`.
+    off: i32,
+    /// The parent's d band and row start at the j it reads.
+    lo: i32,
+    hi: i32,
+    row: usize,
+    tsc: f32,
+    y: usize,
+    /// MR and IR: the right residue's emission score.
+    er: f32,
+}
+
 fn outside_align(c: &Configured, b: &Bands, dsq: &[u8], omx: &mut HbMx, ins: &HbMx) {
+    let lt = flogsum_table();
     let cm = &c.cm;
     let m = cm.m;
     let l = dsq.len();
@@ -361,6 +380,8 @@ fn outside_align(c: &Configured, b: &Bands, dsq: &[u8], omx: &mut HbMx, ins: &Hb
     let at = |v: usize, jp: i32, dp: i32| row[v][jp as usize] + dp as usize;
     let aat = |v: usize, jp: i32, dp: i32| arow[v][jp as usize] + dp as usize;
     let el = |j: i32, d: i32| el_row[j as usize] + d as usize;
+    let mut ks: Vec<(i32, i32, i32, usize, f32)> = Vec::new();
+    let mut ps: Vec<InsParent> = Vec::new();
 
     beta[at(0, jp0 as i32, lp0 as i32)] = 0.0;
     if local {
@@ -382,27 +403,29 @@ fn outside_align(c: &Configured, b: &Bands, dsq: &[u8], omx: &mut HbMx, ins: &Hb
                 let jpv = j - jmin[v];
                 let jpy = j - jmin[y];
                 let jpz = j - jmin[z];
+                let kmin = jmin[y].max(jmin[z]) - j;
+                let kmax = jmax[y].min(jmax[z]) - j;
+                // each k in z's band at j + k, in order, with y's d band and row at j + k
+                // and the Inside value of z it adds
+                ks.clear();
+                for k in kmin..=kmax {
+                    let yk = (jpy + k) as usize;
+                    let zk = (jpz + k) as usize;
+                    if k < hdmin[z][zk] || k > hdmax[z][zk] {
+                        continue;
+                    }
+                    let az = alpha[aat(z, jpz + k, k - hdmin[z][zk])];
+                    ks.push((k, hdmin[y][yk], hdmax[y][yk], row[y][yk], az));
+                }
                 for d in (hdmin[v][jpv as usize]..=hdmax[v][jpv as usize]).rev() {
                     let dpv = d - hdmin[v][jpv as usize];
-                    let kmin = jmin[y].max(jmin[z]) - j;
-                    let kmax = jmax[y].min(jmax[z]) - j;
                     let cell = at(v, jpv, dpv);
                     let mut s = beta[cell];
-                    for k in kmin..=kmax {
-                        let yk = (jpy + k) as usize;
-                        let zk = (jpz + k) as usize;
-                        if k < hdmin[y][yk] - d || k > hdmax[y][yk] - d {
+                    for &(k, ylo, yhi, ry, az) in &ks {
+                        if k < ylo - d || k > yhi - d {
                             continue;
                         }
-                        if k < hdmin[z][zk] || k > hdmax[z][zk] {
-                            continue;
-                        }
-                        let kpz = k - hdmin[z][zk];
-                        let dpy = d - hdmin[y][yk];
-                        s = logsum2(
-                            s,
-                            beta[at(y, jpy + k, dpy + k)] + alpha[aat(z, jpz + k, kpz)],
-                        );
+                        s = logsum2_t(lt, s, beta[ry + (d - ylo + k) as usize] + az);
                     }
                     beta[cell] = s;
                 }
@@ -425,10 +448,13 @@ fn outside_align(c: &Configured, b: &Bands, dsq: &[u8], omx: &mut HbMx, ins: &Hb
                     let kmax = (hdmax[y][jpy as usize] - d).min(hdmax[z][zd]);
                     let cell = at(v, jpv, dpv);
                     let mut s = beta[cell];
-                    for k in kmin..=kmax {
-                        let kpz = k - hdmin[z][zd];
-                        let dpy = d - hdmin[y][jpy as usize];
-                        s = logsum2(s, beta[at(y, jpy, dpy + k)] + alpha[aat(z, jpz - d, kpz)]);
+                    if kmin <= kmax {
+                        let n = (kmax - kmin + 1) as usize;
+                        let by = at(y, jpy, d - hdmin[y][jpy as usize] + kmin);
+                        let bz = aat(z, jpz - d, kmin - hdmin[z][zd]);
+                        for (&b, &a) in beta[by..by + n].iter().zip(&alpha[bz..bz + n]) {
+                            s = logsum2_t(lt, s, b + a);
+                        }
                     }
                     beta[cell] = s;
                 }
@@ -438,77 +464,77 @@ fn outside_align(c: &Configured, b: &Bands, dsq: &[u8], omx: &mut HbMx, ins: &Hb
             let pnum = cm.pnum[v];
             for j in (jmin[v]..=jmax[v]).rev() {
                 let jpv = j - jmin[v];
+                // the parents that can reach (j, d) for some d, in order
+                ps.clear();
+                let mut y = plast;
+                while y > plast - pnum {
+                    let yu = y as usize;
+                    y -= 1;
+                    let tsc = c.tsc[yu][v - cm.cfirst[yu] as usize];
+                    let (kind, dj, off) = match cm.sttype[yu] {
+                        st::MP => (0u8, 1, 2),
+                        st::ML | st::IL => (1, 0, 1),
+                        st::MR | st::IR => (2, 1, 1),
+                        st::S | st::E | st::D => (3, 0, 0),
+                        _ => continue,
+                    };
+                    if dj == 1 && j == li {
+                        continue;
+                    }
+                    let jy = j + dj;
+                    if jy < jmin[yu] || jy > jmax[yu] {
+                        continue;
+                    }
+                    let jpy = (jy - jmin[yu]) as usize;
+                    let er = if kind == 2 {
+                        c.oesc[yu][res(j + 1)]
+                    } else {
+                        0.0
+                    };
+                    ps.push(InsParent {
+                        kind,
+                        off,
+                        lo: hdmin[yu][jpy],
+                        hi: hdmax[yu][jpy],
+                        row: row[yu][jpy],
+                        tsc,
+                        y: yu,
+                        er,
+                    });
+                }
                 for d in (hdmin[v][jpv as usize]..=hdmax[v][jpv as usize]).rev() {
                     let i = j - d + 1;
                     let dpv = d - hdmin[v][jpv as usize];
                     let cell = at(v, jpv, dpv);
                     let mut s = beta[cell];
-                    let mut y = plast;
-                    while y > plast - pnum {
-                        let yu = y as usize;
-                        y -= 1;
-                        let voffset = v - cm.cfirst[yu] as usize;
-                        let tsc = c.tsc[yu][voffset];
-                        let esc = &c.oesc[yu];
-                        match cm.sttype[yu] {
-                            st::MP => {
-                                if j == li || d == j {
-                                    continue;
-                                }
-                                if j + 1 < jmin[yu] || j + 1 > jmax[yu] {
-                                    continue;
-                                }
-                                let jpy1 = (j + 1 - jmin[yu]) as usize;
-                                if d + 2 < hdmin[yu][jpy1] || d + 2 > hdmax[yu][jpy1] {
-                                    continue;
-                                }
-                                let dpy = d - hdmin[yu][jpy1];
-                                let e = esc[res(i - 1) * KP + res(j + 1)];
-                                s = logsum2(s, beta[at(yu, jpy1 as i32, dpy + 2)] + tsc + e);
-                            }
-                            st::ML | st::IL => {
-                                if d == j {
-                                    continue;
-                                }
-                                if j < jmin[yu] || j > jmax[yu] {
-                                    continue;
-                                }
-                                let jpy = (j - jmin[yu]) as usize;
-                                if d + 1 < hdmin[yu][jpy] || d + 1 > hdmax[yu][jpy] {
-                                    continue;
-                                }
-                                let dpy = d - hdmin[yu][jpy];
-                                let e = esc[res(i - 1)];
-                                s = logsum2(s, beta[at(yu, jpy as i32, dpy + 1)] + tsc + e);
-                            }
-                            st::MR | st::IR => {
-                                if j == li {
-                                    continue;
-                                }
-                                if j + 1 < jmin[yu] || j + 1 > jmax[yu] {
-                                    continue;
-                                }
-                                let jpy1 = (j + 1 - jmin[yu]) as usize;
-                                if d + 1 < hdmin[yu][jpy1] || d + 1 > hdmax[yu][jpy1] {
-                                    continue;
-                                }
-                                let dpy = d - hdmin[yu][jpy1];
-                                let e = esc[res(j + 1)];
-                                s = logsum2(s, beta[at(yu, jpy1 as i32, dpy + 1)] + tsc + e);
-                            }
-                            st::S | st::E | st::D => {
-                                if j < jmin[yu] || j > jmax[yu] {
-                                    continue;
-                                }
-                                let jpy = (j - jmin[yu]) as usize;
-                                if d < hdmin[yu][jpy] || d > hdmax[yu][jpy] {
-                                    continue;
-                                }
-                                let dpy = d - hdmin[yu][jpy];
-                                s = logsum2(s, beta[at(yu, jpy as i32, dpy)] + tsc);
-                            }
-                            _ => {}
+                    for &InsParent {
+                        kind,
+                        off,
+                        lo,
+                        hi,
+                        row: ry,
+                        tsc,
+                        y: yu,
+                        er,
+                    } in &ps
+                    {
+                        if (kind == 0 || kind == 1) && d == j {
+                            continue;
                         }
+                        let dd = d + off;
+                        if dd < lo || dd > hi {
+                            continue;
+                        }
+                        let from = beta[ry + (dd - lo) as usize];
+                        s = match kind {
+                            0 => {
+                                let e = c.oesc[yu][res(i - 1) * KP + res(j + 1)];
+                                logsum2_t(lt, s, from + tsc + e)
+                            }
+                            1 => logsum2_t(lt, s, from + tsc + c.oesc[yu][res(i - 1)]),
+                            2 => logsum2_t(lt, s, from + tsc + er),
+                            _ => logsum2_t(lt, s, from + tsc),
+                        };
                     }
                     beta[cell] = if s < IMPOSSIBLE { IMPOSSIBLE } else { s };
                 }
@@ -516,6 +542,7 @@ fn outside_align(c: &Configured, b: &Bands, dsq: &[u8], omx: &mut HbMx, ins: &Hb
         } else {
             let plast = cm.plast[v];
             let pnum = cm.pnum[v];
+            let vst = omx.vstart[v];
             let mut yi = plast;
             while yi > plast - pnum {
                 let y = yi as usize;
@@ -529,43 +556,49 @@ fn outside_align(c: &Configured, b: &Bands, dsq: &[u8], omx: &mut HbMx, ins: &Hb
                 let em = emitmode(ty);
                 let jn = jmin[v].max(jmin[y] - sdr);
                 let jx = jmax[v].min(jmax[y] - sdr);
+                // the parents come before v in the matrix
+                assert!(y < v);
+                let (bp, bv) = beta.split_at_mut(vst);
                 for j in (jn..=jx).rev() {
                     let jpv = j - jmin[v];
                     let jpy = j - jmin[y];
                     let ys = (jpy + sdr) as usize;
                     let dn = hdmin[v][jpv as usize].max(hdmin[y][ys] - sd);
                     let dx = hdmax[v][jpv as usize].min(hdmax[y][ys] - sd);
-                    let mut dpv = dx - hdmin[v][jpv as usize];
-                    let mut dpy = dx - hdmin[y][ys];
-                    let mut i = j - dx + 1;
-                    if em == 2 {
-                        let e = esc[res(j + 1)];
-                        for _ in (dn..=dx).rev() {
-                            let cell = at(v, jpv, dpv);
-                            beta[cell] =
-                                logsum2(beta[cell], beta[at(y, jpy + sdr, dpy + sd)] + tsc + e);
-                            dpv -= 1;
-                            dpy -= 1;
-                        }
+                    if dn > dx {
                         continue;
                     }
-                    for _ in (dn..=dx).rev() {
-                        let cell = at(v, jpv, dpv);
-                        let from = beta[at(y, jpy + sdr, dpy + sd)];
-                        beta[cell] = match em {
-                            3 => {
-                                let e = esc[res(i - 1) * KP + res(j + 1)];
-                                logsum2(beta[cell], from + tsc + e)
+                    // each cell (j, d) of v takes from (j + sdr, d + sd) of y: d = dn + k
+                    let n = (dx - dn + 1) as usize;
+                    let rv = row[v][jpv as usize] - vst + (dn - hdmin[v][jpv as usize]) as usize;
+                    let ry = row[y][ys] + (dn + sd - hdmin[y][ys]) as usize;
+                    let (dst, src) = (&mut bv[rv..rv + n], &bp[ry..ry + n]);
+                    match em {
+                        2 => {
+                            let e = esc[res(j + 1)];
+                            for (a, &f) in dst.iter_mut().zip(src) {
+                                *a = logsum2_t(lt, *a, f + tsc + e);
                             }
-                            1 => {
-                                let e = esc[res(i - 1)];
-                                logsum2(beta[cell], from + tsc + e)
+                        }
+                        3 => {
+                            let xr = res(j + 1);
+                            for (k, (a, &f)) in dst.iter_mut().zip(src).enumerate() {
+                                // i - 1 = j - d
+                                let e = esc[res(j - dn - k as i32) * KP + xr];
+                                *a = logsum2_t(lt, *a, f + tsc + e);
                             }
-                            _ => logsum2(beta[cell], from + tsc),
-                        };
-                        dpv -= 1;
-                        dpy -= 1;
-                        i += 1;
+                        }
+                        1 => {
+                            for (k, (a, &f)) in dst.iter_mut().zip(src).enumerate() {
+                                let e = esc[res(j - dn - k as i32)];
+                                *a = logsum2_t(lt, *a, f + tsc + e);
+                            }
+                        }
+                        _ => {
+                            for (a, &f) in dst.iter_mut().zip(src) {
+                                *a = logsum2_t(lt, *a, f + tsc);
+                            }
+                        }
                     }
                 }
             }
@@ -590,14 +623,14 @@ fn outside_align(c: &Configured, b: &Bands, dsq: &[u8], omx: &mut HbMx, ins: &Hb
                     beta[x] = match em {
                         3 => {
                             let e = esc[res(i - 1) * KP + res(j + 1)];
-                            logsum2(beta[x], from + endsc + e)
+                            logsum2_t(lt, beta[x], from + endsc + e)
                         }
                         1 => {
                             let e = esc[res(i - 1)];
-                            logsum2(beta[x], from + endsc + e)
+                            logsum2_t(lt, beta[x], from + endsc + e)
                         }
-                        2 => logsum2(beta[x], from + endsc + er),
-                        _ => logsum2(beta[x], from + endsc),
+                        2 => logsum2_t(lt, beta[x], from + endsc + er),
+                        _ => logsum2_t(lt, beta[x], from + endsc),
                     };
                     dpv += 1;
                     i -= 1;
@@ -609,7 +642,7 @@ fn outside_align(c: &Configured, b: &Bands, dsq: &[u8], omx: &mut HbMx, ins: &Hb
         for j in (1..=li).rev() {
             for d in (0..j).rev() {
                 let x = el(j, d);
-                beta[x] = logsum2(beta[x], beta[el(j, d + 1)] + c.el_selfsc);
+                beta[x] = logsum2_t(lt, beta[x], beta[el(j, d + 1)] + c.el_selfsc);
             }
         }
     }
@@ -642,6 +675,7 @@ fn posterior(c: &Configured, b: &Bands, l: usize, ins: &HbMx, post: &mut HbMx) {
 /// that the state emits the residue, normalised over states; MP's left and right values are
 /// shared with its ML and MR.
 fn emitter_posterior(c: &Configured, b: &Bands, l: usize, post: &HbMx, e: &mut EmitMx) {
+    let lt = flogsum_table();
     let cm = &c.cm;
     let m = cm.m;
     let (imin, imax, jmin, jmax, hdmin, hdmax) =
@@ -675,7 +709,7 @@ fn emitter_posterior(c: &Configured, b: &Bands, l: usize, post: &HbMx, e: &mut E
                     let i = j - d + 1;
                     let ip = (i - imin[v]) as usize;
                     let x = post.dp[post.at(v, jp, (d - hdmin[v][jp]) as usize)];
-                    e.l_pp[v][ip] = logsum2(e.l_pp[v][ip], x);
+                    e.l_pp[v][ip] = logsum2_t(lt, e.l_pp[v][ip], x);
                 }
             }
         }
@@ -684,7 +718,7 @@ fn emitter_posterior(c: &Configured, b: &Bands, l: usize, post: &HbMx, e: &mut E
                 let jp = (j - jmin[v]) as usize;
                 for d in hdmin[v][jp]..=hdmax[v][jp] {
                     let x = post.dp[post.at(v, jp, (d - hdmin[v][jp]) as usize)];
-                    e.r_pp[v][jp] = logsum2(e.r_pp[v][jp], x);
+                    e.r_pp[v][jp] = logsum2_t(lt, e.r_pp[v][jp], x);
                 }
             }
         }
@@ -693,7 +727,7 @@ fn emitter_posterior(c: &Configured, b: &Bands, l: usize, post: &HbMx, e: &mut E
         for j in 1..=l {
             let mut i = j;
             for d in 1..=j {
-                e.l_pp[m][i] = logsum2(e.l_pp[m][i], post.dp[post.el(j, d)]);
+                e.l_pp[m][i] = logsum2_t(lt, e.l_pp[m][i], post.dp[post.el(j, d)]);
                 i -= 1;
             }
         }
@@ -705,19 +739,19 @@ fn emitter_posterior(c: &Configured, b: &Bands, l: usize, post: &HbMx, e: &mut E
         if is_left(t) {
             for i in imin[v]..=imax[v] {
                 let ip = (i - imin[v]) as usize;
-                e.sum[i as usize] = logsum2(e.sum[i as usize], e.l_pp[v][ip]);
+                e.sum[i as usize] = logsum2_t(lt, e.sum[i as usize], e.l_pp[v][ip]);
             }
         }
         if is_right(t) {
             for j in jmin[v]..=jmax[v] {
                 let jp = (j - jmin[v]) as usize;
-                e.sum[j as usize] = logsum2(e.sum[j as usize], e.r_pp[v][jp]);
+                e.sum[j as usize] = logsum2_t(lt, e.sum[j as usize], e.r_pp[v][jp]);
             }
         }
     }
     if c.local() {
         for i in 1..=l {
-            e.sum[i] = logsum2(e.sum[i], e.l_pp[m][i]);
+            e.sum[i] = logsum2_t(lt, e.sum[i], e.l_pp[m][i]);
         }
     }
     for v in 0..m {
@@ -750,7 +784,7 @@ fn emitter_posterior(c: &Configured, b: &Bands, l: usize, post: &HbMx, e: &mut E
             for i in inn..=ix {
                 let ip = (i - imin[v]) as usize;
                 let ip2 = (i - imin[v + 1]) as usize;
-                let s = logsum2(e.l_pp[v][ip], e.l_pp[v + 1][ip2]);
+                let s = logsum2_t(lt, e.l_pp[v][ip], e.l_pp[v + 1][ip2]);
                 e.l_pp[v][ip] = s;
                 e.l_pp[v + 1][ip2] = s;
             }
@@ -761,7 +795,7 @@ fn emitter_posterior(c: &Configured, b: &Bands, l: usize, post: &HbMx, e: &mut E
             for j in jn..=jx {
                 let jp = (j - jmin[v]) as usize;
                 let jp2 = (j - jmin[v + 2]) as usize;
-                let s = logsum2(e.r_pp[v][jp], e.r_pp[v + 2][jp2]);
+                let s = logsum2_t(lt, e.r_pp[v][jp], e.r_pp[v + 2][jp2]);
                 e.r_pp[v][jp] = s;
                 e.r_pp[v + 2][jp2] = s;
             }
@@ -837,6 +871,7 @@ fn optacc_shadow_dzero(c: &Configured, b: &Bands, mx: &HbMx, ysh: &mut [u8]) {
 /// `cm_OptAccAlignHB()`: the optimal accuracy matrix (summed posteriors of the emitted
 /// residues) in `work.mx` with its shadows; returns the local begin state (-1 if none).
 fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i32 {
+    let lt = flogsum_table();
     let cm = &c.cm;
     let m = cm.m;
     let (imin, jmin, jmax, hdmin, hdmax) = (&b.imin, &b.jmin, &b.jmax, &b.hdmin, &b.hdmax);
@@ -862,7 +897,7 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
             alpha[el_row[j]] = l_pp[m][0];
             let mut i = j;
             for d in 1..=j {
-                alpha[el_row[j] + d] = logsum2(alpha[el_row[j] + d - 1], l_pp[m][i]);
+                alpha[el_row[j] + d] = logsum2_t(lt, alpha[el_row[j] + d - 1], l_pp[m][i]);
                 i -= 1;
             }
         }
@@ -884,7 +919,8 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
             }
         }
         if t == st::IL || t == st::IR {
-            let mut yvalid = [0usize; super::MAXCONNECT];
+            // the children whose bands hold j - sdr: their d band and row start
+            let mut ch = [(0i32, 0i32, 0usize, 0usize); super::MAXCONNECT];
             for j in jmin[v]..=jmax[v] {
                 let jp = (j - jmin[v]) as usize;
                 let j_sdr = j - sdr;
@@ -892,7 +928,8 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
                 for yo in 0..cn {
                     let y = c0 + yo;
                     if j_sdr >= jmin[y] && j_sdr <= jmax[y] {
-                        yvalid[nvalid] = yo;
+                        let jpy = (j_sdr - jmin[y]) as usize;
+                        ch[nvalid] = (hdmin[y][jpy], hdmax[y][jpy], row[y][jpy], yo);
                         nvalid += 1;
                     }
                 }
@@ -901,12 +938,10 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
                     let dp = (d - hdmin[v][jp]) as usize;
                     let cell = at(v, jp, dp);
                     let mut a = alpha[cell];
-                    for &yo in &yvalid[..nvalid] {
-                        let y = c0 + yo;
-                        let jpy = (j - jmin[y] - sdr) as usize;
-                        let ds = d - sd;
-                        if ds >= hdmin[y][jpy] && ds <= hdmax[y][jpy] {
-                            let sc = alpha[at(y, jpy, (ds - hdmin[y][jpy]) as usize)];
+                    let ds = d - sd;
+                    for &(lo, hi, ry, yo) in &ch[..nvalid] {
+                        if ds >= lo && ds <= hi {
+                            let sc = alpha[ry + (ds - lo) as usize];
                             if sc > a {
                                 a = sc;
                                 ysh[cell] = yo as u8;
@@ -914,9 +949,9 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
                         }
                     }
                     a = if t == st::IL {
-                        logsum2(a, l_pp[v][(i - imin[v]) as usize])
+                        logsum2_t(lt, a, l_pp[v][(i - imin[v]) as usize])
                     } else {
-                        logsum2(a, r_pp[v][jp])
+                        logsum2_t(lt, a, r_pp[v][jp])
                     };
                     if !(a > IMPOSSIBLE) {
                         a = IMPOSSIBLE;
@@ -929,6 +964,9 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
                 }
             }
         } else if t != st::B {
+            // the children come after v in the matrix
+            let off = mx.vstart[v + 1];
+            let (av, ach) = alpha.split_at_mut(off);
             for yo in 0..cn {
                 let y = c0 + yo;
                 let jn = jmin[v].max(jmin[y] + sdr);
@@ -941,15 +979,16 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
                     let dn = hdmin[v][jpv].max(hdmin[y][jpy] + sd);
                     let dx = hdmax[v][jpv].min(hdmax[y][jpy] + sd);
                     if dn <= dx {
-                        let mut dpy = (dn - hdmin[y][jpy] - sd) as usize;
-                        let (rv, ry) = (row[v][jpv], row[y][jpy]);
-                        for dpv in (dn - hdmin[v][jpv]) as usize..=(dx - hdmin[v][jpv]) as usize {
-                            let sc = alpha[ry + dpy];
-                            if sc > alpha[rv + dpv] {
-                                alpha[rv + dpv] = sc;
-                                ysh[rv + dpv] = yo as u8;
+                        let n = (dx - dn + 1) as usize;
+                        let rv = row[v][jpv] + (dn - hdmin[v][jpv]) as usize;
+                        let ry = row[y][jpy] - off + (dn - hdmin[y][jpy] - sd) as usize;
+                        let (dst, src) = (&mut av[rv..rv + n], &ach[ry..ry + n]);
+                        let sh = &mut ysh[rv..rv + n];
+                        for ((a, &sc), h) in dst.iter_mut().zip(src).zip(sh.iter_mut()) {
+                            if sc > *a {
+                                *a = sc;
+                                *h = yo as u8;
                             }
-                            dpy += 1;
                         }
                     }
                     jpy += 1;
@@ -967,9 +1006,9 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
                             let x = r + dp as usize;
                             let lp = l_pp[v][ip as usize];
                             alpha[x] = if t == st::ML {
-                                logsum2(alpha[x], lp)
+                                logsum2_t(lt, alpha[x], lp)
                             } else {
-                                logsum2(alpha[x], logsum2(lp, r_pp[v][jp]))
+                                logsum2_t(lt, alpha[x], logsum2_t(lt, lp, r_pp[v][jp]))
                             };
                             ip -= 1;
                         }
@@ -977,7 +1016,7 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
                     st::MR => {
                         for dp in 0..=n.max(-1) {
                             let x = r + dp as usize;
-                            alpha[x] = logsum2(alpha[x], r_pp[v][jp]);
+                            alpha[x] = logsum2_t(lt, alpha[x], r_pp[v][jp]);
                         }
                     }
                     _ => {}
@@ -1017,14 +1056,15 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
                 for d in hdmin[v][jpv]..=hdmax[v][jpv] {
                     let dpv = (d - hdmin[v][jpv]) as usize;
                     let cell = at(v, jpv, dpv);
-                    for k in kn..=kx {
+                    // k <= d - hdmin[y][..] fails for every k > d
+                    for k in kn..=kx.min(d) {
                         let jyk = (jpy - k) as usize;
                         if k >= d - hdmax[y][jyk] && k <= d - hdmin[y][jyk] {
                             let kpz = (k - hdmin[z][jpz]) as usize;
                             let dpy = (d - hdmin[y][jyk]) as usize;
                             let ay = alpha[at(y, jyk, dpy - k as usize)];
                             let az = alpha[at(z, jpz, kpz)];
-                            let sc = logsum2(ay, az);
+                            let sc = logsum2_t(lt, ay, az);
                             if sc > alpha[cell]
                                 && (d == k || not_impossible(ay))
                                 && (k == 0 || not_impossible(az))
@@ -1176,6 +1216,7 @@ fn postcode_char(sc: f32) -> u8 {
 
 /// `cm_PostCodeHB()`: the posterior code of each residue and their average probability.
 fn postcode(c: &Configured, b: &Bands, l: usize, e: &EmitMx, tr: &Parsetree) -> (Vec<u8>, f32) {
+    let lt = flogsum_table();
     let cm = &c.cm;
     let m = cm.m;
     let mut pp = vec![0u8; l];
@@ -1188,7 +1229,7 @@ fn postcode(c: &Configured, b: &Bands, l: usize, e: &EmitMx, tr: &Parsetree) -> 
             for r in i..=j {
                 let s = e.l_pp[m][r as usize];
                 pp[(r - 1) as usize] = postcode_char(s);
-                sum_logp = logsum2(sum_logp, s);
+                sum_logp = logsum2_t(lt, sum_logp, s);
             }
             continue;
         }
@@ -1196,12 +1237,12 @@ fn postcode(c: &Configured, b: &Bands, l: usize, e: &EmitMx, tr: &Parsetree) -> 
         if matches!(t, st::MP | st::ML | st::IL) {
             let s = e.l_pp[v][(i - b.imin[v]) as usize];
             pp[(i - 1) as usize] = postcode_char(s);
-            sum_logp = logsum2(sum_logp, s);
+            sum_logp = logsum2_t(lt, sum_logp, s);
         }
         if matches!(t, st::MP | st::MR | st::IR) {
             let s = e.r_pp[v][(j - b.jmin[v]) as usize];
             pp[(j - 1) as usize] = postcode_char(s);
-            sum_logp = logsum2(sum_logp, s);
+            sum_logp = logsum2_t(lt, sum_logp, s);
         }
     }
     let avgpp = (sre_exp2(sum_logp as f64) / (l as f32) as f64) as f32;

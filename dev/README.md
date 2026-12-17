@@ -1051,8 +1051,8 @@ Results:
   Infernal 16.3 s, mmhm 9.0 s. An AVX2 build of the scanner was slower (5.75 s against 5.1 s
   for SSE on the first; the cell loops are short), so there is none.
 - 2026-12-17, text report (phase D: D&C CYK alignments, `--nohmm`/`--max`, local and glocal):
-  `ref/cm_report_diff.sh`, 11 model files x 8 option sets: every case identical (87 of 87 at the
-  time of writing; the two multi-model files' `--max` cases take hours). *M. ruminantium*, one
+  `ref/cm_report_diff.sh`, 11 model files x 8 option sets: every case identical (88 of 88; the
+  two multi-model files' `--max` cases take over an hour). *M. ruminantium*, one
   thread each: local `--nohmm -E 100` (102 hits, 1,268-line report) identical, Infernal 180 s,
   mmhm 168 s; `-g --max -E 100` (136 hits, 1,677 lines) identical, Infernal 1,967 s, mmhm
   1,005 s.
@@ -1061,12 +1061,27 @@ Results:
   `--toponly`/`--bottomonly`, `-Z`, `--nonull3`, `--Fmid`, `--notextw`): 76 of 88 identical; the
   other 12 are the local searches of snR75, a model without base pairs, which Infernal searches
   with the HMM alone and mmhm refuses (in `4.c` and `5.c` every model before it is identical;
-  `-g` searches snR75 with the CM, identical). *M. ruminantium*, `-E 100`, reports and tables
-  identical (56-59 hits); times one thread each (Infernal / mmhm, from the reports' CPU time):
-  local default 1.00 / 1.79 s, `-g --mid` 2.56 / 3.93 s, `-g` default 0.97 / 0.81 s; mmhm on 4
-  threads 0.71, 1.24 and 0.34 s.
-  Where the time goes (perf, one thread): with `--mid` Infernal spends 69% in its Forward filter
-  (1.8 s) and mmhm 78% (3.1 s): the same striped 4-lane Forward, with the flush to zero emulated
-  (two more instructions per multiply). In local default mode the HMM banded CM stages take
-  most of the time in both; mmhm's (Inside scan fill, Outside and optimal accuracy of the
-  alignments, the bands) take about 1.1 s, Infernal's 0.7 s.
+  `-g` searches snR75 with the CM, identical). These are the script's `CASES=hmm` (`refused`
+  in cases.tsv). *M. ruminantium*, `-E 100`, reports and tables identical (56-59 hits).
+- 2026-12-17, speed of the HMM pipelines. The Forward filter ran window by window; it now runs
+  the windows of a chunk of 32 through `forward_batch` (the paired AVX2 kernel nhmmer uses, the
+  same scores), which takes the D->D chains' latency off the critical path. In the HMM banded
+  CM stages (`scan_hb::fill`, `align_hb::outside_align`, `optacc_align`): the log-sum table is
+  taken once per matrix instead of through a `OnceLock` on every call; the loops over a child's
+  (or parent's) cells run over two slices of the matrix (children come after a state, parents
+  before it, except an insert state's self-loop), without bounds checks; insert states and the
+  bifurcations look up each child's band and row once per j, not once per (j, d); and the
+  bifurcation's k stops at d (k > d never passes its band test). The order of every sum and
+  comparison is unchanged: goldens, `CASES=hmm` (76 same, 12 refused) and the genome identical.
+  One thread, *M. ruminantium*, tRNA5, `--notrunc -E 100`, median of 3 on one farm node
+  (user + system seconds; peak memory: Infernal 11-17 MB, mmhm 18-27 MB):
+
+  | mode            | Infernal 1.1.5 | mmhm before | mmhm after |
+  |-----------------|---------------:|------------:|-----------:|
+  | local default   | 1.49           | 1.78        | 1.34       |
+  | `-g` default    | 1.01           | 1.20        | 0.86       |
+  | `-g --mid`      | 3.04           | 4.32        | 2.45       |
+  | `--mid`         | 3.64           | 5.09        | 3.10       |
+  | `--rfam`        | 0.78           | 0.82        | 0.69       |
+
+  `-g --mid` now spends 64% in the Forward filter (Infernal 69%).

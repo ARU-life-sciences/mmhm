@@ -18,7 +18,9 @@
 use super::config::{Configured, KP};
 use super::hmmband::Bands;
 use super::scan::report_greedily;
-use super::scan::{Bands as QdbBands, Scan, ScanHit, ScanOpts, dcount, logsum2, remove_overlaps};
+use super::scan::{
+    Bands as QdbBands, Scan, ScanHit, ScanOpts, dcount, flogsum_table, logsum2_t, remove_overlaps,
+};
 use super::{IMPOSSIBLE, not_impossible, st, state_delta, state_right_delta};
 
 /// An HMM banded DP matrix (`CM_HB_MX`): for state v, end j in `jmin[v]..=jmax[v]` and length
@@ -28,6 +30,8 @@ use super::{IMPOSSIBLE, not_impossible, st, state_delta, state_right_delta};
 pub struct HbMx {
     pub dp: Vec<f32>,
     pub row: Vec<Vec<usize>>,
+    /// Where each state's cells start (`vstart[v]`), and `vstart[M]` where the EL deck does.
+    pub vstart: Vec<usize>,
     pub el_row: Vec<usize>,
     pub ncells: usize,
 }
@@ -38,7 +42,9 @@ impl HbMx {
     pub fn grow(&mut self, b: &Bands, l: usize, local_end: bool) {
         self.row.resize(b.cm_m, Vec::new());
         let mut cur = 0usize;
+        self.vstart.clear();
         for v in 0..b.cm_m {
+            self.vstart.push(cur);
             let n = (b.jmax[v] - b.jmin[v] + 1).max(0) as usize;
             let r = &mut self.row[v];
             r.clear();
@@ -47,6 +53,7 @@ impl HbMx {
                 cur += (b.hdmax[v][jp] - b.hdmin[v][jp] + 1).max(0) as usize;
             }
         }
+        self.vstart.push(cur);
         self.el_row.clear();
         if local_end {
             for jp in 0..=l {
@@ -86,6 +93,7 @@ pub struct HbScan {
 /// banded alignments' recursion. `INS` sums with `FLogsum` (Inside), else takes the maximum
 /// (CYK); `SH` also records the choices in `ysh` (child offset) and `ksh` (right subtree
 /// length of a B state), as `cm_CYKInsideAlignHB()`; they are indexed as the matrix.
+#[inline(never)]
 pub(crate) fn fill<const INS: bool, const SH: bool>(
     c: &Configured,
     b: &Bands,
@@ -96,6 +104,7 @@ pub(crate) fn fill<const INS: bool, const SH: bool>(
     ksh: &mut [i32],
 ) {
     let cm = &c.cm;
+    let lt = flogsum_table();
     let (jmin, jmax, hdmin, hdmax) = (&b.jmin, &b.jmax, &b.hdmin, &b.hdmax);
     let res = |p: i64| dsq[(p - 1) as usize] as usize;
     let alpha = &mut mx.dp;
@@ -106,7 +115,7 @@ pub(crate) fn fill<const INS: bool, const SH: bool>(
         ($cell:expr, $a:ident, $sc:expr, $yo:expr) => {{
             let sc = $sc;
             if INS {
-                $a = logsum2($a, sc);
+                $a = logsum2_t(lt, $a, sc);
             } else if SH {
                 if sc > $a {
                     $a = sc;
@@ -140,7 +149,8 @@ pub(crate) fn fill<const INS: bool, const SH: bool>(
                 alpha[at(v, jp, 0)] = 0.0;
             }
         } else if t == st::IL || t == st::IR {
-            let mut yvalid = [0usize; super::MAXCONNECT];
+            // the children whose bands hold j - sdr: their d band, row start and transition
+            let mut ch = [(0i32, 0i32, 0usize, 0.0f32, 0usize); super::MAXCONNECT];
             for j in jmin[v]..=jmax[v] {
                 let jp = (j - jmin[v]) as usize;
                 let j_sdr = j - sdr;
@@ -148,21 +158,19 @@ pub(crate) fn fill<const INS: bool, const SH: bool>(
                 for yo in 0..cn {
                     let y = c0 + yo;
                     if j_sdr >= jmin[y] && j_sdr <= jmax[y] {
-                        yvalid[nvalid] = yo;
+                        let jpy = (j_sdr - jmin[y]) as usize;
+                        ch[nvalid] = (hdmin[y][jpy], hdmax[y][jpy], row[y][jpy], tsc_v[yo], yo);
                         nvalid += 1;
                     }
                 }
-                for d in hdmin[v][jp]..=hdmax[v][jp] {
-                    let dp = (d - hdmin[v][jp]) as usize;
-                    let cell = at(v, jp, dp);
+                let (hlo, rv) = (hdmin[v][jp], row[v][jp]);
+                for d in hlo..=hdmax[v][jp] {
+                    let cell = rv + (d - hlo) as usize;
                     let mut a = alpha[cell];
-                    for &yo in &yvalid[..nvalid] {
-                        let y = c0 + yo;
-                        let jpy = (j - jmin[y] - sdr) as usize;
-                        let ds = d - sd;
-                        if ds >= hdmin[y][jpy] && ds <= hdmax[y][jpy] {
-                            let dpy = (ds - hdmin[y][jpy]) as usize;
-                            comb!(cell, a, alpha[at(y, jpy, dpy)] + tsc_v[yo], yo);
+                    let ds = d - sd;
+                    for &(lo, hi, ry, tsc, yo) in &ch[..nvalid] {
+                        if ds >= lo && ds <= hi {
+                            comb!(cell, a, alpha[ry + (ds - lo) as usize] + tsc, yo);
                         }
                     }
                     let x = if t == st::IL {
@@ -175,6 +183,9 @@ pub(crate) fn fill<const INS: bool, const SH: bool>(
                 }
             }
         } else if t != st::B {
+            // the children come after v in the matrix
+            let (av, ach) = alpha.split_at_mut(mx.vstart[v + 1]);
+            let off = mx.vstart[v + 1];
             for yo in 0..cn {
                 let y = c0 + yo;
                 let tsc = tsc_v[yo];
@@ -190,13 +201,14 @@ pub(crate) fn fill<const INS: bool, const SH: bool>(
                     if dn <= dx {
                         let dpn = (dn - hdmin[v][jpv]) as usize;
                         let dpx = (dx - hdmin[v][jpv]) as usize;
-                        let mut dpy = (dn - hdmin[y][jpy] - sd) as usize;
-                        let (rv, ry) = (row[v][jpv], row[y][jpy]);
-                        for dpv in dpn..=dpx {
-                            let mut a = alpha[rv + dpv];
-                            comb!(rv + dpv, a, alpha[ry + dpy] + tsc, yo);
-                            alpha[rv + dpv] = a;
-                            dpy += 1;
+                        let dpy = (dn - hdmin[y][jpy] - sd) as usize;
+                        let (rv, ry) = (row[v][jpv] + dpn, row[y][jpy] - off + dpy);
+                        let dst = &mut av[rv..=rv + (dpx - dpn)];
+                        let src = &ach[ry..ry + dst.len()];
+                        for (k, (a, &x)) in dst.iter_mut().zip(src).enumerate() {
+                            let mut b = *a;
+                            comb!(rv + k, b, x + tsc, yo);
+                            *a = b;
                         }
                     }
                     jpy += 1;
@@ -252,14 +264,15 @@ pub(crate) fn fill<const INS: bool, const SH: bool>(
                     let dpv = (d - hdmin[v][jpv]) as usize;
                     let cell = at(v, jpv, dpv);
                     let mut a = alpha[cell];
-                    for k in kn..=kx {
+                    // k <= d - hdmin[y][..] fails for every k > d
+                    for k in kn..=kx.min(d) {
                         let jyk = (jpy - k) as usize;
                         if k >= d - hdmax[y][jyk] && k <= d - hdmin[y][jyk] {
                             let kpz = (k - hdmin[z][jpz]) as usize;
                             let dpy = (d - hdmin[y][jyk]) as usize;
                             let sc = alpha[at(y, jyk, dpy - k as usize)] + alpha[at(z, jpz, kpz)];
                             if INS {
-                                a = logsum2(a, sc);
+                                a = logsum2_t(lt, a, sc);
                             } else if SH {
                                 if sc > a {
                                     a = sc;

@@ -25,9 +25,9 @@ model without base pairs (Infernal searches those with the HMM alone) is refused
 message; [`docs/cm-scope/cm-scope.typ`](docs/cm-scope/cm-scope.typ) has the plan. These are the
 searches tRNAscan-SE runs, apart from its isotype step (the default pipeline with truncated
 hits). With `--nohmm` and `--max` it is 1.6 and 1.5 times faster than Infernal 1.1.5 on a
-bacterial genome (4 threads each). With the HMM filters it is not yet faster: on that genome,
-one thread each, glocal default 0.8 s against Infernal's 1.0 s, but local default 1.8 s against
-1.0 s and `-g --mid` 3.9 s against 2.6 s (`dev/README.md` says where the time goes).
+bacterial genome (4 threads each), and with the HMM filters 1.1 to 1.2 times faster on one
+thread (local default 1.34 s against 1.49 s, `-g --mid` 2.45 s against 3.04 s; `dev/README.md`
+has the table).
 
 ```sh
 mmhm cmsearch -g --mid --notrunc --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt

@@ -25,7 +25,7 @@ use super::p7envdef::GlocalDef;
 use crate::alphabet::Alphabet;
 use crate::bg::Bg;
 use crate::dp::Filters;
-use crate::dp::fwdback::{DpRange, FMatrix, forward};
+use crate::dp::fwdback::{DpRange, FMatrix, FwdJob, Xf, forward_batch};
 use crate::dp::longtarget::{self as lt, ScoreData, SsvParams, Window};
 use crate::dp::ssvlt::{A64, SsvRows, ssv_scan};
 use crate::error::{Error, Result};
@@ -409,6 +409,10 @@ pub struct DomDetail {
     pub kept: Option<Envelope>,
 }
 
+/// Windows whose local stages run together: the Forward filters of a chunk's windows go to
+/// [`forward_batch`] at once (several side by side, the same scores as one at a time).
+const FWD_CHUNK: usize = 32;
+
 /// One model's filter HMM, configured as `setup_hmm_filter()` and `cm_pli_NewModel()` do.
 pub struct P7Filter {
     pub th: Thresholds,
@@ -433,7 +437,8 @@ pub struct FilterWork {
     gm: Profile,
     bg: Bg,
     filters: Filters,
-    fwd: FMatrix,
+    /// The Forward filter's matrices, one per window of a chunk ([`FWD_CHUNK`]).
+    fwds: Vec<FMatrix>,
     gxf: GMatrix,
     gxb: GMatrix,
     ssv_dp: Vec<A64>,
@@ -511,7 +516,7 @@ impl P7Filter {
             gm: self.gm.clone(),
             bg: self.bg.clone(),
             filters: Filters::new(&self.om),
-            fwd: FMatrix::new(),
+            fwds: Vec::new(),
             gxf: GMatrix::new(),
             gxb: GMatrix::new(),
             ssv_dp: Vec::new(),
@@ -615,29 +620,99 @@ impl P7Filter {
 
         let mut surv = vec![[false; 6]; wins.len()];
         let mut wb = vec![-999.0f32; wins.len()];
-        for (i, &(s, e)) in wins.iter().enumerate() {
-            let sub = &dsq[(s - 1) as usize..e as usize];
-            let wlen = sub.len();
-            let bg = &mut ws.bg;
-            bg.set_length(wlen);
-            let nullsc = bg.null_one(wlen);
-            let mut wd = WinDetail {
-                ws: s,
-                we: e,
-                surv: [false; 6],
-                nullsc,
-                vfsc: None,
-                fwdsc: None,
-                filtersc: None,
-            };
-            let mut filtersc: Option<f32> = None;
-            let r = self.local_stages(ws, sub, nullsc, &mut filtersc, &mut wd, &mut wb[i], counts);
-            wd.filtersc = filtersc;
-            surv[i] = wd.surv;
-            if let Some(d) = detail.as_deref_mut() {
-                d.wins.push(wd);
+        let mut wds: Vec<(WinDetail, Option<f32>, bool)> = Vec::with_capacity(FWD_CHUNK);
+        let mut need: Vec<usize> = Vec::with_capacity(FWD_CHUNK);
+        let mut fwdsc: Vec<std::result::Result<f32, DpRange>> = Vec::with_capacity(FWD_CHUNK);
+        for c0 in (0..wins.len()).step_by(FWD_CHUNK) {
+            let chunk = &wins[c0..(c0 + FWD_CHUNK).min(wins.len())];
+            let sub = |(s, e): (i64, i64)| &dsq[(s - 1) as usize..e as usize];
+            // F1b to F2b, window by window
+            wds.clear();
+            need.clear();
+            for (k, &w) in chunk.iter().enumerate() {
+                let wlen = sub(w).len();
+                ws.bg.set_length(wlen);
+                let nullsc = ws.bg.null_one(wlen);
+                let mut wd = WinDetail {
+                    ws: w.0,
+                    we: w.1,
+                    surv: [false; 6],
+                    nullsc,
+                    vfsc: None,
+                    fwdsc: None,
+                    filtersc: None,
+                };
+                let mut filtersc: Option<f32> = None;
+                let on = self.pre_fwd_stages(
+                    ws,
+                    sub(w),
+                    &mut filtersc,
+                    &mut wd,
+                    &mut wb[c0 + k],
+                    counts,
+                );
+                if on {
+                    need.push(k);
+                }
+                wds.push((wd, filtersc, on));
             }
-            r?;
+            // F3: the Forward filters of the windows that got this far, together (each with the
+            // N, C and J transitions of its length, as p7_oprofile_ReconfigLength() sets them)
+            fwdsc.clear();
+            fwdsc.resize(need.len(), Ok(0.0));
+            if th.do_fwd && !need.is_empty() {
+                let FilterWork { om, fwds, .. } = &mut *ws;
+                if fwds.len() < need.len() {
+                    fwds.resize_with(need.len(), FMatrix::new);
+                }
+                let xfs: Vec<Xf> = need
+                    .iter()
+                    .map(|&k| {
+                        om.reconfig_rest_length(sub(chunk[k]).len());
+                        om.xf
+                    })
+                    .collect();
+                let mut jobs: Vec<FwdJob> = need
+                    .iter()
+                    .zip(fwds.iter_mut())
+                    .zip(&xfs)
+                    .map(|((&k, mx), &xf)| FwdJob {
+                        dsq: sub(chunk[k]),
+                        xf,
+                        rf: None,
+                        mx,
+                        sc: Ok(0.0),
+                    })
+                    .collect();
+                forward_batch(om, &mut jobs, false);
+                for (f, j) in fwdsc.iter_mut().zip(&jobs) {
+                    *f = j.sc;
+                }
+            }
+            // F3 and F3b's verdicts, window by window
+            let mut nf = 0;
+            for (k, (mut wd, mut filtersc, on)) in wds.drain(..).enumerate() {
+                let i = c0 + k;
+                let mut r = Ok(());
+                if on {
+                    r = self.post_fwd_stages(
+                        ws,
+                        sub(chunk[k]),
+                        fwdsc[nf],
+                        &mut filtersc,
+                        &mut wd,
+                        &mut wb[i],
+                        counts,
+                    );
+                    nf += 1;
+                }
+                wd.filtersc = filtersc;
+                surv[i] = wd.surv;
+                if let Some(d) = detail.as_deref_mut() {
+                    d.wins.push(wd);
+                }
+                r?;
+            }
         }
         for (i, &(s, e)) in wins.iter().enumerate() {
             let wlen = e - s + 1;
@@ -701,28 +776,23 @@ impl P7Filter {
         Ok(envs)
     }
 
-    /// One window's local stages: F1b (MSV bias, off by default), F2 and F2b (Viterbi), F3 and
-    /// F3b (local Forward). `wd.surv` and `wb` record how far it got.
-    #[allow(clippy::too_many_arguments)]
-    fn local_stages(
+    /// One window's local stages before Forward: F1b (MSV bias, off by default), F2 and F2b
+    /// (Viterbi). `wd.surv` and `wb` record how far it got; true if it passed them.
+    fn pre_fwd_stages(
         &self,
         ws: &mut FilterWork,
         sub: &[u8],
-        nullsc: f32,
         filtersc: &mut Option<f32>,
         wd: &mut WinDetail,
         wb: &mut f32,
         counts: &mut Counts,
-    ) -> Result<()> {
+    ) -> bool {
         let (th, ev) = (&self.th, &self.ev);
         let wlen = sub.len();
+        let nullsc = wd.nullsc;
         let bits = |sc: f32, null: f32| to_f32(ftz(sc - null) as f64 / LOG2);
         let FilterWork {
-            om,
-            bg,
-            filters,
-            fwd,
-            ..
+            om, bg, filters, ..
         } = ws;
         wd.surv[0] = true;
         let msvbias = th.do_msv && th.do_msvbias;
@@ -733,7 +803,7 @@ impl P7Filter {
             *filtersc = Some(fs);
             let p = gumbel_surv(bits(mfsc, fs) as f64, ev.lmmu as f64, ev.lmlambda as f64);
             if p > th.f1b {
-                return Ok(());
+                return false;
             }
         }
         counts.n_past_msvbias += 1;
@@ -751,7 +821,7 @@ impl P7Filter {
             *wb = wsc;
             let p = gumbel_surv(wsc as f64, ev.lvmu as f64, ev.lvlambda as f64);
             if p > th.f2 {
-                return Ok(());
+                return false;
             }
         }
         counts.n_past_vit += 1;
@@ -762,16 +832,37 @@ impl P7Filter {
             *wb = wsc;
             let p = gumbel_surv(wsc as f64, ev.lvmu as f64, ev.lvlambda as f64);
             if p > th.f2b {
-                return Ok(());
+                return false;
             }
         }
         counts.n_past_vitbias += 1;
         wd.surv[3] = true;
+        true
+    }
+
+    /// The rest of a window's local stages, given its local Forward score `fwd` (unused if
+    /// the Forward filter is off): F3 and F3b (its bias filter).
+    #[allow(clippy::too_many_arguments)]
+    fn post_fwd_stages(
+        &self,
+        ws: &mut FilterWork,
+        sub: &[u8],
+        fwd: std::result::Result<f32, DpRange>,
+        filtersc: &mut Option<f32>,
+        wd: &mut WinDetail,
+        wb: &mut f32,
+        counts: &mut Counts,
+    ) -> Result<()> {
+        let (th, ev) = (&self.th, &self.ev);
+        let wlen = sub.len();
+        let nullsc = wd.nullsc;
+        let bits = |sc: f32, null: f32| to_f32(ftz(sc - null) as f64 / LOG2);
+        let bg = &mut ws.bg;
         let mut fwdsc = 0.0f32;
         if th.do_fwd {
             // HMMER raises an exception on a NaN, zero or infinite score, which cmsearch's
             // default handler makes fatal
-            fwdsc = forward(om, sub, fwd, false).map_err(|e: DpRange| {
+            fwdsc = fwd.map_err(|e: DpRange| {
                 Error::Input(format!(
                     "local Forward filter of a {wlen}-residue window: {e:?}"
                 ))
@@ -787,7 +878,14 @@ impl P7Filter {
         counts.n_past_fwd += 1;
         wd.surv[4] = true;
         if th.do_fwd && th.do_fwdbias {
-            let fs = *filtersc.get_or_insert_with(|| bg.filter_score(sub));
+            let fs = match *filtersc {
+                Some(fs) => fs,
+                None => {
+                    // the window's length, which the bias filter's null model depends on
+                    bg.set_length(wlen);
+                    *filtersc.insert(bg.filter_score(sub))
+                }
+            };
             let wsc = bits(fwdsc, fs);
             *wb = wsc;
             let p = exp_surv(wsc as f64, ev.lftau as f64, ev.lflambda as f64);

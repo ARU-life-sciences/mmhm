@@ -21,7 +21,7 @@ use super::{state_delta, state_right_delta};
 use crate::alphabet::Alphabet;
 
 /// Size of the log-sum tables (`LOGSUM_TBL`).
-const LOGSUM_TBL: usize = 23000;
+pub(crate) const LOGSUM_TBL: usize = 23000;
 
 /// `ilogsum_lookup`: entries are 0 to 1000, so u16 holds them exactly, in half the cache.
 fn ilogsum_table() -> &'static [u16; LOGSUM_TBL] {
@@ -36,12 +36,16 @@ fn ilogsum_table() -> &'static [u16; LOGSUM_TBL] {
     })
 }
 
-fn flogsum_table() -> &'static [f32] {
-    static T: OnceLock<Vec<f32>> = OnceLock::new();
+/// The table of [`logsum2`]. Hot loops take it once and call [`logsum2_t`], which saves the
+/// check that it is initialised on every call.
+pub(crate) fn flogsum_table() -> &'static [f32; LOGSUM_TBL] {
+    static T: OnceLock<Box<[f32; LOGSUM_TBL]>> = OnceLock::new();
     T.get_or_init(|| {
-        (0..LOGSUM_TBL)
-            .map(|i| sre_log2(1.0 + sre_exp2(-(i as f64) / INTSCALE as f64)) as f32)
-            .collect()
+        let mut t = Box::new([0.0f32; LOGSUM_TBL]);
+        for (i, e) in t.iter_mut().enumerate() {
+            *e = sre_log2(1.0 + sre_exp2(-(i as f64) / INTSCALE as f64)) as f32;
+        }
+        t
     })
 }
 
@@ -64,12 +68,20 @@ pub fn ilogsum(s1: i32, s2: i32) -> i32 {
 /// `LogSum2`: log2(2^a + 2^b) in floats, from a table.
 #[inline]
 pub fn logsum2(s1: f32, s2: f32) -> f32 {
+    logsum2_t(flogsum_table(), s1, s2)
+}
+
+/// [`logsum2`] with its table `t` ([`flogsum_table`]).
+#[inline(always)]
+pub(crate) fn logsum2_t(t: &[f32; LOGSUM_TBL], s1: f32, s2: f32) -> f32 {
     let max = if s1 > s2 { s1 } else { s2 };
     let min = if s1 < s2 { s1 } else { s2 };
     if min == f32::NEG_INFINITY || (max - min) >= 23.0 {
         max
     } else {
-        max + flogsum_table()[((max - min) * INTSCALE) as i32 as usize]
+        // (max - min) * INTSCALE < 23000, so the clamp (which lets the bounds check go) never
+        // changes the index
+        max + t[(((max - min) * INTSCALE) as i32 as usize).min(LOGSUM_TBL - 1)]
     }
 }
 
