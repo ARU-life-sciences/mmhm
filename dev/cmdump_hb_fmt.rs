@@ -308,6 +308,31 @@ fn tr_scan_env(
     out: &mut String,
 ) {
     use mmhm::cm::scan_trhb::{TrHbMx, ftr_inside_scan_hb, tr_cyk_scan_hb};
+    // DEV OPTION: MMHM_TR_HITS=FILE takes this envelope's `scan` and `hit` lines from FILE (a
+    // `cmref_hb align` output for the same arguments) instead of scanning, prints them as
+    // they are and aligns those hits: the truncated alignment tested on Infernal's hits.
+    if let Some(lines) = tr_hits_from_env(tag) {
+        let mut hits = Vec::new();
+        for line in lines {
+            writeln!(out, "{line}").unwrap();
+            if line.starts_with("hit\t") {
+                let f: Vec<&str> = line.split('\t').collect();
+                let n = f.len();
+                hits.push(mmhm::cm::scan::ScanHit {
+                    start: f[n - 6].parse().unwrap(),
+                    stop: f[n - 5].parse().unwrap(),
+                    root: f[n - 4].parse().unwrap(),
+                    score: f32::from_bits(u32::from_str_radix(f[n - 3], 16).unwrap()),
+                    mode: f[n - 1].parse().unwrap(),
+                });
+            }
+        }
+        if cmd == 'a' {
+            let amx = if o.amx > 0.0 { o.amx } else { mxsize };
+            tr_align_hits(c, tr, dsq, b, &hits, amx, o.pass, tag, out);
+        }
+        return;
+    }
     let mut mx = TrHbMx::default();
     let (i0, j0) = (st as i64, en as i64);
     let r = if cmd == 'a' || o.inside {
@@ -344,6 +369,30 @@ fn tr_scan_env(
         let amx = if o.amx > 0.0 { o.amx } else { mxsize };
         tr_align_hits(c, tr, dsq, b, &r.scan.hits, amx, o.pass, tag, out);
     }
+}
+
+/// The `scan` and `hit` lines of envelope `tag` in the file named by `MMHM_TR_HITS`, if set
+/// (read once).
+fn tr_hits_from_env(tag: &str) -> Option<&'static [String]> {
+    use std::collections::HashMap;
+    use std::sync::OnceLock;
+    static LINES: OnceLock<Option<HashMap<String, Vec<String>>>> = OnceLock::new();
+    let map = LINES.get_or_init(|| {
+        let path = std::env::var("MMHM_TR_HITS").ok()?;
+        let text = std::fs::read_to_string(&path).expect("MMHM_TR_HITS: cannot read the file");
+        let mut map: HashMap<String, Vec<String>> = HashMap::new();
+        for line in text.lines() {
+            let f: Vec<&str> = line.split('\t').collect();
+            if (f[0] == "scan" || f[0] == "hit") && f.len() > 6 {
+                map.entry(f[1..6].join("\t"))
+                    .or_default()
+                    .push(line.to_string());
+            }
+        }
+        Some(map)
+    });
+    let map = map.as_ref()?;
+    Some(map.get(tag).map_or(&[][..], |v| v.as_slice()))
 }
 
 /// [`align_hits`] for truncated hits: `pli_align_hit()` with `cm_TrAlignHB()`; the line ends
