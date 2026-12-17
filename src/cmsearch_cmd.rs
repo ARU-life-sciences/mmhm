@@ -1,6 +1,7 @@
-//! `mmhm cmsearch`: Infernal's cmsearch without truncated hits (`--notrunc`, which `--nohmm`
-//! and `--max` imply), local or glocal (`-g`), with the default pipeline or `--mid`, `--rfam`,
-//! `--nohmm` or `--max`: its text report and `--tblout` as Infernal 1.1.5 writes them.
+//! `mmhm cmsearch`: Infernal's cmsearch, local or glocal (`-g`), with the default pipeline or
+//! `--mid`, `--rfam`, `--nohmm` or `--max`, with hits truncated at the ends of the targets
+//! (the HMM pipelines' default) or without (`--notrunc`, which `--nohmm` and `--max` imply):
+//! its text report and `--tblout` as Infernal 1.1.5 writes them.
 
 use std::io::{self, Write};
 
@@ -113,10 +114,13 @@ pub struct CmsearchArgs {
     /// The filters of a search space of X Mb [default: the search space]
     #[arg(long = "FZ", value_name = "X", help_heading = "Pipeline")]
     pub fz: Option<f64>,
-    /// No truncated hits: needed by the default pipeline, --mid and --rfam, as mmhm does not
-    /// look for truncated hits (--nohmm and --max never do)
+    /// Don't look for hits truncated at the ends of the targets (--nohmm and --max never do)
     #[arg(long, help_heading = "Pipeline")]
     pub notrunc: bool,
+    /// Truncated hits anywhere in the targets, not only at their ends: not offered yet
+    #[arg(long, help_heading = "Pipeline",
+          conflicts_with_all = ["glocal", "notrunc", "max", "nohmm"])]
+    pub anytrunc: bool,
     /// P-value threshold of the CYK filter [default: 1e-4]
     #[arg(long = "F6", value_name = "X", help_heading = "Pipeline", value_parser = positive)]
     pub f6: Option<f64>,
@@ -148,10 +152,11 @@ impl CmsearchArgs {
         } else {
             Strategy::Default
         };
-        if strategy.hmm() && !self.notrunc {
+        if self.anytrunc {
             return Err(
-                "without --notrunc Infernal also looks for hits truncated at the ends of \
-                 the targets, which mmhm does not offer yet: add --notrunc"
+                "--anytrunc (truncated hits anywhere in the targets) is not offered \
+                        yet: mmhm looks for truncated hits at the ends of the targets (the \
+                        default), or not at all with --notrunc"
                     .into(),
             );
         }
@@ -174,6 +179,7 @@ impl CmsearchArgs {
             null3: !self.nonull3,
             f6: self.f6,
             fz: self.fz,
+            trunc: strategy.hmm() && !self.notrunc,
         })
     }
 }
@@ -258,11 +264,19 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
                 .map_err(io_err)?;
             t.flush().map_err(io_err)?;
         }
+        // cmsearch's tally by pass (acct[pass_idx].n_output, pos_output) summed, and the
+        // truncated passes' share
         let (mut n_output, mut pos_output) = (0u64, 0u64);
+        let (mut n_output_trunc, mut pos_output_trunc) = (0u64, 0u64);
         for h in &res.hits {
             if h.reported || h.included {
+                let len = h.start.abs_diff(h.stop) + 1;
                 n_output += 1;
-                pos_output += h.start.abs_diff(h.stop) + 1;
+                pos_output += len;
+                if h.pass != 1 {
+                    n_output_trunc += 1;
+                    pos_output_trunc += len;
+                }
             }
         }
         let (th, k) = (&res.th, &res.counts);
@@ -271,6 +285,8 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
             clen: cm.clen,
             nseqs: res.nseqs,
             nres: res.nres_searched,
+            nres_researched: res.nres_researched,
+            trunc: opts.trunc,
             ssv: flt(th.do_msv, k.n_past_msv, k.pos_past_msv, th.f1),
             vit: flt(th.do_vit, k.n_past_vit, k.pos_past_vit, th.f2),
             vitbias: flt(th.do_vitbias, k.n_past_vitbias, k.pos_past_vitbias, th.f2b),
@@ -290,6 +306,8 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
             glocal: opts.mode == Mode::Glocal,
             n_output,
             pos_output,
+            n_output_trunc,
+            pos_output_trunc,
         };
         report::statistics(&mut text, &stats);
         let (user1, sys1) = report::process_cpu();

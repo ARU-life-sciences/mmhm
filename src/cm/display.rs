@@ -4,6 +4,7 @@
 
 use super::config::{Configured, favg, fcount};
 use super::parsetree::Parsetree;
+use super::trunc::{pass, trmode};
 use super::{nd, sid, st};
 use crate::alphabet::Alphabet;
 use std::fmt::Write as _;
@@ -320,6 +321,48 @@ impl ModelDisplay {
 /// `(cfrom_span, cto_span, cfrom_emit, cto_emit)`, the span of the node the tree is rooted at
 /// and the first and last consensus positions its states account for.
 pub fn tr_bounds(c: &Configured, md: &ModelDisplay, tr: &Parsetree) -> (i32, i32, i32, i32) {
+    cm_bounds(c, md, tr, TrInfo::STD)
+}
+
+/// How a hit was found, which its display depends on: the pipeline pass (`tr->pass_idx`)
+/// and whether the alignment includes the first (`have_i0`) and the final (`have_j0`)
+/// residue of the sequence that pass searched.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TrInfo {
+    pub pass: usize,
+    pub have_i0: bool,
+    pub have_j0: bool,
+}
+
+impl TrInfo {
+    /// The standard pass (untruncated hits).
+    pub const STD: TrInfo = TrInfo {
+        pass: pass::STD_ANY,
+        have_i0: false,
+        have_j0: false,
+    };
+}
+
+/// `ModeEmitsLeft()`, `ModeEmitsRight()`.
+fn mode_emits_left(mode: u8) -> bool {
+    mode == trmode::J || mode == trmode::L
+}
+fn mode_emits_right(mode: u8) -> bool {
+    mode == trmode::J || mode == trmode::R
+}
+
+/// `ParsetreeToCMBounds(cm, tr, have_i0, have_j0, ...)`: `(cfrom_span, cto_span, cfrom_emit,
+/// cto_emit)`. The emitted span counts each state only on the sides its truncation mode
+/// emits. For a truncated alignment the span is a guess at the full hit's: for a hit
+/// truncated 5' in pass 2, the subtree of the first node going up (by index) from the root
+/// whose span ends elsewhere; for 3' in pass 3, likewise for the start; the whole model for
+/// pass 4 with both ends of the sequence in the alignment, and for pass 5.
+pub fn cm_bounds(
+    c: &Configured,
+    md: &ModelDisplay,
+    tr: &Parsetree,
+    tri: TrInfo,
+) -> (i32, i32, i32, i32) {
     let cm = &c.cm;
     let m = cm.m as i32;
     let (mut cfrom, mut cto) = (cm.clen as i32 + 1, 0i32);
@@ -340,10 +383,14 @@ pub fn tr_bounds(c: &Configured, md: &ModelDisplay, tr: &Parsetree) -> (i32, i32
     for ti in 0..tr.n() {
         let v = tr.state[ti];
         let (is_left, is_right, insert_sd, lpos, rpos);
+        // an EL counts on both sides, whatever the mode
+        let (emits_left, emits_right);
         if v != m {
             let v = v as usize;
             let ndx = cm.ndidx[v];
             (lpos, rpos) = span(ndx);
+            emits_left = mode_emits_left(tr.mode[ti]);
+            emits_right = mode_emits_right(tr.mode[ti]);
             let t = cm.sttype[v];
             let nt = cm.ndtype[ndx];
             (is_left, is_right, insert_sd) = if t == st::IL {
@@ -364,17 +411,43 @@ pub fn tr_bounds(c: &Configured, md: &ModelDisplay, tr: &Parsetree) -> (i32, i32
             let ndx = 1 + cm.ndidx[tr.state[ti - 1] as usize];
             (lpos, rpos) = span(ndx);
             (is_left, is_right, insert_sd) = (true, true, 0);
+            (emits_left, emits_right) = (true, true);
         }
-        if is_left {
+        if is_left && emits_left {
             cfrom = cfrom.min(lpos + insert_sd);
             cto = cto.max(lpos);
         }
-        if is_right {
+        if is_right && emits_right {
             cfrom = cfrom.min(rpos + insert_sd);
             cto = cto.max(rpos);
         }
     }
-    let (sfrom, sto) = span(cm.ndidx[tr.state[1] as usize]);
+    let mut ndx = cm.ndidx[tr.state[1] as usize];
+    let (mut sfrom, mut sto) = span(ndx);
+    if tri.pass == pass::P5_ONLY_FORCE && tri.have_i0 {
+        // the highest node whose subtree ends elsewhere: where the full hit is guessed to
+        // be rooted
+        let mut rpos = sto;
+        while rpos == sto && ndx > 0 {
+            ndx -= 1;
+            rpos = span(ndx).1;
+        }
+        sfrom = span(ndx).0;
+    }
+    if tri.pass == pass::P3_ONLY_FORCE && tri.have_j0 {
+        let mut lpos = sfrom;
+        while lpos == sfrom && ndx > 0 {
+            ndx -= 1;
+            lpos = span(ndx).0;
+        }
+        sto = span(ndx).1;
+    }
+    if (tri.pass == pass::P5_AND_3P_FORCE && tri.have_i0 && tri.have_j0)
+        || tri.pass == pass::P5_AND_3P_ANY
+    {
+        // a guess: the full model
+        (sfrom, sto) = (1, cm.clen as i32);
+    }
     (sfrom, sto, cfrom, cto)
 }
 
@@ -446,6 +519,39 @@ pub fn alidisplay(
     sqfrom: i64,
     sqto: i64,
 ) -> AliDisplay {
+    alidisplay_tr(
+        c,
+        md,
+        tr,
+        ppstr,
+        sc,
+        avgpp,
+        hs,
+        sqname,
+        sqfrom,
+        sqto,
+        TrInfo::STD,
+    )
+}
+
+/// `cm_alidisplay_Create()` for an alignment found in the pipeline pass that `tri` gives:
+/// states show only the halves their truncation mode emits, and a truncated begin is shown
+/// as `<[n]*` before the alignment (5' truncation) or `*[n]>` after it (3'), `n` the
+/// consensus positions [`cm_bounds`] guesses are missing.
+#[allow(clippy::too_many_arguments)]
+pub fn alidisplay_tr(
+    c: &Configured,
+    md: &ModelDisplay,
+    tr: &Parsetree,
+    ppstr: Option<&[u8]>,
+    sc: f32,
+    avgpp: f32,
+    hs: &[u8],
+    sqname: &str,
+    sqfrom: i64,
+    sqto: i64,
+    tri: TrInfo,
+) -> AliDisplay {
     let cm = &c.cm;
     let m = cm.m as i32;
     let sym = ABC.symbols();
@@ -484,9 +590,22 @@ pub fn alidisplay(
                 nt == nd::MATP || nt == nd::MATR,
             )
         };
-        len += l as usize + r as usize;
+        let mode = tr.mode[ti];
+        len += (l && mode_emits_left(mode)) as usize + (r && mode_emits_right(mode)) as usize;
     }
-    let (cfrom_span, cto_span, cfrom_emit, cto_emit) = tr_bounds(c, md, tr);
+    let (cfrom_span, cto_span, cfrom_emit, cto_emit) = cm_bounds(c, md, tr, tri);
+    // truncated begins, shown as local ends are: '<[n]*' (5') and '*[n]>' (3')
+    let (mut ntrunc_r, mut wtrunc_r, mut ntrunc_l, mut wtrunc_l) = (0, 0, 0, 0);
+    if cfrom_span != cfrom_emit {
+        ntrunc_r = cfrom_emit - cfrom_span;
+        wtrunc_r = digits(ntrunc_r) + 4;
+        len += wtrunc_r;
+    }
+    if cto_span != cto_emit {
+        ntrunc_l = cto_span - cto_emit;
+        wtrunc_l = digits(ntrunc_l) + 4;
+        len += wtrunc_l;
+    }
     let mut ad = AliDisplay {
         rfline: md.rf.as_ref().map(|_| vec![b' '; len]),
         ncline: vec![b' '; len],
@@ -532,8 +651,20 @@ pub fn alidisplay(
             pp: u8,
         },
     }
-    let mut pda = vec![Item::State(0)];
     let mut pos = 0usize;
+    if ntrunc_r > 0 {
+        let w = wtrunc_r - 4;
+        ad.csline[pos..pos + wtrunc_r].fill(b'~');
+        let mstr = format!("<[{ntrunc_r:>w$}]*");
+        let sstr = format!("<[{:>w$}]*", "0");
+        ad.model[pos..pos + wtrunc_r].copy_from_slice(mstr.as_bytes());
+        ad.aseq[pos..pos + wtrunc_r].copy_from_slice(sstr.as_bytes());
+        if let Some(l) = ad.ppline.as_mut() {
+            l[pos..pos + wtrunc_r].fill(b'.');
+        }
+        pos += wtrunc_r;
+    }
+    let mut pda = vec![Item::State(0)];
     while let Some(item) = pda.pop() {
         let ti = match item {
             Item::Residue {
@@ -609,6 +740,8 @@ pub fn alidisplay(
         let symj = res(tr.emitr[ti]);
         let t = cm.sttype[v];
         let nt = cm.ndtype[ndx];
+        let mode = tr.mode[ti];
+        let (eleft, eright) = (mode_emits_left(mode), mode_emits_right(mode));
         let (mut lrf, mut rrf, mut lstr, mut rstr, mut lcons, mut rcons) =
             (0u8, 0u8, 0u8, 0u8, 0u8, 0u8);
         let (mut lseq, mut rseq) = (0u8, 0u8);
@@ -620,25 +753,30 @@ pub fn alidisplay(
         };
         let rf_at = |p: i32| md.rf.as_ref().map_or(0, |r| r[(p + 1) as usize]);
         if t == st::IL {
-            do_left = true;
-            lrf = b'.';
-            lstr = b'.';
-            lcons = b'.';
-            lseq = sym[symi as usize].to_ascii_lowercase();
-            if let Some(pp) = ppstr {
-                lpost = pp[(tr.emitl[ti] - 1) as usize];
+            // (an IL in mode R, of a MATP node, shows nothing)
+            if eleft {
+                do_left = true;
+                lrf = b'.';
+                lstr = b'.';
+                lcons = b'.';
+                lseq = sym[symi as usize].to_ascii_lowercase();
+                if let Some(pp) = ppstr {
+                    lpost = pp[(tr.emitl[ti] - 1) as usize];
+                }
             }
         } else if t == st::IR {
-            do_right = true;
-            rrf = b'.';
-            rstr = b'.';
-            rcons = b'.';
-            rseq = sym[symj as usize].to_ascii_lowercase();
-            if let Some(pp) = ppstr {
-                rpost = pp[(tr.emitr[ti] - 1) as usize];
+            if eright {
+                do_right = true;
+                rrf = b'.';
+                rstr = b'.';
+                rcons = b'.';
+                rseq = sym[symj as usize].to_ascii_lowercase();
+                if let Some(pp) = ppstr {
+                    rpost = pp[(tr.emitr[ti] - 1) as usize];
+                }
             }
         } else {
-            if nt == nd::MATP || nt == nd::MATL {
+            if (nt == nd::MATP || nt == nd::MATL) && eleft {
                 do_left = true;
                 lrf = rf_at(lc);
                 lstr = md.cons.cstr[lc as usize];
@@ -652,7 +790,7 @@ pub fn alidisplay(
                     lseq = b'-';
                 }
             }
-            if nt == nd::MATP || nt == nd::MATR {
+            if (nt == nd::MATP || nt == nd::MATR) && eright {
                 do_right = true;
                 rrf = rf_at(rc);
                 rstr = md.cons.cstr[rc as usize];
@@ -669,34 +807,53 @@ pub fn alidisplay(
         }
         let (mut lmid, mut rmid, mut lnnc, mut rnnc) = (b' ', b' ', b' ', b' ');
         if t == st::MP {
-            let tmpsc = degenerate_pair(&c.esc[v], symi, symj);
-            if lseq == lcons.to_ascii_uppercase() && rseq == rcons.to_ascii_uppercase() {
-                lmid = lseq;
-                rmid = rseq;
-            } else if tmpsc >= 0.0 {
-                lmid = b':';
-                rmid = b':';
+            if mode == trmode::L {
+                if lseq == lcons.to_ascii_uppercase() {
+                    lmid = lseq;
+                }
+                lnnc = b'?';
+            } else if mode == trmode::R {
+                if rseq == rcons.to_ascii_uppercase() {
+                    rmid = rseq;
+                }
+                rnnc = b'?';
+            } else if mode == trmode::J {
+                let tmpsc = degenerate_pair(&c.esc[v], symi, symj);
+                if lseq == lcons.to_ascii_uppercase() && rseq == rcons.to_ascii_uppercase() {
+                    lmid = lseq;
+                    rmid = rseq;
+                } else if tmpsc >= 0.0 {
+                    lmid = b':';
+                    rmid = b':';
+                }
+                if tmpsc < 0.0 && !bp_is_canonical(lseq, rseq) {
+                    lnnc = b'v';
+                    rnnc = b'v';
+                }
             }
-            if tmpsc < 0.0 && !bp_is_canonical(lseq, rseq) {
-                lnnc = b'v';
-                rnnc = b'v';
-            }
-        } else if t == st::ML || t == st::IL {
+        } else if (t == st::ML || t == st::IL) && eleft {
             if lseq == lcons.to_ascii_uppercase() {
                 lmid = lseq;
             } else if favg(symi, &c.esc[v][..4]) > 0.0 {
                 lmid = b'+';
             }
-        } else if t == st::MR || t == st::IR {
+        } else if (t == st::MR || t == st::IR) && eright {
             if rseq == rcons.to_ascii_uppercase() {
                 rmid = rseq;
             } else if favg(symj, &c.esc[v][..4]) > 0.0 {
                 rmid = b'+';
             }
         }
-        if cm.stid[v] == sid::MATP_ML || cm.stid[v] == sid::MATP_MR {
+        if (cm.stid[v] == sid::MATP_ML || cm.stid[v] == sid::MATP_MR) && mode == trmode::J {
             lnnc = b'v';
             rnnc = b'v';
+        }
+        if cm.stid[v] == sid::MATP_ML && mode == trmode::L {
+            // the right half is truncated away: canonical or not is unknown
+            lnnc = b'?';
+        }
+        if cm.stid[v] == sid::MATP_MR && mode == trmode::R {
+            rnnc = b'?';
         }
         if do_left {
             if let Some(l) = ad.rfline.as_mut() {
@@ -730,7 +887,20 @@ pub fn alidisplay(
             pda.push(Item::State(tr.nxtl[ti] as usize));
         }
     }
-    debug_assert_eq!(pos, len);
+    if ntrunc_l > 0 {
+        let w = wtrunc_l - 4;
+        ad.csline[pos..pos + wtrunc_l].fill(b'~');
+        let mstr = format!("*[{ntrunc_l:>w$}]>");
+        let sstr = format!("*[{:>w$}]>", "0");
+        ad.model[pos..pos + wtrunc_l].copy_from_slice(mstr.as_bytes());
+        ad.aseq[pos..pos + wtrunc_l].copy_from_slice(sstr.as_bytes());
+        if let Some(l) = ad.ppline.as_mut() {
+            l[pos..pos + wtrunc_l].fill(b'.');
+        }
+        pos += wtrunc_l;
+    }
+    // (a guessed span inside the emitted one leaves its width blank at the end, as in C)
+    debug_assert!(pos == len || ntrunc_r < 0 || ntrunc_l < 0);
     let mut act = [0.0f32; 4];
     for x in tr.emitl[0]..=tr.emitr[0] {
         let ct = fcount(res(x));

@@ -144,3 +144,108 @@ mrum-tRNA.10         -         tRNA5                -          cm        1      
 #target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
 #------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
 boundary             -         tRNA5                -          cm        1       72   100015    99943      -    no    1 0.70   0.0   69.9   1.6e-12 !   tRNAs across the first window's end, one per strand
+== trunc.fa -g --toponly -E 1000
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+full_flanks          -         tRNA5                -          cm        1       72       21       92      +    no    1 0.50   0.0   71.5   4.4e-15 !   tRNA 1 whole, 20 nt each side (112 nt)
+cut5_15              -         tRNA5                -          cm       15       72        1       58      +    5'    2 0.66   0.0   43.9     8e-10 !   tRNA 2 without its first 15 nt
+cut3_12              -         tRNA5                -          cm        1       60       11       73      +    3'    3 0.62   0.0   38.0   1.1e-08 !   tRNA 4 without its last 12 nt
+ends_200             -         tRNA5                -          cm       24       72        1       49      +    5'    2 0.59   0.0   31.6   1.8e-07 !   tRNA 3 cut 5' and tRNA 4 cut 3', 100 nt apart
+mixed                -         tRNA5                -          cm        1       72       76      147      +    no    1 0.50   0.0   31.0   2.3e-07 !   bottom-strand tRNA 6 cut 3', then tRNA 5 cut 5'
+cut53                -         tRNA5                -          cm       11       62        1       53      + 5'&3'    4 0.51   0.0   25.5   2.6e-06 !   tRNA 6 without 10 nt at each end
+both_90              -         tRNA5                -          cm        1       39       51       90      +    3'    3 0.68   0.0   23.9   5.2e-06 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (90 nt)
+both_91              -         tRNA5                -          cm        1       39       52       91      +    3'    3 0.68   0.0   23.9   5.2e-06 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (91 nt)
+ends_200             -         tRNA5                -          cm        1       47      150      199      +    3'    3 0.64   0.0   22.5   9.8e-06 !   tRNA 3 cut 5' and tRNA 4 cut 3', 100 nt apart
+both_90              -         tRNA5                -          cm       33       72        1       40      +    5'    2 0.47   0.0   22.5   9.9e-06 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (90 nt)
+both_91              -         tRNA5                -          cm       33       72        1       40      +    5'    2 0.47   0.0   22.5   9.9e-06 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (91 nt)
+cut5_40              -         tRNA5                -          cm       39       72        1       34      +    5'    2 0.59   0.0   21.0   1.9e-05 !   tRNA 3 without its first 40 nt
+cut3_45              -         tRNA5                -          cm        1       28        1       30      +    3'    3 0.53   0.0   13.7   0.00046 !   the first 30 nt of tRNA 5
+full_flanks          -         tRNA5                -          cm        1       12      101      112      +    3'    3 0.25   0.0   -2.5      0.56 ?   tRNA 1 whole, 20 nt each side (112 nt)
+full_flanks          -         tRNA5                -          cm       62       72        1       11      +    5'    2 0.36   0.0   -4.8       1.6 ?   tRNA 1 whole, 20 nt each side (112 nt)
+cut3_12              -         tRNA5                -          cm       72       72        1        1      +    5'    2 0.00   0.0   -5.7       2.3 ?   tRNA 4 without its last 12 nt
+== trunc.fa -E 1000
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+full_flanks          -         tRNA5                -          cm        1       72       21       92      +    no    1 0.50   0.0   71.4   5.2e-22 !   tRNA 1 whole, 20 nt each side (112 nt)
+cut5_15              -         tRNA5                -          cm       15       72        1       58      +    5'    2 0.66   0.0   43.8     3e-13 !   tRNA 2 without its first 15 nt
+cut3_12              -         tRNA5                -          cm        1       60       11       73      +    3'    3 0.62   0.0   37.8   2.3e-11 !   tRNA 4 without its last 12 nt
+cut53_rc             -         tRNA5                -          cm        9       64       56        1      -    no    1 0.41   0.0   32.7   9.6e-10 !   tRNA 10 without 8 nt at each end, bottom strand
+mixed                -         tRNA5                -          cm        1       57       58        1      -    3'    3 0.50   0.0   31.9   1.8e-09 !   bottom-strand tRNA 6 cut 3', then tRNA 5 cut 5'
+ends_200             -         tRNA5                -          cm       24       72        1       49      +    5'    2 0.59   0.0   31.4   2.4e-09 !   tRNA 3 cut 5' and tRNA 4 cut 3', 100 nt apart
+mixed                -         tRNA5                -          cm        1       72       76      147      +    no    1 0.50   0.0   30.9   3.6e-09 !   bottom-strand tRNA 6 cut 3', then tRNA 5 cut 5'
+cut5_rc              -         tRNA5                -          cm       19       72       65       11      -    5'    2 0.58   0.0   29.7   8.4e-09 !   tRNA 7 without its first 20 nt, bottom strand
+cut3_rc              -         tRNA5                -          cm        1       52       54        1      -    3'    3 0.59   0.0   25.9   1.4e-07 !   tRNA 8 without its last 20 nt, bottom strand
+cut53                -         tRNA5                -          cm       11       62        1       53      + 5'&3'    4 0.51   0.0   25.4     2e-07 !   tRNA 6 without 10 nt at each end
+both_90              -         tRNA5                -          cm        1       39       51       90      +    3'    3 0.68   0.0   23.8   6.4e-07 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (90 nt)
+both_91              -         tRNA5                -          cm        1       39       52       91      +    3'    3 0.68   0.0   23.8   6.4e-07 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (91 nt)
+ends_200             -         tRNA5                -          cm        1       47      150      199      +    3'    3 0.64   0.0   22.4   1.8e-06 !   tRNA 3 cut 5' and tRNA 4 cut 3', 100 nt apart
+both_90              -         tRNA5                -          cm       33       72        1       40      +    5'    2 0.47   0.0   22.3   1.9e-06 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (90 nt)
+both_91              -         tRNA5                -          cm       33       72        1       40      +    5'    2 0.47   0.0   22.3   1.9e-06 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (91 nt)
+cut5_40              -         tRNA5                -          cm       39       72        1       34      +    5'    2 0.59   0.0   20.9   5.5e-06 !   tRNA 3 without its first 40 nt
+cut3_45              -         tRNA5                -          cm        1       28        1       30      +    3'    3 0.53   0.0   13.7    0.0011 !   the first 30 nt of tRNA 5
+cut5_rc              -         tRNA5                -          cm        1        8        8        1      -    3'    3 0.62   0.0   -0.9        43 ?   tRNA 7 without its first 20 nt, bottom strand
+== trunc.fa -g --mid -E 1000
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+full_flanks          -         tRNA5                -          cm        1       72       21       92      +    no    1 0.50   0.0   71.5   8.8e-15 !   tRNA 1 whole, 20 nt each side (112 nt)
+cut5_15              -         tRNA5                -          cm       15       72        1       58      +    5'    2 0.66   0.0   43.9   1.6e-09 !   tRNA 2 without its first 15 nt
+cut3_12              -         tRNA5                -          cm        1       60       11       73      +    3'    3 0.62   0.0   38.0   2.2e-08 !   tRNA 4 without its last 12 nt
+mixed                -         tRNA5                -          cm        1       57       58        1      -    3'    3 0.50   0.0   32.0     3e-07 !   bottom-strand tRNA 6 cut 3', then tRNA 5 cut 5'
+ends_200             -         tRNA5                -          cm       24       72        1       49      +    5'    2 0.59   0.0   31.6   3.6e-07 !   tRNA 3 cut 5' and tRNA 4 cut 3', 100 nt apart
+cut53_rc             -         tRNA5                -          cm        9       64       56        1      - 5'&3'    4 0.41   0.0   31.4   3.9e-07 !   tRNA 10 without 8 nt at each end, bottom strand
+mixed                -         tRNA5                -          cm        1       72       76      147      +    no    1 0.50   0.0   31.0   4.7e-07 !   bottom-strand tRNA 6 cut 3', then tRNA 5 cut 5'
+cut5_rc              -         tRNA5                -          cm       19       72       65       11      -    5'    2 0.58   0.0   29.6   8.7e-07 !   tRNA 7 without its first 20 nt, bottom strand
+cut3_rc              -         tRNA5                -          cm        1       52       54        1      -    3'    3 0.59   0.0   26.0   4.1e-06 !   tRNA 8 without its last 20 nt, bottom strand
+cut53                -         tRNA5                -          cm       11       62        1       53      + 5'&3'    4 0.51   0.0   25.5   5.2e-06 !   tRNA 6 without 10 nt at each end
+both_90              -         tRNA5                -          cm        1       39       51       90      +    3'    3 0.68   0.0   23.9     1e-05 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (90 nt)
+both_91              -         tRNA5                -          cm        1       39       52       91      +    3'    3 0.68   0.0   23.9     1e-05 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (91 nt)
+ends_200             -         tRNA5                -          cm        1       47      150      199      +    3'    3 0.64   0.0   22.5     2e-05 !   tRNA 3 cut 5' and tRNA 4 cut 3', 100 nt apart
+both_90              -         tRNA5                -          cm       33       72        1       40      +    5'    2 0.47   0.0   22.5     2e-05 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (90 nt)
+both_91              -         tRNA5                -          cm       33       72        1       40      +    5'    2 0.47   0.0   22.5     2e-05 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (91 nt)
+cut5_40              -         tRNA5                -          cm       39       72        1       34      +    5'    2 0.59   0.0   21.0   3.8e-05 !   tRNA 3 without its first 40 nt
+cut3_45              -         tRNA5                -          cm        1       28        1       30      +    3'    3 0.53   0.0   13.7   0.00091 !   the first 30 nt of tRNA 5
+full_flanks          -         tRNA5                -          cm        1       12      101      112      +    3'    3 0.25   0.0   -2.5       1.1 ?   tRNA 1 whole, 20 nt each side (112 nt)
+full_flanks          -         tRNA5                -          cm       62       72        1       11      +    5'    2 0.36   0.0   -4.8       3.2 ?   tRNA 1 whole, 20 nt each side (112 nt)
+cut3_12              -         tRNA5                -          cm       72       72        1        1      +    5'    2 0.00   0.0   -5.7       4.7 ?   tRNA 4 without its last 12 nt
+== trunc.fa --rfam -E 1000
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+full_flanks          -         tRNA5                -          cm        1       72       21       92      +    no    1 0.50   0.0   71.4   5.2e-22 !   tRNA 1 whole, 20 nt each side (112 nt)
+cut5_15              -         tRNA5                -          cm       15       72        1       58      +    5'    2 0.66   0.0   43.8     3e-13 !   tRNA 2 without its first 15 nt
+cut3_12              -         tRNA5                -          cm        1       60       11       73      +    3'    3 0.62   0.0   37.8   2.3e-11 !   tRNA 4 without its last 12 nt
+cut53_rc             -         tRNA5                -          cm        9       64       56        1      -    no    1 0.41   0.0   32.7   9.6e-10 !   tRNA 10 without 8 nt at each end, bottom strand
+ends_200             -         tRNA5                -          cm       24       72        1       49      +    5'    2 0.59   0.0   31.4   2.4e-09 !   tRNA 3 cut 5' and tRNA 4 cut 3', 100 nt apart
+mixed                -         tRNA5                -          cm        1       72       76      147      +    no    1 0.50   0.0   30.9   3.6e-09 !   bottom-strand tRNA 6 cut 3', then tRNA 5 cut 5'
+cut5_rc              -         tRNA5                -          cm       19       72       65       11      -    5'    2 0.58   0.0   29.7   8.4e-09 !   tRNA 7 without its first 20 nt, bottom strand
+cut3_rc              -         tRNA5                -          cm        1       52       54        1      -    3'    3 0.59   0.0   25.9   1.4e-07 !   tRNA 8 without its last 20 nt, bottom strand
+cut53                -         tRNA5                -          cm       11       62        1       53      + 5'&3'    4 0.51   0.0   25.4     2e-07 !   tRNA 6 without 10 nt at each end
+both_90              -         tRNA5                -          cm        1       39       51       90      +    3'    3 0.68   0.0   23.8   6.4e-07 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (90 nt)
+both_91              -         tRNA5                -          cm        1       39       52       91      +    3'    3 0.68   0.0   23.8   6.4e-07 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (91 nt)
+ends_200             -         tRNA5                -          cm        1       47      150      199      +    3'    3 0.64   0.0   22.4   1.8e-06 !   tRNA 3 cut 5' and tRNA 4 cut 3', 100 nt apart
+both_90              -         tRNA5                -          cm       33       72        1       40      +    5'    2 0.47   0.0   22.3   1.9e-06 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (90 nt)
+both_91              -         tRNA5                -          cm       33       72        1       40      +    5'    2 0.47   0.0   22.3   1.9e-06 !   the last 40 nt of tRNA 1 and the first 40 of tRNA 2 (91 nt)
+cut5_40              -         tRNA5                -          cm       39       72        1       34      +    5'    2 0.59   0.0   20.9   5.5e-06 !   tRNA 3 without its first 40 nt
+== targets.fa -g -E 1000
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+trna_flank           -         tRNA5                -          cm        1       72      301      373      +    no    1 0.53   0.0   81.3   4.1e-16 !   a tRNA between random flanks
+mrum-tRNA.1          -         tRNA5                -          cm        1       72        1       72      +    no    1 0.50   0.0   71.5   3.1e-14 !   -
+mrum-tRNA.2          -         tRNA5                -          cm        1       72        1       73      +    no    1 0.67   0.0   68.8   9.9e-14 !   -
+mrum-tRNA.3          -         tRNA5                -          cm        1       72        1       74      +    no    1 0.59   0.0   64.2   7.7e-13 !   -
+mrum-tRNA.4          -         tRNA5                -          cm        1       72        1       75      +    no    1 0.61   0.0   62.5   1.6e-12 !   -
+mrum-tRNA.5          -         tRNA5                -          cm        1       72        1       74      +    no    1 0.53   0.0   61.7   2.2e-12 !   -
+mrum-tRNA.6          -         tRNA5                -          cm        1       72        1       73      +    no    1 0.51   0.0   59.3   6.5e-12 !   -
+trna_n               -         tRNA5                -          cm        1       72        1       73      +    no    1 0.53   0.0   59.2   6.7e-12 !   -
+mrum-tRNA.7          -         tRNA5                -          cm        1       72        1       75      +    no    1 0.60   0.0   59.2   6.8e-12 !   -
+mrum-tRNA.8          -         tRNA5                -          cm        1       72        1       74      +    no    1 0.59   0.0   59.1   7.1e-12 !   -
+mrum-tRNA.10         -         tRNA5                -          cm        1       72        1       72      +    no    1 0.42   0.0   57.4   1.5e-11 !   -
+mrum-tRNA.9          -         tRNA5                -          cm        1       72        1      110      +    no    1 0.61   0.0   13.8    0.0031 !   -
+== trunc_long.fa.gz -g -E 1000
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+long                 -         tRNA5                -          cm       19       72        1       55      +    5'    2 0.58   0.0   29.6   7.8e-05 !   tRNA 7 cut 5' at the start and tRNA 8 cut 3' at the end, two windows
+long                 -         tRNA5                -          cm        1       52   100097   100150      +    3'    3 0.59   0.0   26.0   0.00037 !   tRNA 7 cut 5' at the start and tRNA 8 cut 3' at the end, two windows
+== boundary.fa.gz -E 1000
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+boundary             -         tRNA5                -          cm        1       72   100015    99943      -    no    1 0.70   0.0   69.8   1.5e-19 !   tRNAs across the first window's end, one per strand

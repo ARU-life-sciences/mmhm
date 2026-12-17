@@ -118,8 +118,9 @@ pub fn targets(
             r(&h.start.to_string(), posw),
             r(&h.stop.to_string(), posw),
             if h.in_rc { "-" } else { "+" },
-            "no",
-            1,
+            // cm_alidisplay_TruncString(), and the pass that found the hit
+            res.ali[i].as_ref().map_or("no", |a| a.trunc_str()),
+            h.pass,
             f(h.gc as f64, 4, 2),
             f(h.bias as f64, 5, 1),
             f(h.score as f64, 6, 1),

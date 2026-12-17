@@ -13,6 +13,8 @@
 use super::config::sre_log2;
 use super::cp9::{Cp9, emit_map, expected_occupancy};
 use super::{Cm, IMPOSSIBLE, nd, not_impossible, sid, st};
+use crate::float::{ftz, log, logf_via_double, to_f32};
+use crate::profile::{Mode, Profile, ts, xs};
 
 /// Pipeline passes (`PLI_PASS_*`). 0 sums the others in the statistics.
 pub mod pass {
@@ -252,4 +254,107 @@ pub fn cp9_for_pass<'a>(std: &'a Cp9, tr: &'a [Cp9; 3], p: usize) -> &'a Cp9 {
         pass::P5_AND_3P_FORCE | pass::P5_AND_3P_ANY => &tr[2],
         _ => std,
     }
+}
+
+/// The filter HMM's profiles for envelopes of truncated hits (`setup_hmm_filter()` in
+/// `cmsearch.c`, `cm_p7_modelconfig_trunc.c`): `Rgm` for hits truncated 5' (pass 2), `Lgm` for
+/// 3' (pass 3) and `Tgm` for both (pass 4). All three are unihit and score a hit as
+/// `pli_p7_env_def()` wants: Rgm begins anywhere with probability 1/M at the window's first
+/// residue and ends at node M; Lgm begins at node 1 (with the glocal wing retraction) and ends
+/// anywhere at the window's final residue; Tgm is the local profile, made to begin at the
+/// first residue and end at the final one.
+#[derive(Clone, Debug)]
+pub struct TruncProfiles {
+    pub rgm: Profile,
+    pub lgm: Profile,
+    pub tgm: Profile,
+}
+
+impl TruncProfiles {
+    /// From the local (`lgm_local`) and the glocal (`gm`) profiles of the filter HMM, both
+    /// configured for length 100 as `setup_hmm_filter()` configures them.
+    pub fn new(gm_local: &Profile, gm: &Profile) -> TruncProfiles {
+        let mut tgm = gm_local.clone();
+        config_5p_and_3p_trunc(&mut tgm, 100);
+        let mut rgm = gm.clone();
+        config_5p_trunc(&mut rgm, 100);
+        let mut lgm = gm.clone();
+        config_3p_trunc(&mut lgm, 100);
+        TruncProfiles { rgm, lgm, tgm }
+    }
+}
+
+/// `p7_ProfileConfig5PrimeTrunc(gm, L)` on a glocal profile: uniform entry 1/M into every
+/// match state, unihit (no J), and no N->N loop, so the hit starts at the first residue; the
+/// mode is `p7_UNIGLOCAL` so ends are only out of node M. `nj` stays as it was (1, multihit),
+/// which [`reconfig_length_5p_trunc`] uses.
+pub fn config_5p_trunc(gm: &mut Profile, l: usize) {
+    debug_assert!(!gm.mode.is_local());
+    // log(1. / gm->M), in double
+    let entry = to_f32(log(1.0 / gm.m as i32 as f64));
+    for k in 1..=gm.m {
+        gm.tsc[k - 1][ts::BM] = entry;
+    }
+    gm.mode = Mode::UniGlocal;
+    gm.xsc[xs::N][xs::MOVE] = 0.0;
+    gm.xsc[xs::E][xs::MOVE] = 0.0;
+    gm.xsc[xs::N][xs::LOOP] = f32::NEG_INFINITY;
+    gm.xsc[xs::E][xs::LOOP] = f32::NEG_INFINITY;
+    gm.l = 0;
+    reconfig_length_5p_trunc(gm, l);
+}
+
+/// `p7_ProfileConfig3PrimeTrunc(hmm, gm, L)` on a glocal profile: glocal entry (the wing
+/// retraction this recomputes is the one `gm` already has, the same code on the same HMM),
+/// unihit, no C->C loop so the hit ends at the final residue, and mode `p7_UNILOCAL` so it may
+/// end out of any node.
+pub fn config_3p_trunc(gm: &mut Profile, l: usize) {
+    debug_assert!(!gm.mode.is_local());
+    gm.mode = Mode::UniLocal;
+    gm.xsc[xs::C][xs::MOVE] = 0.0;
+    gm.xsc[xs::E][xs::MOVE] = 0.0;
+    gm.xsc[xs::C][xs::LOOP] = f32::NEG_INFINITY;
+    gm.xsc[xs::E][xs::LOOP] = f32::NEG_INFINITY;
+    gm.l = 0;
+    reconfig_length_3p_trunc(gm, l);
+}
+
+/// `p7_ProfileConfig5PrimeAnd3PrimeTrunc(gm, L)` on a local profile: unihit, no N->N or C->C
+/// loops, `nj` 0 and no length configuration.
+pub fn config_5p_and_3p_trunc(gm: &mut Profile, l: usize) {
+    debug_assert!(gm.mode == Mode::Local);
+    for s in [xs::N, xs::C, xs::E] {
+        gm.xsc[s][xs::MOVE] = 0.0;
+        gm.xsc[s][xs::LOOP] = f32::NEG_INFINITY;
+    }
+    gm.nj = 0.0;
+    gm.l = l;
+    gm.mode = Mode::UniLocal;
+}
+
+/// The C and J move and loop probabilities of the truncated profiles for target length `l`:
+/// `(1 + nj) / (L + 1 + nj)` and its complement, in float.
+fn trunc_length_probs(nj: f32, l: usize) -> (f32, f32) {
+    let pmove = ftz((1.0 + nj) / ((l as i32 as f32 + 1.0) + nj));
+    (pmove, 1.0 - pmove)
+}
+
+/// `p7_ReconfigLength5PrimeTrunc(gm, L)`: C (and J) transitions for a target of length `l`.
+pub fn reconfig_length_5p_trunc(gm: &mut Profile, l: usize) {
+    debug_assert!(gm.mode == Mode::UniGlocal);
+    let (pmove, ploop) = trunc_length_probs(gm.nj, l);
+    let (lp, mv) = (logf_via_double(ploop), logf_via_double(pmove));
+    gm.xsc[xs::C] = [lp, mv];
+    gm.xsc[xs::J] = [lp, mv];
+    gm.l = l;
+}
+
+/// `p7_ReconfigLength3PrimeTrunc(gm, L)`: N (and J) transitions for a target of length `l`.
+pub fn reconfig_length_3p_trunc(gm: &mut Profile, l: usize) {
+    debug_assert!(gm.mode == Mode::UniLocal);
+    let (pmove, ploop) = trunc_length_probs(gm.nj, l);
+    let (lp, mv) = (logf_via_double(ploop), logf_via_double(pmove));
+    gm.xsc[xs::N] = [lp, mv];
+    gm.xsc[xs::J] = [lp, mv];
+    gm.l = l;
 }

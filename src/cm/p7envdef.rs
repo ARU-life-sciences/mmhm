@@ -5,6 +5,7 @@
 //! coordinates and its glocal Forward score.
 
 use super::gdp::{GMatrix, g_domain_decoding, g_forward, g_stochastic_trace};
+use crate::error::{Error, Result};
 use crate::float::ftz;
 use crate::profile::Profile;
 use crate::rng::Rng;
@@ -94,21 +95,28 @@ impl GlocalDef {
 
     /// `p7_domaindef_GlocalByPosteriorHeuristics(sq, gm, gxf, gxb, ..., do_null2 = FALSE)`:
     /// `gxf` and `gxb` are the Forward and Backward matrices of `dsq` (the window, unpadded)
-    /// with `gm`, a multihit glocal profile configured for the window's length. `gm` is
-    /// switched to unihit and back. The envelopes found are appended to [`Self::dcl`], which
-    /// the caller clears (Infernal's `ddef->ndom = 0`).
+    /// with `gm`, a multihit glocal profile configured for the window's length, which is
+    /// switched to unihit and back; or one of the unihit profiles of truncated hits
+    /// ([`super::trunc::TruncProfiles`]), which is never reconfigured. The envelopes found are
+    /// appended to [`Self::dcl`], which the caller clears (Infernal's `ddef->ndom = 0`). An
+    /// error, as in Infernal, if a unihit profile finds a region that looks like several
+    /// domains (`eslEINCONCEIVABLE`).
     pub fn by_posterior_heuristics(
         &mut self,
         dsq: &[u8],
         gm: &mut Profile,
         gxf: &GMatrix,
         gxb: &GMatrix,
-    ) {
+    ) -> Result<()> {
         let n = dsq.len();
         let save_l = gm.l;
+        // a unihit profile is never reconfigured (length nor mode)
+        let save_mode_is_unihit = !gm.mode.is_multihit();
         g_domain_decoding(gm, gxf, gxb, &mut self.btot, &mut self.etot, &mut self.mocc);
         self.nexpected = self.btot[n];
-        gm.reconfig_unihit(save_l);
+        if !save_mode_is_unihit {
+            gm.reconfig_unihit(save_l);
+        }
 
         let mut i: Option<usize> = None;
         let mut triggered = false;
@@ -126,6 +134,11 @@ impl GlocalDef {
                 let i0 = i.unwrap();
                 self.nregions += 1;
                 if self.is_multidomain_region(i0, j) {
+                    if save_mode_is_unihit {
+                        return Err(Error::Input(
+                            "unexpected failure during glocal envelope defn".into(),
+                        ));
+                    }
                     self.nclustered += 1;
                     gm.reconfig_multihit(save_l);
                     let mut fwd = std::mem::take(&mut self.fwd);
@@ -155,7 +168,10 @@ impl GlocalDef {
                 triggered = false;
             }
         }
-        gm.reconfig_multihit(save_l);
+        if !save_mode_is_unihit {
+            gm.reconfig_multihit(save_l);
+        }
+        Ok(())
     }
 
     fn is_multidomain_region(&self, i: usize, j: usize) -> bool {
