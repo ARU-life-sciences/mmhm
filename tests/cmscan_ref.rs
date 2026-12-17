@@ -228,6 +228,48 @@ fn cmscan_header_counts_threads_as_infernal() {
     assert_eq!(line(Some("0")), "0 [--cpu]");
 }
 
+/// A bad record after good ones: as cmscan, which reads one query at a time, the queries before
+/// it are reported (text and table, without the table's trailer or the report's `[ok]`), then
+/// the run fails.
+#[test]
+fn cmscan_reports_the_queries_before_a_bad_record() {
+    let (dir, _) = workdir("badtail");
+    let good = std::fs::read_to_string(dir.join("trnascan.fa")).unwrap();
+    let two: String = good
+        .split_inclusive('\n')
+        .scan(0, |n, l| {
+            *n += l.starts_with('>') as usize;
+            Some((*n, l))
+        })
+        .take_while(|&(n, _)| n <= 2)
+        .map(|(_, l)| l)
+        .collect();
+    std::fs::write(
+        dir.join("badtail.fa"),
+        format!("{two}>bad\nACGU%ACGU\n>after\nACGU\n"),
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+        .current_dir(&dir)
+        .args(["cmscan", "--notrunc", "--noali", "--tblout", "t", "duo.cm"])
+        .arg("badtail.fa")
+        .env("MM_NO_PROVENANCE", "1")
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !out.status.success() && err.contains("illegal character"),
+        "{err}"
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    let queries: Vec<&str> = text.lines().filter(|l| l.starts_with("Query:")).collect();
+    assert_eq!(queries.len(), 2, "{text}");
+    assert!(queries[1].contains("CELF22B7.t000002"));
+    assert!(!text.contains("[ok]"));
+    let tbl = std::fs::read_to_string(dir.join("t")).unwrap();
+    assert!(tbl.contains("CELF22B7.t000002") && !tbl.contains("# Program:"));
+}
+
 #[test]
 fn cmscan_refuses_what_it_does_not_offer_and_bad_input() {
     let (dir, _) = workdir("refusals");

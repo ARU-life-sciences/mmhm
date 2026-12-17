@@ -1150,3 +1150,77 @@ pub fn read_clans(path: &str, models: &[&str]) -> Result<Clans, String> {
     }
     Ok(c)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The fast markup runs only on sets of 5,000 hits or more, which no golden has: it must
+    /// mark as the pairwise one, which the goldens check, on dense random hits of either
+    /// strand, some already removed.
+    #[test]
+    fn fast_markup_marks_as_the_pairwise_one() {
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut rnd = |n: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) % n
+        };
+        for (round, &(nhits, qlen)) in [(50, 200), (400, 3_000), (3_000, 20_000), (6_000, 100_000)]
+            .iter()
+            .enumerate()
+        {
+            let in_rc = round % 2 == 1;
+            let hits: Vec<ScanHit> = (0..nhits)
+                .map(|i| {
+                    let len = 1 + rnd(120) as i64;
+                    let a = 1 + rnd((qlen - len) as u64) as i64;
+                    let (start, stop) = if in_rc {
+                        (a + len - 1, a)
+                    } else {
+                        (a, a + len - 1)
+                    };
+                    ScanHit {
+                        model: i % 7,
+                        hit: CmHit {
+                            seq: 0,
+                            start,
+                            stop,
+                            in_rc,
+                            score: 0.0,
+                            bias: 0.0,
+                            gc: 0.0,
+                            cfrom: 1,
+                            cto: 1,
+                            pvalue: 1.0,
+                            evalue: 1.0,
+                            removed: rnd(10) == 0,
+                            reported: true,
+                            included: false,
+                        },
+                        ali: None,
+                        marked: false,
+                        any: None,
+                        win: None,
+                    }
+                })
+                .collect();
+            // the set in a shuffled order, as the sort by E-value leaves it
+            let mut set: Vec<usize> = (0..nhits).collect();
+            for i in (1..set.len()).rev() {
+                set.swap(i, rnd(i as u64 + 1) as usize);
+            }
+            let (mut slow, mut fast) = (hits.clone(), hits);
+            mark_memeff(&mut slow, &set);
+            mark_fast(&mut fast, &set, qlen);
+            let marks = |h: &[ScanHit]| {
+                h.iter()
+                    .map(|x| (x.marked, x.any, x.win))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(marks(&slow), marks(&fast), "{nhits} hits in {qlen}");
+            assert!(slow.iter().any(|x| x.marked && x.win.is_some()));
+        }
+    }
+}

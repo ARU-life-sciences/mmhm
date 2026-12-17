@@ -17,14 +17,51 @@ use mmhm::cm::cmscan::{self, Clans, Target};
 use mmhm::cm::report::{self, Layout};
 use mmhm::cm::search::{SearchCache, SearchOpts, Strategy, cmsearch_cached};
 use mmhm::cm::{Cm, Configured, Mode, config::configure, read_cms};
-use mmhm::seqfile::Seq;
+use mmhm::seqfile::{Event, FastaStream, Seq};
 use mmio::log::step;
 use rayon::prelude::*;
 
 use super::{
-    Through, create, ctime_utc, open_stream, plural, positive, provenance, read_query_batch,
-    threads, write_provenance,
+    SCAN_BATCH_RESIDUES, SCAN_BATCH_SEQS, Through, create, ctime_utc, open_stream, plural,
+    positive, provenance, threads, write_provenance,
 };
+
+/// The next batch of whole query sequences (empty at the end of the file), and the error
+/// that ended the reading, if one did. The sequences before the error are kept: cmscan reads
+/// one query at a time (`esl_sqio_Read()`), so it reports every query before a bad record,
+/// then fails.
+fn read_queries(stream: &mut FastaStream) -> (Vec<Seq>, Option<String>) {
+    let mut batch: Vec<Seq> = Vec::new();
+    let mut nres = 0;
+    let mut cur: Option<Seq> = None;
+    loop {
+        let mut buf = Vec::new();
+        let dsq = match cur.as_mut() {
+            Some(s) => &mut s.dsq,
+            None => &mut buf,
+        };
+        match stream.next(dsq, 1 << 22) {
+            Err(e) => return (batch, Some(e.to_string())),
+            Ok(Event::Seq { name, desc }) => {
+                cur = Some(Seq {
+                    name,
+                    desc,
+                    dsq: Vec::new(),
+                });
+            }
+            Ok(Event::Residues { last }) => {
+                if last && let Some(s) = cur.take() {
+                    nres += s.dsq.len();
+                    batch.push(s);
+                    if nres >= SCAN_BATCH_RESIDUES || batch.len() >= SCAN_BATCH_SEQS {
+                        return (batch, None);
+                    }
+                }
+            }
+            Ok(Event::Eof) => return (batch, None),
+        }
+    }
+}
 
 #[derive(Args)]
 #[command(
@@ -298,13 +335,11 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
 
     // the queries are read a batch at a time, as cmscan reads them one at a time
     let mut stream = open_stream(&a.seqfile, Alphabet::Rna, nt)?;
-    let mut seqs = read_query_batch(&mut stream)?;
+    let (mut seqs, mut failed) = read_queries(&mut stream);
     if seqs.is_empty() {
         // as Infernal, which reads no sequence from it either
-        return Err(format!(
-            "Sequence file {} is empty or misformatted",
-            a.seqfile
-        ));
+        return Err(failed
+            .unwrap_or_else(|| format!("Sequence file {} is empty or misformatted", a.seqfile)));
     }
     step!(
         "scanning the query sequences in {} against {}",
@@ -347,22 +382,21 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
     let mut first = 0;
     loop {
         if first == seqs.len() {
-            scanning.to(stream.text_read());
-            // as cmscan: the queries before a bad one are written, then it stops
-            seqs = match read_query_batch(&mut stream) {
-                Ok(b) => b,
-                Err(e) => {
-                    if let Some(t) = &mut tbl {
-                        t.flush().map_err(io_err)?;
-                    }
-                    out.flush().map_err(io_err)?;
-                    return Err(e);
+            // as cmscan: the queries before a bad record are written, then it stops
+            if let Some(e) = failed.take() {
+                if let Some(t) = &mut tbl {
+                    t.flush().map_err(io_err)?;
                 }
-            };
+                out.flush().map_err(io_err)?;
+                return Err(e);
+            }
+            scanning.to(stream.text_read());
+            (seqs, failed) = read_queries(&mut stream);
             first = 0;
-            if seqs.is_empty() {
+            if seqs.is_empty() && failed.is_none() {
                 break;
             }
+            continue;
         }
         // a batch of queries
         let mut last = first;
