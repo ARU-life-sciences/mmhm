@@ -15,8 +15,8 @@ for c in sorted(os.listdir(root)):
         v = [l.rstrip("\n").split("\t") for l in open(f"{d}/{var}/cmshim.log")]
     except FileNotFoundError:
         continue
-    b = [x for x in b if x[0] != "cmscan" and x[6] != "-h"]
-    v = [x for x in v if x[0] != "cmscan" and x[6] != "-h"]
+    b = [x for x in b if not x[0].endswith("cmscan") and x[6] != "-h"]
+    v = [x for x in v if not x[0].endswith("cmscan") and x[6] != "-h"]
     if len(b) != len(v):
         print(f"{c}: call counts differ ({len(b)} vs {len(v)})", file=sys.stderr)
         continue

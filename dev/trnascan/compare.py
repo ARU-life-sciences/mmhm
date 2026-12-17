@@ -63,7 +63,7 @@ def read_shim(d):
             f = ln.rstrip("\n").split("\t")
             eng, wall, rss, rc, args = f[0], float(f[1]), int(f[2]), f[5], f[6] if len(f) > 6 else ""
             a = args.split()
-            if eng == "cmscan":
+            if eng in ("cmscan", "mmhm-cmscan"):
                 kind = "cmscan"
             elif a == ["-h"]:
                 kind = "help"

@@ -1,11 +1,35 @@
 #!/bin/bash
-# cmscan shim for tRNAscan-SE: always Infernal 1.1.5's cmscan (mmhm has none).
-# If $CMSHIM_LOG is set, its time is logged as engine "cmscan" (same columns as cmsearch).
+# cmscan shim for tRNAscan-SE (its isotype step), routed as wrap/cmsearch is, by $ENGINE:
+#   mmhm (default) calls with --notrunc (all of tRNAscan-SE's) -> mmhm cmscan; others (-h) ->
+#                  Infernal 1.1.5's cmscan. CMSCAN_ENGINE=infernal keeps every cmscan call on
+#                  Infernal (as for the first results, from before mmhm had cmscan).
+#   infernal       everything -> Infernal (the baseline)
+#   all            everything -> mmhm, -h included
+# If $CMSHIM_LOG is set, each call is logged as engine "cmscan" (Infernal) or "mmhm-cmscan",
+# with the same columns as wrap/cmsearch.
 INF=${CMSHIM_INFERNAL:-/software/team301/tRNAscan-SE/infernal-1.1.5/src}/cmscan
-if [[ -z ${CMSHIM_LOG:-} ]]; then exec "$INF" "$@"; fi
+MMHM=${CMSHIM_MMHM:-}
+
+engine=cmscan
+case "${ENGINE:-mmhm}" in
+  infernal) ;;
+  all) engine=mmhm-cmscan ;;
+  *) if [[ ${CMSCAN_ENGINE:-mmhm} != infernal ]]; then
+       for a in "$@"; do [[ $a == --notrunc ]] && engine=mmhm-cmscan; done
+     fi ;;
+esac
+if [[ $engine == mmhm-cmscan ]]; then
+  [[ -n $MMHM ]] || { echo "set CMSHIM_MMHM to the mmhm binary" >&2; exit 2; }
+  cmd=("$MMHM" cmscan "$@")
+else
+  cmd=("$INF" "$@")
+fi
+export MM_LOG=quiet
+
+if [[ -z ${CMSHIM_LOG:-} ]]; then exec "${cmd[@]}"; fi
 tf=$(mktemp "${TMPDIR:-/tmp}/cmshim.XXXXXX")
-/usr/bin/time -f '%e	%M	%U	%S' -o "$tf" "$INF" "$@"
+/usr/bin/time -f '%e	%M	%U	%S' -o "$tf" "${cmd[@]}"
 rc=$?
-printf '%s\t%s\t%s\t%s\n' cmscan "$(tail -n1 "$tf")" "$rc" "$*" >> "$CMSHIM_LOG"
+printf '%s\t%s\t%s\t%s\n' "$engine" "$(tail -n1 "$tf")" "$rc" "$*" >> "$CMSHIM_LOG"
 rm -f "$tf"
 exit $rc
