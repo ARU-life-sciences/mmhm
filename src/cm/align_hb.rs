@@ -512,13 +512,13 @@ fn outside_align(c: &Configured, b: &Bands, dsq: &[u8], omx: &mut HbMx, ins: &Hb
                                 if j + 1 < jmin[yu] || j + 1 > jmax[yu] {
                                     continue;
                                 }
-                                let jpy = (j - jmin[yu]) as usize;
-                                if d + 2 < hdmin[yu][jpy + 1] || d + 2 > hdmax[yu][jpy + 1] {
+                                let jpy1 = (j + 1 - jmin[yu]) as usize;
+                                if d + 2 < hdmin[yu][jpy1] || d + 2 > hdmax[yu][jpy1] {
                                     continue;
                                 }
-                                let dpy = d - hdmin[yu][jpy + 1];
+                                let dpy = d - hdmin[yu][jpy1];
                                 let e = esc[res(i - 1) * KP + res(j + 1)];
-                                s = logsum2(s, beta[at(yu, jpy as i32 + 1, dpy + 2)] + tsc + e);
+                                s = logsum2(s, beta[at(yu, jpy1 as i32, dpy + 2)] + tsc + e);
                             }
                             st::ML | st::IL => {
                                 if d == j {
@@ -542,13 +542,13 @@ fn outside_align(c: &Configured, b: &Bands, dsq: &[u8], omx: &mut HbMx, ins: &Hb
                                 if j + 1 < jmin[yu] || j + 1 > jmax[yu] {
                                     continue;
                                 }
-                                let jpy = (j - jmin[yu]) as usize;
-                                if d + 1 < hdmin[yu][jpy + 1] || d + 1 > hdmax[yu][jpy + 1] {
+                                let jpy1 = (j + 1 - jmin[yu]) as usize;
+                                if d + 1 < hdmin[yu][jpy1] || d + 1 > hdmax[yu][jpy1] {
                                     continue;
                                 }
-                                let dpy = d - hdmin[yu][jpy + 1];
+                                let dpy = d - hdmin[yu][jpy1];
                                 let e = esc[res(j + 1)];
-                                s = logsum2(s, beta[at(yu, jpy as i32 + 1, dpy + 1)] + tsc + e);
+                                s = logsum2(s, beta[at(yu, jpy1 as i32, dpy + 1)] + tsc + e);
                             }
                             st::S | st::E | st::D => {
                                 if j < jmin[yu] || j > jmax[yu] {

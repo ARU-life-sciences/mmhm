@@ -308,3 +308,71 @@ fn align_hits(
         out.push('\n');
     }
 }
+
+/// Parses `cmref_hb`'s options (those before the files): -g, --tau, --win, --inside,
+/// --null3, -T, --amx. Returns (glocal, options).
+pub fn parse_opts(opts: &[String]) -> Result<(bool, Opts), String> {
+    let mut glocal = false;
+    let mut o = Opts {
+        tau: 5e-6,
+        win: 0,
+        inside: false,
+        null3: false,
+        cutoff: 0.0,
+        amx: 0.0,
+    };
+    let mut i = 0;
+    let num = |i: usize| -> Result<&str, String> {
+        opts.get(i + 1)
+            .map(|s| s.as_str())
+            .ok_or(format!("{} needs a value", opts[i]))
+    };
+    while i < opts.len() {
+        match opts[i].as_str() {
+            "-g" => glocal = true,
+            "--inside" => o.inside = true,
+            "--null3" => o.null3 = true,
+            "--tau" => o.tau = num(i)?.parse().map_err(|e| format!("--tau: {e}"))?,
+            "--win" => o.win = num(i)?.parse().map_err(|e| format!("--win: {e}"))?,
+            "-T" => o.cutoff = num(i)?.parse().map_err(|e| format!("-T: {e}"))?,
+            "--amx" => o.amx = num(i)?.parse().map_err(|e| format!("--amx: {e}"))?,
+            a => return Err(format!("unknown option {a}")),
+        }
+        if matches!(opts[i].as_str(), "--tau" | "--win" | "-T" | "--amx") {
+            i += 1;
+        }
+        i += 1;
+    }
+    Ok((glocal, o))
+}
+
+/// The whole `cmref_hb` dump: `cmd` 'c' (cp9; `seqfile` unused), 'b', 's' or 'a' for every
+/// model in `cmfile`, configured as cmsearch does (local unless `glocal`).
+pub fn dump(
+    cmd: char,
+    glocal: bool,
+    o: &Opts,
+    cmfile: &std::path::Path,
+    seqfile: Option<&std::path::Path>,
+) -> Result<String, Box<dyn std::error::Error>> {
+    use mmhm::cm::{CmReader, Mode, config::configure};
+    let mode = if glocal { Mode::Glocal } else { Mode::Local };
+    let mut r = CmReader::open(cmfile)?;
+    let seqs = match seqfile {
+        Some(p) if cmd != 'c' => {
+            mmhm::seqfile::read_fasta(p.to_str().ok_or("path")?, Alphabet::Rna)?
+        }
+        _ => Vec::new(),
+    };
+    let mut out = String::new();
+    while let Some(cm) = r.read()? {
+        let c = configure(&cm, mode, Some((1e-7, 1e-15)))?;
+        let h = Cp9::for_model(&cm, &c);
+        if cmd == 'c' {
+            out.push_str(&cp9(&c, &h));
+        } else {
+            run(&c, &h, &seqs, cmd, o, &mut out);
+        }
+    }
+    Ok(out)
+}
