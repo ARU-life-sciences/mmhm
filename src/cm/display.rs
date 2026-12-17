@@ -586,11 +586,14 @@ pub fn alidisplay(
                 for x in 0..numwidth - 1 {
                     l[pos + 2 + x] = b'.';
                 }
+                // C adds the double 0.05 to the float average: in double (an average of
+                // 0.95 is '9', not '*')
+                let q = ppavg as f64 + 0.05;
                 l[pos + numwidth + 1] = if tr.emitl[ti] <= tr.emitr[ti] {
-                    if ppavg + 0.05 >= 1.0 {
+                    if q >= 1.0 {
                         b'*'
                     } else {
-                        ((ppavg + 0.05) * 10.0) as u8 + b'0'
+                        (q * 10.0) as u8 + b'0'
                     }
                 } else {
                     b'.'
