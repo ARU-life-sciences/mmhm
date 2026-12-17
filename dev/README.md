@@ -1085,3 +1085,20 @@ Results:
   | `--rfam`        | 0.78           | 0.82        | 0.69       |
 
   `-g --mid` now spends 64% in the Forward filter (Infernal 69%).
+- 2026-12-17, mutation checks of the D&C alignment, the alignment display and the report
+  (`dev/cm_mutate.py`: 11 one-line changes, each built and run against `tests/cm_ref.rs`): 6
+  caught by the goldens (a 7th, the description width, once long names and descriptions were
+  added to them). The other 5 were frozen and run through the farm differential's `--nohmm`
+  and `--max` cases (10 testsuite model files, 60+ cases each), then through targets made to
+  need local ends and to give ties (emitted sequences with 8-25 residues cut from the middle
+  or a 15-residue A or AU run put in it, plus 300 residues of A and of AU repeat; local and
+  glocal `--nohmm`, `-T` down to -5; 11 model files x 4 option sets, 1,766 hits): every
+  report identical to Infernal's, for the current build and for all 5 mutants. They are:
+  the EL length in `vinside` (a local end inside a V problem scored with the residues the
+  state emits counted in), the order of the EL scan in `v_splitter` and in the generic
+  splitter (which of equal scores wins), a local begin into the root taken only if 1 bit better, and the
+  bifurcation index the display uses for a BEGR node (Infernal reuses the last BEGL's; the
+  mutant takes its own). The last cannot change these models' output: both give face counts
+  in the same class (0, 1, 2 or more), which is all the display uses. The others change an
+  alignment only when a local end or an exact tie decides it, which none of these targets
+  produced; they stay untested.
