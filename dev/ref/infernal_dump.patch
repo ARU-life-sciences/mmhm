@@ -1,0 +1,183 @@
+--- a/src/cm_pipeline.c
++++ b/src/cm_pipeline.c
+@@ -22,6 +22,23 @@
+ #include "hmmer.h"
+ 
+ #include "infernal.h"
++#include <math.h>
++#include <inttypes.h>
++/* mmhm reference dumps (dev/ref/build_p7ref.sh): set MM_P7DUMP=FILE */
++static FILE *mm_dump(void) {
++  static int init = 0; static FILE *f = NULL;
++  if (!init) { const char *p = getenv("MM_P7DUMP"); if (p) { f = fopen(p, "w"); setvbuf(f, NULL, _IOFBF, 1<<20); } init = 1; }
++  return f;
++}
++static void mm_acct(const char *tag, CM_PLI_ACCT *a) {
++  FILE *f = mm_dump(); if (!f) return;
++  fprintf(f, "%s\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64
++             "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\n", tag,
++          a->n_past_msv, a->n_past_msvbias, a->n_past_vit, a->n_past_vitbias, a->n_past_fwd, a->n_past_fwdbias,
++          a->n_past_gfwd, a->n_past_gfwdbias, a->n_past_edef, a->n_past_edefbias,
++          a->pos_past_msv, a->pos_past_msvbias, a->pos_past_vit, a->pos_past_vitbias, a->pos_past_fwd, a->pos_past_fwdbias,
++          a->pos_past_gfwd, a->pos_past_gfwdbias, a->pos_past_edef, a->pos_past_edefbias);
++}
+ 
+ static int  pli_p7_filter          (CM_PIPELINE *pli, P7_OPROFILE *om, P7_BG *bg, float *p7_evparam, P7_SCOREDATA *msvdata, const ESL_SQ *sq, int64_t **ret_ws, int64_t **ret_we, float **ret_wb, int *ret_nwin);
+ static int  pli_p7_env_def         (CM_PIPELINE *pli, P7_OPROFILE *om, P7_BG *bg, float *p7_evparam, const ESL_SQ *sq, int64_t *ws, int64_t *we, int nwin, P7_HMM **opt_hmm, P7_PROFILE **opt_gm, 
+@@ -1053,6 +1070,10 @@
+      * minimum value for <x> from --wcx so that <x> is always obeyed.)
+      */
+     pli->maxW = ESL_MAX(pli->wmult * cm_W, pli->cmult * cm_clen);
++    if (mm_dump()) fprintf(mm_dump(), "TH\t%.1f\t%d\t%d\t%d%d%d%d%d%d%d%d%d%d%d\t%a\t%a\t%a\t%a\t%a\t%a\t%a\t%a\t%a\t%a\t%a\n",
++      pli->Z, pli->maxW, cm_W, pli->do_msv, pli->do_msvbias, pli->do_vit, pli->do_vitbias, pli->do_fwd, pli->do_fwdbias,
++      pli->do_gfwd, pli->do_gfwdbias, pli->do_edef, pli->do_edefbias, pli->do_fcyk,
++      pli->F1, pli->F1b, pli->F2, pli->F2b, pli->F3, pli->F3b, pli->F4, pli->F4b, pli->F5, pli->F5b, pli->F6);
+   }
+   if(pli->mode == CM_SEARCH_SEQS || modmode == CM_NEWMODEL_CM) { 
+     /* set B updates: case 1 and 3 do these (they require a valid CM) */
+@@ -1322,6 +1343,7 @@
+ 
+   if (sq->n == 0) return eslOK;    /* silently skip length 0 seqs; they'd cause us all sorts of weird problems */
+ 
++  if (mm_dump()) fprintf(mm_dump(), "SQ\t%s\t%" PRId64 "\t%" PRId64 "\t%" PRId64 "\t%d\n", sq->name, sq->start, sq->end, sq->n, in_rc);
+   if ((! pli->do_edef) && (pli->do_one_cmpass || pli->do_one_cmpass_olap)) { 
+     ESL_FAIL(eslEINVAL, pli->errbuf, "cm_Pipeline() entered with do_edef as FALSE but do_one_cmpass or do_one_cmpass_olap is TRUE, coding bug.");
+   }
+@@ -2633,6 +2655,12 @@
+     }
+   }     
+   pli->acct[pli->cur_pass_idx].n_past_msv += nwin;
++  float *mm_nul = NULL, *mm_vf = NULL, *mm_fw = NULL, *mm_fs = NULL;
++  if (mm_dump()) {
++    mm_nul = malloc(sizeof(float) * ESL_MAX(1, nwin)); mm_vf = malloc(sizeof(float) * ESL_MAX(1, nwin));
++    mm_fw  = malloc(sizeof(float) * ESL_MAX(1, nwin)); mm_fs = malloc(sizeof(float) * ESL_MAX(1, nwin));
++    for (i = 0; i < nwin; i++) mm_nul[i] = mm_vf[i] = mm_fw[i] = mm_fs[i] = NAN;
++  }
+   
+   /*********************************************/
+   /* allocate and initialize survAA, which will keep track of number of windows surviving each stage */
+@@ -2653,7 +2681,7 @@
+     wlen = we[i] - ws[i] + 1;
+ 
+     p7_bg_SetLength(bg, wlen);
+-    p7_bg_NullOne  (bg, subdsq, wlen, &nullsc);
++    p7_bg_NullOne  (bg, subdsq, wlen, &nullsc); if (mm_nul) mm_nul[i] = nullsc;
+ 
+ #if eslDEBUGLEVEL >= 2
+     if(cur_do_msv) printf("#DEBUG: SURVIVOR window %5d [%10" PRId64 "..%10" PRId64 "] survived SSV       ? bits ? P\n", i, ws[i], we[i]);
+@@ -2669,7 +2697,7 @@
+       p7_oprofile_ReconfigMSVLength(om, wlen);
+       p7_MSVFilter(subdsq, wlen, om, pli->oxf, &mfsc);
+       p7_bg_FilterScore(bg, subdsq, wlen, &filtersc);
+-      have_filtersc = TRUE;
++      have_filtersc = TRUE; if (mm_fs) mm_fs[i] = filtersc;
+       
+       wsc = (mfsc - filtersc) / eslCONST_LOG2;
+       P   = esl_gumbel_surv(wsc,  p7_evparam[CM_p7_LMMU],  p7_evparam[CM_p7_LMLAMBDA]);
+@@ -2708,7 +2736,7 @@
+       /******************************************************************************/
+       /* Filter 2: Viterbi with p7 HMM */
+       /* Second level filter: ViterbiFilter(), multihit with <om> */
+-      p7_ViterbiFilter(subdsq, wlen, om, pli->oxf, &vfsc);
++      p7_ViterbiFilter(subdsq, wlen, om, pli->oxf, &vfsc); if (mm_vf) mm_vf[i] = vfsc;
+       wsc   = (vfsc - nullsc) / eslCONST_LOG2; 
+       P     = esl_gumbel_surv(wsc,  p7_evparam[CM_p7_LVMU],  p7_evparam[CM_p7_LVLAMBDA]);
+       wp[i] = P;
+@@ -2727,7 +2755,7 @@
+       if(! have_filtersc) { 
+ 	p7_bg_FilterScore(bg, subdsq, wlen, &filtersc);
+       }
+-      have_filtersc = TRUE;
++      have_filtersc = TRUE; if (mm_fs) mm_fs[i] = filtersc;
+       wsc = (vfsc - filtersc) / eslCONST_LOG2;
+       P = esl_gumbel_surv(wsc,  p7_evparam[CM_p7_LVMU],  p7_evparam[CM_p7_LVLAMBDA]);
+       wp[i] = P;
+@@ -2748,7 +2776,7 @@
+       /******************************************************************************/
+       /* Filter 3: Forward with p7 HMM */
+       /* Parse it with Forward and obtain its real Forward score. */
+-      p7_ForwardParser(subdsq, wlen, om, pli->oxf, &fwdsc);
++      p7_ForwardParser(subdsq, wlen, om, pli->oxf, &fwdsc); if (mm_fw) mm_fw[i] = fwdsc;
+       wsc = (fwdsc - nullsc) / eslCONST_LOG2; 
+       P = esl_exp_surv(wsc,  p7_evparam[CM_p7_LFTAU],  p7_evparam[CM_p7_LFLAMBDA]);
+       wp[i] = P;
+@@ -2767,7 +2795,7 @@
+       if (! have_filtersc) { 
+ 	p7_bg_FilterScore(bg, subdsq, wlen,     &filtersc);
+       }
+-      have_filtersc = TRUE;
++      have_filtersc = TRUE; if (mm_fs) mm_fs[i] = filtersc;
+       wsc = (fwdsc - filtersc) / eslCONST_LOG2;
+       P = esl_exp_surv(wsc,  p7_evparam[CM_p7_LFTAU],  p7_evparam[CM_p7_LFLAMBDA]);
+       wp[i] = P;
+@@ -2814,6 +2842,14 @@
+     }
+   }
+  
++  if (mm_dump()) {
++    for (i = 0; i < nwin; i++)
++      fprintf(mm_dump(), "W\t%d\t%" PRId64 "\t%" PRId64 "\t%d%d%d%d%d%d\t%a\t%a\t%a\t%a\n", i, ws[i], we[i],
++        survAA[p7_SURV_F1][i], survAA[p7_SURV_F1b][i], survAA[p7_SURV_F2][i], survAA[p7_SURV_F2b][i], survAA[p7_SURV_F3][i], survAA[p7_SURV_F3b][i],
++        mm_nul[i], mm_vf[i], mm_fw[i], mm_fs[i]);
++    free(mm_nul); free(mm_vf); free(mm_fw); free(mm_fs);
++    mm_acct("AF", &(pli->acct[pli->cur_pass_idx]));
++  }
+   /* Finally, create list of just those that survived fwd, and merge any overlapping windows together */
+   if(nsurv_fwd > 0) { 
+     ESL_ALLOC(new_ws, sizeof(int64_t) * nsurv_fwd);
+@@ -2868,6 +2904,7 @@
+     if(wb != NULL) { free(wb); wb = NULL; }
+   }
+ 
++  if (mm_dump()) for (i = 0; i < nsurv_fwd; i++) fprintf(mm_dump(), "MW\t%d\t%" PRId64 "\t%" PRId64 "\t%a\n", i, ws[i], we[i], wb[i]);
+   if(survAA != NULL) { 
+     for (i = 0; i < Np7_SURV; i++) free(survAA[i]);
+     free(survAA);
+@@ -3134,6 +3171,7 @@
+       }
+ #endif      
+       /* Does this score exceed our glocal forward filter threshold? If not, move on to next seq */
++      if (mm_dump()) fprintf(mm_dump(), "GF\t%d\t%" PRId64 "\t%" PRId64 "\t%a\t%a\t%a\n", i, ws[i], we[i], nullsc, fwdsc, P);
+       if(P > pli->F4) continue;
+ 
+       pli->acct[pli->cur_pass_idx].n_past_gfwd++;
+@@ -3161,6 +3199,7 @@
+ 	  sc_for_pvalue = (fwdsc - filtersc) / eslCONST_LOG2;
+ 	  P = esl_exp_surv (sc_for_pvalue,  p7_evparam[CM_p7_GFMU],  p7_evparam[CM_p7_GFLAMBDA]);
+ 	}
++	if (mm_dump()) fprintf(mm_dump(), "GB\t%d\t%a\t%a\n", i, filtersc, P);
+ 	if(P > pli->F4b) continue;
+ #if eslDEBUGLEVEL >= 2 
+ 	printf("#DEBUG: SURVIVOR window %5d [%10" PRId64 "..%10" PRId64 "] survived gFwdBias  %6.2f bits  P %g\n", i, ws[i], we[i], sc_for_pvalue, P);
+@@ -3204,6 +3243,7 @@
+     } /* end of 'else' entered if (! do_local_envdef) */
+     
+     if (status != eslOK) ESL_FAIL(status, pli->errbuf, "envelope definition workflow failure"); /* eslERANGE can happen */
++    if (mm_dump()) fprintf(mm_dump(), "DD\t%d\t%a\t%d\t%d\t%d\t%d\t%d\n", i, bcksc, pli->ddef->nregions, pli->ddef->nclustered, pli->ddef->noverlaps, pli->ddef->nenvelopes, pli->ddef->ndom);
+     if (pli->ddef->nregions   == 0)  continue; /* score passed threshold but there's no discrete domains here       */
+     if (pli->ddef->nenvelopes == 0)  continue; /* rarer: region was found, stochastic clustered, no envelopes found */
+     
+@@ -3241,6 +3281,7 @@
+       /***************************************************/
+       
+       /* check if we can skip this envelope based on its P-value */
++      if (mm_dump()) fprintf(mm_dump(), "DM\t%d\t%" PRId64 "\t%" PRId64 "\t%a\t%a\t%a\n", d, pli->ddef->dcl[d].ienv, pli->ddef->dcl[d].jenv, pli->ddef->dcl[d].envsc, env_sc_for_pvalue, P);
+       if(P > pli->F5) { 
+ 	if(pli->ddef->dcl[d].ad) p7_alidisplay_Destroy(pli->ddef->dcl[d].ad);
+ 	continue;
+@@ -3289,6 +3330,7 @@
+       es[nenv] = pli->ddef->dcl[d].ienv + ws[i] - 1;
+       ee[nenv] = pli->ddef->dcl[d].jenv + ws[i] - 1;
+       eb[nenv] = env_sc_for_pvalue;
++      if (mm_dump()) fprintf(mm_dump(), "EN\t%" PRId64 "\t%" PRId64 "\t%a\n", es[nenv], ee[nenv], eb[nenv]);
+       nenv++;
+     }
+ 
+@@ -3296,6 +3338,7 @@
+   }
+ 
+   /* clean up, set return variables, and return */
++  mm_acct("AE", &(pli->acct[pli->cur_pass_idx]));
+   if(seq != NULL) esl_sq_Destroy(seq);
+ 
+   *ret_es   = es;

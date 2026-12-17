@@ -7,6 +7,9 @@
 
 pub mod config;
 pub mod file;
+pub mod gdp;
+pub mod p7envdef;
+pub mod p7filter;
 pub mod scan;
 pub mod search;
 pub mod tblout;
