@@ -23,14 +23,30 @@ from the banner's version lines and the CPU time. Truncated hits are not offered
 filtered pipelines need `--notrunc` (`--nohmm` and `--max` imply it), and a local search of a
 model without base pairs (Infernal searches those with the HMM alone) is refused with a
 message; [`docs/cm-scope/cm-scope.typ`](docs/cm-scope/cm-scope.typ) has the plan. These are the
-searches tRNAscan-SE runs, apart from its isotype step (the default pipeline with truncated
-hits). With `--nohmm` and `--max` it is 1.6 and 1.5 times faster than Infernal 1.1.5 on a
+searches tRNAscan-SE runs, apart from its truncated-tRNA search (the default pipeline with
+truncated hits); its isotype step is `cmscan` (below). With mmhm as its cmsearch (and Infernal
+for that one search and cmscan), tRNAscan-SE 2.0.12 wrote the same output as with Infernal in 61
+of 61 runs (`dev/trnascan/`). With `--nohmm` and `--max` it is 1.6 and 1.5 times faster than Infernal 1.1.5 on a
 bacterial genome (4 threads each), and with the HMM filters 1.1 to 1.2 times faster on one
 thread (local default 1.34 s against 1.49 s, `-g --mid` 2.45 s against 3.04 s; `dev/README.md`
 has the table).
 
 ```sh
 mmhm cmsearch -g --mid --notrunc --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt
+```
+
+`mmhm cmscan` is Infernal's cmscan on the same terms: each query sequence against every model of a
+CM database, with cmsearch's pipelines and options, the report and `--tblout` (`--fmt 1`, `2` or
+`3`; format 2 marks the hits that overlap a better one of another model, with `--clanin`,
+`--oclan` and `--oskip`). It reads the database's text, so it needs no `cmpress` (Infernal's
+cmscan does). Reports and tables are identical to Infernal 1.1.5's on the cases compared
+(`tests/data/ref/cmscan.txt`, `dev/README.md`), at any `--cpu`, tRNAscan-SE's isotype search
+among them. On that search (440 tRNAs against the 22 eukaryotic isotype models) it takes 58.6
+s against Infernal's 75.6 s on one thread and 25.6 s against 51.2 s on four, using 79 MB
+against 42 MB:
+
+```sh
+mmhm cmscan -g --mid --toponly --notrunc --cpu 4 --fmt 2 --tblout iso.tbl -o iso.out TRNAinf-euk-iso tRNAs.fa
 ```
 
 The scans need no pressing: they read the `.hmm` text. For a big database read often, press it once:

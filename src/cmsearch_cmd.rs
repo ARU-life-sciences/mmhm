@@ -207,7 +207,7 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
         show_acc: a.acc,
     };
     let mut text = String::new();
-    header(&mut text, a, a.cpu.unwrap_or(nt));
+    header(&mut text, a);
     out.write_all(text.as_bytes()).map_err(io_err)?;
 
     let mut reader = CmReader::open(&a.cmfile).map_err(|e| e.to_string())?;
@@ -322,8 +322,8 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
 }
 
 /// The run header (`output_header()` in cmsearch.c): the options given, in Infernal's order
-/// and words.
-fn header(o: &mut String, a: &CmsearchArgs, ncpus: usize) {
+/// and words; the thread count is Infernal's ([`report::header_threads`]).
+fn header(o: &mut String, a: &CmsearchArgs) {
     use report::header_line as line;
     report::banner(o);
     line(o, "query CM file", &a.cmfile);
@@ -425,7 +425,6 @@ fn header(o: &mut String, a: &CmsearchArgs, ncpus: usize) {
             line(o, "truncated hit detection", "off [due to --nohmm]");
         }
     }
-    let cpu = if a.cpu.is_some() { " [--cpu]" } else { "" };
-    line(o, "number of worker threads", &format!("{ncpus}{cpu}"));
+    report::header_threads(o, a.cpu);
     report::header_end(o);
 }

@@ -6,6 +6,7 @@
 //! `dev/ref/cmref.c` dumps Infernal's values for comparison.
 
 pub mod align_hb;
+pub mod cmscan;
 pub mod config;
 pub mod cp9;
 pub mod display;

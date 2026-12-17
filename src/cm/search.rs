@@ -22,6 +22,8 @@
 //! cmsearch: E-values, greedy removal of overlapping hits (from overlapping windows too),
 //! sorting by E-value and the reporting and inclusion thresholds.
 
+use std::sync::{Arc, Mutex, OnceLock};
+
 use rayon::prelude::*;
 
 use super::Cm;
@@ -208,7 +210,8 @@ fn windows(seqs: &[Seq], max_w: usize) -> Vec<Window> {
 /// The search of one model, set up (`cm_pli_NewModel()`).
 struct Plan<'a> {
     c: &'a Configured,
-    sm: ScanModel,
+    /// The scanner of `--nohmm` and `--max` (the HMM banded stages make their own matrices).
+    sm: Option<ScanModel>,
     o: &'a SearchOpts,
     /// CYK filter cutoff, bits.
     fcyk_cutoff: f32,
@@ -221,9 +224,9 @@ struct Plan<'a> {
 
 /// The HMM filters and the HMM banded CM stages of one model.
 struct HbStages {
-    p7: P7Filter,
-    cp9: Cp9,
-    md: ModelDisplay,
+    p7: Arc<P7Filter>,
+    cp9: Arc<Cp9>,
+    md: Arc<ModelDisplay>,
     /// The CYK filter's threshold and the score of P = 10 F6 (`cyk_env_cutoff`), with the
     /// filter's E-value parameters.
     f6: f64,
@@ -232,6 +235,32 @@ struct HbStages {
     fcyk_lambda: f64,
     /// `pli_mxsize_limit_from_W()`, Mb.
     mxsize: f32,
+}
+
+/// What [`cmsearch`] sets up for a configured model before its HMM banded stages (the filter
+/// HMM for given thresholds, the CP9 HMM, the display's model lines), kept for a caller that
+/// searches one model many times, as cmscan does ([`cmsearch_cached`]): one per configured
+/// model, small (a few times the model's size); the results are the same without it.
+#[derive(Default)]
+pub struct SearchCache {
+    cp9: OnceLock<Arc<Cp9>>,
+    md: OnceLock<Arc<ModelDisplay>>,
+    /// The filter HMM made for some thresholds.
+    p7: Mutex<Option<(Thresholds, Arc<P7Filter>)>>,
+}
+
+impl SearchCache {
+    fn filter(&self, raw: &Cm, w: usize, th: Thresholds) -> Result<Arc<P7Filter>> {
+        let mut p7 = self.p7.lock().unwrap_or_else(|e| e.into_inner());
+        match &*p7 {
+            Some((t, f)) if *t == th => Ok(f.clone()),
+            _ => {
+                let f = Arc::new(P7Filter::new(raw, w, th)?);
+                *p7 = Some((th, f.clone()));
+                Ok(f)
+            }
+        }
+    }
 }
 
 /// Work space of the HMM banded path, one per task.
@@ -291,6 +320,10 @@ fn bias_gc(c: &Configured, null3: bool, res: &[u8]) -> (f32, f32) {
 
 impl Plan<'_> {
     /// `cm_Pipeline()` on one strand of a window: `w` is the window's residues on that strand.
+    fn scanner(&self) -> &ScanModel {
+        self.sm.as_ref().expect("the scanner of --nohmm and --max")
+    }
+
     fn strand(&self, w: &[u8], seq: usize, in_rc: bool) -> StrandHits {
         let n = w.len() as i64;
         let mut out = StrandHits::new();
@@ -306,7 +339,7 @@ impl Plan<'_> {
                     cutoff: self.fcyk_cutoff,
                     null3: self.o.null3,
                 };
-                let mut hits = cyk_scan(self.c, &self.sm, w, 1, n, &o).hits;
+                let mut hits = cyk_scan(self.c, self.scanner(), w, 1, n, &o).hits;
                 hits.sort_by(|a, b| a.start.cmp(&b.start).then(a.stop.cmp(&b.stop)));
                 let wm1 = self.c.w as i64 - 1;
                 let mut h = 0;
@@ -346,7 +379,7 @@ impl Plan<'_> {
             null3: self.o.null3,
         };
         for &(es, ee) in &env {
-            for h in inside_scan(self.c, &self.sm, w, es, ee, &o).hits {
+            for h in inside_scan(self.c, self.scanner(), w, es, ee, &o).hits {
                 let res = &w[(h.start - 1) as usize..h.stop as usize];
                 // pli_align_hit(): the null3 correction of the hit and its G+C
                 let (bias, gc) = bias_gc(self.c, self.o.null3, res);
@@ -515,6 +548,18 @@ impl Plan<'_> {
 /// Searches `seqs` (digital RNA) with one model, `raw` as read and `c` configured, as
 /// cmsearch does.
 pub fn cmsearch(raw: &Cm, c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult> {
+    cmsearch_cached(&SearchCache::default(), raw, c, seqs, o)
+}
+
+/// [`cmsearch`], keeping what it sets up for the model in `cache` (one per configured model)
+/// from one call to the next.
+pub fn cmsearch_cached(
+    cache: &SearchCache,
+    raw: &Cm,
+    c: &Configured,
+    seqs: &[Seq],
+    o: &SearchOpts,
+) -> Result<CmResult> {
     let cm = &c.cm;
     let Some(exp) = &cm.exp else {
         return Err(Error::Input(format!(
@@ -558,9 +603,15 @@ pub fn cmsearch(raw: &Cm, c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Resul
         // F6env = ESL_MIN(1.0, F6 * (float) cykenvx), and the score of that P-value
         let f6env = (th.f6 * CYKENVX).min(1.0);
         Some(HbStages {
-            p7: P7Filter::new(raw, c.w, th)?,
-            cp9: Cp9::for_model(raw, c),
-            md: ModelDisplay::new(c),
+            p7: cache.filter(raw, c.w, th)?,
+            cp9: cache
+                .cp9
+                .get_or_init(|| Arc::new(Cp9::for_model(raw, c)))
+                .clone(),
+            md: cache
+                .md
+                .get_or_init(|| Arc::new(ModelDisplay::new(c)))
+                .clone(),
             f6: th.f6,
             cyk_env_cutoff: (fe.mu_extrap + f6env.ln() / (-fe.lambda)) as f32,
             fcyk_mu: fe.mu_extrap,
@@ -572,7 +623,7 @@ pub fn cmsearch(raw: &Cm, c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Resul
     };
     let plan = Plan {
         c,
-        sm: ScanModel::new(c),
+        sm: (!o.strategy.hmm()).then(|| ScanModel::new(c)),
         o,
         fcyk_cutoff,
         t,

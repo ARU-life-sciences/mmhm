@@ -14,11 +14,25 @@
   offered yet, so the filtered pipelines need `--notrunc` (`--nohmm` and `--max` never look
   for them), and a local search of a model without base pairs, which Infernal runs with its
   HMM alone, is refused with a message (`-g` searches it with the CM). These are the searches
-  tRNAscan-SE runs, apart from its truncated-hit and isotype steps. One thread, the
+  tRNAscan-SE runs, apart from its truncated-tRNA search: with mmhm as its cmsearch for the
+  rest, tRNAscan-SE 2.0.12 wrote the same files as with Infernal in 61 of 61 runs (plant
+  organelles, a bacterial genome, pieces of two eukaryote genomes; `-O`, `-E`, `-B`, `-A`, `-M`,
+  with `--mid` and `--max`; `dev/trnascan/`). One thread, the
   *M. ruminantium* genome and a tRNA model: the local default pipeline 1.34 s against
   Infernal's 1.49 s, `-g --mid` 2.45 s against 3.04 s; with `--nohmm` and `--max` 1.6 and 1.5
   times faster at 4 threads (`dev/README.md` has the tables). The scanners run each window and
   strand as a task on `--cpu` threads.
+- New subcommand `cmscan`: Infernal 1.1.5's cmscan on the same terms, each query sequence
+  against every model of a CM database with cmsearch's pipelines and options, the report and
+  `--tblout` in formats 1, 2 and 3 (format 2 marks hits that overlap a better one of another
+  model; `--clanin`, `--oclan`, `--oskip`). It reads the database's text and needs no `cmpress`.
+  Reports and tables are identical to Infernal's: 16 cases under `cargo test`, and on the farm
+  98 of 102 cases (7 databases, among them tRNAscan-SE's four isotype databases, 14-15 option
+  sets each), also at `--cpu 4`; the other 4 are refused as in cmsearch (a local filtered search
+  reaching a model without base pairs). tRNAscan-SE's isotype search (440 tRNAs against the 22
+  eukaryotic isotype models, `-g --mid --toponly --notrunc`) takes 58.6 s against Infernal's
+  75.6 s on one thread and 25.6 s against 51.2 s on four, in up to twice Infernal's memory
+  (79 MB against 42 MB on one thread).
 - mmft 0.8.0 and mm-io 0.2.1: `--log FILE` is refused when FILE is one of the inputs, instead of
   emptying it. The tables are unchanged.
 

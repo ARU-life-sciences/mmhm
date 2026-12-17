@@ -33,6 +33,42 @@ pub fn header_line(out: &mut String, label: &str, value: &str) {
     let _ = writeln!(out, "# {:<39}{value}", format!("{label}:"));
 }
 
+/// The number of CPUs online, as `esl_threads_GetCPUCount()` (`sysconf(_SC_NPROCESSORS_ONLN)`)
+/// counts them: from `/sys/devices/system/cpu/online` (`0-51,64-67`), else the CPUs this
+/// process may use.
+fn cpus_online() -> usize {
+    let count = |s: &str| -> Option<usize> {
+        let mut n = 0;
+        for r in s.trim().split(',') {
+            n += match r.split_once('-') {
+                Some((a, b)) => {
+                    (b.parse::<usize>().ok()? + 1).checked_sub(a.parse::<usize>().ok()?)?
+                }
+                None => r.parse::<usize>().map(|_| 1).ok()?,
+            };
+        }
+        Some(n)
+    };
+    std::fs::read_to_string("/sys/devices/system/cpu/online")
+        .ok()
+        .and_then(|s| count(&s))
+        .filter(|&n| n > 0)
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
+}
+
+/// The header's `number of worker threads` line, Infernal's whatever mmhm runs on: `--cpu`
+/// (default 4, `CMNCPU`) up to the CPUs online, marked `[--cpu]` when it was given another
+/// value than the default (`esl_opt_IsUsed()` compares it with the default).
+pub fn header_threads(out: &mut String, cpu: Option<usize>) {
+    let ncpus = cpu.unwrap_or(4).min(cpus_online());
+    let used = if cpu.is_some_and(|n| n != 4) {
+        " [--cpu]"
+    } else {
+        ""
+    };
+    header_line(out, "number of worker threads", &format!("{ncpus}{used}"));
+}
+
 /// The end of the run header.
 pub fn header_end(out: &mut String) {
     out.push_str(DASHES);
