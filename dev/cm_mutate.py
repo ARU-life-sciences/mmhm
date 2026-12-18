@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Mutation checks for the CM alignment and report: apply one change at a time, build, run
-tests/cm_ref.rs (release), record caught/survived, restore the file. Run from the repo root:
+tests/cm_ref.rs (release; a mutant can name another test file, as the cmscan ones do), record
+caught/survived, restore the file. Run from the repo root:
 
     python3 dev/cm_mutate.py [NAME ...]     # all mutants, or the named ones
 
@@ -97,11 +98,37 @@ MUTANTS = [
     ("align TrCYK fallback at 1x", "src/cm/align_trhb.rs",
      "let mx2 = 2.0 * mxsize;",
      "let mx2 = 1.0 * mxsize;"),
+    # cmscan's truncated hits (tests/cmscan_ref.rs)
+    ("cmscan trunc off", "src/cmscan_cmd.rs",
+     "trunc: strategy.hmm() && !self.notrunc,",
+     "trunc: false,", "cmscan_ref"),
+    ("cmscan E-value sort pass key", "src/cm/cmscan.rs",
+     "            .then(x.start.cmp(&y.start))\n            .then(y.pass.cmp(&x.pass))\n",
+     "            .then(x.start.cmp(&y.start))\n", "cmscan_ref"),
+    ("cmscan fmt 1/3 pass column", "src/cm/cmscan.rs",
+     "        trunc_of(sh),\n        h.pass,",
+     "        trunc_of(sh),\n        1,", "cmscan_ref"),
+    ("cmscan fmt 2 trunc column", "src/cm/cmscan.rs",
+     "            trunc_of(sh),\n            h.pass,",
+     "            \"no\",\n            h.pass,", "cmscan_ref"),
+    ("cmscan stats residues searched", "src/cm/cmscan.rs",
+     "((nres - t.nres_researched) / t.nmodels as u64)",
+     "(nres / t.nmodels as u64)", "cmscan_ref"),
+    ("cmscan stats re-searched count", "src/cm/cmscan.rs",
+     "        t.trunc as i64,",
+     "        1,", "cmscan_ref"),
+    ("cmscan stats truncated residues twice", "src/cm/cmscan.rs",
+     "g(frac(t.pos_output + t.pos_output_trunc), 0, 4)",
+     "g(frac(t.pos_output), 0, 4)", "cmscan_ref"),
+    ("cmscan truncated hit tally", "src/cm/cmscan.rs",
+     "if h.hit.pass != STD_ANY {",
+     "if h.hit.pass == STD_ANY {", "cmscan_ref"),
 ]
 
 env = dict(os.environ, CARGO_TARGET_DIR=os.environ.get("CARGO_TARGET_DIR", os.path.abspath("target")))
 only = set(sys.argv[1:])
-for name, path, old, new in MUTANTS:
+for name, path, old, new, *test in MUTANTS:
+    test = test[0] if test else "cm_ref"
     if only and name not in only:
         continue
     src = open(path).read()
@@ -115,7 +142,7 @@ for name, path, old, new in MUTANTS:
         if b.returncode != 0:
             print(f"{name}\tBUILD FAILED\t{b.stderr[-300:]!r}", flush=True)
             continue
-        t = subprocess.run(["cargo", "test", "--release", "-q", "--test", "cm_ref"], env=env,
+        t = subprocess.run(["cargo", "test", "--release", "-q", "--test", test], env=env,
                            capture_output=True, text=True)
         failed = [l.split()[1] for l in t.stdout.splitlines() if l.startswith("test ") and l.endswith("FAILED")]
         verdict = "caught" if t.returncode != 0 else "SURVIVED"

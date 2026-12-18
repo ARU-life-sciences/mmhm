@@ -5,7 +5,8 @@
 //! lines (the column header lines are kept). Cases with `-o /dev/null` check the table alone.
 //!
 //! The databases are made here as the script makes them, from `tests/data/cm`: `trio.cm` (tRNA5,
-//! tRNA and snR75, which has no base pairs) and `duo.cm` (tRNA5 and tRNA). The cases on
+//! tRNA and snR75, which has no base pairs) and `duo.cm` (tRNA5 and tRNA); the cases on
+//! `trunc.fa` and `trunc_long.fa.gz` find hits truncated at the ends of the queries. The cases on
 //! tRNAscan-SE 2's models (TRNAinf-euk-iso and TRNAinf-mito-mammal, 1.2 MB each, not committed)
 //! run when tRNAscan-SE's copies are there (or `TRNASCAN_MODELS` names their folder), and are
 //! skipped otherwise.
@@ -40,6 +41,8 @@ fn workdir(name: &str) -> (PathBuf, bool) {
         "boundary.fa.gz",
         "trnascan.fa",
         "mito_q22.fa",
+        "trunc.fa",
+        "trunc_long.fa.gz",
     ] {
         std::fs::copy(data.join(f), w.join(f)).unwrap();
     }
@@ -161,11 +164,11 @@ fn cmscan_matches_infernal() {
     if skipped > 0 {
         eprintln!("skipped {skipped} cases on tRNAscan-SE's models (not found)");
     }
-    assert_eq!(n + skipped, 16);
+    assert_eq!(n + skipped, 22);
 }
 
-/// The same results on several threads: the cases with the most hits and overlaps, with
-/// `--cpu 3` (the header's thread count apart).
+/// The same results on several threads: the cases with the most hits and overlaps, and those
+/// with truncated hits, with `--cpu 3` (the header's thread count apart).
 #[test]
 fn cmscan_output_does_not_depend_on_threads() {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
@@ -181,6 +184,7 @@ fn cmscan_output_does_not_depend_on_threads() {
     for c in cases(&want) {
         let pick = c.opts.starts_with("-g --notrunc --fmt 2")
             || c.opts.contains("--oclan")
+            || c.query.starts_with("trunc")
             || (TRNASCAN_DBS.contains(&c.db) && have_trnainf);
         if !pick {
             continue;
@@ -278,9 +282,13 @@ fn cmscan_refuses_what_it_does_not_offer_and_bad_input() {
     std::fs::write(dir.join("unknown.clanin"), "CL1 tRNA5 nosuch\n").unwrap();
     std::fs::write(dir.join("twice.clanin"), "CL1 tRNA5\nCL2 tRNA5 tRNA\n").unwrap();
     for (db, query, opts, msg) in [
-        // truncated hits are not ported
-        ("duo.cm", "hb_targets.fa", "-g", "add --notrunc"),
-        ("duo.cm", "hb_targets.fa", "--mid", "add --notrunc"),
+        // truncated hits anywhere are not ported (at the ends they are)
+        (
+            "duo.cm",
+            "hb_targets.fa",
+            "--anytrunc",
+            "--anytrunc (truncated hits anywhere in the queries) is not offered yet",
+        ),
         // local, without base pairs: Infernal's HMM-only search
         ("trio.cm", "hb_targets.fa", "--notrunc", "no base pairs"),
         (

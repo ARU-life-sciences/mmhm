@@ -1,7 +1,8 @@
-//! `mmhm cmscan`: Infernal's cmscan without truncated hits (`--notrunc`, which `--nohmm` and
-//! `--max` imply), local or glocal (`-g`), with the default pipeline or `--mid`, `--rfam`,
-//! `--nohmm` or `--max`: each query sequence against every model of a CM database, its text
-//! report and `--tblout` (`--fmt 1`, `2` or `3`) as Infernal 1.1.5 writes them.
+//! `mmhm cmscan`: Infernal's cmscan, local or glocal (`-g`), with the default pipeline or
+//! `--mid`, `--rfam`, `--nohmm` or `--max`, and hits truncated at the ends of the queries
+//! unless `--notrunc` (which `--nohmm` and `--max` imply): each query sequence against every
+//! model of a CM database, its text report and `--tblout` (`--fmt 1`, `2` or `3`) as Infernal
+//! 1.1.5 writes them. `--anytrunc` (truncated hits anywhere) is refused.
 //!
 //! The database is read from its text, whether or not `cmpress` has been run on it (Infernal's
 //! pressed files hold the same models and filter HMMs). Each model is configured once, and
@@ -166,10 +167,13 @@ pub struct CmscanArgs {
     /// The filters of a search space of X Mb [default: the search space]
     #[arg(long = "FZ", value_name = "X", help_heading = "Pipeline")]
     pub fz: Option<f64>,
-    /// No truncated hits: needed by the default pipeline, --mid and --rfam, as mmhm does not
-    /// look for truncated hits (--nohmm and --max never do)
+    /// Don't look for hits truncated at the ends of the queries (--nohmm and --max never do)
     #[arg(long, help_heading = "Pipeline")]
     pub notrunc: bool,
+    /// Truncated hits anywhere in the queries: not offered yet (refused with a message)
+    #[arg(long, help_heading = "Pipeline",
+          conflicts_with_all = ["glocal", "notrunc", "max", "nohmm"])]
+    pub anytrunc: bool,
     /// P-value threshold of the CYK filter [default: 1e-4]
     #[arg(long = "F6", value_name = "X", help_heading = "Pipeline", value_parser = positive)]
     pub f6: Option<f64>,
@@ -223,10 +227,11 @@ impl CmscanArgs {
         } else {
             Strategy::Default
         };
-        if strategy.hmm() && !self.notrunc {
+        if self.anytrunc {
             return Err(
-                "without --notrunc Infernal also looks for hits truncated at the ends of \
-                 the queries, which mmhm does not offer yet: add --notrunc"
+                "--anytrunc (truncated hits anywhere in the queries) is not offered yet: \
+                 mmhm looks for truncated hits at the ends of the queries (the default), or \
+                 not at all with --notrunc"
                     .into(),
             );
         }
@@ -244,8 +249,8 @@ impl CmscanArgs {
             inc_e: self.inc_e.unwrap_or(d.inc_e),
             inc_t: self.inc_t.unwrap_or(d.inc_t),
             z: None,
-            // refused above unless --notrunc (or --nohmm/--max, which never look for them)
-            trunc: false,
+            // Infernal's default (do_trunc_ends), which --nohmm and --max turn off
+            trunc: strategy.hmm() && !self.notrunc,
             top: !self.bottomonly,
             bottom: !self.toponly,
             null3: !self.nonull3,
@@ -429,7 +434,7 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
             nquery += 1;
             let results: Vec<_> = found.by_ref().take(models.len()).collect();
             let qlen = sq.dsq.len() as i64;
-            let (qh, tot) = cmscan::collect(results, &targets, qlen, a.oclan, glocal);
+            let (qh, tot) = cmscan::collect(results, &targets, qlen, a.oclan, glocal, opts.trunc);
             nhits += qh.nreported;
             let mut text = String::new();
             cmscan::query(&mut text, &sq.name, sq.dsq.len(), &sq.desc);

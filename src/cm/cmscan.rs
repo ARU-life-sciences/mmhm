@@ -19,6 +19,7 @@ use super::display::{AliDisplay, print_alidisplay};
 use super::p7filter::{Counts, Thresholds};
 use super::report::Layout;
 use super::search::{CmHit, CmResult};
+use super::trunc::pass::STD_ANY;
 use crate::cfmt::{f, g};
 
 const DASHES: &str = "# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -";
@@ -79,33 +80,44 @@ pub struct Totals {
     pub nmodels: usize,
     /// Consensus positions of the models.
     pub nnodes: usize,
-    /// Residues searched, summed over the models: the query once per strand per model.
+    /// Residues searched, summed over the models: the query once per strand per model, and
+    /// the residues searched again for truncated hits.
     pub nres: u64,
+    /// The residues searched again for truncated hits (the passes after the first).
+    pub nres_researched: u64,
+    /// Truncated hits were looked for (`do_trunc_ends`).
+    pub trunc: bool,
     pub th: Thresholds,
     pub counts: Counts,
     pub past_cyk: u64,
     pub past_cyk_res: u64,
     pub glocal: bool,
-    /// Hits reported or included, and the residues in them.
+    /// Hits reported or included, and the residues in them; and those of them found by the
+    /// truncated passes.
     pub n_output: u64,
     pub pos_output: u64,
+    pub n_output_trunc: u64,
+    pub pos_output_trunc: u64,
 }
 
 /// Puts one query's searches together, `results[m]` being model `m`'s (each with the query as
 /// its only target): the hits in cmscan's order of discovery, overlaps between models marked
 /// (`--oclan`: only within a clan; `models` has the clans), sorted by E-value, and the totals
-/// for the statistics.
+/// for the statistics (`trunc`: the searches looked for truncated hits).
 pub fn collect(
     results: Vec<CmResult>,
     models: &[Target],
     qlen: i64,
     clans_only: bool,
     glocal: bool,
+    trunc: bool,
 ) -> (QueryHits, Totals) {
     let mut tot = Totals {
         nmodels: models.len(),
         nnodes: models.iter().map(|m| m.clen).sum(),
         nres: 0,
+        nres_researched: 0,
+        trunc,
         th: results[0].th,
         counts: Counts::default(),
         past_cyk: 0,
@@ -113,12 +125,15 @@ pub fn collect(
         glocal,
         n_output: 0,
         pos_output: 0,
+        n_output_trunc: 0,
+        pos_output_trunc: 0,
     };
     // serial_loop() searches the top strand with every model, then the bottom strand with
     // every model; cmsearch() gives a model's hits window by window, top strand then bottom
     let (mut top, mut bot) = (Vec::new(), Vec::new());
     for (m, res) in results.into_iter().enumerate() {
         tot.nres += res.nres_searched;
+        tot.nres_researched += res.nres_researched;
         tot.counts.add(&res.counts);
         tot.past_cyk += res.past_cyk;
         tot.past_cyk_res += res.past_cyk_res;
@@ -153,7 +168,8 @@ pub fn collect(
     // their order here
     mark_overlaps(&mut q, models, clans_only);
     sort_by_evalue(&mut q);
-    // cm_tophits_Threshold(): the flags are cmsearch()'s, with the same thresholds
+    // cm_tophits_Threshold(): the flags are cmsearch()'s, with the same thresholds; then the
+    // tally of acct[pass_idx].n_output and pos_output
     for h in &q.hits {
         if h.hit.removed {
             continue;
@@ -161,8 +177,13 @@ pub fn collect(
         q.nreported += h.hit.reported as usize;
         q.nincluded += h.hit.included as usize;
         if h.hit.reported || h.hit.included {
+            let len = h.hit.start.abs_diff(h.hit.stop) + 1;
             tot.n_output += 1;
-            tot.pos_output += h.hit.start.abs_diff(h.hit.stop) + 1;
+            tot.pos_output += len;
+            if h.hit.pass != STD_ANY {
+                tot.n_output_trunc += 1;
+                tot.pos_output_trunc += len;
+            }
         }
     }
     (q, tot)
@@ -293,8 +314,8 @@ fn mark_fast(hits: &mut [ScanHit], set: &[usize], qlen: i64) {
     }
 }
 
-/// `cm_tophits_SortByEvalue()`: E-value, then score (high to low), then start; the rest is
-/// one query and one pass, and ties keep the order of discovery.
+/// `cm_tophits_SortByEvalue()`: E-value, then score (high to low), then start, then the pass
+/// (high to low); there is one query (`seq_idx`), and ties keep the order of discovery.
 fn sort_by_evalue(q: &mut QueryHits) {
     let hits = &q.hits;
     let mut order: Vec<usize> = (0..hits.len()).collect();
@@ -303,6 +324,7 @@ fn sort_by_evalue(q: &mut QueryHits) {
         cmp_f64(x.evalue, y.evalue)
             .then(cmp_f64(y.score as f64, x.score as f64))
             .then(x.start.cmp(&y.start))
+            .then(y.pass.cmp(&x.pass))
     });
     q.order = order;
 }
@@ -596,8 +618,10 @@ pub fn hit_alignments(out: &mut String, q: &QueryHits, models: &[Target], lay: L
     }
 }
 
-/// `cm_pli_Statistics()` in scan mode, without truncated hits, up to and including the blank
-/// line before the CPU time line.
+/// `cm_pli_Statistics()` in scan mode (`pli_pass_statistics()` for the summed pass), up to and
+/// including the blank line before the CPU time line. As in cmsearch's, the fractions are of
+/// every residue searched, re-searched ones included, and the hits' one counts the truncated
+/// hits' residues twice.
 pub fn statistics(out: &mut String, t: &Totals) {
     let nres = t.nres;
     let frac = |pos: u64| {
@@ -613,7 +637,13 @@ pub fn statistics(out: &mut String, t: &Totals) {
     let per_model = if t.nmodels == 0 {
         0
     } else {
-        (nres / t.nmodels as u64) as i64 as i32
+        ((nres - t.nres_researched) / t.nmodels as u64) as i64 as i32
+    };
+    // (float) nres_researched / (float) pli->nmodels
+    let researched = if t.nmodels == 0 {
+        0.0
+    } else {
+        t.nres_researched as f32 / t.nmodels as f32
     };
     let _ = writeln!(
         out,
@@ -623,8 +653,8 @@ pub fn statistics(out: &mut String, t: &Totals) {
     let _ = writeln!(
         out,
         "Query sequences re-searched for truncated hits:    {:>15}  ({} residues re-searched, avg per model)",
-        0,
-        f(0.0, 0, 1)
+        t.trunc as i64,
+        f(researched as f64, 0, 1)
     );
     let _ = writeln!(
         out,
@@ -711,8 +741,8 @@ pub fn statistics(out: &mut String, t: &Totals) {
         out,
         "Total CM hits reported:                            {:>15}  ({}); includes {} truncated hit(s)",
         t.n_output as i64 as i32,
-        g(frac(t.pos_output), 0, 4),
-        0
+        g(frac(t.pos_output + t.pos_output_trunc), 0, 4),
+        t.n_output_trunc
     );
     out.push('\n');
 }
@@ -776,8 +806,14 @@ fn len_widths(q: &QueryHits, models: &[Target]) -> (usize, usize) {
     (clenw, srclw)
 }
 
+/// `cm_alidisplay_TruncString()` of a reported hit's alignment.
+fn trunc_of(sh: &ScanHit) -> &'static str {
+    sh.ali.as_ref().map_or("no", |a| a.trunc_str())
+}
+
 /// The columns from `mdl` to `inc` of a format 1 or 3 row.
-fn row_middle(s: &mut String, h: &CmHit, w: &TabWidths) {
+fn row_middle(s: &mut String, sh: &ScanHit, w: &TabWidths) {
+    let h = &sh.hit;
     let _ = write!(
         s,
         " {:>3} {:>8} {:>8} {} {} {:>6} {:>5} {:>4} {} {} {} {} {:<3}",
@@ -787,8 +823,8 @@ fn row_middle(s: &mut String, h: &CmHit, w: &TabWidths) {
         r(&h.start.to_string(), w.posw),
         r(&h.stop.to_string(), w.posw),
         if h.in_rc { "-" } else { "+" },
-        "no",
-        1,
+        trunc_of(sh),
+        h.pass,
         f(h.gc as f64, 4, 2),
         f(h.bias as f64, 5, 1),
         f(h.score as f64, 6, 1),
@@ -877,7 +913,7 @@ pub fn tabular13(
             l(qname, w.qnamew),
             l("-", w.qaccw),
         );
-        row_middle(out, h, &w);
+        row_middle(out, sh, &w);
         if fmt3 {
             let _ = write!(
                 out,
@@ -1069,8 +1105,8 @@ pub fn tabular2(
             r(&h.start.to_string(), w.posw),
             r(&h.stop.to_string(), w.posw),
             if h.in_rc { "-" } else { "+" },
-            "no",
-            1,
+            trunc_of(sh),
+            h.pass,
             f(h.gc as f64, 4, 2),
             f(h.bias as f64, 5, 1),
             f(h.score as f64, 6, 1),

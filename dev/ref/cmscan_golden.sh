@@ -15,7 +15,11 @@
 #                        Demo/Example1.fa with ~10 nt flanks
 #   TRNAinf-mito-mammal  22 models, with mito_q22.fa, a sequence emitted from them whose local
 #                        alignment to Thr has an EL region of posterior average 0.95 ('9')
-# and trio.clanin puts tRNA5 and tRNA in one clan (snR75 in none). Cases with `-o /dev/null`
+# and trio.clanin puts tRNA5 and tRNA in one clan (snR75 in none). The cases without --notrunc
+# (or --nohmm/--max) look for truncated hits too, on trunc.fa (tRNAs cut by the ends of their
+# sequences, on either strand, in sequences shorter and longer than maxW) and trunc_long.fa.gz
+# (one sequence of two 100 kb windows with a cut tRNA at each end; dev/ref/make_trunc_targets.py
+# makes both). Cases with `-o /dev/null`
 # check the table alone, to keep the goldens small; the last case is tRNAscan-SE's isotype search
 # (`exec_cmscan()` in lib/tRNAscanSE/CM.pm, scan_flag 2), which reads only the table.
 # Infernal needs the databases pressed; mmhm reads their text.
@@ -31,7 +35,8 @@ trap 'rm -rf "$w"' EXIT
 cd "$data/cm"
 cat tRNA5.c.cm tRNA.c.cm snR75.c.cm > "$w/trio.cm"
 cat tRNA5.c.cm tRNA.c.cm > "$w/duo.cm"
-cp trio.clanin hb_targets.fa tandem.fa longdesc.fa boundary.fa.gz trnascan.fa mito_q22.fa "$w/"
+cp trio.clanin hb_targets.fa tandem.fa longdesc.fa boundary.fa.gz trnascan.fa mito_q22.fa \
+  trunc.fa trunc_long.fa.gz "$w/"
 for db in TRNAinf-euk-iso TRNAinf-mito-mammal; do
   for f in "$M/$db" "$M/$db".i1{m,i,f,p}; do ln -s "$f" "$w/"; done
 done
@@ -63,5 +68,11 @@ trio.cm hb_targets.fa -g --notrunc --FZ 500 --fmt 3 -o /dev/null
 trio.cm tandem.fa -g --notrunc --fmt 2 --clanin trio.clanin -o /dev/null
 trio.cm tandem.fa -g --notrunc --fmt 2 --clanin trio.clanin --oclan --oskip -o /dev/null
 TRNAinf-euk-iso trnascan.fa -g --mid --toponly --notrunc --fmt 2 -o /dev/null
+duo.cm trunc.fa -E 100
+duo.cm trunc_long.fa.gz -g --fmt 3 --noali
+duo.cm trunc.fa -g --noali --fmt 2 --oskip -E 1000
+trio.cm trunc.fa -g --mid --fmt 2 --clanin trio.clanin --oclan -o /dev/null
+duo.cm trunc.fa --rfam --bottomonly --fmt 1 -o /dev/null
+duo.cm trunc.fa --mid --toponly -T 5 --fmt 3 -o /dev/null
 CASES
 wc -c "$data/ref/cmscan.txt"
