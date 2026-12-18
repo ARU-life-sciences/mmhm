@@ -14,7 +14,15 @@
 # database, options, "same", "DIFF", or "refused" when mmhm stops with its message that it does
 # not offer the search (local HMM searches of a database with a model without base pairs, which
 # Infernal searches with the HMM alone), then "cpu4-same"/"cpu4-DIFF", then Infernal's and mmhm's
-# (--cpu 1) wall seconds and peak kB. Differences are kept as case<N>.{ref,new}.{out,tbl}.
+# (--cpu 1) wall seconds and peak kB, then Infernal's hits in the table and how many of them are
+# truncated. Differences are kept as case<N>.{ref,new}.{out,tbl}.
+#
+# CASES=notrunc runs the option sets below (with --notrunc, or --nohmm/--max, which imply it);
+# CASES=trunc runs the HMM ones without --notrunc, so that both tools look for hits truncated at
+# the ends of the queries, on queries made for them: glocal emissions of the database's models
+# cut at the 5' end, the 3' end or both by the ends of their sequence (some among random flanks
+# on the other side, every third reverse-complemented, a few degenerate residues), and one
+# sequence of two 100 kb windows with a cut emission at each end; CASES=all (default) runs both.
 # Normalised, and nothing else: report lines 2-4 (Infernal's version, copyright, licence; mmhm
 # names itself there), the "# CPU time:" lines, and the tblout's comment lines (its trailer has
 # dates and paths; the column header lines are compared).
@@ -146,24 +154,85 @@ cases=(
 )
 # unbanded Inside over every query and model: on the short tRNA queries only
 [ $trna = 1 ] && cases+=("-g --max --noali --fmt 2")
+# the same HMM option sets looking for truncated hits too
+trunc_cases=()
+for o in "${cases[@]}"; do
+  [[ $o == *--notrunc* ]] && trunc_cases+=("$(echo $o | sed 's/ *--notrunc//')")
+done
+
+if [ "${CASES:-all}" != notrunc ]; then
+  # queries cut by their ends (see the top); seeded by INDEX
+  python3 - "$idx" emit_g.fa > tqueries.fa <<'PY'
+import random, sys
+rng = random.Random(1000 + int(sys.argv[1]))
+comp = str.maketrans("ACGUTacgut", "UGCAAugcaa")
+recs = []
+for line in open(sys.argv[2]):
+    line = line.rstrip("\n")
+    if line.startswith(">"):
+        recs.append([line[1:].split()[0], []])
+    elif line:
+        recs[-1][1].append(line)
+rnd = lambda n: "".join(rng.choice("ACGU") for _ in range(n))
+def out(name, s):
+    print(f">{name}")
+    for i in range(0, len(s), 60):
+        print(s[i:i + 60])
+cut = []
+for k, (name, s) in enumerate(recs):
+    s = "".join(s)
+    a = rng.randint(len(s) // 8, len(s) // 2)   # residues cut off
+    what = ("cut5", "cut3", "cut53", "cut5", "cut3")[k % 5]
+    if what == "cut5":
+        t = s[a:] + (rnd(rng.randint(5, 40)) if k % 2 else "")
+    elif what == "cut3":
+        t = (rnd(rng.randint(5, 40)) if k % 2 else "") + s[:-a]
+    else:
+        t = s[a // 2:len(s) - (a - a // 2)]
+    t = list(t)
+    for _ in range(rng.randint(0, 2) if k % 7 == 0 else 0):
+        t[rng.randrange(len(t))] = rng.choice("NRYKMSWBDHV")
+    t = "".join(t)
+    if k % 3 == 2:
+        t = t.translate(comp)[::-1]
+    out(f"t{k}_{what}_{name}", t)
+    cut.append((s, a))
+# two windows (100,150 residues) with the first emission cut 5' at the start and the second
+# cut 3' at the end
+(s1, a1), (s2, a2) = cut[0], cut[1 % len(cut)]
+head, tail = s1[a1:], s2[:-a2]
+out("long_two_windows", head + rnd(100_150 - len(head) - len(tail)) + tail)
+PY
+fi
+case ${CASES:-all} in
+  notrunc) runs=("${cases[@]/%/|queries.fa}") ;;
+  trunc) runs=("${trunc_cases[@]/%/|tqueries.fa}") ;;
+  all) runs=("${cases[@]/%/|queries.fa}" "${trunc_cases[@]/%/|tqueries.fa}") ;;
+  *) echo "CASES is notrunc, trunc or all" >&2; exit 2 ;;
+esac
 
 norm_out() { sed '2,4d' "$1" | grep -v '^# CPU time:' || true; }
 norm_tbl() { grep -v '^# ' "$1" | grep -v '^#$' || true; }
+# hits in a table of any --fmt, and those with a truncation (5', 3' or 5'&3') in the trunc column
+nhits() { awk '!/^#/ { n++; for (i = 1; i <= NF; i++) if ($i == "5'"'"'" || $i == "3'"'"'" || $i == "5'"'"'&3'"'"'") { t++; break } } END { printf "%d hits, %d truncated", n, t }' "$1"; }
 timed() { /usr/bin/time -f '%e %M' -o "$1" "${@:2}"; }
 : > cases.tsv
 n=0
-for opts in "${cases[@]}"; do
+for run in "${runs[@]}"; do
+  opts=${run%|*}
+  q=${run##*|}
   n=$((n + 1))
   rm -rf r n n4
   mkdir -p r n n4
-  ln -s ../db.cm ../db.cm.i1m ../db.cm.i1i ../db.cm.i1f ../db.cm.i1p ../db.clanin ../queries.fa r/
-  ln -s ../db.cm ../db.clanin ../queries.fa n/
-  ln -s ../db.cm ../db.clanin ../queries.fa n4/
+  ln -s ../db.cm ../db.cm.i1m ../db.cm.i1i ../db.cm.i1f ../db.cm.i1p ../db.clanin ../"$q" r/
+  ln -s ../db.cm ../db.clanin ../"$q" n/
+  ln -s ../db.cm ../db.clanin ../"$q" n4/
   # shellcheck disable=SC2086
-  (cd r && timed ../rtime "$I/src/cmscan" --cpu 1 $opts -o out --tblout tbl db.cm queries.fa)
+  (cd r && timed ../rtime "$I/src/cmscan" --cpu 1 $opts -o out --tblout tbl db.cm "$q")
+  hits=$(nhits r/tbl)
   status=same
   # shellcheck disable=SC2086
-  if ! (cd n && timed ../ntime "$bin" cmscan -q --cpu 1 $opts -o out --tblout tbl db.cm queries.fa 2>err); then
+  if ! (cd n && timed ../ntime "$bin" cmscan -q --cpu 1 $opts -o out --tblout tbl db.cm "$q" 2>err); then
     if grep -q 'which mmhm does not offer yet' n/err; then status=refused; else status=FAIL; fi
     cp n/err "case$n.err"
   fi
@@ -175,7 +244,7 @@ for opts in "${cases[@]}"; do
       for x in out tbl; do cp "r/$x" "case$n.ref.$x"; cp "n/$x" "case$n.new.$x"; done
     fi
     # shellcheck disable=SC2086
-    (cd n4 && "$bin" cmscan -q --cpu 4 $opts -o out --tblout tbl db.cm queries.fa)
+    (cd n4 && "$bin" cmscan -q --cpu 4 $opts -o out --tblout tbl db.cm "$q")
     nothreads() { norm_out "$1" | grep -v '^# number of worker threads:' || true; }
     if diff <(nothreads n/out) <(nothreads n4/out) > /dev/null &&
        diff <(norm_tbl n/tbl) <(norm_tbl n4/tbl) > /dev/null; then
@@ -184,8 +253,8 @@ for opts in "${cases[@]}"; do
       cpu4=cpu4-DIFF
     fi
   fi
-  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$opts" "$status" "$cpu4" \
-    "$(tail -1 rtime | tr ' ' '\t')" "$(tail -1 ntime | tr ' ' '\t')" >> cases.tsv
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$opts" "$status" "$cpu4" \
+    "$(tail -1 rtime | tr ' ' '\t')" "$(tail -1 ntime | tr ' ' '\t')" "$hits" >> cases.tsv
 done
 rm -rf r n n4 rtime ntime emit_g.fa emit_l.fa db.cm.i1?
 cat cases.tsv

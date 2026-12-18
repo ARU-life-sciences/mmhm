@@ -1245,6 +1245,14 @@ Results:
   Infernal does without `--mxsize`, which mmhm doesn't offer, and no hit of these models comes
   near it; the fallback itself is checked by `cmref_hb align --amx`, above: 2,319
   alignments).
+- 2026-12-18, the branch merged onto 0.1.3 (2b13713), frozen and run again (LSF 7215-7219):
+  `ref/cm_report_diff.sh` with every case (`CASES=all`) 164 of 176 identical and the same 12
+  refused as in 0.1.3's check (its 66 cases without `--notrunc` are all `--nohmm` or `--max`,
+  so this checks that nothing else changed); `CASES=trunc` 158 of 170 identical, 12 refused,
+  none different (3,889 hits, 2,464 of them truncated, in the identical cases);
+  `ref/cmscan_diff.sh` (then `--notrunc` only) 98 of 102 identical, each also at `--cpu 4`, the
+  same 4 refused; and tRNAscan-SE with every call on mmhm, the truncated-tRNA search included,
+  61 of 61 identical (`trnascan/README.md`).
 
 ## cmscan: `ref/cmscan_golden.sh` and `ref/cmscan_diff.sh`
 
@@ -1266,12 +1274,14 @@ HMMs. Per model, `SearchCache` (`src/cm/search.rs`) keeps the filter HMM with it
 not keep the `--nohmm`/`--max` scan model ((W+1)·M·24 bytes a model, too much for a database
 the size of Rfam) or the work spaces (pooled, they cost 261 MB on 440 queries for no speed).
 
-`ref/cmscan_golden.sh` makes `tests/data/ref/cmscan.txt` (16 cases, 225 kB) from Infernal
+`ref/cmscan_golden.sh` makes `tests/data/ref/cmscan.txt` (22 cases, 333 kB) from Infernal
 1.1.5's cmscan alone: the report without banner lines 2-4 and the `# CPU time:` lines, and the
 tblout without its comment lines (the column header lines are kept). The databases are tRNA5 +
 tRNA (+ snR75, without base pairs) from `tests/data/cm`, and tRNAscan-SE's TRNAinf-euk-iso and
 TRNAinf-mito-mammal, whose cases `tests/cmscan_ref.rs` skips when `TRNASCAN_MODELS` does not
-have them. The test also runs every case at `--cpu 3`, checks the header's thread count, a bad
+have them. Six cases look for truncated hits, on cmsearch's `trunc.fa` and `trunc_long.fa.gz`
+(two reports, four tables). The test also runs the cases with the most hits and the truncated
+ones at `--cpu 3`, checks the header's thread count, a bad
 record after good queries (the queries before it are reported, as cmscan reads one at a time),
 and the refusals.
 
@@ -1286,7 +1296,13 @@ sequence (17 to 77 queries). The 14 option sets are tRNAscan-SE's five (`-g --mi
 and local, `-g`, `--rfam`, `--nohmm`, `--mid`, `--fmt 1|2|3`, `-E`, `-T`, `--incE`, `--incT`,
 `-Z`, `--acc`, `--noali`, `--textw`, `--notextw`, `--bottomonly`, `--F6`, `--FZ`, `--nonull3`,
 `--clanin` with `--oclan` and `--oskip` (random clans); the TRNAinf databases add
-`-g --max --noali`. mmhm runs again at `--cpu 4`, compared with its `--cpu 1` run.
+`-g --max --noali`. mmhm runs again at `--cpu 4`, compared with its `--cpu 1` run. With
+`CASES=trunc` (or `all`, the default; `notrunc` runs only the above) the 11 HMM option sets run
+again without `--notrunc` on queries made for truncated hits: each glocal emission cut at the
+5' end, the 3' end or both by the ends of its sequence (a fifth to a half of it cut off; some
+in random flanks on the other side, every third reverse-complemented, a few IUPAC codes), and
+one sequence of two 100 kb windows with a cut emission at each end. `cases.tsv` ends with
+Infernal's hits in the table and how many of them are truncated.
 
     bq -a 1-7%6 -n 4 -m 4G -t 12h -J cmscandiff -- "$PWD/dev/ref/cmscan_diff.sh" FROZEN_MMHM WORKDIR
 
@@ -1329,3 +1345,18 @@ Results:
   cmscan hands its threads blocks of models, mmhm (query, model) pairs). With the HMM filters it
   uses 1.0 to 1.9 times Infernal's memory (the per-model caches above, on a base of about 15
   MB against Infernal's 8); with `--nohmm`, less than Infernal.
+- 2026-12-18, truncated hits in cmscan. cmscan runs cmsearch's pipeline per (query, model), and
+  Infernal's scan mode sets the passes as cmsearch does, and chunks a query as cmsearch reads a
+  target (100,000 residues, maxW of overlap; a chunk holds an end when it starts at 1 or ends
+  at L), so the passes came with the pipeline. What is cmscan's own: the statistics in scan
+  mode (residues searched per model without the re-searched ones, "Query sequences re-searched
+  for truncated hits" with `(float)` residues re-searched per model, the truncated hits counted
+  and their residues twice in the fraction), the pass as the last key of the E-value sort (high
+  to low), and the trunc and pass columns of the tables (they were "no" and 1). Duplicate
+  removal is per model in Infernal too (`cm_idx` is its first key), so cmsearch's does. Checked
+  on tRNA5 + tRNA against `trunc.fa` and `trunc_long.fa.gz` with 10 option sets (default, `-g`,
+  `--mid`, `--rfam`, `--toponly`, `--bottomonly`, `--fmt 1|2|3`, `--oskip`, `--notrunc`,
+  `--nohmm`): all identical, 18 to 36 truncated hits a case; six of them are goldens now.
+  Mutation checks (`cm_mutate.py`, the 8 `cmscan` mutants, against `tests/cmscan_ref.rs`): 7
+  caught. The pass key of the E-value sort survives: it decides only between hits with equal
+  E-value, score and start, which no golden has.

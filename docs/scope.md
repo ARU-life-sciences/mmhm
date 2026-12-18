@@ -81,7 +81,9 @@ These are the same pipelines with the loops swapped. Keep all models in memory a
 
   (2026-12-17: the covariance-model engine above grew into `cmsearch` and `cmscan` in 0.1.3, with
   Infernal's pipelines, local CM mode and HMM bands, and tRNAscan-SE's `-E`, `-B`, `-A` and isotype
-  step run on them; truncated hits are still not ported. `dev/README.md` has how each was checked.)
+  step run on them. Since then (2026-12-18) both also find hits truncated at the ends of the
+  sequences, so tRNAscan-SE runs on mmhm alone; `--anytrunc` is not ported. `dev/README.md` has
+  how each was checked.)
 
 ## The compatibility contract and how to test it
 

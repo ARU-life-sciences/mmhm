@@ -110,15 +110,13 @@ in [`dev/README.md`](dev/README.md).
 cases in `tests/data`, and cluster runs of Pfam-A, Dfam, rRNA and telomere-repeat models against
 proteins, organelle genomes and whole assemblies, at 1 to 16 threads. cmsearch and cmscan
 reports and tables match Infernal 1.1.5's, apart from the banner's version lines and the CPU time.
-With mmhm as its cmsearch (Infernal still running the truncated-tRNA search), tRNAscan-SE
-2.0.12 wrote the same output as with Infernal in 61 of 61 runs, and with mmhm as its cmscan as
-well in the 17 of them that have an isotype step (`dev/trnascan/`).
+With mmhm running every cmsearch and cmscan call (the truncated-tRNA search included),
+tRNAscan-SE 2.0.12 wrote the same output as with Infernal in 61 of 61 runs (`dev/trnascan/`).
 
 ## Limitations
 
-- **Truncated hits:** cmsearch finds hits cut off by the ends of the targets, as Infernal does,
-  but `--anytrunc` (truncated hits anywhere) is refused with a message. cmscan doesn't look for
-  them yet: its filtered pipelines need `--notrunc` (`--nohmm` and `--max` imply it).
+- **Truncated hits:** cmsearch and cmscan find hits cut off by the ends of the sequences, as
+  Infernal does, but `--anytrunc` (truncated hits anywhere) is refused with a message.
 - **A local search of a covariance model without base pairs** is refused with a message (Infernal
   searches it with the HMM alone); `-g` searches it with the CM.
 - **Searches only:** build models with HMMER's `hmmbuild` and Infernal's `cmbuild` and

@@ -33,9 +33,9 @@ apart from the banner's version lines and the CPU time. Not offered yet: `--anyt
 hits anywhere in the targets), and a local search of a model without base pairs (Infernal
 searches those with the HMM alone); both are refused with a message.
 [`cm-scope/cm-scope.typ`](cm-scope/cm-scope.typ) has the plan. These cover the searches
-tRNAscan-SE runs; its isotype step is `cmscan` (below). With mmhm as its cmsearch (and Infernal for that one search),
-tRNAscan-SE 2.0.12 wrote the same output as with Infernal in 61 of 61 runs, and with mmhm as its
-cmscan as well in the 17 of them that have an isotype step (`dev/trnascan/`). With `--nohmm`
+tRNAscan-SE runs; its isotype step is `cmscan` (below). With mmhm running every cmsearch and
+cmscan call, tRNAscan-SE 2.0.12 wrote the same output as with Infernal in 61 of 61 runs
+(`dev/trnascan/`; its 37 truncated-tRNA searches took 44.2 s against 48.2 s). With `--nohmm`
 and `--max` it is 1.6 and 1.5 times faster than Infernal 1.1.5 on an archaeal genome (4 threads
 each), and with the HMM filters 1.1 to 1.2 times faster on one thread (local default 1.34 s
 against 1.49 s, `-g --mid` 2.45 s against 3.04 s; `dev/README.md` has the table). With truncated hits it is 1.0 to 1.3 times as fast on one thread (`-g` 1.05 s
@@ -49,9 +49,10 @@ mmhm cmsearch -g --mid --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt
 ## cmscan
 
 `mmhm cmscan` is Infernal's cmscan on the same terms: each query sequence against every model of a
-CM database, with cmsearch's pipelines and options, the report and `--tblout` (`--fmt 1`, `2` or
-`3`; format 2 marks the hits that overlap a better one of another model, with `--clanin`,
-`--oclan` and `--oskip`). It reads the database's text, so it needs no `cmpress` (Infernal's
+CM database, with cmsearch's pipelines and options (hits truncated at the ends of the queries
+included, unless `--notrunc`; `--anytrunc` is refused), the report and `--tblout` (`--fmt 1`,
+`2` or `3`; format 2 marks the hits that overlap a better one of another model, with
+`--clanin`, `--oclan` and `--oskip`). It reads the database's text, so it needs no `cmpress` (Infernal's
 cmscan does). Reports and tables are identical to Infernal 1.1.5's on the cases compared
 (`tests/data/ref/cmscan.txt`, `dev/README.md`), at any `--cpu`, tRNAscan-SE's isotype search
 among them. On that search (440 tRNAs against the 22 eukaryotic isotype models) it takes 58.6 s

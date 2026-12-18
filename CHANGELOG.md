@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Truncated hits: `cmsearch` and `cmscan` now find hits cut off by the ends of the sequences
+  (Infernal's default: its 5'-only, 3'-only and 5'-and-3' passes over the first and last maxW
+  residues, the truncated HMM filters, TrCYK and TrInside, truncated alignments and their
+  `<[n]*` display), so the default pipeline, `--mid` and `--rfam` no longer need `--notrunc`.
+  `--anytrunc` (truncated hits anywhere) is refused with a message. On the farm, cmsearch gave
+  158 identical cases of 170 on targets cut for it (2,464 truncated hits; the other 12 are the
+  refused local searches of snR75), and the whole release check again 164 of 176. cmscan is
+  identical to Infernal on six new goldens. With mmhm running every call, the truncated-tRNA
+  search included, tRNAscan-SE wrote the same output as with Infernal in 61 of 61 runs. The
+  truncated searches are 1.0 to 1.3 times as fast as Infernal's on one thread.
+
 ## 0.1.3 (Cupania)
 
 - New subcommand `cmsearch`: Infernal 1.1.5's cmsearch for covariance models (RNA families),

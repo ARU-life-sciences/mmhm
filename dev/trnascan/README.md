@@ -1,7 +1,8 @@
 # tRNAscan-SE with mmhm as its cmsearch
 
 Does tRNAscan-SE 2.0.12 give the same results when the cmsearch it calls is mmhm, and how much
-sooner? tRNAscan-SE finds Infernal through `infernal_dir` in its config file, so a config copy
+sooner? (Since mmhm has truncated hits, with every call on mmhm: the last section.)
+tRNAscan-SE finds Infernal through `infernal_dir` in its config file, so a config copy
 points it at `wrap/`, whose `cmsearch` sends every call with `--notrunc` to `mmhm cmsearch` and
 the rest (the `-h` version check, the truncated-tRNA search) to Infernal 1.1.5; `wrap/cmscan`
 (tRNAscan-SE's isotype step) sends its `--notrunc` calls, which are all of them but `-h`, to
@@ -78,3 +79,18 @@ thread, 1.6-2.0x at four), at up to 49 MB peak against Infernal's 25 MB. The who
 1.17x (`-E`) to 1.66x (`-B --max`) faster, within the spread of the first results: these jobs
 shared their nodes with each other, and the baselines took up to 1.6x longer than in the first
 runs, so the first table's speedups are the cleaner numbers.
+
+## Every call on mmhm (2026-12-18, mmhm 2b13713)
+
+`results_all.tsv` here. With truncated hits in mmhm's cmsearch, all 61 cases ran again with
+`ENGINE=all`, so every cmsearch and cmscan call went to mmhm (LSF 7218 and 7219, 4 threads for
+rows 30-33): all 61 identical to the Infernal baseline (505 files). The shim runs made 1,840
+calls, none on Infernal: 1,644 cmsearch with `--notrunc`, 37 truncated-tRNA searches (`-g
+--toponly --notextw`, without `--notrunc`), 37 cmscan searches and 122 `-h` checks (61 each),
+every one exiting 0.
+
+The truncated-tRNA searches took 44.2 s on mmhm against 48.2 s on Infernal (1.09x), at up to
+55 MB peak against 41 MB; the cmscan searches 126.7 s against 142.2 s; the `--notrunc` cmsearch
+calls 3,015 s against 4,506 s. The whole runs took 3,265 s against 4,772 s (1.46x), with the
+same caveat as above: the jobs shared nodes, so the first table's speedups are the cleaner
+numbers.
