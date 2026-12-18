@@ -82,7 +82,7 @@ fn main() -> mmhm::Result<()> {
 
 ```
 $ mmhm nhmmer tests/data/models/MADE1.hmm tests/data/seqs/dna_target.fa > /dev/null
-mmhm 0.1.3 nhmmer · started 2026-12-17 17:57:17 UTC · 8 threads · tests/data/models/MADE1.hmm (14.8 kB), tests/data/seqs/dna_target.fa (336 kB)
+mmhm 0.1.4 nhmmer · started 2026-12-17 17:57:17 UTC · 8 threads · tests/data/models/MADE1.hmm (14.8 kB), tests/data/seqs/dna_target.fa (336 kB)
 mmhm [0:00:00] searching the sequences in tests/data/seqs/dna_target.fa with 1 model
 mmhm [0:00:00] searched with 1 model: 5 hits reported
 mmhm done in 0.0s · CPU 0.0s · peak memory 14.3 MB

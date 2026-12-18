@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4 (Euryops)
 
 - Truncated hits: `cmsearch` and `cmscan` now find hits cut off by the ends of the sequences
   (Infernal's default: its 5'-only, 3'-only and 5'-and-3' passes over the first and last maxW
