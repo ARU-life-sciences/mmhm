@@ -8,10 +8,12 @@
   `<[n]*` display), so the default pipeline, `--mid` and `--rfam` no longer need `--notrunc`.
   `--anytrunc` (truncated hits anywhere) is refused with a message. On the farm, cmsearch gave
   158 identical cases of 170 on targets cut for it (2,464 truncated hits; the other 12 are the
-  refused local searches of snR75), and the whole release check again 164 of 176. cmscan is
-  identical to Infernal on six new goldens. With mmhm running every call, the truncated-tRNA
-  search included, tRNAscan-SE wrote the same output as with Infernal in 61 of 61 runs. The
-  truncated searches are 1.0 to 1.3 times as fast as Infernal's on one thread.
+  refused local searches of snR75), and the whole release check again 164 of 176. cmscan gave 73
+  identical cases of 77 on queries cut for it (15,965 truncated hits; the other 4 are refused
+  local searches that reach snR75), each also at four threads, and six new goldens. With mmhm
+  running every call, the truncated-tRNA search included, tRNAscan-SE wrote the same output as
+  with Infernal in 61 of 61 runs. The truncated searches are 1.0 to 1.3 times as fast as
+  Infernal's on one thread.
 
 ## 0.1.3 (Cupania)
 

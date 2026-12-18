@@ -18,11 +18,13 @@
 # truncated. Differences are kept as case<N>.{ref,new}.{out,tbl}.
 #
 # CASES=notrunc runs the option sets below (with --notrunc, or --nohmm/--max, which imply it);
-# CASES=trunc runs the HMM ones without --notrunc, so that both tools look for hits truncated at
-# the ends of the queries, on queries made for them: glocal emissions of the database's models
+# CASES=trunc runs the 13 that have --notrunc again without it, on queries made for truncated
+# hits: the 11 HMM ones then look for hits truncated at the ends of the queries (the 2 --nohmm
+# ones never do, but run on these queries too, a two-window one among them). The queries are glocal emissions of the database's models
 # cut at the 5' end, the 3' end or both by the ends of their sequence (some among random flanks
 # on the other side, every third reverse-complemented, a few degenerate residues), and one
-# sequence of two 100 kb windows with a cut emission at each end; CASES=all (default) runs both.
+# sequence of two 100 kb windows with a cut emission at each end (with --nohmm the slowest
+# cases: 3.7 h for TRNAinf-euk-iso); CASES=all (default) runs both.
 # Normalised, and nothing else: report lines 2-4 (Infernal's version, copyright, licence; mmhm
 # names itself there), the "# CPU time:" lines, and the tblout's comment lines (its trailer has
 # dates and paths; the column header lines are compared).
@@ -154,7 +156,7 @@ cases=(
 )
 # unbanded Inside over every query and model: on the short tRNA queries only
 [ $trna = 1 ] && cases+=("-g --max --noali --fmt 2")
-# the same HMM option sets looking for truncated hits too
+# the option sets with --notrunc again without it: the HMM ones then look for truncated hits
 trunc_cases=()
 for o in "${cases[@]}"; do
   [[ $o == *--notrunc* ]] && trunc_cases+=("$(echo $o | sed 's/ *--notrunc//')")

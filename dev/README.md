@@ -1297,8 +1297,9 @@ and local, `-g`, `--rfam`, `--nohmm`, `--mid`, `--fmt 1|2|3`, `-E`, `-T`, `--inc
 `-Z`, `--acc`, `--noali`, `--textw`, `--notextw`, `--bottomonly`, `--F6`, `--FZ`, `--nonull3`,
 `--clanin` with `--oclan` and `--oskip` (random clans); the TRNAinf databases add
 `-g --max --noali`. mmhm runs again at `--cpu 4`, compared with its `--cpu 1` run. With
-`CASES=trunc` (or `all`, the default; `notrunc` runs only the above) the 11 HMM option sets run
-again without `--notrunc` on queries made for truncated hits: each glocal emission cut at the
+`CASES=trunc` (or `all`, the default; `notrunc` runs only the above) the 13 option sets with
+`--notrunc` run again without it (the 11 HMM ones then look for truncated hits; the 2 `--nohmm`
+ones never do) on queries made for truncated hits: each glocal emission cut at the
 5' end, the 3' end or both by the ends of its sequence (a fifth to a half of it cut off; some
 in random flanks on the other side, every third reverse-complemented, a few IUPAC codes), and
 one sequence of two 100 kb windows with a cut emission at each end. `cases.tsv` ends with
@@ -1360,3 +1361,10 @@ Results:
   Mutation checks (`cm_mutate.py`, the 8 `cmscan` mutants, against `tests/cmscan_ref.rs`): 7
   caught. The pass key of the E-value sort survives: it decides only between hits with equal
   E-value, score and start, which no golden has.
+- 2026-12-18, the differential with `CASES=all` on 371af55 (LSF 33438, 2 cores per database):
+  the 102 earlier cases again 98 identical, each also at `--cpu 4`, and the same 4 refused. On
+  the queries cut at their ends, the 11 HMM option sets: 73 of 77 identical, each also at
+  `--cpu 4`, 4 refused (5.c.cm's local ones, which reach snR75), none different; 18,964 hits in
+  the identical ones, 15,965 of them truncated. The 2 `--nohmm` sets on those queries: 14 of 14
+  identical (1,683 hits). One thread, over the 77: Infernal 1,321 s, mmhm 1,171 s; `--nohmm`
+  with the two-window query 9,336 s against 5,402 s.
