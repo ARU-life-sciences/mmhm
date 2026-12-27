@@ -4,7 +4,7 @@ use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::process::ExitCode;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, CommandFactory, Parser, Subcommand};
 use mmhm::pipeline::longtarget::{BLOCK_LENGTH, LongOptions, Strands};
 use mmhm::pipeline::ltstream;
 use mmhm::pipeline::nhmmscan::ScanDb as LongScanDb;
@@ -545,7 +545,7 @@ fn threads(cpu: Option<usize>) -> usize {
 /// fingerprints are of the files as they were read.
 fn provenance(off: bool, full: bool, inputs: &[&str]) -> mmio::Provenance {
     mmio::provenance!()
-        .args(std::env::args_os().skip(1))
+        .args(command_line().into_iter().skip(1))
         .off(off)
         .full(full)
         .inputs(inputs)
@@ -1889,14 +1889,53 @@ fn nhmmscan(a: &NhmmscanArgs) -> Result<(), String> {
     Ok(())
 }
 
+/// The subcommand mmhm was run as: the name it was run under (the file name of argv[0], e.g. a
+/// link named `cmsearch` to the binary), when that is one of its subcommands' names.
+fn run_as() -> Option<String> {
+    let argv0 = std::env::args_os().next()?;
+    let name = std::path::Path::new(&argv0).file_name()?.to_str()?;
+    Cli::command()
+        .get_subcommands()
+        .any(|s| s.get_name() == name)
+        .then(|| name.to_owned())
+}
+
+/// The command line as `mmhm SUBCOMMAND ARGS` would give it. Run under the name of one of its
+/// subcommands ([`run_as`]), mmhm is that program: `cmsearch ARGS` runs as `mmhm cmsearch ARGS`,
+/// so a tool that runs Infernal's or HMMER's programs from a directory it is given
+/// (tRNAscan-SE's `infernal_dir`) can run them on mmhm. Help and errors then name `mmhm
+/// cmsearch`; the tables' trailer names the program as it was run, as Infernal's does. Under
+/// any other name the command line is left as it is.
+fn command_line() -> Vec<std::ffi::OsString> {
+    let mut args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    if let Some(name) = run_as() {
+        args[0] = "mmhm".into();
+        args.insert(1, name.into());
+    }
+    args
+}
+
+/// The level for stderr: from `-q`/`-v`, else `MM_LOG`, else normal. Run as one of Infernal's or
+/// HMMER's programs ([`run_as`]), only warnings and errors unless `-v` or `MM_LOG` asks for
+/// more: those programs write nothing to stderr when all goes well, and the tools that run them
+/// pass it on (tRNAscan-SE to the terminal, once per call).
+fn log_level(log: &mmio::log::LogArgs) -> mmio::log::Level {
+    let asked = log.verbose > 0 || std::env::var_os(mmio::log::ENV_LEVEL).is_some();
+    if run_as().is_some() && !asked {
+        mmio::log::Level::Quiet
+    } else {
+        log.level()
+    }
+}
+
 fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let cli = Cli::parse_from(command_line());
     let info = cli.cmd.run_info();
     // the start line now; the summary when `run` is dropped, or from run.fail / run.exit
     let run = match mmio::log::init(
         mmio::log::config!()
             .command(info.command)
-            .level(cli.log.level())
+            .level(log_level(&cli.log))
             .log_file(cli.log.file())
             .threads(threads(info.cpu))
             .data_to_stdout(info.to_stdout)
