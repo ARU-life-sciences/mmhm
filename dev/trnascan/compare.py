@@ -8,7 +8,8 @@ Every file the two runs wrote is compared byte for byte (out.txt, ss.txt, iso.tx
 out.bed, out.gff, out.fa, and tRNAscan-SE's own stdout/stderr), except time.txt and
 cmshim.log, which are this harness's timing records. Both runs use the same output names
 (relative, in their own directory), the same input path and the same temp-dir path, so
-paths and temp file names need no normalisation.
+paths and temp file names need no normalisation. Runs without the shim (run_links.sh: no
+cmshim.log in either run) get NA in the columns from the shim's per-call log.
 
 Normalised before comparing (column raw_identical says whether a case matched even without it):
   N1 'scan results (on host H)'       -> host name (both runs are on one node anyway)
@@ -149,6 +150,10 @@ def main():
                f(v_mm[1]), f(v_inf[1]), f(v_scan[1]), f(vwf - v_mm[1] - v_inf[1] - v_scan[1] - v_help[1]),
                f(max(c[3] for c in bc if c[1] != "help") / 1024 if any(c[1] != "help" for c in bc) else 0),
                f(v_mm[2] / 1024), str(bad)]
+        if not (os.path.exists(os.path.join(bd, "cmshim.log")) or os.path.exists(os.path.join(vd, "cmshim.log"))):
+            per_call = set(cols[cols.index("var_calls_mmhm"):cols.index("base_wall_s")]) | \
+                set(cols[cols.index("base_cmsearch_s"):])
+            row = ["NA" if c in per_call else v for c, v in zip(cols, row)]
         print("\t".join(row))
 
 

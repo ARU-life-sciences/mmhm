@@ -1,0 +1,62 @@
+id	dataset	args	threads	order	host	identical	raw_identical	files	differing	raw_differing	base_exit	var_exit	var_calls_mmhm	var_calls_infernal	var_calls_cmscan	help_calls	base_wall_s	var_wall_s	speedup	base_rss_mb	var_rss_mb	base_cmsearch_s	base_notrunc_s	base_notrunc_n	base_trunc_s	base_trunc_n	base_cmscan_s	base_other_s	var_mmhm_s	var_infernal_s	var_cmscan_s	var_other_s	base_max_call_rss_mb	var_mmhm_max_rss_mb	nonzero_call_exits
+NC_001320.1.pltd.O_mid.t1	NC_001320	-O -I --mid	1	infernal>links	node-14-24	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.07	1.96	1.06	34.5	35.3	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_001631.1.pltd.O_mid.t1	NC_001631	-O -I --mid	1	links>infernal	node-13-15	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.06	1.03	1.03	27.1	30.4	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_001666.2.pltd.O_mid.t1	NC_001666	-O -I --mid	1	infernal>links	node-11-3-1	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.71	1.60	1.07	23.7	25.1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_001879.2.pltd.O_mid.t1	NC_001879	-O -I --mid	1	links>infernal	node-14-24	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.70	1.71	0.99	21.8	22.4	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_002202.1.pltd.O_mid.t1	NC_002202	-O -I --mid	1	infernal>links	node-13-15	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	3.48	2.79	1.25	114.7	198.7	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_004766.1.pltd.O_mid.t1	NC_004766	-O -I --mid	1	links>infernal	node-13-20	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.35	1.47	0.92	25.9	28.3	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_005086.1.pltd.O_mid.t1	NC_005086	-O -I --mid	1	infernal>links	node-11-3-1	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.92	1.90	1.01	24.8	32.7	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_005087.2.pltd.O_mid.t1	NC_005087	-O -I --mid	1	links>infernal	node-13-23	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	4.69	4.17	1.12	83.6	138.6	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_006581.1.mito.O_mid.t1	NC_006581	-O -I --mid	1	infernal>links	node-14-24	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.21	1.84	1.20	37.6	25.5	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_007942.1.pltd.O_mid.t1	NC_007942	-O -I --mid	1	links>infernal	node-13-15	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.12	0.99	1.13	33.1	34.1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_007957.1.pltd.O_mid.t1	NC_007957	-O -I --mid	1	infernal>links	node-11-3-1	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.54	1.29	1.19	21.7	21.6	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_007982.1.mito.O_mid.t1	NC_007982	-O -I --mid	1	links>infernal	node-13-20	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.39	2.01	1.19	30.8	38.9	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_008326.1.pltd.O_mid.t1	NC_008326	-O -I --mid	1	infernal>links	node-14-24	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.16	1.86	1.16	31.0	40.3	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_011033.1.mito.O_mid.t1	NC_011033	-O -I --mid	1	links>infernal	node-11-3-1	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.48	2.54	0.98	25.8	25.7	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_014487.1.mito.O_mid.t1	NC_014487	-O -I --mid	1	infernal>links	node-13-23	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.40	1.30	1.08	22.8	24.9	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_016740.1.mito.O_mid.t1	NC_016740	-O -I --mid	1	links>infernal	node-13-20	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.84	1.74	1.06	29.6	29.5	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_017855.1.mito.O_mid.t1	NC_017855	-O -I --mid	1	infernal>links	node-13-15	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	0.98	0.82	1.20	37.6	23.4	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_020455.1.mito.O_mid.t1	NC_020455	-O -I --mid	1	links>infernal	node-11-3-1	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.85	1.73	1.07	37.5	31.9	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+NC_021152.1.mito.O_mid.t1	NC_021152	-O -I --mid	1	infernal>links	node-13-23	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.24	2.06	1.09	26.5	26.7	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ado8.E.t1	ado8	-E	1	links>infernal	node-13-23	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	31.56	25.61	1.23	51.4	77.6	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ado8.E.t4	ado8	-E	4	infernal>links	node-13-10	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	9.06	6.34	1.43	110.7	120.2	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ado8.E_mid.t1	ado8	-E --mid	1	infernal>links	node-11-3-1	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	33.58	31.63	1.06	83.2	83.2	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ath_mito.O_full.t1	ath_mito	-O -I	1	links>infernal	node-13-28	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	287.85	219.79	1.31	38.9	24.7	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ath_mito.O_mid.t1	ath_mito	-O -I --mid	1	infernal>links	node-11-4-3	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.35	2.36	1.00	37.8	32.1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ath_pltd.O_full.t1	ath_pltd	-O -I	1	links>infernal	node-12-8-3	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	87.66	81.42	1.08	38.8	21.6	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ath_pltd.O_mid.t1	ath_pltd	-O -I --mid	1	infernal>links	node-11-4-3	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.57	1.59	0.99	21.8	25.8	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+bvu_mito.O_full.t1	bvu_mito	-O -I	1	links>infernal	node-13-19	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	218.78	168.79	1.30	38.7	24.1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+bvu_mito.O_mid.t1	bvu_mito	-O -I --mid	1	infernal>links	node-14-15	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.01	1.83	1.10	39.9	40.4	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ex1.E.t1	ex1	-E	1	links>infernal	node-13-28	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	2.75	2.68	1.03	46.6	26.9	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ex1.E_max.t1	ex1	-E --max	1	links>infernal	node-14-24	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	72.12	43.10	1.67	47.1	26.8	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ex1.E_mid.t1	ex1	-E --mid	1	infernal>links	node-14-12	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	2.16	1.98	1.09	19.6	26.6	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ex2.E.t1	ex2	-E	1	infernal>links	node-13-23	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	4.40	4.17	1.06	46.7	25.0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ex2.E_max.t1	ex2	-E --max	1	links>infernal	node-11-5-1	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	2.03	2.48	0.82	46.7	22.9	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ex2.E_mid.t1	ex2	-E --mid	1	infernal>links	node-11-3-1	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	2.62	2.93	0.89	19.7	22.8	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+ex2.O_full.all.t1	ex2	-O -I	1	infernal>links	node-13-19	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.35	1.10	1.23	37.7	19.3	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+mme_mt.M_mammal.t1	mme_mt	-M mammal	1	links>infernal	node-14-15	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.19	2.46	0.89	19.7	19.7	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+mme_mt.M_mammal_max.t1	mme_mt	-M mammal --max	1	links>infernal	node-14-15	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	38.38	32.67	1.17	19.8	19.6	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+mme_mt.M_vert.t1	mme_mt	-M vert	1	infernal>links	node-11-4-3	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.62	2.59	1.01	19.7	19.7	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+mme_mt.O_full.t1	mme_mt	-O -I	1	infernal>links	node-13-23	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	35.76	25.08	1.43	38.3	19.7	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+mpo_pltd.O_full.t1	mpo_pltd	-O -I	1	links>infernal	node-12-8-3	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	74.90	65.31	1.15	38.5	20.8	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+mpo_pltd.O_mid.t1	mpo_pltd	-O -I --mid	1	infernal>links	node-12-8-3	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	5.23	4.63	1.13	106.4	182.5	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+mrum.A.t1	mrum	-A	1	links>infernal	node-11-4-3	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	49.96	42.77	1.17	49.9	31.9	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+mrum.B.t1	mrum	-B	1	links>infernal	node-11-3-1	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	35.81	33.20	1.08	28.0	28.6	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+mrum.B.t4	mrum	-B	4	links>infernal	node-13-10	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	17.07	8.53	2.00	63.4	48.3	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+mrum.B_max.t1	mrum	-B --max	1	infernal>links	node-14-12	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	3562.60	2087.10	1.71	44.5	53.8	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+mrum.B_mid.t1	mrum	-B --mid	1	infernal>links	node-14-12	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	28.39	23.82	1.19	44.4	44.5	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+oatk_a145.O_mid.t1	oatk_a145	-O -I --mid	1	links>infernal	node-11-3-1	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.58	1.50	1.05	29.7	30.8	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+oatk_a193.O_mid.t1	oatk_a193	-O -I --mid	1	infernal>links	node-13-23	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.07	1.16	0.92	20.8	22.0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+oatk_a33.O_mid.t1	oatk_a33	-O -I --mid	1	links>infernal	node-13-20	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.64	1.65	0.99	37.7	30.5	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+oatk_a50.O_full.t1	oatk_a50	-O -I	1	links>infernal	node-13-14	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	388.47	297.06	1.31	38.5	22.0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+oatk_a50.O_full.t4	oatk_a50	-O -I	4	infernal>links	node-13-19	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	180.46	73.00	2.47	90.1	27.0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+oatk_a50.O_mid.t1	oatk_a50	-O -I --mid	1	infernal>links	node-14-12	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.65	2.36	1.12	37.7	37.0	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+oatk_a62.O_mid.t1	oatk_a62	-O -I --mid	1	infernal>links	node-13-15	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	0.61	0.65	0.94	20.8	20.9	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+sqv8.E.t1	sqv8	-E	1	links>infernal	node-11-4-3	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	270.84	244.04	1.11	131.1	180.6	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+sqv8.E_mid.t1	sqv8	-E --mid	1	infernal>links	node-14-15	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	178.92	148.60	1.20	131.5	180.6	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+sqv_mt.M_mammal.t1	sqv_mt	-M mammal	1	infernal>links	node-14-24	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	3.39	3.33	1.02	19.6	19.8	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+sqv_mt.M_vert.t1	sqv_mt	-M vert	1	links>infernal	node-13-15	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	1.79	1.84	0.97	19.6	19.7	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+sqv_unpl35.E.t1	sqv_unpl35	-E	1	links>infernal	node-13-15	yes	no	9	-	stats.txt	0	0	NA	NA	NA	NA	3.49	3.34	1.04	46.6	22.5	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+vvi_mito.O_full.t1	vvi_mito	-O -I	1	links>infernal	node-11-5-1	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	326.71	306.67	1.07	38.7	29.9	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+vvi_mito.O_full.t4	vvi_mito	-O -I	4	links>infernal	node-14-14	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	109.91	85.31	1.29	92.8	31.1	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
+vvi_mito.O_mid.t1	vvi_mito	-O -I --mid	1	infernal>links	node-11-3-1	yes	no	8	-	stats.txt	0	0	NA	NA	NA	NA	2.77	2.74	1.01	37.7	31.4	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA
