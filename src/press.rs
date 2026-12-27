@@ -51,8 +51,12 @@ pub const VERSION: u32 = 2;
 const HEADER: usize = 72;
 /// Flag: every record holds hmmscan's striped profile after the model.
 const STRIPED: u32 = 1;
-/// Models read, encoded or decoded at a time.
-const BATCH: usize = 512;
+/// Models read and encoded at a time when pressing: a few per thread. (Each Pfam-A model held
+/// whole, its text and its record take about 300 KB; 512 at a time made `hmmpress` peak at
+/// 152 MB on one thread.)
+fn press_batch() -> usize {
+    (8 * rayon::current_num_threads()).clamp(32, 512)
+}
 
 /// The cache of database `db`: `db` with `.mmhm` added, next to it.
 pub fn cache_path(db: &str) -> String {
@@ -960,9 +964,10 @@ pub fn press(db: &str, force: bool) -> Result<Pressed> {
     let mut striped = false;
     let mut offsets: Vec<u8> = Vec::new();
     let mut batch = Vec::new();
+    let nbatch = press_batch();
     loop {
         batch.clear();
-        reader.read_batch(BATCH, &mut batch).map_err(ctx)?;
+        reader.read_batch(nbatch, &mut batch).map_err(ctx)?;
         if batch.is_empty() {
             break;
         }
