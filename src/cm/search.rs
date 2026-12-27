@@ -254,6 +254,11 @@ pub struct CmResult {
     /// Searched with the filter HMM alone: the hits are pass 6's, `t` and the E-values the
     /// filter HMM's, and `counts` the HMM-only pipeline's.
     pub hmmonly: bool,
+    /// What an HMM-only search with `--anytrunc` takes off pass 5's residue count, though it
+    /// runs no pass 5: the windows' context, both strands (`cm_pli_AdjustNresForOverlaps()`
+    /// subtracts it from pass 5 whenever `--anytrunc` is on). It shows in cmscan, whose
+    /// statistics add every model's pipeline up.
+    pub pass5_overlap: u64,
 }
 
 /// One window of a sequence (`esl_sqio_ReadWindow()`): residues `start..=end`, of which the
@@ -1190,6 +1195,15 @@ pub fn cmsearch_cached(
         nres_researched,
         ali: alis,
         hmmonly,
+        pass5_overlap: if o.anytrunc && hmmonly {
+            let searched: u64 = tasks
+                .iter()
+                .map(|(w, _)| (w.end - w.start + 1) as u64)
+                .sum();
+            searched - nres_std
+        } else {
+            0
+        },
     };
     if !o.strategy.hmm() {
         align_reported(c, seqs, o, &mut res);

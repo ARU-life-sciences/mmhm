@@ -1,8 +1,9 @@
 //! `mmhm cmscan`: Infernal's cmscan, local or glocal (`-g`), with the default pipeline or
-//! `--mid`, `--rfam`, `--nohmm` or `--max`, and hits truncated at the ends of the queries
-//! unless `--notrunc` (which `--nohmm` and `--max` imply): each query sequence against every
-//! model of a CM database, its text report and `--tblout` (`--fmt 1`, `2` or `3`) as Infernal
-//! 1.1.5 writes them. `--anytrunc` (truncated hits anywhere) is refused.
+//! `--mid`, `--rfam`, `--nohmm` or `--max`, hits truncated at the ends of the queries unless
+//! `--notrunc` (which `--nohmm` and `--max` imply) or anywhere with `--anytrunc`, and models
+//! searched with their filter HMM alone (those without base pairs, or all with `--hmmonly`):
+//! each query sequence against every model of a CM database, its text report and `--tblout`
+//! (`--fmt 1`, `2` or `3`) as Infernal 1.1.5 writes them.
 //!
 //! The database is read from its text, whether or not `cmpress` has been run on it (Infernal's
 //! pressed files hold the same models and filter HMMs). Each model is configured once, and
@@ -16,7 +17,7 @@ use mmhm::Alphabet;
 use mmhm::cfmt::g;
 use mmhm::cm::cmscan::{self, Clans, Target};
 use mmhm::cm::report::{self, Layout};
-use mmhm::cm::search::{SearchCache, SearchOpts, Strategy, cmsearch_cached};
+use mmhm::cm::search::{HmmOnlyOpts, SearchCache, SearchOpts, Strategy, cmsearch_cached};
 use mmhm::cm::{Cm, Configured, Mode, config::configure, read_cms};
 use mmhm::seqfile::{Event, FastaStream, Seq};
 use mmio::log::step;
@@ -170,10 +171,40 @@ pub struct CmscanArgs {
     /// Don't look for hits truncated at the ends of the queries (--nohmm and --max never do)
     #[arg(long, help_heading = "Pipeline")]
     pub notrunc: bool,
-    /// Truncated hits anywhere in the queries: not offered yet (refused with a message)
+    /// Look for hits truncated anywhere in the queries too, not only at their ends
     #[arg(long, help_heading = "Pipeline",
           conflicts_with_all = ["glocal", "notrunc", "max", "nohmm"])]
     pub anytrunc: bool,
+    /// Search with the filter HMMs only, never the CMs
+    #[arg(long, help_heading = "HMM-only",
+          conflicts_with_all = ["glocal", "max", "nohmm", "mid", "rfam", "fz", "f6", "anytrunc",
+                                "nonull3", "nohmmonly"])]
+    pub hmmonly: bool,
+    /// Never search with a filter HMM alone, not even models without base pairs
+    #[arg(long, help_heading = "HMM-only", conflicts_with = "hmmmax")]
+    pub nohmmonly: bool,
+    /// HMM-only: no filters
+    #[arg(long, help_heading = "HMM-only",
+          conflicts_with_all = ["hmm_f1", "hmm_f2", "hmm_f3", "hmmnobias"])]
+    pub hmmmax: bool,
+    /// HMM-only: P-value threshold of the SSV filter [default: 0.02]
+    #[arg(long = "hmmF1", value_name = "X", help_heading = "HMM-only", value_parser = positive,
+          conflicts_with = "nohmmonly")]
+    pub hmm_f1: Option<f64>,
+    /// HMM-only: P-value threshold of the Viterbi filter [default: 1e-3]
+    #[arg(long = "hmmF2", value_name = "X", help_heading = "HMM-only", value_parser = positive,
+          conflicts_with = "nohmmonly")]
+    pub hmm_f2: Option<f64>,
+    /// HMM-only: P-value threshold of the Forward filter [default: 1e-5]
+    #[arg(long = "hmmF3", value_name = "X", help_heading = "HMM-only", value_parser = positive,
+          conflicts_with = "nohmmonly")]
+    pub hmm_f3: Option<f64>,
+    /// HMM-only: no bias composition filter
+    #[arg(long, help_heading = "HMM-only", conflicts_with = "nohmmonly")]
+    pub hmmnobias: bool,
+    /// HMM-only: no null2 score correction
+    #[arg(long, help_heading = "HMM-only", conflicts_with = "nohmmonly")]
+    pub hmmnonull2: bool,
     /// P-value threshold of the CYK filter [default: 1e-4]
     #[arg(long = "F6", value_name = "X", help_heading = "Pipeline", value_parser = positive)]
     pub f6: Option<f64>,
@@ -227,14 +258,6 @@ impl CmscanArgs {
         } else {
             Strategy::Default
         };
-        if self.anytrunc {
-            return Err(
-                "--anytrunc (truncated hits anywhere in the queries) is not offered yet: \
-                 mmhm looks for truncated hits at the ends of the queries (the default), or \
-                 not at all with --notrunc"
-                    .into(),
-            );
-        }
         let d = SearchOpts::default();
         Ok(SearchOpts {
             strategy,
@@ -251,13 +274,22 @@ impl CmscanArgs {
             z: None,
             // Infernal's default (do_trunc_ends), which --nohmm and --max turn off
             trunc: strategy.hmm() && !self.notrunc,
+            anytrunc: self.anytrunc,
+            hmmonly: HmmOnlyOpts {
+                always: self.hmmonly,
+                never: self.nohmmonly,
+                f1: self.hmm_f1,
+                f2: self.hmm_f2,
+                f3: self.hmm_f3,
+                max: self.hmmmax,
+                nobias: self.hmmnobias,
+                nonull2: self.hmmnonull2,
+            },
             top: !self.bottomonly,
             bottom: !self.toponly,
             null3: !self.nonull3,
             f6: self.f6,
             fz: self.fz,
-            anytrunc: false,
-            hmmonly: Default::default(),
         })
     }
 }
@@ -300,16 +332,10 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
         None => Clans::default(),
     };
     for cm in &raws {
-        if cm.exp.is_none() {
+        // a model searched with its filter HMM alone needs no E-value parameters of its own
+        if cm.exp.is_none() && !opts.hmmonly_for(opts.mode, cm.nbp()) {
             return Err(format!(
                 "model {} has no E-value parameters (ECM lines): run cmcalibrate on it first",
-                cm.name
-            ));
-        }
-        // cm_pli_NewModel(): a local search of a model without base pairs is HMM-only
-        if opts.strategy.hmm() && opts.mode == Mode::Local && cm.nbp() == 0 {
-            return Err(format!(
-                "model {} has no base pairs: Infernal searches it locally with its filter HMM alone, which mmhm does not offer yet (-g searches it with the CM)",
                 cm.name
             ));
         }
@@ -436,7 +462,15 @@ pub fn cmscan(a: &CmscanArgs) -> Result<(), String> {
             nquery += 1;
             let results: Vec<_> = found.by_ref().take(models.len()).collect();
             let qlen = sq.dsq.len() as i64;
-            let (qh, tot) = cmscan::collect(results, &targets, qlen, a.oclan, glocal, opts.trunc);
+            let (qh, tot) = cmscan::collect(
+                results,
+                &targets,
+                qlen,
+                a.oclan,
+                glocal,
+                opts.trunc || opts.anytrunc,
+                a.hmmonly,
+            );
             nhits += qh.nreported;
             let mut text = String::new();
             cmscan::query(&mut text, &sq.name, sq.dsq.len(), &sq.desc);
@@ -591,8 +625,18 @@ fn header(o: &mut String, a: &CmscanArgs) {
     if let Some(f) = a.fmid {
         line(o, "HMM Forward filter thresholds set to", &g(f, 0, 6));
     }
+    if a.hmmonly {
+        line(
+            o,
+            "HMM-only mode (for all models)",
+            "on [CM will not be used]",
+        );
+    }
     if a.notrunc {
         line(o, "truncated sequence detection", "off");
+    }
+    if a.anytrunc {
+        line(o, "allowing truncated sequences anywhere", "on");
     }
     if a.nonull3 {
         line(o, "null3 bias corrections", "off");
@@ -619,6 +663,14 @@ fn header(o: &mut String, a: &CmscanArgs) {
             &format!("<= {}", g(p, 0, 6)),
         );
     }
+    super::cmsearch_cmd::hmmonly_header(
+        o,
+        a.hmmmax,
+        [a.hmm_f1, a.hmm_f2, a.hmm_f3],
+        a.hmmnobias,
+        a.hmmnonull2,
+        a.nohmmonly,
+    );
     if !a.notrunc {
         if a.max {
             line(o, "truncated hit detection", "off [due to --max]");
