@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use mmhm::pipeline::scan::{ScanDb, Scanned};
+use mmhm::pipeline::scan::{ScanDb, Scanned, Streaming};
 use mmhm::pipeline::{Cutoff, Options, Thresh};
 use mmhm::seqfile::{Seq, read_fasta};
 use mmhm::tblout::{self, Query};
@@ -388,12 +388,24 @@ fn pressed_copy(name: &str) -> PathBuf {
 /// Runs the binary's hmmscan in `dir` on case `c`, quiet (so stderr holds only warnings and
 /// errors); returns (status ok, tbl, domtbl, stderr).
 fn cli_scan(dir: &Path, c: &Case, cpu: &str, extra: &[&str]) -> (bool, String, String, String) {
+    cli_scan_env(dir, c, cpu, extra, "auto")
+}
+
+/// [`cli_scan`] with `MMHM_SCAN_STREAM` set to `stream`.
+fn cli_scan_env(
+    dir: &Path,
+    c: &Case,
+    cpu: &str,
+    extra: &[&str],
+    stream: &str,
+) -> (bool, String, String, String) {
     let (t, d) = (
         dir.join(format!("{}.{cpu}.tbl", c.name)),
         dir.join(format!("{}.{cpu}.domtbl", c.name)),
     );
     let r = Command::new(env!("CARGO_BIN_EXE_mmhm"))
         .current_dir(dir)
+        .env("MMHM_SCAN_STREAM", stream)
         .env("MM_NO_PROVENANCE", "1")
         .env("MM_LOG", "quiet")
         .arg("hmmscan")
@@ -633,4 +645,124 @@ fn cache_load_reusing_buffers_matches_the_text() {
     }
     assert!(n >= 4 * 25, "{n} models compared");
     let _ = std::fs::remove_dir_all(&w);
+}
+
+/// Streaming (2026-12-27): a large database's models are read from its cache a batch at a
+/// time for each block of queries. Every case through the library with one model to a batch,
+/// a few, and the whole database in one, at 1, 3 and 8 threads and in blocks of queries (a
+/// failure, and the hits before it, can then come in any batch); and through the binary with
+/// `MMHM_SCAN_STREAM=always`. A small cache isn't streamed unless asked.
+#[test]
+fn hmmscan_streamed_from_the_cache_matches_hmmer() {
+    let w = pressed_copy("scan_streamed_golden");
+    let (mut nlib, mut ncli) = (0, 0);
+    for c in cases() {
+        let (opts, dbf, qf) = parse(&c.args);
+        let path = w.join(&dbf);
+        let path = path.to_str().unwrap();
+        let seqs = read_fasta(data().join(&qf).to_str().unwrap(), mmhm::Alphabet::Amino).unwrap();
+        let (want_t, want_d) = (golden(&c.name, "tbl"), golden(&c.name, "domtbl"));
+        let (db, _) = ScanDb::open_with(path, &opts, true, Streaming::Auto).unwrap();
+        assert!(!db.streamed(), "{}: a small cache streamed", c.name);
+        for (batch, nt, block) in [
+            (1, 1, usize::MAX),
+            (1, 3, 2),
+            (1, 8, usize::MAX),
+            (300_000, 4, 1),
+            (32 << 20, 3, usize::MAX),
+        ] {
+            let res = on_pool(nt, || {
+                let (mut db, from) =
+                    ScanDb::open_with(path, &opts, true, Streaming::Always(batch)).unwrap();
+                assert_eq!(from, mmhm::press::LoadedFrom::Cache, "{}", c.name);
+                assert!(db.streamed() && db.models().is_empty(), "{}", c.name);
+                scan_blocks(&mut db, &seqs, block)
+            });
+            assert_eq!(res.err.is_some(), c.fails, "{}", c.name);
+            let (t, d) = tables(&seqs, &res, &dbf, &qf);
+            let what = format!(
+                "{} batches of {batch} bytes, {nt} threads, blocks of {block}",
+                c.name
+            );
+            assert_eq!(first_diff(&t, &want_t), None, "{what}: tbl");
+            assert_eq!(first_diff(&d, &want_d), None, "{what}: domtbl");
+            nlib += 1;
+        }
+        for cpu in ["0", "3"] {
+            let (ok, t, d, err) = cli_scan_env(&w, &c, cpu, &[], "always");
+            assert_eq!(!ok, c.fails, "{} --cpu {cpu}: {err}", c.name);
+            assert!(!err.contains("warning"), "{}: {err}", c.name);
+            assert_eq!(stable(&t), stable(&want_t), "{}.tbl --cpu {cpu}", c.name);
+            assert_eq!(stable(&d), stable(&want_d), "{}.domtbl --cpu {cpu}", c.name);
+            ncli += 1;
+        }
+    }
+    assert!(nlib >= 19 * 5 && ncli >= 19 * 2, "{nlib} {ncli}");
+    eprintln!("{nlib} library and {ncli} binary runs streamed from the cache identical");
+}
+
+/// A streamed cache with a damaged record, or a model without E-value parameters, does what a
+/// held one does: the text is parsed, with one warning, before any output; the model fails.
+#[test]
+fn streamed_cache_damaged_or_unconfigurable() {
+    let c = cases()
+        .into_iter()
+        .find(|c| c.name == "s11_pfam12")
+        .unwrap();
+    let (want_t, want_d) = (golden(&c.name, "tbl"), golden(&c.name, "domtbl"));
+    let w = pressed_copy("scan_streamed_damaged");
+    let cache = w.join("scan/pfam12.hmm.mmhm");
+    let n = std::fs::metadata(&cache).unwrap().len();
+    flip_byte(&cache, n / 2);
+    let db = w.join("scan/pfam12.hmm");
+    let (db, from) = ScanDb::open_with(
+        db.to_str().unwrap(),
+        &parse(&c.args).0,
+        true,
+        Streaming::Always(1),
+    )
+    .unwrap();
+    assert_eq!(from, mmhm::press::LoadedFrom::StaleCache);
+    assert!(!db.streamed());
+    assert_eq!(db.len(), 12);
+    let (ok, t, d, err) = cli_scan_env(&w, &c, "3", &[], "always");
+    assert!(ok, "{err}");
+    assert_eq!(err.lines().count(), 1, "{err}");
+    assert!(err.contains("is out of date or unreadable"), "{err}");
+    assert_eq!(stable(&t), stable(&want_t));
+    assert_eq!(stable(&d), stable(&want_d));
+
+    // the third model without its STATS lines (pressed as it is): the same error held or
+    // streamed, from the cache or the text
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("scan_streamed_nostats");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = std::fs::read_to_string(data().join("scan/pfam12.hmm")).unwrap();
+    let mut out = String::new();
+    let mut nmodel = 0;
+    for l in text.split_inclusive('\n') {
+        if l.starts_with("HMMER3") {
+            nmodel += 1;
+        }
+        if !(nmodel == 3 && l.starts_with("STATS LOCAL")) {
+            out.push_str(l);
+        }
+    }
+    let p = dir.join("nostats.hmm");
+    std::fs::write(&p, out).unwrap();
+    let p = p.to_str().unwrap();
+    let held = ScanDb::read(p, &Options::default())
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(held.contains("has no STATS LOCAL lines"), "{held}");
+    mmhm::press::press(p, false).unwrap();
+    for s in [Streaming::Never, Streaming::Always(1)] {
+        let e = ScanDb::open_with(p, &Options::default(), true, s)
+            .err()
+            .unwrap()
+            .to_string();
+        assert_eq!(e, held, "{s:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

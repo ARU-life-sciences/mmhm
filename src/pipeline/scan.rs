@@ -13,6 +13,12 @@
 //! block. The hits of a sequence are joined in model order, so the result is hmmscan's serial
 //! loop's (`--cpu 0`), whatever the threads: Z counts the models so far while hits are found
 //! (`p7_pli_NewModel`), then all of them.
+//!
+//! A large pressed database is not held: its models are read from the cache a batch at a time
+//! for each block of queries ([`stream`], [`Streaming`]).
+
+mod stream;
+pub use stream::Streaming;
 
 use std::borrow::Cow;
 use std::sync::Mutex;
@@ -213,16 +219,20 @@ pub struct Scanned {
     pub err: Option<Error>,
 }
 
-/// The database: every model configured, in file order.
+/// The database: every model configured, in file order (or, streamed, read from its cache as
+/// each block of queries is searched).
 pub struct ScanDb {
     pub alphabet: Alphabet,
     /// `sets[0]` is the database; more sets are copies of it, made for a small database.
+    /// Empty when streamed.
     sets: Vec<Vec<ScanModel>>,
     /// The thresholds applied once all models are seen (`p7_tophits_Threshold`): the options',
     /// or with `--cut_*`, none (each hit was flagged by its own model's cutoffs).
     base: Thresholds,
     seed: u32,
     pool: Mutex<Vec<Ws>>,
+    /// The cache the models are read from, when they aren't held.
+    streamed: Option<Box<stream::Source>>,
 }
 
 /// Models read and configured at a time when loading.
@@ -263,6 +273,7 @@ impl ScanDb {
             base,
             seed: opts.seed,
             pool: Mutex::new(Vec::new()),
+            streamed: None,
         })
     }
 
@@ -321,34 +332,31 @@ impl ScanDb {
     /// ([`press`](crate::press)) when it is fresh: its striped profiles taken as they are (only
     /// the filters' own vectors are built), or for a cache without them, its models
     /// configured. A cache that is out of date, cut short or damaged anywhere is not used:
-    /// the text is parsed, and the second value says so ([`LoadedFrom::StaleCache`]).
+    /// the text is parsed, and the second value says so ([`LoadedFrom::StaleCache`]). A large
+    /// cache is streamed as `MMHM_SCAN_STREAM` says ([`Streaming::from_env`]).
     pub fn open(path: &str, opts: &Options, use_cache: bool) -> Result<(ScanDb, LoadedFrom)> {
+        ScanDb::open_with(path, opts, use_cache, Streaming::from_env())
+    }
+
+    /// [`open`](Self::open), streaming the cache as `streaming` says.
+    pub fn open_with(
+        path: &str,
+        opts: &Options,
+        use_cache: bool,
+        streaming: Streaming,
+    ) -> Result<(ScanDb, LoadedFrom)> {
         let mut from = LoadedFrom::Text;
         if use_cache {
             match CacheFile::open(path) {
                 Opened::Missing => {}
                 Opened::Stale => from = LoadedFrom::StaleCache,
                 Opened::Fresh(c) => {
-                    let (abc, striped) = (c.alphabet, c.striped);
-                    // (a task's scratch buffers serve each model in turn)
-                    let got = press::read_cache_with(c, Scratch::default, |s, r| {
-                        let (hmm, om) = press::decode(r, !striped, striped, s)?;
-                        if hmm.alphabet != abc {
-                            return Err(Error::Input("alphabets differ".into()));
-                        }
-                        Ok(match om {
-                            Some(om) => {
-                                ScanModel::with_profile(Cow::Owned(hmm), Some(om), opts, Some(s))
-                            }
-                            None => ScanModel::configure(Cow::Owned(hmm), opts),
-                        })
-                    });
+                    let got = match streaming.batch_bytes(&c) {
+                        Some(b) => stream::open(c, opts, b),
+                        None => ScanDb::from_cache(c, opts),
+                    };
                     match got {
-                        // (a model that can't be configured fails as it would from the text)
-                        Some(models) => {
-                            let models = models.into_iter().collect::<Result<Vec<_>>>()?;
-                            return Ok((ScanDb::new(models, abc, opts)?, LoadedFrom::Cache));
-                        }
+                        Some(db) => return Ok((db?, LoadedFrom::Cache)),
                         None => from = LoadedFrom::StaleCache,
                     }
                 }
@@ -357,18 +365,56 @@ impl ScanDb {
         Ok((ScanDb::read(path, opts)?, from))
     }
 
-    /// The models, in file order.
+    /// Every model of a fresh cache, configured; `None` if any record is damaged.
+    fn from_cache(c: CacheFile, opts: &Options) -> Option<Result<ScanDb>> {
+        let (abc, striped) = (c.alphabet, c.striped);
+        // (a task's scratch buffers serve each model in turn)
+        let got = press::read_cache_with(c, Scratch::default, |s, r| {
+            let (hmm, om) = press::decode(r, !striped, striped, s)?;
+            if hmm.alphabet != abc {
+                return Err(Error::Input("alphabets differ".into()));
+            }
+            Ok(match om {
+                Some(om) => ScanModel::with_profile(Cow::Owned(hmm), Some(om), opts, Some(s)),
+                None => ScanModel::configure(Cow::Owned(hmm), opts),
+            })
+        })?;
+        // (a model that can't be configured fails as it would from the text)
+        Some(
+            got.into_iter()
+                .collect::<Result<Vec<_>>>()
+                .and_then(|models| ScanDb::new(models, abc, opts)),
+        )
+    }
+
+    /// The models, in file order (none when streamed: they are read as they are searched).
     pub fn models(&self) -> &[ScanModel] {
         &self.sets[0]
     }
 
     /// The number of models (Z, unless `-Z` sets it).
     pub fn len(&self) -> usize {
-        self.sets[0].len()
+        match &self.streamed {
+            Some(s) => s.len(),
+            None => self.sets[0].len(),
+        }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.sets[0].is_empty()
+        self.len() == 0
+    }
+
+    /// Whether the models are read from the cache for each block rather than held.
+    pub fn streamed(&self) -> bool {
+        self.streamed.is_some()
+    }
+
+    /// The blocks of queries to search at a time, if the database wants larger ones than the
+    /// caller's (sequences, residues): a streamed one reads the cache once for each block.
+    pub fn block_size(&self) -> Option<(usize, usize)> {
+        self.streamed
+            .as_ref()
+            .map(|_| (stream::BLOCK_SEQS, stream::BLOCK_RES))
     }
 
     /// How many copies of the database the block is split over: one, unless there are too
@@ -399,6 +445,9 @@ impl ScanDb {
                 results: Vec::new(),
                 err: None,
             };
+        }
+        if let Some(src) = &self.streamed {
+            return stream::scan(self, src, seqs);
         }
         let nt = rayon::current_num_threads();
         let ncopies = self.copies_wanted(nt, nq);
@@ -529,12 +578,34 @@ fn run_chunk(
 ) -> ChunkOut {
     let nq = seqs.len();
     let w = &mut ws.work;
-    w.hits.clear();
-    w.hit_k.clear();
     w.counts.clear();
     w.counts.resize(nq.max(1), Counts::default());
     let mut hits: Vec<Vec<Hit>> = (0..nq).map(|_| Vec::new()).collect();
-    let (mut limit, mut err) = (nq, None);
+    let (limit, err) = search_models(models, first, seqs, ws, base, |k, h| hits[k].push(h));
+    ChunkOut {
+        hits,
+        counts: std::mem::take(&mut ws.work.counts),
+        limit,
+        err,
+    }
+}
+
+/// [`run_chunk`]'s search: each hit goes to `found` with its sequence's place in `seqs` (a
+/// model's hits in turn, so a sequence's come in model order), the stage counts to
+/// `ws.work.counts` (sized for `seqs` by the caller). Returns the place of the sequence that
+/// failed and its failure, or `seqs.len()`.
+fn search_models(
+    models: &mut [ScanModel],
+    first: usize,
+    seqs: &[Seq],
+    ws: &mut Ws,
+    base: &Thresholds,
+    mut found: impl FnMut(usize, Hit),
+) -> (usize, Option<Error>) {
+    let w = &mut ws.work;
+    w.hits.clear();
+    w.hit_k.clear();
+    let (mut limit, mut err) = (seqs.len(), None);
     for (i, sm) in models.iter_mut().enumerate() {
         if limit == 0 {
             break;
@@ -560,19 +631,14 @@ fn run_chunk(
         };
         let r = model.add_all(w, &seqs[..limit], 0);
         for (h, k) in w.hits.drain(..).zip(w.hit_k.drain(..)) {
-            hits[k].push(h);
+            found(k, h);
         }
         if let Err((k, e)) = r {
             limit = k;
             err = Some(e);
         }
     }
-    ChunkOut {
-        hits,
-        counts: std::mem::take(&mut w.counts),
-        limit,
-        err,
-    }
+    (limit, err)
 }
 
 /// Scans `seqs` against `models` on the current rayon pool: [`ScanDb::scan`] for a database

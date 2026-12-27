@@ -821,6 +821,16 @@ impl CacheFile {
             striped: flags & STRIPED != 0,
         })
     }
+
+    /// The number of records (models).
+    pub(crate) fn len(&self) -> usize {
+        self.offsets.len() - 1
+    }
+
+    /// The bytes that records `a..b` take in the file.
+    pub(crate) fn bytes(&self, a: usize, b: usize) -> u64 {
+        self.offsets[b] - self.offsets[a]
+    }
 }
 
 /// Models read and decoded by one task when loading a cache.
@@ -843,14 +853,28 @@ pub(crate) fn read_cache_with<S, T: Send>(
     init: impl Fn() -> S + Sync + Send,
     decode: impl Fn(&mut S, &[u8]) -> Result<T> + Sync + Send,
 ) -> Option<Vec<T>> {
-    let n = c.offsets.len() - 1;
-    let runs: Vec<usize> = (0..n).step_by(READ_RUN).collect();
+    read_records_with(&c, 0..c.len(), READ_RUN, init, decode)
+}
+
+/// [`read_cache_with`] for records `range` of the cache only, `run` records to a task (hmmscan
+/// reads a large database a batch at a time). Each record's length is checked here, and its
+/// checksum by `decode` ([`decode`] does).
+pub(crate) fn read_records_with<S, T: Send>(
+    c: &CacheFile,
+    range: std::ops::Range<usize>,
+    run: usize,
+    init: impl Fn() -> S + Sync + Send,
+    decode: impl Fn(&mut S, &[u8]) -> Result<T> + Sync + Send,
+) -> Option<Vec<T>> {
+    let n = range.end;
+    let run = run.max(1);
+    let runs: Vec<usize> = range.step_by(run).collect();
     let got: Vec<Vec<T>> = runs
         .par_iter()
         .map_init(
             || (Vec::new(), init()),
             |(buf, st), &a| {
-                let b = (a + READ_RUN).min(n);
+                let b = (a + run).min(n);
                 let base = c.offsets[a];
                 buf.clear();
                 buf.resize((c.offsets[b] - base) as usize, 0u8);
