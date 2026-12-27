@@ -114,3 +114,16 @@ stdin, and the options mmhm refuses.
 | `build/nocons.afa` | 6 sequences with a gap in every column (no consensus column at `--symfrac 1`) |
 | `build/headerless.sto`, `unnamed2.sto` | errors: Stockholm without its header (HMMER: not even SELEX), globins4.sto twice (no name for the second) |
 
+## hmmfetch
+
+`fetch/` holds small model files for `mmhm hmmfetch`, cut from `models/` with HMMER's own
+hmmfetch and hmmconvert: `legacy_3a.hmm` (test, M1 and XYPPX in HMMER3/a), `legacy_3c.hmm`
+(ecori and 3box in HMMER3/c), `dupname.hmm` (XYPPX, M1, XYPPX), `dupacc.hmm` (XYPPX, M1, XYPPX
+renamed XYPPX2: one accession twice), `mixed_abc.hmm` (XYPPX, ecori, M1: two alphabets),
+`trunc.hmm` (XYPPX, then M1 without its `//`), and key files (`keys.txt` with comments, blank
+lines and accessions out of file order; `keys_missing.txt`; `keys_dup.txt`).
+`ref/hmmfetch.txt.gz` is HMMER 3.4's hmmfetch on these and `models/*.hmm`, written by
+`dev/ref/hmmfetch_golden.sh` (85 steps in 13 cases: every model by name and by accession, `-f`
+with and without an SSI index, `-o`, `-O`, stdin, `--index` on every file, and the errors).
+Fetched models and SSI indexes are kept as POSIX `cksum`s. `tests/hmmfetch.rs` runs each step
+and checks status, stdout, stderr and every file written, the SSI indexes to the byte.
