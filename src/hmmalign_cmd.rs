@@ -11,6 +11,7 @@ use mmhm::seqfile::{decode_threads, open_input, read_fasta_from};
 use mmhm::{Alphabet, Bg, HmmReader, Mode, OProfile, Profile};
 use mmio::log::{Unit, detail, step};
 use rayon::prelude::*;
+use std::sync::Mutex;
 
 use super::{create, provenance, text_size, threads};
 
@@ -200,17 +201,24 @@ pub fn hmmalign(a: &HmmalignArgs) -> Result<(), String> {
     let gm = Profile::config(&hmm, &bg, seqs[0].dsq.len(), Mode::UniLocal);
     let om = OProfile::convert(&gm);
     let aligning = mmio::log::progress("aligning", Some(seqs.len() as u64), Unit::Count("seqs"));
+    // One profile copy and one pair of DP matrices per worker thread, made when the thread first
+    // needs them and kept for the run (map_init would make them afresh for every piece of work
+    // rayon splits off, and fault in new matrices each time)
+    let slots: Vec<Mutex<Option<(OProfile, Work)>>> = (0..rayon::current_num_threads())
+        .map(|_| Mutex::new(None))
+        .collect();
     let traces: Vec<_> = seqs
         .par_iter()
-        .map_init(
-            || (om.clone(), Work::new()),
-            |(om, work), s| {
-                let r = align::trace(&gm, om, &s.dsq, work);
-                aligning.add(1);
-                r
-            },
-        )
+        .map(|s| {
+            let slot = &slots[rayon::current_thread_index().unwrap_or(0) % slots.len()];
+            let mut slot = slot.lock().unwrap_or_else(|e| e.into_inner());
+            let (om, work) = slot.get_or_insert_with(|| (om.clone(), Work::new()));
+            let r = align::trace(&gm, om, &s.dsq, work);
+            aligning.add(1);
+            r
+        })
         .collect();
+    drop(slots);
     aligning.finish();
     let mut trs = Vec::with_capacity(traces.len());
     let mut ngeneric = 0;
@@ -222,8 +230,8 @@ pub fn hmmalign(a: &HmmalignArgs) -> Result<(), String> {
     }
     if ngeneric > 0 {
         detail!(
-            "{ngeneric} sequence{} by the generic route (posterior decoding overflowed: \
-             more than one copy of the model)",
+            "{ngeneric} sequence{} by the generic route (the striped posterior decoding \
+             overflowed, as in HMMER)",
             if ngeneric == 1 { "" } else { "s" }
         );
     }

@@ -4,12 +4,13 @@
 # Each case (`== HMM SEQS OPTS`) is followed by hmmalign's alignment on stdout, run in one
 # directory as
 #   hmmalign OPTS HMM SEQS
-# with the models of tests/data/models, tests/data/align/made1_mm.hmm (MADE1 with an MM line),
+# with the models of tests/data/models, tests/data/align/made1_mm.hmm (MADE1 with an MM line)
+# and made1_rna.hmm (an RNA-alphabet model),
 # and three models taken out of the multi-model files: m1.hmm (the 1-node model, 7th of
 # mixed_protein.hmm), m6.hmm (6 nodes, 4th of mixed_dna.hmm) and m315.hmm (315 nodes, 5th of
 # mixed_dna.hmm). The sequences are tests/data/align/*.fa (dev/ref/make_hmmalign_inputs.sh makes
-# them) and tests/data/seqs/7LESS_DROME.fa (several fn3 domains, so unihit decoding overflows
-# and hmmalign falls back to its generic routines, as it does for fn3_emit.fa).
+# them) and tests/data/seqs/7LESS_DROME.fa. fn3_tandem.fa has three sequences for which the
+# striped posterior decoding overflows, so hmmalign redoes them with its generic routines.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -61,5 +62,13 @@ globins4.hmm dup.fa --outformat a2m
 made1_mm.hmm made1_emit.fa --trim --outformat pfam
 made1_mm.hmm made1_emit.fa --trim --outformat selex
 fn3.hmm fn3_emit.fa --trim --outformat psiblast
+globins4.hmm dup12.fa
+globins4.hmm dup12.fa --outformat phylip
+made1_rna.hmm rna_emit.fa
+made1_rna.hmm rna_emit.fa --rna --trim
+made1_rna.hmm made1_emit.fa --outformat a2m
+fn3.hmm fn3_tandem.fa
+fn3.hmm fn3_tandem.fa --trim
+fn3.hmm fn3_tandem.fa --outformat a2m
 CASES
 wc -c "$data/ref/hmmalign.txt"

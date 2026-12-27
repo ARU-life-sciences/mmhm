@@ -752,3 +752,244 @@ fn3-sample3  --------------------------------------
 fn3-sample4  NDSQ---E--VKIQKITADRTYTIEILVRKQI------
 fn3-sample5  ---------------------------AHNAAGDG---
 fn3-sample6  VPEEyrgDRAATISSLAPGMKYRF--------------
+== globins4.hmm dup12.fa 
+# STOCKHOLM 1.0
+# WARNING: seq names have been made unique by adding a prefix of "<seq#>|"
+
+#=GS 00|same DE copy 1
+#=GS 01|same DE copy 2
+#=GS 02|same DE copy 3
+#=GS 03|same DE copy 4
+#=GS 04|same DE copy 5
+#=GS 05|same DE copy 6
+#=GS 06|same DE copy 7
+#=GS 07|same DE copy 8
+#=GS 08|same DE copy 9
+#=GS 09|same DE copy 10
+#=GS 10|same DE copy 11
+#=GS 11|same DE copy 12
+
+00|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 00|same PP .69*******************************************9......................................................................................................
+01|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 01|same PP .69*******************************************9......................................................................................................
+02|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 02|same PP .69*******************************************9......................................................................................................
+03|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 03|same PP .69*******************************************9......................................................................................................
+04|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 04|same PP .69*******************************************9......................................................................................................
+05|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 05|same PP .69*******************************************9......................................................................................................
+06|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 06|same PP .69*******************************************9......................................................................................................
+07|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 07|same PP .69*******************************************9......................................................................................................
+08|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 08|same PP .69*******************************************9......................................................................................................
+09|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 09|same PP .69*******************************************9......................................................................................................
+10|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 10|same PP .69*******************************************9......................................................................................................
+11|same         -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF------------------------------------------------------------------------------------------------------
+#=GR 11|same PP .69*******************************************9......................................................................................................
+#=GC PP_cons    .69*******************************************9......................................................................................................
+#=GC RF         xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+//
+== globins4.hmm dup12.fa --outformat phylip
+ 12 149
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+same       -VLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF-------------
+
+------------------------------------------------------------
+------------------------------------------------------------
+------------------------------------------------------------
+------------------------------------------------------------
+------------------------------------------------------------
+------------------------------------------------------------
+------------------------------------------------------------
+------------------------------------------------------------
+------------------------------------------------------------
+------------------------------------------------------------
+------------------------------------------------------------
+------------------------------------------------------------
+
+-----------------------------
+-----------------------------
+-----------------------------
+-----------------------------
+-----------------------------
+-----------------------------
+-----------------------------
+-----------------------------
+-----------------------------
+-----------------------------
+-----------------------------
+-----------------------------
+== made1_rna.hmm rna_emit.fa 
+# STOCKHOLM 1.0
+
+made1rna-sample1         ...........................................uuagguggag----------------------GCUGC..UGCAGGCAUCCCUUUUAG............CGGCCAAUAUCAUA----AGUUUGCAU-AAC----cuuugaacaauua
+#=GR made1rna-sample1 PP ...........................................9877666555......................55555..6666789***********............***********875....666777762.222....3456677777899
+made1rna-sample2         ..................................................ucc------UGGUACAAACGUAACGGAGAGcaCUUU---AUUCCCUA-AGcg........guUGCCCUAAACGGCGUUAAAUUUUGCAA--------acaa.........
+#=GR made1rna-sample2 PP ..................................................**6......89***********99877432124443...67777553.3334........424456*********************73........4568.........
+made1rna-sample3         ...........................................uuaagggcgc----------------GUAACCGCUAU..AUUU--CACUGC----GG............CGGCAAACACGAUAAUUACGUCUGU----------caauacaa.....
+#=GR made1rna-sample3 PP ...........................................9988877774................78899999999..9987..888888....99............*******************999986..........44556678.....
+made1rna-sample4         uuauacaaacgcuggacgcuuucccagguccuccacuguagauugaaaagagu---------------------------..--------------UCA-............CGCCACAAACCACGAUUAACUUGGAACCGACCU--ua...........
+#=GR made1rna-sample4 PP **998888888777776665555555555554444444444444433333332...........................................333.............677899*******************99977765..78...........
+made1rna-sample5         ..............................................ugaaaua-------GAUGAAAAUGUACUACUUGU..GUU--GCA-----UUGGC............UUUCGAUAACUGUAGUUAUGUUUGUCCCAAU----caaa.........
+#=GR made1rna-sample5 PP ..............................................*987765.......67899999999988777776..663..345.....44466............999999*****************98555555....4567.........
+made1rna-sample6         .....................................................UUAGGUCGGUGAAAAGGUCAUAUGAAU..CUUAUCC-------UGGGgacccaacgcucUGGCAAGAACC-UGGUACUAUUUGUA---------acuaa........
+#=GR made1rna-sample6 PP .....................................................79*******************888888..8877655.......221123333334555577999999999.77888888888875.........56778........
+#=GC PP_cons             .....................................................79****99999*****99999877776..676665678888764556............88899*******999**9999998865755565...............
+#=GC RF                  .....................................................xxxxxxxxxxxxxxxxxxxxxxxxxxx..xxxxxxxxxxxxxxxxxx............xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.............
+//
+== made1_rna.hmm rna_emit.fa --rna --trim
+# STOCKHOLM 1.0
+
+made1rna-sample1         ----------------------GCUGC..UGCAGGCAUCCCUUUUAG............CGGCCAAUAUCAUA----AGUUUGCAU-AAC----
+#=GR made1rna-sample1 PP ......................55555..6666789***********............***********875....666777762.222....
+made1rna-sample2         ------UGGUACAAACGUAACGGAGAGcaCUUU---AUUCCCUA-AGcg........guUGCCCUAAACGGCGUUAAAUUUUGCAA--------
+#=GR made1rna-sample2 PP ......89***********99877432124443...67777553.3334........424456*********************73........
+made1rna-sample3         ----------------GUAACCGCUAU..AUUU--CACUGC----GG............CGGCAAACACGAUAAUUACGUCUGU----------
+#=GR made1rna-sample3 PP ................78899999999..9987..888888....99............*******************999986..........
+made1rna-sample4         ---------------------------..--------------UCA-............CGCCACAAACCACGAUUAACUUGGAACCGACCU--
+#=GR made1rna-sample4 PP ...........................................333.............677899*******************99977765..
+made1rna-sample5         -------GAUGAAAAUGUACUACUUGU..GUU--GCA-----UUGGC............UUUCGAUAACUGUAGUUAUGUUUGUCCCAAU----
+#=GR made1rna-sample5 PP .......67899999999988777776..663..345.....44466............999999*****************98555555....
+made1rna-sample6         UUAGGUCGGUGAAAAGGUCAUAUGAAU..CUUAUCC-------UGGGgacccaacgcucUGGCAAGAACC-UGGUACUAUUUGUA---------
+#=GR made1rna-sample6 PP 79*******************888888..8877655.......221123333334555577999999999.77888888888875.........
+#=GC PP_cons             79****99999*****99999877776..676665678888764556............88899*******999**9999998865755565..
+#=GC RF                  xxxxxxxxxxxxxxxxxxxxxxxxxxx..xxxxxxxxxxxxxxxxxx............xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+//
+== made1_rna.hmm made1_emit.fa --outformat a2m
+>MADE1-sample1
+uugggucagucauugu----------------GUAAUUGCGGGUUG---CAcGUCCAUUU
+AAugccCGGUAAGAACAGCAAUUACAUUCGCAC--------uuacgacaccaa
+>MADE1-sample2
+ugccguuggaguguaacucgacagccacaaccuagaaaaaaaggaagaaauaugaucuuu
+gccgaaaucuucauaagggcacgcuuagccccguugugguuu------------------
+---------------------------------AACCGUCAAUCAAUUUAGCACCAAAUU
+AA
+>MADE1-sample3
+ucagcugguucaua--------------ACGUGAUAGAaucAAUUAUGGGCACGAC-CUG
+AGCGGCAAACAUCGCAaauaGUUACUUUUGUACGACCC---ucugaa
+>MADE1-local1
+ggacagucccguuuauggcaucgugcacuuggcgggcgcccgcgucagauaaucauaauu
+ucuauaggcacacgcucagggaaacggccugaguggcuaaacguccaauagguca-----
+CUGGGGCAAAAGCCaauAUUGUGGUUUUGAGCAUGAUUUUGAAuuUGUCAACCACAG---
+--------------------cgaccauaugaguaacgcgcuugugcugaaacuaugcgaa
+uauac
+>MADE1-local2
+cgcgugauuaugcagcagcacccucuuacgaauaugcguguugagcaauggggaaaguua
+auugggacaauacugguuuaauggccaaaacggagcucgucaucguaggauuggacgaga
+ggucaaucggagccucguaaccaacggcaaaaaacaugccau------------------
+------AACUUUUGCCAUUACUcUUUAAUGGCUAAA------------------------
+---uuuugcgauauuuuacuauugacuuucgacgacagucucgucaaaguuguuuaguuu
+gguccgcaagaaguggcuaguuugcaauuauuuuugaugguacccaaaugauuccuuggc
+auagguuagucuguccguauguucucgcgcgucacuacgcuuuuccuuccacuaacguag
+ccguuaauauuaagcucaucggcgccaccauccuacccacugcgccugcugaaccugaca
+cucaucaagccggaaaacuccuggggga
+>MADE1-local3
+aaaucggggcgucguguacaagccgaacgcgggcauacaauaucgucagcuuaggagcac
+gguca--------------------U----------------------------------
+-------------------------cgcagugccaauacgaccuguaccggagugccgua
+ugccgucgcuucu
+>MADE1-local4
+cauguucaaugcgcc---------------------AUCGGAUGUUACAAUGACUCUUAA
+UGGCCACAGCGGCAUUAUCUGUUGCaagACCA------augcaugucgcuuuuucaucug
+ugggguacuuauggaauucaugcccaaaauggcaacgaucgcaaggag
+>MADE1-local5
+uagauuccaaaaugaaauuaaggacggauguuuucugauuaggugugcuuugcccuuuac
+ggucgcaaguccacuugcguucaaguuccccagggaaaaucaauugggguuucuaaaauu
+acacgucauuuuaaccacacaggaacgcgaaacuuggcaauuauuuccguggcaagcuaa
+uuacgaccaucgggguacucuaccagugaugcauuaaagcccgcauuguguaauugcauc
+gccgccguaugcgaacguuuguucaauuucgucuuuacggagcaaagggggag-------
+-------------------------------------------AAAAUUGUGAUUACAUU
+UGCACGA------ucuacucagu
+== fn3.hmm fn3_tandem.fa 
+# STOCKHOLM 1.0
+
+#=GS fn3_x2      DE two consensus copies
+#=GS fn3_linker  DE two copies with a linker
+
+fn3_x2              ....................psapenlsvsevtstsltlswsppkdgggpitgyeveyqekgegeewqevtvprtttsvtltglepgteyefrvqavngagegpesP-------------------------------------.-------...------..-----------------------------------sa
+#=GR fn3_x2      PP ....................655555555555555555555555555555555555555555555555555555555555555555555555555555555555554...........................................................................................55
+fn3_x3              .................psapenlsvsevtstsltlswsppkdgggpitgyeveyqekgegeewqevtvprtttsvtltglepgteyefrvqavngagegpespsa---PENLSVSEVTSTSLTLSWSPPKDGGGPITGYEVEY.QEKGEGE...EWQEVT..VPRTTTSVTLTGLEPGTEYEFRVQAVNGAG-----eg
+#=GR fn3_x3      PP .................77777777777777777777777777777777777777777777777777777777777777777777777777777777777777433...33333333333333333333333333333333333.3333333...333333..333333333333333333333333333333.....33
+fn3_linker          psapenlsvsevtstsltlswsppkdgggpitgyeveyqekgegeewqevtvprtttsvtltglepgteyefrvqavngagegpesgsgsgsgsgsgsgsgsgsgsP-------------------------------------.-------...------..-----------------------------------sa
+#=GR fn3_linker  PP 65555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555555554...........................................................................................55
+fn3-sample1         ..........................................................................................................PGQVSTIDVARSSGDTLRLRFNVPQ--SQDVTGYTIQYcWESTKSKkqpRDAQLS..VTRPTTPILLNHTDRATQYSFSVKSLSKLG-----al
+#=GR fn3-sample1 PP ..........................................................................................................567777778888************6..***********87777777889999999..*************************99876.....56
+fn3-sample2         ..........................................................................................htamdtfqaegnqrde-----------------DVKWRAN---ESPDFFYKILT.TDDSGFE...-DLHFIgsVHEALNAYQLSALRTGVEYTLTAA-----------dv
+#=GR fn3-sample2 PP ..........................................................................................**99988877776666.................699****...8********88.7777776....9999955666677**************9865...........55
+#=GC PP_cons        ..........................................................................................................56755555556667777678888853378888888877.6666665...677777..777777888888888888887766666655.......
+#=GC RF             ..........................................................................................................xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxx...xxxxxx..xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx..
+
+fn3_x2              penlsvsevtstsltlswsppkdgggpitgyeveyqekgegeewqevtvprtttsvtltglepgteyefrvqavngagegpes......
+#=GR fn3_x2      PP 55555555555555555555555555555555555555555555555555555555555555555555555555555555556......
+fn3_x3              pespsapenlsvsevtstsltlswsppkdgggpitgyeveyqekgegeewqevtvprtttsvtltglepgteyefrvqavngagegpes
+#=GR fn3_x3      PP 34477777777777777777777777777777777777777777777777777777777777777777777777777777777777777
+fn3_linker          penlsvsevtstsltlswsppkdgggpitgyeveyqekgegeewqevtvprtttsvtltglepgteyefrvqavngagegpes......
+#=GR fn3_linker  PP 55555555555555555555555555555555555555555555555555555555555555555555555555555555556......
+fn3-sample1         iksnps...................................................................................
+#=GR fn3-sample1 PP 677888...................................................................................
+fn3-sample2         rreylrtng................................................................................
+#=GR fn3-sample2 PP 66788999*................................................................................
+#=GC PP_cons        .........................................................................................
+#=GC RF             .........................................................................................
+//
+== fn3.hmm fn3_tandem.fa --trim
+# STOCKHOLM 1.0
+
+#=GS fn3_x2      DE two consensus copies
+#=GS fn3_linker  DE two copies with a linker
+
+fn3_x2              P-------------------------------------.-------...------..-----------------------------------
+#=GR fn3_x2      PP 4...........................................................................................
+fn3_x3              ---PENLSVSEVTSTSLTLSWSPPKDGGGPITGYEVEY.QEKGEGE...EWQEVT..VPRTTTSVTLTGLEPGTEYEFRVQAVNGAG-----
+#=GR fn3_x3      PP ...33333333333333333333333333333333333.3333333...333333..333333333333333333333333333333.....
+fn3_linker          P-------------------------------------.-------...------..-----------------------------------
+#=GR fn3_linker  PP 4...........................................................................................
+fn3-sample1         PGQVSTIDVARSSGDTLRLRFNVPQ--SQDVTGYTIQYcWESTKSKkqpRDAQLS..VTRPTTPILLNHTDRATQYSFSVKSLSKLG-----
+#=GR fn3-sample1 PP 567777778888************6..***********87777777889999999..*************************99876.....
+fn3-sample2         -----------------DVKWRAN---ESPDFFYKILT.TDDSGFE...-DLHFIgsVHEALNAYQLSALRTGVEYTLTAA-----------
+#=GR fn3-sample2 PP .................699****...8********88.7777776....9999955666677**************9865...........
+#=GC PP_cons        56755555556667777678888853378888888877.6666665...677777..777777888888888888887766666655.....
+#=GC RF             xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.xxxxxxx...xxxxxx..xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+//
+== fn3.hmm fn3_tandem.fa --outformat a2m
+>fn3_x2 two consensus copies
+psapenlsvsevtstsltlswsppkdgggpitgyeveyqekgegeewqevtvprtttsvt
+ltglepgteyefrvqavngagegpesP---------------------------------
+----------------------------------------------------sapenlsv
+sevtstsltlswsppkdgggpitgyeveyqekgegeewqevtvprtttsvtltglepgte
+yefrvqavngagegpes
+>fn3_x3
+psapenlsvsevtstsltlswsppkdgggpitgyeveyqekgegeewqevtvprtttsvt
+ltglepgteyefrvqavngagegpespsa---PENLSVSEVTSTSLTLSWSPPKDGGGPI
+TGYEVEYQEKGEGEEWQEVTVPRTTTSVTLTGLEPGTEYEFRVQAVNGAG-----egpes
+psapenlsvsevtstsltlswsppkdgggpitgyeveyqekgegeewqevtvprtttsvt
+ltglepgteyefrvqavngagegpes
+>fn3_linker two copies with a linker
+psapenlsvsevtstsltlswsppkdgggpitgyeveyqekgegeewqevtvprtttsvt
+ltglepgteyefrvqavngagegpesgsgsgsgsgsgsgsgsgsgsP-------------
+------------------------------------------------------------
+------------sapenlsvsevtstsltlswsppkdgggpitgyeveyqekgegeewqe
+vtvprtttsvtltglepgteyefrvqavngagegpes
+>fn3-sample1
+PGQVSTIDVARSSGDTLRLRFNVPQ--SQDVTGYTIQYcWESTKSKkqpRDAQLSVTRPT
+TPILLNHTDRATQYSFSVKSLSKLG-----aliksnps
+>fn3-sample2
+htamdtfqaegnqrde-----------------DVKWRAN---ESPDFFYKILTTDDSGF
+E-DLHFIgsVHEALNAYQLSALRTGVEYTLTAA-----------dvrreylrtng

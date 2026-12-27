@@ -98,7 +98,7 @@ fn case_args(c: &str) -> Vec<&str> {
 fn goldens_byte_identical() {
     let w = workdir("goldens");
     let cases = cases();
-    assert!(cases.len() >= 30);
+    assert!(cases.len() >= 35);
     let mut bad = Vec::new();
     for (c, want) in &cases {
         for cpu in ["1", "3"] {
@@ -135,6 +135,31 @@ fn stdin_inputs_and_output_file() {
     let o = mmhm(&w, &["-", "globins8.fa"], Some(&hmm));
     assert!(o.status.success());
     assert_eq!(String::from_utf8_lossy(&o.stdout), *want);
+
+    // gzip and CRLF line ends: HMMER reads both and aligns the same (checked by hand)
+    let mut z = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    z.write_all(&seqs).unwrap();
+    std::fs::write(w.join("g8.fa.gz"), z.finish().unwrap()).unwrap();
+    let crlf = String::from_utf8(seqs.clone())
+        .unwrap()
+        .replace('\n', "\r\n");
+    std::fs::write(w.join("crlf.fa"), crlf).unwrap();
+    for f in ["g8.fa.gz", "crlf.fa"] {
+        let o = mmhm(&w, &["globins4.hmm", f], None);
+        assert!(o.status.success(), "{f}");
+        assert_eq!(String::from_utf8_lossy(&o.stdout), *want, "{f}");
+    }
+
+    // -v says how many sequences took the generic route (fn3_tandem.fa's three tandem copies)
+    let o = Command::new(env!("CARGO_BIN_EXE_mmhm"))
+        .current_dir(&w)
+        .env_remove("MM_LOG")
+        .args(["hmmalign", "-v", "fn3.hmm", "fn3_tandem.fa"])
+        .output()
+        .unwrap();
+    assert!(o.status.success());
+    let e = String::from_utf8_lossy(&o.stderr);
+    assert!(e.contains("3 sequences by the generic route"), "{e}");
 
     // -o FILE: the provenance line follows the Stockholm header (a comment to Stockholm readers)
     let o = mmhm(&w, &["-o", "out.sto", "globins4.hmm", "globins8.fa"], None);

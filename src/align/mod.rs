@@ -2,11 +2,11 @@
 //! traces, written as a multiple alignment.
 //!
 //! For each sequence (`p7_tracealign_computeTraces`): the unilocal profile set for its length,
-//! Forward, Backward and posterior decoding ([`ieee`]), then the optimal accuracy alignment and
-//! its traceback ([`crate::dp::optacc`]). Where decoding overflows (unihit mode and a target
-//! with several copies of the model) HMMER redoes the sequence with its generic routines, and
-//! so does [`generic`]. The traces become a text alignment ([`msa`]), written in one of Easel's
-//! formats ([`write`]).
+//! Forward, Backward, posterior decoding and the optimal accuracy fill ([`ieee`]; the last two
+//! in one pass over the rows), then the traceback ([`crate::dp::optacc`]). Where decoding
+//! overflows (unihit mode and a target with strong copies of the model) HMMER redoes the
+//! sequence with its generic routines, and so does [`generic`]. The traces become a text
+//! alignment ([`msa`]), written in one of Easel's formats ([`write`]).
 //!
 //! `hmmalign` runs with the processor's default floating-point mode, not the flush-to-zero
 //! mode of the search programs, so these kernels keep subnormal values where the search
@@ -20,7 +20,7 @@ pub mod msa;
 pub mod write;
 
 use crate::dp::fwdback::FMatrix;
-use crate::dp::optacc::{oa_trace, optimal_accuracy};
+use crate::dp::optacc::oa_trace;
 use crate::oprofile::OProfile;
 use crate::profile::Profile;
 use crate::trace::Trace;
@@ -114,8 +114,9 @@ pub fn trace(
     let Work { fwd, bck } = work;
     ieee::forward(om, dsq, fwd).map_err(|(e, w)| AlignError(ieee::range_message(e, w)))?;
     ieee::backward(om, dsq, fwd, bck).map_err(|(e, w)| AlignError(ieee::range_message(e, w)))?;
-    if ieee::decoding(om, fwd, bck).is_ok() {
-        optimal_accuracy(om, bck, fwd);
+    // bck becomes the posteriors and fwd the alignment matrix, as p7_Decoding(om, fwd, bck, bck)
+    // then p7_OptimalAccuracy(om, bck, fwd) leave them
+    if ieee::decoding_optacc(om, fwd, bck).is_ok() {
         oa_trace(om, bck, fwd, &mut tr);
         Ok((tr, false))
     } else {

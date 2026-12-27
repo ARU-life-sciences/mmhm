@@ -3,9 +3,10 @@
 //! `p7_GDecoding`, `p7_GOptimalAccuracy` and `p7_GOATrace` (`generic_decoding.c`,
 //! `generic_optacc.c`).
 //!
-//! In unihit mode the striped decoding overflows when the target holds more than one copy of
-//! the model: Backward outgrows Forward's scale factors, takes its own, and their product runs
-//! to infinity. HMMER then redoes the sequence with these slower routines.
+//! The striped decoding overflows when Backward outgrows Forward's scale factors, takes its own,
+//! and the product of their ratios runs to infinity; in unihit mode that happens when the target
+//! holds strong copies of the model (two tandem copies of fn3's consensus are enough). HMMER
+//! then redoes the sequence with these slower routines.
 //!
 //! As in [`super::ieee`], nothing is flushed to zero (`hmmalign` leaves the floating-point
 //! environment alone). Forward and Backward are [`crate::cm::gdp`]'s (log-space sums of normal

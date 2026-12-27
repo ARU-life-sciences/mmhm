@@ -7,8 +7,10 @@
 #   prot_edge.fa     stop codons, every ambiguity code (B J Z O U X), lower case, an empty
 #                    sequence with a description, a 2-residue sequence, long and 1-letter names
 #   dup.fa           two sequences with the same name (Stockholm's uniqueness prefix)
-#   fn3_emit.fa      multihit local emissions of fn3 with flanks (several domains per sequence:
-#                    hmmalign's unihit decoding overflows and HMMER falls back to generic DP)
+#   fn3_emit.fa      multihit local emissions of fn3 with flanks (several domains per sequence)
+#   fn3_tandem.fa    two or three tandem copies of fn3's consensus (the striped posterior
+#                    decoding overflows, so hmmalign redoes these with its generic routines),
+#                    and two plain emissions
 #   pkinase_emit.fa  full-length Pkinase emissions, and two local ones with flanks
 #   rrm_emit.fa      RRM_1 (an HMMER3/e model) emissions
 #   m1.fa            sequences for the 1-node model of models/mixed_protein.hmm (its 7th)
@@ -17,6 +19,9 @@
 #   made1_mm.hmm     MADE1 with an MM line (nodes 10-20 masked): hmmalign writes #=GC MM
 #   m6.fa            sequences for the 6-node DNA model of models/mixed_dna.hmm (its 4th)
 #   m315_emit.fa     local emissions of the 315-node DNA model of models/mixed_dna.hmm (5th)
+#   dup12.fa         twelve sequences with one name (a two-digit uniqueness prefix)
+#   made1_rna.hmm    an RNA-alphabet model: hmmbuild --rna of 12 MADE1 emissions with T as U
+#   rna_emit.fa      its emissions
 # (the golden script and tests/hmmalign_ref.rs take those three models out of the files)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -96,5 +101,21 @@ nth "$m/mixed_dna.hmm" 4 > "$tmp/m6.hmm"
 } > m6.fa
 nth "$m/mixed_dna.hmm" 5 > "$tmp/m315.hmm"
 "$emit" -p --local -L 50 -N 4 --seed 31 "$tmp/m315.hmm" > m315_emit.fa
+
+c=$("$emit" -c "$m/fn3.hmm" | grep -v '>' | tr -d '\n')
+{ printf '>fn3_x2 two consensus copies\n%s%s\n' "$c" "$c"
+  printf '>fn3_x3\n%s%s%s\n' "$c" "$c" "$c"
+  printf '>fn3_linker two copies with a linker\n%sGSGSGSGSGSGSGSGSGSGS%s\n' "$c" "$c"
+  "$emit" -N 2 --seed 41 "$m/fn3.hmm"
+} > fn3_tandem.fa
+
+for i in $(seq 1 12); do
+  printf '>same copy %d\nVLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHF\n' "$i"
+done > dup12.fa
+
+"$emit" -a -N 12 --seed 5 "$m/MADE1.hmm" |
+  awk '/^#|^\/\/|^$/{print; next} {gsub(/T/, "U", $2); gsub(/t/, "u", $2); print}' > "$tmp/rna.sto"
+"$H/src/hmmbuild" --rna -n made1rna made1_rna.hmm "$tmp/rna.sto" > /dev/null
+"$emit" -N 6 --seed 3 made1_rna.hmm > rna_emit.fa
 
 ls -la "$out"
