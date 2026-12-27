@@ -1368,3 +1368,118 @@ Results:
   the identical ones, 15,965 of them truncated. The 2 `--nohmm` sets on those queries: 14 of 14
   identical (1,683 hits). One thread, over the 77: Infernal 1,321 s, mmhm 1,171 s; `--nohmm`
   with the two-window query 9,336 s against 5,402 s.
+
+## Memory against HMMER and Infernal (December 2026)
+
+Where mmhm took more memory than the reference tool. Peak RSS from `/usr/bin/time -f '%e %M'`;
+each comparison ran on one node in one LSF job, the binaries alternating and each run twice;
+tables compared byte for byte bar the trailer's option, directory and date lines. Scripts and
+logs were in the session's scratch folder (not kept); the commands are below.
+
+### cmsearch `--mid` and cmscan: one HMM-banded matrix (f725a39)
+
+tRNAscan-SE's poa mode runs `cmsearch -g --mid --notrunc` (142 calls at 132 MB in Infernal
+against 202 MB in mmhm, `dev/trnascan/calls_by_option.tsv`). Massif on that search of a 1 Mb
+SINE-rich piece (LSF 768548) put 186 MB of a 268 MB heap peak in `HbMx::grow`: the HMM-banded
+scanners' own matrix (128 MB) beside the alignment's Inside and Outside ones (29 MB each); and
+29 MB more in the alignment's `kshadow`, an `i32` for every cell. Infernal fills one matrix,
+`cm->hb_mx`, with both the scan and the alignment's Inside, and keeps `kshadow` for B states
+only. mmhm now does the same: `HbWork` has no matrix of its own (the scanners fill `aw.mx`), and
+`AlignWork::ksh` holds B states' cells, at `kstart[v] + cell - vstart[v]`.
+
+`--cpu 1`, seconds / peak MB (LSF 769388, EPYC 7713; tables identical to Infernal's in every
+row, `-o` reports identical to 0.1.4's):
+
+| case | Infernal 1.1.5 | mmhm 0.1.4 | f725a39 |
+|---|---|---|---|
+| `cmsearch -g --mid --notrunc` TRNAinf-euk, 1 Mb SINE-rich piece (264 hits) | 11.5 / 131.8 | 8.9-10.4 / 165.6 | 8.6-9.7 / 134.3 |
+| ditto, 8 Mb of the same assembly (1,171 hits) | 40.1 / 134.6 | 35.7-36.4 / 184.8 | 35.8-36.3 / 156.1 |
+| ditto, 8 Mb of another assembly | 9.6 / 52.4 | 6.8-7.5 / 79.2 | 6.7-7.2 / 78.6 |
+| ditto, TRNAinf-1415, Arabidopsis mitogenome (NC_037304.1) | 1.1 / 37.8 | 1.0 / 32.7 | 1.0 / 32.4 |
+| `cmscan -g --mid --toponly --notrunc --fmt 2`, 440 tRNAs x TRNAinf-euk-iso | 77.1 / 41.8 | 59.2-61.4 / 80.1 | 57.3-58.9 / 62.7 |
+
+What is left: mmhm's cmsearch reads the whole target file and holds it digitized, where
+Infernal reads windows, so the 8 Mb pieces take 21-26 MB more than Infernal (the 1 Mb one 2.5
+MB). Reading targets in windows would close that; it is the cmsearch command's reading, not
+the search. cmscan: the branch's final binary took 52.2-54.1 MB on the 440 tRNAs (LSF 770250,
+cmscan's code unchanged since f725a39, which took 62.7 MB in LSF 769865); with 44 of the tRNAs
+both take 24.4 MB. The rest above Infernal's 42 MB is the work spaces grown to the largest
+(model, query) pair and kept, and the 22 models held configured (Infernal reads the database
+again for each query, which is why it is slower).
+
+Tried and dropped: the model reader's probability table (`exp_cache`, 4M entries, 16 MB) in
+4 KB pages made on first use. Massif counts the table, but it is allocated zeroed and its
+untouched pages are never resident: cmsearch's peak did not move (156.0 and 78.5 MB either
+way), and Pfam-A's text loaded no faster.
+
+### hmmscan: a large pressed database streamed (`MMHM_SCAN_STREAM`)
+
+hmmscan held every model of the database, configured: Pfam-A takes 1.47 GB loaded, 1.5-1.7 GB
+searching (HMMER reads the pressed files again for each query, in 6-36 MB). Now a cache of
+more than 512 MiB of records (`stream::AUTO_BYTES`; Pfam-A's is 2.1 GB) is streamed
+(`src/pipeline/scan/stream.rs`): opening it reads every record once to check its checksum,
+alphabet and E-value parameters (so a damaged cache still means the text is parsed, with the
+one warning, before any output); then for each block of queries the models are read in
+batches of about 32 MB, each batch cut into runs of models that are tasks of their own, as the
+held database's are. No task waits for the batch before to finish: the reader starts a
+batch's tasks as soon as it is read, and reads the next once the models not yet searched
+(`held`) leave room for it within two batches, running search tasks itself meanwhile
+(`rayon::yield_now`, so one thread cannot deadlock). A sequence's hits are joined in model order
+and its stage counts summed in the workspaces; a failure (a model without the `--cut_*`
+thresholds asked for) ends the sequences from it on, and tasks that start after one search up
+to and including the failing sequence only, so that the first model in order to fail there is
+the one reported. Blocks of queries are larger when streaming (16,384 sequences or 4 Mi
+residues: each block reads the cache once more). A text database, or a cache without striped
+profiles, is held as before. `MMHM_SCAN_STREAM=never` holds a large cache too, `always`
+streams any cache.
+
+The first version waited at the end of each batch for its slowest task; at 16 threads that
+cost 5-12% on the heavy cases (Pfam-A with `-Z 1000 --domZ 50 --nonull2 --nobias`: 5.1-5.3 s
+against 0.1.4's 4.6-4.7 s; 20,000 ORFs 31-32 s against 29-30 s, LSF 769862-3), hence the
+tasks without a barrier. Reading the whole cache to check it in runs of 64 records held 210 MB
+at 16 threads (each worker's read buffer, kept by the allocator's arenas): runs are now about
+1 MB (`run_len`), 56 MB.
+
+Seconds / peak MB, the `scan_ref` cases (`stream_bench.sh`: 0.1.4 against the final binary
+with `MMHM_SCAN_STREAM` unset, i.e. streaming, and `=never`, i.e. held; LSF 770519-20 for the
+final binary, 769862-3 for the cases it did not rerun, with the first streaming version):
+
+| case | 0.1.4 `--cpu 0` | streamed `--cpu 0` | 0.1.4 `--cpu 16` | streamed `--cpu 16` |
+|---|---|---|---|---|
+| Pfam-A x 200 proteins | 27.4 / 1,505 | 25.8-26.3 / 102 | 3.9 / 1,657-1,683 | 2.6-2.7 / 278-291 |
+| Pfam-A x 200 proteins, `-Z 1000 --domZ 50 --nonull2 --nobias` | 39.9 / 1,563 | 37.4 / 161 | 4.7 / 2,137-2,143 | 3.7 / 741-761 |
+| Pfam-A x 2,000 ORFs | 33.4 / 1,497 | 30.3 / 94 | 3.9-4.3 / 1,692-1,697 | 3.0 / 292-298 |
+| Pfam-A x 2,000 ORFs, `-E 1e-5 --domE 1e-5` | 33.3 / 1,496 | 30.2 / 84 | 3.9 / 1,685-1,693 | 2.9-3.2 / 286-294 |
+| Pfam-A x 20,000 ORFs (`--cpu 4` for 0) | 79.9-82.7 / 1,657-1,666 | 71.1 / 347-348 | 28.9-29.1 / 2,007-2,026 | 25.6-25.9 / 697-714 |
+| Pfam-A x 200 proteins, `--cut_ga` (769862) | 27.3-28.6 / 1,503 | 25.8-25.9 / 118 | 3.4-3.5 / 1,661-1,668 | 3.0 / 358-370 |
+| Pfam-A x 110 TERT regions (769862) | 12.7-19.8 / 1,464 | 11.2-11.7 / 91 | 2.0-2.3 / 1,539-1,543 | 1.6 / 206-214 |
+| 172 TE models (not streamed) | 40.9 / 401 | 39.6 / 401 | 5.8-6.5 / 3,625-3,934 | 6.3-6.6 / 3,927-3,941 |
+
+Held (`=never`) the new binary matches 0.1.4 in time and memory in every row. All 88 tables of
+LSF 769862-3 (11 cases x streamed and held x `--cpu 0` and 16 x tbl and domtbl) and the
+48 of LSF 770519-20 (6 cases) are identical to 0.1.4's (whose tables were HMMER's on cases 1-10,
+LSF 582022; on the 20,000 ORFs HMMER's threaded tables differ in a column's width,
+`docs/details.md`). Loading Pfam-A alone (an empty query file, LSF 770250): 0.1.4 2.2-2.3 s / 1,475
+MB at `--cpu 0` and 1.1 s / 1,562 MB at 16; streamed 0.35 s / 11.7 MB and 0.09-0.10 s / 56 MB.
+At 16 threads the rest of the streamed peak is the threads' work spaces (the held database's
+1.47 GB is gone). Streaming is faster as well: one load less per run, and the reader works
+while the others search.
+
+Tests: `hmmscan_streamed_from_the_cache_matches_hmmer` (every scan case through the library
+with one model to a batch, a few, and one batch, at 1, 3, 4 and 8 threads and in blocks of 1,
+2 and all queries, and through the binary with `MMHM_SCAN_STREAM=always`), and
+`streamed_cache_damaged_or_unconfigurable` (a flipped record byte falls back to the text with
+one warning; a model without STATS lines fails with the same error held or streamed).
+
+### hmmpress (95c492a)
+
+`mmhm hmmpress` read, parsed and encoded 512 models at a time: 152.6 MB at `--cpu 0` on Pfam-A,
+where HMMER's hmmpress takes 7.8 MB (29.9 s). It now takes 8 a thread (32 to 512): Pfam-A at
+`--cpu 0` 29.6 MB, 12.5-12.7 s (0.1.4: 12.6-16.9 s); at 16 threads 81-83 MB, 4.9-5.9 s
+(0.1.4: 177 MB, 4.9-5.1 s). The caches are byte-identical to 0.1.4's (LSF 769864).
+
+### Not changed
+
+nhmmscan holds every model (it does not read the cache yet); its peak is the per-thread
+matrices, already under the budget of the nhmmscan section, and was not measured again here.
+cmsearch's targets read whole: above.
