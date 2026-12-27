@@ -67,7 +67,8 @@ pub fn update_fwd_emissions(
     // scores by node (padding nodes past M: -inf, so expf gives 0), then expf four nodes at a
     // time in their striped order, as HMMER does
     let mut all = vec![f32::NEG_INFINITY; (4 * nq + 1) * kp];
-    let mut wsc = vec![0.0f32; k];
+    // each residue's score times its frequency, by residue then node (for the degenerate codes)
+    let mut wsc = vec![0.0f32; k * m];
     for node in 1..=m {
         let sc = &mut all[node * kp..(node + 1) * kp];
         let masked = mm.is_some_and(|mm| mm[node] == b'm');
@@ -77,23 +78,33 @@ pub fn update_fwd_emissions(
             } else {
                 to_f32(log(fwd_em[node * kp + x] as f64 / bgf[x] as f64))
             };
+            wsc[x * m + node - 1] = ftz(sc[x] * bgf[x]);
         }
-        // esl_abc_FExpectScVec: a degenerate code's score is the mean of its residues' scores
-        // weighted by their frequencies (each product is the same for every code)
-        for (w, (&s, &f)) in wsc.iter_mut().zip(sc.iter().zip(bgf)) {
-            *w = ftz(s * f);
-        }
-        for (d, &(mask, denom)) in degen.iter().enumerate() {
-            let mut result = 0.0f32;
-            for (y, &w) in wsc.iter().enumerate() {
-                if mask & (1 << y) != 0 {
-                    result = ftz(result + w);
-                }
+    }
+    // esl_abc_FExpectScVec: a degenerate code's score is the mean of its residues' scores
+    // weighted by their frequencies, the residues added in ascending order (one code at a time
+    // over all the nodes, so that the same steps run on many nodes at once)
+    let mut acc = vec![0.0f32; m];
+    for (d, &(mask, denom)) in degen.iter().enumerate() {
+        acc.fill(0.0);
+        let mut bits = mask;
+        while bits != 0 {
+            let y = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            for (a, &w) in acc.iter_mut().zip(&wsc[y * m..(y + 1) * m]) {
+                *a = ftz(*a + w);
             }
-            sc[k + 1 + d] = ftz(result / denom);
+        }
+        for (node, &a) in (1..=m).zip(&acc) {
+            all[node * kp + k + 1 + d] = ftz(a / denom);
         }
     }
     let mut rfv = vec![0.0f32; kp * nq * 4];
+    #[cfg(x86simd)]
+    if let Some(e8) = crate::dp::expf8::Expf8::new() {
+        e8.striped(&all, nq, kp, &mut rfv);
+        return rfv;
+    }
     for q in 0..nq {
         let lane = |z: usize, x: usize| all[(q + 1 + z * nq) * kp + x];
         for x in 0..kp {
