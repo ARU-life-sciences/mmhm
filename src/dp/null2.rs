@@ -129,11 +129,7 @@ pub fn null2_by_trace_into<'w>(
     zend: usize,
     w: &'w mut Null2Work,
 ) -> &'w [f32] {
-    let nq = nqf(om.m);
-    if w.counts.len() != nq {
-        w.counts.clear();
-        w.counts.resize(nq, [0f32; 4]);
-    }
+    w.ready(nqf(om.m));
     let (mut n, mut c, mut j) = (0f32, 0f32, 0f32);
     let mut ld = 0usize;
     let span = zstart..zend + 1;
@@ -147,10 +143,7 @@ pub fn null2_by_trace_into<'w>(
         }
         ld += 1;
         if k > 0 {
-            // node k is lane (k-1) / nq of segment (k-1) % nq (striped), without a division
-            let k1 = k as usize - 1;
-            let lane = (k1 >= nq) as usize + (k1 >= 2 * nq) as usize + (k1 >= 3 * nq) as usize;
-            w.counts[k1 - lane * nq][lane] += 1.0;
+            w.count(k as usize);
         } else {
             match st {
                 St::N => n += 1.0,
@@ -160,32 +153,61 @@ pub fn null2_by_trace_into<'w>(
             }
         }
     }
-    let norm = (1.0 / ld as f32 as f64) as f32;
-    let sv = F4::splat(norm);
-    w.uq.clear();
-    w.um.clear();
-    for (q, a) in w.counts.iter_mut().enumerate() {
-        let m = F4::from_array(std::mem::take(a)).mul_ftz(sv);
-        // (no residues: norm is inf, and every m NaN, as in HMMER)
-        if m.to_array() != [0.0; 4] {
-            w.uq.push(q);
-            w.um.push(m);
+    w.odds(om, ld, n, c, j)
+}
+
+impl Null2Work {
+    /// Readies the counts for a model of `nq` segments (they are all zero between calls).
+    pub(crate) fn ready(&mut self, nq: usize) {
+        if self.counts.len() != nq {
+            self.counts.clear();
+            self.counts.resize(nq, [0f32; 4]);
         }
     }
-    let xfactor = xfactor(n, c, j, norm);
-    let (k, kp) = (om.abc.k(), om.abc.kp());
-    w.null2.clear();
-    w.null2.resize(kp, 0.0);
-    for (x, out) in w.null2.iter_mut().enumerate().take(k) {
-        let row = &om.rf4[x * nq..(x + 1) * nq];
-        let mut s = F4::zero();
-        for (&q, &m) in w.uq.iter().zip(&w.um) {
-            s = s.plus(m.mul_ftz(row[q]));
-        }
-        *out = s.hsum() + xfactor;
+
+    /// One residue emitted by node `k` (1-based; an M or I state) since the last
+    /// [`odds`](Self::odds).
+    #[inline(always)]
+    pub(crate) fn count(&mut self, k: usize) {
+        let nq = self.counts.len();
+        // node k is lane (k-1) / nq of segment (k-1) % nq (striped), without a division
+        let k1 = k - 1;
+        let lane = (k1 >= nq) as usize + (k1 >= 2 * nq) as usize + (k1 >= 3 * nq) as usize;
+        self.counts[k1 - lane * nq][lane] += 1.0;
     }
-    degenerate_odds(om, &mut w.null2);
-    &w.null2
+
+    /// The odds of the residues [`count`](Self::count)ed since the last call: `ld` residues
+    /// in all, `n`, `c` and `j` of them emitted by N, C and J. Every count is zero again
+    /// afterwards.
+    pub(crate) fn odds(&mut self, om: &OProfile, ld: usize, n: f32, c: f32, j: f32) -> &[f32] {
+        let nq = self.counts.len();
+        let norm = (1.0 / ld as f32 as f64) as f32;
+        let sv = F4::splat(norm);
+        self.uq.clear();
+        self.um.clear();
+        for (q, a) in self.counts.iter_mut().enumerate() {
+            let m = F4::from_array(std::mem::take(a)).mul_ftz(sv);
+            // (no residues: norm is inf, and every m NaN, as in HMMER)
+            if m.to_array() != [0.0; 4] {
+                self.uq.push(q);
+                self.um.push(m);
+            }
+        }
+        let xfactor = xfactor(n, c, j, norm);
+        let (k, kp) = (om.abc.k(), om.abc.kp());
+        self.null2.clear();
+        self.null2.resize(kp, 0.0);
+        for (x, out) in self.null2.iter_mut().enumerate().take(k) {
+            let row = &om.rf4[x * nq..(x + 1) * nq];
+            let mut s = F4::zero();
+            for (&q, &m) in self.uq.iter().zip(&self.um) {
+                s = s.plus(m.mul_ftz(row[q]));
+            }
+            *out = s.hsum() + xfactor;
+        }
+        degenerate_odds(om, &mut self.null2);
+        &self.null2
+    }
 }
 
 #[cfg(test)]

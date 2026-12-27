@@ -55,28 +55,34 @@ impl SpEnsemble {
     pub fn cluster(&mut self, lp: &LinkParams, min_posterior: f32, min_endpointp: f32) -> usize {
         let nc = single_linkage(&self.sp, |a, b| link(a, b, lp), &mut self.assignment);
         self.sigc.clear();
+        // each cluster's members, in sample order (one pass, not one per cluster)
+        let mut start = vec![0usize; nc + 1];
+        for &c in &self.assignment {
+            start[c + 1] += 1;
+        }
+        for c in 0..nc {
+            start[c + 1] += start[c];
+        }
+        let mut fill = start.clone();
+        let mut order = vec![0usize; self.sp.len()];
+        for (h, &c) in self.assignment.iter().enumerate() {
+            order[fill[c]] = h;
+            fill[c] += 1;
+        }
         let mut epc: Vec<i32> = Vec::new();
         for c in 0..nc {
+            let members = || order[start[c]..start[c + 1]].iter().map(|&h| &self.sp[h]);
             let mut ninc = 0usize;
             let mut idx_of_last = usize::MAX;
-            for (h, s) in self.sp.iter().enumerate() {
-                if self.assignment[h] == c {
-                    if s.idx != idx_of_last {
-                        ninc += 1;
-                    }
-                    idx_of_last = s.idx;
+            for s in members() {
+                if s.idx != idx_of_last {
+                    ninc += 1;
                 }
+                idx_of_last = s.idx;
             }
             if (ninc as f32 / self.nsamples as f32) < min_posterior {
                 continue;
             }
-            let members = || {
-                self.sp
-                    .iter()
-                    .enumerate()
-                    .filter(|&(h, _)| self.assignment[h] == c)
-                    .map(|(_, s)| s)
-            };
             let (mut imin, mut imax, mut jmin, mut jmax) = (0, 0, 0, 0);
             let (mut kmin, mut kmax, mut mmin, mut mmax) = (0, 0, 0, 0);
             for s in members() {
@@ -146,6 +152,10 @@ impl SpEnsemble {
 fn link(h1: &SpCoord, h2: &SpCoord, p: &LinkParams) -> bool {
     let pick = |a: i32, b: i32| if p.of_smaller { a.min(b) } else { a.max(b) };
     let nov = h1.j.min(h2.j) - h1.i.max(h2.i) + 1;
+    // (no overlap is a ratio of 0 or less: the division can't pass a positive threshold)
+    if nov <= 0 && p.min_overlap > 0.0 {
+        return false;
+    }
     let n = pick(h1.j - h1.i + 1, h2.j - h2.i + 1);
     if (nov as f32 / n as f32) < p.min_overlap {
         return false;
