@@ -91,8 +91,10 @@ pub struct HbScan {
 /// Fills every state but the root's local begins, from state M-1 down to 0, for residues
 /// `dsq` (residue p is `dsq[p-1]`; the band coordinates are p's): the scanners' and the
 /// banded alignments' recursion. `INS` sums with `FLogsum` (Inside), else takes the maximum
-/// (CYK); `SH` also records the choices in `ysh` (child offset) and `ksh` (right subtree
-/// length of a B state), as `cm_CYKInsideAlignHB()`; they are indexed as the matrix.
+/// (CYK); `SH` also records the choices in `ysh` (child offset), indexed as the matrix, and
+/// `ksh` (right subtree length of a B state), which holds the B states' cells only, as
+/// `cm->kshadow` does: state v's at `kstart[v] + cell - mx.vstart[v]` (as
+/// `cm_CYKInsideAlignHB()`).
 #[inline(never)]
 pub(crate) fn fill<const INS: bool, const SH: bool>(
     c: &Configured,
@@ -102,6 +104,7 @@ pub(crate) fn fill<const INS: bool, const SH: bool>(
     el_sc: &[f32],
     ysh: &mut [u8],
     ksh: &mut [i32],
+    kstart: &[usize],
 ) {
     let cm = &c.cm;
     let lt = flogsum_table();
@@ -109,6 +112,7 @@ pub(crate) fn fill<const INS: bool, const SH: bool>(
     let res = |p: i64| dsq[(p - 1) as usize] as usize;
     let alpha = &mut mx.dp;
     let row = &mx.row;
+    let vstart = &mx.vstart;
     let at = |v: usize, jp: usize, dp: usize| row[v][jp] + dp;
     // one term of a cell
     macro_rules! comb {
@@ -252,6 +256,8 @@ pub(crate) fn fill<const INS: bool, const SH: bool>(
         } else {
             let y = c0;
             let z = cn;
+            // where v's cells start in `ksh`, less where they start in the matrix
+            let (ks, vs) = if SH { (kstart[v], vstart[v]) } else { (0, 0) };
             let jn = jmin[v].max(jmin[z]);
             let jx = jmax[v].min(jmax[z]);
             for j in jn..=jx {
@@ -276,7 +282,7 @@ pub(crate) fn fill<const INS: bool, const SH: bool>(
                             } else if SH {
                                 if sc > a {
                                     a = sc;
-                                    ksh[cell] = k;
+                                    ksh[ks + cell - vs] = k;
                                 }
                             } else if !(a > sc) {
                                 a = sc;
@@ -355,7 +361,7 @@ fn scan_hb<const INS: bool>(
     } else {
         Vec::new()
     };
-    fill::<INS, false>(c, b, mx, dsq, &el_sc, &mut [], &mut []);
+    fill::<INS, false>(c, b, mx, dsq, &el_sc, &mut [], &mut [], &[]);
 
     // the root's local begins, then hits for each j
     let mut envi = j0 + 1;

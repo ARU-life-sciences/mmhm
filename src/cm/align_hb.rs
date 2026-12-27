@@ -71,10 +71,33 @@ pub struct AlignWork {
     pub mx: HbMx,
     /// Outside, then posteriors (`cm->hb_omx`).
     pub omx: HbMx,
-    /// Shadow matrices, laid out as `mx`.
+    /// Shadow matrices: `ysh` laid out as `mx`; `ksh` only for the B states' cells
+    /// (`cm->kshadow`), state v's from `kstart[v]` (see [`AlignWork::grow_shadows`]).
     pub ysh: Vec<u8>,
     pub ksh: Vec<i32>,
+    pub kstart: Vec<usize>,
     pub emit: EmitMx,
+}
+
+impl AlignWork {
+    /// `cm_hb_shadow_mx_GrowTo()` for `mx` as grown: `ysh` a byte per cell (USED_EL), `ksh`
+    /// an int per cell of the B states only (0), each B state's cells in the matrix's order,
+    /// from `kstart[v]` (cell x of state v is `ksh[kstart[v] + x - mx.vstart[v]]`).
+    fn grow_shadows(&mut self, c: &Configured) {
+        let mx = &self.mx;
+        self.ysh.clear();
+        self.ysh.resize(mx.ncells, USED_EL);
+        self.kstart.clear();
+        let mut cur = 0usize;
+        for v in 0..mx.vstart.len() - 1 {
+            self.kstart.push(cur);
+            if c.cm.sttype[v] == st::B {
+                cur += mx.vstart[v + 1] - mx.vstart[v];
+            }
+        }
+        self.ksh.clear();
+        self.ksh.resize(cur, 0);
+    }
 }
 
 /// An HMM banded alignment of a hit.
@@ -214,7 +237,7 @@ pub fn align_hb(
         posterior(c, b, l, &work.mx, &mut work.omx);
         emitter_posterior(c, b, l, &work.omx, &mut work.emit);
         let bb = optacc_align(c, b, l, work);
-        let tr = trace(c, b, l, true, bb, &work.ysh, &work.ksh, &work.mx);
+        let tr = trace(c, b, l, true, bb, work);
         let (ppstr, avgpp) = postcode(c, b, l, &work.emit, &tr);
         HbAlignment {
             tr,
@@ -226,7 +249,7 @@ pub fn align_hb(
         }
     } else {
         let (bb, sc) = cyk_align(c, b, dsq, work);
-        let tr = trace(c, b, l, false, bb, &work.ysh, &work.ksh, &work.mx);
+        let tr = trace(c, b, l, false, bb, work);
         HbAlignment {
             tr,
             sc,
@@ -281,7 +304,7 @@ fn inside_align(c: &Configured, b: &Bands, dsq: &[u8], mx: &mut HbMx) -> f32 {
             }
         }
     }
-    fill::<true, false>(c, b, mx, dsq, &el_sc, &mut [], &mut []);
+    fill::<true, false>(c, b, mx, dsq, &el_sc, &mut [], &mut [], &[]);
     let mut bsc = IMPOSSIBLE;
     if c.local() {
         for v in (0..cm.m).rev() {
@@ -305,12 +328,9 @@ fn cyk_align(c: &Configured, b: &Bands, dsq: &[u8], work: &mut AlignWork) -> (i3
     let cm = &c.cm;
     let l = dsq.len();
     let (jp0, lp0) = root_cell(b, l);
+    work.mx.grow(b, l, c.local());
+    work.grow_shadows(c);
     let mx = &mut work.mx;
-    mx.grow(b, l, c.local());
-    work.ysh.clear();
-    work.ysh.resize(mx.ncells, USED_EL);
-    work.ksh.clear();
-    work.ksh.resize(mx.ncells, 0);
     let el_sc: Vec<f32> = (0..=l).map(|d| c.el_selfsc * d as f32).collect();
     if c.local() {
         for j in 0..=l {
@@ -320,7 +340,16 @@ fn cyk_align(c: &Configured, b: &Bands, dsq: &[u8], work: &mut AlignWork) -> (i3
             }
         }
     }
-    fill::<false, true>(c, b, mx, dsq, &el_sc, &mut work.ysh, &mut work.ksh);
+    fill::<false, true>(
+        c,
+        b,
+        mx,
+        dsq,
+        &el_sc,
+        &mut work.ysh,
+        &mut work.ksh,
+        &work.kstart,
+    );
     let mut bb = -1i32;
     let mut bsc = IMPOSSIBLE;
     if c.local() {
@@ -876,20 +905,19 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
     let m = cm.m;
     let (imin, jmin, jmax, hdmin, hdmax) = (&b.imin, &b.jmin, &b.jmax, &b.hdmin, &b.hdmax);
     let (jp0, lp0) = root_cell(b, l);
+    work.mx.grow(b, l, c.local());
+    work.grow_shadows(c);
     let mx = &mut work.mx;
-    mx.grow(b, l, c.local());
-    work.ysh.clear();
-    work.ysh.resize(mx.ncells, USED_EL);
-    work.ksh.clear();
-    work.ksh.resize(mx.ncells, 0);
     optacc_shadow_dzero(c, b, mx, &mut work.ysh);
     let ysh = &mut work.ysh;
     let ksh = &mut work.ksh;
+    let kstart = &work.kstart;
     let l_pp = &work.emit.l_pp;
     let r_pp = &work.emit.r_pp;
     let have_el = c.local();
     let alpha = &mut mx.dp;
     let row = &mx.row;
+    let vstart = &mx.vstart;
     let el_row = &mx.el_row;
     let at = |v: usize, jp: usize, dp: usize| row[v][jp] + dp;
     if have_el {
@@ -1045,6 +1073,8 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
         } else {
             let y = c0;
             let z = cn;
+            // where v's cells start in `ksh`, less where they start in the matrix
+            let (ks, vs) = (kstart[v], vstart[v]);
             let jn = jmin[v].max(jmin[z]);
             let jx = jmax[v].min(jmax[z]);
             for j in jn..=jx {
@@ -1070,7 +1100,7 @@ fn optacc_align(c: &Configured, b: &Bands, l: usize, work: &mut AlignWork) -> i3
                                 && (k == 0 || not_impossible(az))
                             {
                                 alpha[cell] = sc;
-                                ksh[cell] = k;
+                                ksh[ks + cell - vs] = k;
                             }
                         }
                     }
@@ -1103,10 +1133,9 @@ fn trace(
     l: usize,
     optacc: bool,
     bb: i32,
-    ysh: &[u8],
-    ksh: &[i32],
-    mx: &HbMx,
+    work: &AlignWork,
 ) -> Parsetree {
+    let (ysh, ksh, mx) = (&work.ysh, &work.ksh, &work.mx);
     let cm = &c.cm;
     let m = cm.m;
     let mut tr = Parsetree::default();
@@ -1146,7 +1175,7 @@ fn trace(
             allow_s_local_end = false;
         }
         if t == st::B {
-            let k = ksh[mx.at(v, jp, dp)];
+            let k = ksh[work.kstart[v] + mx.at(v, jp, dp) - mx.vstart[v]];
             pda.push(j);
             pda.push(k);
             pda.push(tr.n() as i32 - 1);
