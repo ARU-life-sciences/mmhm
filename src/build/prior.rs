@@ -1,0 +1,244 @@
+//! HMMER's Dirichlet priors for parameter estimation (`p7_prior.c`) and Easel's mixture
+//! Dirichlet posterior mean estimates (`esl_mixdchlet_MPParameters`).
+//!
+//! The log-Gamma terms that don't depend on the counts are computed once per prior; the
+//! values and the order in which they are summed are the C code's, so the estimates are
+//! bit-identical.
+
+use super::vec::{dlog_norm, dnorm, dsum, log, log_gamma};
+use crate::alphabet::Alphabet;
+
+/// A mixture Dirichlet (`ESL_MIXDCHLET`), with the count-independent terms cached.
+#[derive(Clone, Debug)]
+pub struct MixDchlet {
+    pub k: usize,
+    q: Vec<f64>,
+    alpha: Vec<Vec<f64>>,
+    /// `log(q[c])`.
+    logq: Vec<f64>,
+    /// `esl_vec_DSum(alpha[c])` (Kahan), for the posterior means.
+    totalpha: Vec<f64>,
+    /// `LogGamma(alpha[c][a])`.
+    lg_alpha: Vec<Vec<f64>>,
+    /// `LogGamma(sum2)`, with sum2 the plain running sum of `alpha[c]`.
+    lg_sum2: Vec<f64>,
+}
+
+impl MixDchlet {
+    fn new(q: &[f64], alpha: &[&[f64]]) -> MixDchlet {
+        let k = alpha[0].len();
+        let alpha: Vec<Vec<f64>> = alpha.iter().map(|a| a.to_vec()).collect();
+        MixDchlet {
+            k,
+            q: q.to_vec(),
+            logq: q
+                .iter()
+                .map(|&x| if x > 0.0 { log(x) } else { f64::NEG_INFINITY })
+                .collect(),
+            totalpha: alpha.iter().map(|a| dsum(a)).collect(),
+            lg_alpha: alpha
+                .iter()
+                .map(|a| a.iter().map(|&x| log_gamma(x)).collect())
+                .collect(),
+            lg_sum2: alpha
+                .iter()
+                .map(|a| log_gamma(a.iter().fold(0.0, |s, &x| s + x)))
+                .collect(),
+            alpha,
+        }
+    }
+
+    fn single(alpha: &[f64]) -> MixDchlet {
+        MixDchlet::new(&[1.0], &[alpha])
+    }
+
+    /// `esl_mixdchlet_MPParameters`: the posterior mean probabilities `p` given counts `c`.
+    pub fn mp_parameters(&self, c: &[f64], p: &mut [f64]) {
+        let k = self.k;
+        debug_assert!(c.len() == k && p.len() == k);
+        let nq = self.q.len();
+        let mut postq = [0.0f64; 16];
+        let postq = &mut postq[..nq];
+        if nq == 1 {
+            // a one-component mixture's posterior is exactly 1 (log-normalising one finite value)
+            postq[0] = 1.0;
+        } else {
+            // terms of esl_dirichlet_logpdf_c that depend only on the counts
+            let mut lg_c1 = [0.0f64; 32];
+            let mut sum3 = 0.0f64;
+            for a in 0..k {
+                sum3 += c[a];
+                lg_c1[a] = log_gamma(c[a] + 1.0);
+            }
+            let lg_sum3 = log_gamma(sum3 + 1.0);
+            for j in 0..nq {
+                if self.q[j] > 0.0 {
+                    let alpha = &self.alpha[j];
+                    let lga = &self.lg_alpha[j];
+                    let mut logp = 0.0f64;
+                    let mut sum1 = 0.0f64;
+                    for a in 0..k {
+                        sum1 += c[a] + alpha[a];
+                        let a1 = log_gamma(alpha[a] + c[a]);
+                        logp += a1 - lg_c1[a] - lga[a];
+                    }
+                    let a1 = log_gamma(sum1);
+                    logp += self.lg_sum2[j] + lg_sum3 - a1;
+                    postq[j] = self.logq[j] + logp;
+                } else {
+                    postq[j] = f64::NEG_INFINITY;
+                }
+            }
+            dlog_norm(postq);
+        }
+        let totc = dsum(c);
+        p.iter_mut().for_each(|x| *x = 0.0);
+        for j in 0..nq {
+            let denom = totc + self.totalpha[j];
+            let alpha = &self.alpha[j];
+            for a in 0..k {
+                p[a] += postq[j] * (c[a] + alpha[a]) / denom;
+            }
+        }
+        dnorm(p);
+    }
+}
+
+/// A `P7_PRIOR`: priors on match transitions, insert transitions, delete transitions, match
+/// emissions and insert emissions.
+#[derive(Clone, Debug)]
+pub struct Prior {
+    pub tm: MixDchlet,
+    pub ti: MixDchlet,
+    pub td: MixDchlet,
+    pub em: MixDchlet,
+    pub ei: MixDchlet,
+}
+
+const AMINO_MQ: [f64; 9] = [
+    0.178091, 0.056591, 0.0960191, 0.0781233, 0.0834977, 0.0904123, 0.114468, 0.0682132, 0.234585,
+];
+
+const AMINO_M: [[f64; 20]; 9] = [
+    [
+        0.270671, 0.039848, 0.017576, 0.016415, 0.014268, 0.131916, 0.012391, 0.022599, 0.020358,
+        0.030727, 0.015315, 0.048298, 0.053803, 0.020662, 0.023612, 0.216147, 0.147226, 0.065438,
+        0.003758, 0.009621,
+    ],
+    [
+        0.021465, 0.010300, 0.011741, 0.010883, 0.385651, 0.016416, 0.076196, 0.035329, 0.013921,
+        0.093517, 0.022034, 0.028593, 0.013086, 0.023011, 0.018866, 0.029156, 0.018153, 0.036100,
+        0.071770, 0.419641,
+    ],
+    [
+        0.561459, 0.045448, 0.438366, 0.764167, 0.087364, 0.259114, 0.214940, 0.145928, 0.762204,
+        0.247320, 0.118662, 0.441564, 0.174822, 0.530840, 0.465529, 0.583402, 0.445586, 0.227050,
+        0.029510, 0.121090,
+    ],
+    [
+        0.070143, 0.011140, 0.019479, 0.094657, 0.013162, 0.048038, 0.077000, 0.032939, 0.576639,
+        0.072293, 0.028240, 0.080372, 0.037661, 0.185037, 0.506783, 0.073732, 0.071587, 0.042532,
+        0.011254, 0.028723,
+    ],
+    [
+        0.041103, 0.014794, 0.005610, 0.010216, 0.153602, 0.007797, 0.007175, 0.299635, 0.010849,
+        0.999446, 0.210189, 0.006127, 0.013021, 0.019798, 0.014509, 0.012049, 0.035799, 0.180085,
+        0.012744, 0.026466,
+    ],
+    [
+        0.115607, 0.037381, 0.012414, 0.018179, 0.051778, 0.017255, 0.004911, 0.796882, 0.017074,
+        0.285858, 0.075811, 0.014548, 0.015092, 0.011382, 0.012696, 0.027535, 0.088333, 0.944340,
+        0.004373, 0.016741,
+    ],
+    [
+        0.093461, 0.004737, 0.387252, 0.347841, 0.010822, 0.105877, 0.049776, 0.014963, 0.094276,
+        0.027761, 0.010040, 0.187869, 0.050018, 0.110039, 0.038668, 0.119471, 0.065802, 0.025430,
+        0.003215, 0.018742,
+    ],
+    [
+        0.452171, 0.114613, 0.062460, 0.115702, 0.284246, 0.140204, 0.100358, 0.550230, 0.143995,
+        0.700649, 0.276580, 0.118569, 0.097470, 0.126673, 0.143634, 0.278983, 0.358482, 0.661750,
+        0.061533, 0.199373,
+    ],
+    [
+        0.005193, 0.004039, 0.006722, 0.006121, 0.003468, 0.016931, 0.003647, 0.002184, 0.005019,
+        0.005990, 0.001473, 0.004158, 0.009055, 0.003630, 0.006583, 0.003172, 0.003690, 0.002967,
+        0.002772, 0.002686,
+    ],
+];
+
+const AMINO_EI: [f64; 20] = [
+    681., 120., 623., 651., 313., 902., 241., 371., 687., 676., 143., 548., 647., 415., 551., 926.,
+    623., 505., 102., 269.,
+];
+
+const NUCLEIC_MQ: [f64; 4] = [0.24, 0.26, 0.08, 0.42];
+const NUCLEIC_M: [[f64; 4]; 4] = [
+    [0.16, 0.45, 0.12, 0.39],
+    [0.09, 0.03, 0.09, 0.04],
+    [1.29, 0.40, 6.58, 0.51],
+    [1.74, 1.49, 1.57, 1.95],
+];
+
+impl Prior {
+    /// `p7_prior_CreateAmino`.
+    pub fn amino() -> Prior {
+        let m: Vec<&[f64]> = AMINO_M.iter().map(|r| &r[..]).collect();
+        Prior {
+            tm: MixDchlet::single(&[0.7939, 0.0278, 0.0135]),
+            ti: MixDchlet::single(&[0.1551, 0.1331]),
+            td: MixDchlet::single(&[0.9002, 0.5630]),
+            em: MixDchlet::new(&AMINO_MQ, &m),
+            ei: MixDchlet::single(&AMINO_EI),
+        }
+    }
+
+    /// `p7_prior_CreateNucleic`.
+    pub fn nucleic() -> Prior {
+        let m: Vec<&[f64]> = NUCLEIC_M.iter().map(|r| &r[..]).collect();
+        Prior {
+            tm: MixDchlet::single(&[2.0, 0.1, 0.1]),
+            ti: MixDchlet::single(&[0.12, 0.4]),
+            td: MixDchlet::single(&[0.5, 1.0]),
+            em: MixDchlet::new(&NUCLEIC_MQ, &m),
+            ei: MixDchlet::single(&[1.0; 4]),
+        }
+    }
+
+    /// `p7_prior_CreateLaplace`: +1 on everything.
+    pub fn laplace(abc: Alphabet) -> Prior {
+        let k = abc.k();
+        Prior {
+            tm: MixDchlet::single(&[1.0; 3]),
+            ti: MixDchlet::single(&[1.0; 2]),
+            td: MixDchlet::single(&[1.0; 2]),
+            em: MixDchlet::single(&vec![1.0; k]),
+            ei: MixDchlet::single(&vec![1.0; k]),
+        }
+    }
+
+    /// The default prior for `abc`.
+    pub fn default_for(abc: Alphabet) -> Prior {
+        match abc {
+            Alphabet::Amino => Prior::amino(),
+            Alphabet::Dna | Alphabet::Rna => Prior::nucleic(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn posterior_means_are_distributions() {
+        let pri = Prior::amino();
+        let c = [
+            3.0, 0.0, 1.0, 0.5, 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 2., 0., 0., 0., 0.,
+        ];
+        let mut p = [0.0; 20];
+        pri.em.mp_parameters(&c, &mut p);
+        assert!((p.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+        assert!(p[0] > p[15] && p[15] > p[1]);
+    }
+}

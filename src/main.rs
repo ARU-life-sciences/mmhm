@@ -20,8 +20,10 @@ use rayon::prelude::*;
 
 mod cmscan_cmd;
 mod cmsearch_cmd;
+mod hmmbuild_cmd;
 use cmscan_cmd::CmscanArgs;
 use cmsearch_cmd::CmsearchArgs;
+use hmmbuild_cmd::HmmbuildArgs;
 
 #[derive(Parser)]
 #[command(
@@ -63,6 +65,8 @@ enum Cmd {
     Cmsearch(CmsearchArgs),
     /// Search DNA/RNA sequence(s) against a database of RNA covariance models (Infernal 1.1)
     Cmscan(CmscanArgs),
+    /// Build profile HMM(s) from multiple sequence alignment(s), as HMMER 3.4's hmmbuild
+    Hmmbuild(Box<HmmbuildArgs>),
 }
 
 #[derive(Args)]
@@ -631,6 +635,13 @@ impl Cmd {
                 command: "cmscan",
                 cpu: a.cpu,
                 inputs: vec![&a.cmdb, &a.seqfile],
+                no_provenance: a.no_provenance,
+                to_stdout: to_stdout(&a.output),
+            },
+            Cmd::Hmmbuild(a) => RunInfo {
+                command: "hmmbuild",
+                cpu: a.cpu.as_ref().map(|c| c.v),
+                inputs: vec![&a.msafile],
                 no_provenance: a.no_provenance,
                 to_stdout: to_stdout(&a.output),
             },
@@ -1917,6 +1928,7 @@ fn main() -> ExitCode {
         Cmd::Nhmmscan(a) => nhmmscan(a),
         Cmd::Cmsearch(a) => cmsearch_cmd::cmsearch(a),
         Cmd::Cmscan(a) => cmscan_cmd::cmscan(a),
+        Cmd::Hmmbuild(a) => hmmbuild_cmd::hmmbuild(a),
     };
     match r {
         Ok(()) => {

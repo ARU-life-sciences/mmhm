@@ -95,3 +95,22 @@ calls scored in HMMER's order
 included); `tests/cli.rs` through the binary at `--cpu 0, 1, 3, 8`,
 from stdin, and the errors (window options out of range, a protein database, a model without
 MAXL, `--cut_tc` on a model without TC).
+
+## hmmbuild
+
+`build/` holds the alignments for `mmhm hmmbuild`; `ref/hmmbuild.txt.gz` is HMMER 3.4's
+hmmbuild on them, written by `dev/ref/hmmbuild_golden.sh` (49 cases: per case the exit status,
+the model without its DATE lines, the `-o` summary without its version lines and CPU time, and
+stderr). `tests/hmmbuild_ref.rs` checks mmhm against every case, again at `--cpu 3` and 8, from
+stdin, and the options mmhm refuses.
+
+| File | Source |
+|---|---|
+| `build/globins4.sto`, `globins4.pfam`, `3box.sto`, `PSE.sto`, `tRNA5.sto`, `tRNA5-hand.sto`, `M1.sto`, `minifam.sto` | HMMER 3.4 tutorial and testsuite, unchanged (minifam: 5 Pfam seeds; M1 fails in both tools) |
+| `build/anysym.afa` | the first 12 sequences of globins45 with U, O, B, Z, J, runs of X, `*` stops and a lowercase stretch put in, aligned with `mafft --auto --anysymbol` (as rep aligns) |
+| `build/frags.afa`, `allgap.afa`, `allgap_noempty.afa`, `dups.afa`, `one.afa` | from anysym.afa: fragments (for `--fragthresh`), an all-gap sequence, repeated names, one sequence |
+| `build/long_dna.afa` | 7 mutated copies of the L2-1_Crp consensus (te_refdb `te_nucl.fa`), 1,319 columns, with an N run, R/Y/K/M, lowercase and a fragment |
+| `build/hand_wt.sto` | globins4 with RF, SS_cons, WT weights, AC, DE (trailing spaces), GA/TC/NC, `~` at a fragment's start and `*` in a sequence, for `--hand` and `--wgiven` |
+| `build/nocons.afa` | 6 sequences with a gap in every column (no consensus column at `--symfrac 1`) |
+| `build/headerless.sto`, `unnamed2.sto` | errors: Stockholm without its header (HMMER: not even SELEX), globins4.sto twice (no name for the second) |
+
