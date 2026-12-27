@@ -12,8 +12,8 @@
 # the reports name the same files), and mmhm again with --cpu 4 (compared with its own --cpu 1
 # run, the header's thread count apart). Writes WORKDIR/<db>/cases.tsv, one line per case:
 # database, options, "same", "DIFF", or "refused" when mmhm stops with its message that it does
-# not offer the search (local HMM searches of a database with a model without base pairs, which
-# Infernal searches with the HMM alone), then "cpu4-same"/"cpu4-DIFF", then Infernal's and mmhm's
+# not offer the search yet (0.1.4 refused local HMM searches of a database with a model without
+# base pairs, which Infernal searches with the HMM alone), then "cpu4-same"/"cpu4-DIFF", then Infernal's and mmhm's
 # (--cpu 1) wall seconds and peak kB, then Infernal's hits in the table and how many of them are
 # truncated. Differences are kept as case<N>.{ref,new}.{out,tbl}.
 #
@@ -24,7 +24,12 @@
 # cut at the 5' end, the 3' end or both by the ends of their sequence (some among random flanks
 # on the other side, every third reverse-complemented, a few degenerate residues), and one
 # sequence of two 100 kb windows with a cut emission at each end (with --nohmm the slowest
-# cases: 3.7 h for TRNAinf-euk-iso); CASES=all (default) runs both.
+# cases: 3.7 h for TRNAinf-euk-iso); CASES=all (default) runs both. CASES=anytrunc runs
+# --anytrunc option sets on those queries and, before them, pieces of glocal emissions cut at
+# both ends between random flanks (hits truncated inside the queries, which only pass 5 finds);
+# CASES=hmmonly runs --hmmonly option sets (every model searched with its filter HMM alone, as
+# local searches of models without base pairs always are) and --nohmmonly on queries.fa.
+# (mmhm 0.1.4 refused both, and local searches of databases with a model without base pairs.)
 # Normalised, and nothing else: report lines 2-4 (Infernal's version, copyright, licence; mmhm
 # names itself there), the "# CPU time:" lines, and the tblout's comment lines (its trailer has
 # dates and paths; the column header lines are compared).
@@ -161,6 +166,21 @@ trunc_cases=()
 for o in "${cases[@]}"; do
   [[ $o == *--notrunc* ]] && trunc_cases+=("$(echo $o | sed 's/ *--notrunc//')")
 done
+anytrunc_cases=(
+  "--anytrunc --fmt 2"
+  "--anytrunc --mid --fmt 3 -E 100 --acc"
+  "--anytrunc --rfam --fmt 2 --clanin db.clanin --oclan"
+  "--anytrunc --toponly --noali --fmt 2 --oskip -T 5"
+  "--anytrunc --nonull3 --FZ 1000 --fmt 1 --notextw"
+)
+hmmonly_cases=(
+  "--hmmonly --fmt 2"
+  "--hmmonly --hmmmax --fmt 3 -E 100"
+  "--hmmonly --hmmF1 0.05 --hmmnonull2 --fmt 2 --clanin db.clanin --oclan --noali"
+  "--hmmonly --bottomonly --hmmnobias --notextw -Z 100 --incE 1e-5"
+  "--hmmonly --notrunc --hmmF2 0.01 --hmmF3 1e-3 --fmt 2 --oskip --textw 150"
+  "--nohmmonly --fmt 2"
+)
 
 if [ "${CASES:-all}" != notrunc ]; then
   # queries cut by their ends (see the top); seeded by INDEX
@@ -206,11 +226,39 @@ head, tail = s1[a1:], s2[:-a2]
 out("long_two_windows", head + rnd(100_150 - len(head) - len(tail)) + tail)
 PY
 fi
+if [ "${CASES:-all}" = anytrunc ]; then
+  # pieces of the glocal emissions cut at both ends, between random flanks (seeded)
+  python3 - "$idx" emit_g.fa > iqueries.fa <<'PY'
+import random, sys
+rng = random.Random(2000 + int(sys.argv[1]))
+comp = str.maketrans("ACGUTacgut", "UGCAAugcaa")
+recs = []
+for line in open(sys.argv[2]):
+    line = line.rstrip("\n")
+    if line.startswith(">"):
+        recs.append([line[1:].split()[0], ""])
+    elif line:
+        recs[-1][1] += line
+rnd = lambda n: "".join(rng.choice("ACGU") for _ in range(n))
+for k, (name, s) in enumerate(recs):
+    n = len(s)
+    a, b = rng.randint(1, max(1, n // 3)), rng.randint(1, max(1, n // 3))
+    t = rnd(rng.randint(20, 200)) + s[a:max(a + 1, n - b)] + rnd(rng.randint(20, 200))
+    if k % 3 == 2:
+        t = t.translate(comp)[::-1]
+    print(f">i{k}_inner_{name}")
+    for i in range(0, len(t), 60):
+        print(t[i:i + 60])
+PY
+  cat tqueries.fa >> iqueries.fa
+fi
 case ${CASES:-all} in
   notrunc) runs=("${cases[@]/%/|queries.fa}") ;;
   trunc) runs=("${trunc_cases[@]/%/|tqueries.fa}") ;;
+  anytrunc) runs=("${anytrunc_cases[@]/%/|iqueries.fa}") ;;
+  hmmonly) runs=("${hmmonly_cases[@]/%/|queries.fa}") ;;
   all) runs=("${cases[@]/%/|queries.fa}" "${trunc_cases[@]/%/|tqueries.fa}") ;;
-  *) echo "CASES is notrunc, trunc or all" >&2; exit 2 ;;
+  *) echo "CASES is notrunc, trunc, anytrunc, hmmonly or all" >&2; exit 2 ;;
 esac
 
 norm_out() { sed '2,4d' "$1" | grep -v '^# CPU time:' || true; }

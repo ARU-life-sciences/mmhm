@@ -13,14 +13,18 @@
 # `-g --toponly --notextw [-T 10]`, on targets whose ends cut hits: emissions (glocal and
 # local) cut at the 5' end, the 3' end or both, some flanked on the other side, some joined
 # as the tail of one and the head of another in a sequence longer than maxW (seeded; every
-# third reverse-complemented); the targets of the other cases come after them. Indexes 12-17
-# are tRNAscan-SE's models.
+# third reverse-complemented); the targets of the other cases come after them. CASES=anytrunc
+# runs --anytrunc option sets on those targets and, before them, pieces of emissions cut at
+# both ends and put between random flanks (hits truncated inside the targets, which only
+# --anytrunc's pass 5 finds). CASES=hmmonly runs --hmmonly option sets (every model searched
+# with its filter HMM alone, as local searches of models without base pairs always are) and
+# --nohmmonly (never) on the targets of the other cases. Indexes 12-17 are tRNAscan-SE's models.
 #
 # Writes WORKDIR/<model>/{cases.tsv,*.diff}; cases.tsv has one line per case: model, options,
 # "same", "DIFF", or "refused" when mmhm stops with a message that it does not offer the search
-# yet (local searches of models without base pairs, which Infernal runs with the HMM alone) and
-# its report up to there is Infernal's; then Infernal's hits in the table and how many of them
-# are truncated.
+# yet and its report up to there is Infernal's (mmhm 0.1.4 refused local searches of models
+# without base pairs, which Infernal runs with the HMM alone, and --anytrunc); then Infernal's
+# hits in the table and how many of them are truncated.
 # Normalised, and nothing else: report lines 2-4 (Infernal's version,
 # copyright, licence; mmhm names itself there), the "# CPU time:" line, and the tblout's
 # comment lines (its trailer has dates and paths; the column header lines are compared).
@@ -116,8 +120,24 @@ trunc_cases=(
 for o in "${hmm_cases[@]}"; do
   trunc_cases+=("${o/--notrunc /}")
 done
+anytrunc_cases=(
+  "--anytrunc -E 1000"
+  "--anytrunc --mid -E 1000"
+  "--anytrunc --rfam -T 0 --toponly"
+  "--anytrunc --bottomonly --acc --textw 150 -E 100"
+  "--anytrunc --nonull3 --FZ 1000 --notextw"
+  "--anytrunc --F6 1e-2 -Z 3 --noali"
+)
+hmmonly_cases=(
+  "--hmmonly -E 1000"
+  "--hmmonly --hmmmax -E 100"
+  "--hmmonly --hmmF1 0.05 --hmmF2 0.005 --hmmF3 1e-4 --toponly --acc --textw 150"
+  "--hmmonly --hmmnobias --hmmnonull2 --notrunc -Z 3 --incE 1e-5"
+  "--hmmonly --bottomonly --notextw -T 0 --incT 15"
+  "--nohmmonly -E 1000"
+)
 
-if [ "${CASES:-all}" = trunc ]; then
+if [ "${CASES:-all}" = trunc ] || [ "${CASES:-all}" = anytrunc ]; then
   "$I/src/cmemit" -N 8 --seed $((idx + 200)) model.cm > emit_tg.fa
   "$I/src/cmemit" -N 8 -l --seed $((idx + 300)) model.cm > emit_tl.fa
   python3 - "$idx" emit_tg.fa emit_tl.fa > trunc.fa <<'PY'
@@ -159,13 +179,44 @@ PY
   cat targets.fa >> trunc.fa
   mv trunc.fa targets.fa
 fi
+if [ "${CASES:-all}" = anytrunc ]; then
+  # emissions cut at both ends, between random flanks (seeded; every third reverse-complemented)
+  python3 - "$idx" emit_tg.fa emit_tl.fa > inner.fa <<'PY'
+import random, sys
+rng = random.Random(int(sys.argv[1]) + 2000)
+comp = str.maketrans("ACGUacgu", "UGCAugca")
+recs = []
+for f in sys.argv[2:]:
+    for line in open(f):
+        line = line.rstrip("\n")
+        if line.startswith(">"):
+            recs.append([line[1:].split()[0], ""])
+        elif line:
+            recs[-1][1] += line
+flank = lambda n: "".join(rng.choice("ACGU") for _ in range(n))
+for k, (name, s) in enumerate(recs):
+    n = len(s)
+    a, b = rng.randint(1, max(1, n // 3)), rng.randint(1, max(1, n // 3))
+    t = flank(rng.randint(20, 200)) + s[a:max(a + 1, n - b)] + flank(rng.randint(20, 200))
+    if k % 3 == 2:
+        t = t.translate(comp)[::-1]
+    print(f">i{k}_inner_{name}")
+    for i in range(0, len(t), 60):
+        print(t[i:i + 60])
+PY
+  cat inner.fa targets.fa > t.fa
+  mv t.fa targets.fa
+  rm inner.fa
+fi
 
 case ${CASES:-all} in
   cm) cases=("${cm_cases[@]}") ;;
   hmm) cases=("${hmm_cases[@]}") ;;
   trunc) cases=("${trunc_cases[@]}") ;;
+  anytrunc) cases=("${anytrunc_cases[@]}") ;;
+  hmmonly) cases=("${hmmonly_cases[@]}") ;;
   all) cases=("${cm_cases[@]}" "${hmm_cases[@]}") ;;
-  *) echo "CASES is cm, hmm, trunc or all" >&2; exit 2 ;;
+  *) echo "CASES is cm, hmm, trunc, anytrunc, hmmonly or all" >&2; exit 2 ;;
 esac
 : > cases.tsv
 n=0
@@ -180,7 +231,7 @@ for opts in "${cases[@]}"; do
     echo "mmhm failed: $(cat n/err)" >> "case$n.err"
   norm_out() { sed '2,4d' "$1" | grep -v '^# CPU time:' || true; }
   norm_tbl() { grep -v '^# ' "$1" | grep -v '^#$' || true; }
-  nhits() { awk '!/^#/ { n++; if ($11 != "no") t++ } END { printf "%d hits, %d truncated", n, t }' "$1"; }
+  nhits() { awk '!/^#/ { n++; if ($11 != "no" && $11 != "-") t++ } END { printf "%d hits, %d truncated", n, t }' "$1"; }
   # a refusal stops mmhm at that model: the reports of the models before it must be the same
   if grep -q 'which mmhm does not offer yet' "case$n.err" 2>/dev/null &&
      diff <(norm_out r/out | head -n "$(norm_out n/out | wc -l)") <(norm_out n/out) > /dev/null; then
