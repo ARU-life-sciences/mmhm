@@ -36,9 +36,14 @@ w=$(mktemp -d "$root/target/cmgolden.XXXXXX")
 trap 'rm -rf "$w"' EXIT
 # boundary.fa.gz: one 100,200-residue sequence with a tRNA (bottom strand) across the end of
 # the first 100,000-residue window, so overlapping hits from two windows must be resolved
+# a case may start with its model (default tRNA5.c.cm), as in cmsearch_report.txt below
 while read -r target opts; do
   echo "== $target $opts"
-  (cd "$data/cm" && "$I/src/cmsearch" --cpu 0 $opts --tblout "$w/t" tRNA5.c.cm "$target" >/dev/null)
+  model=tRNA5.c.cm
+  if [[ $target == *.cm ]]; then
+    model=$target target=${opts%% *} opts=${opts#* }
+  fi
+  (cd "$data/cm" && "$I/src/cmsearch" --cpu 0 $opts --tblout "$w/t" "$model" "$target" >/dev/null)
   rg -v '^# ' "$w/t" | rg -v '^#$'
 done <<'CASES' > "$data/ref/cmsearch.txt"
 targets.fa -g --nohmm --notrunc -E 1000
@@ -56,7 +61,15 @@ trunc.fa --rfam -E 1000
 targets.fa -g -E 1000
 trunc_long.fa.gz -g -E 1000
 boundary.fa.gz -E 1000
+trunc.fa --hmmonly -E 1000
+trunc_emit_tRNA5.fa --anytrunc -E 1000
+trunc.fa --anytrunc --toponly -E 1000
+snR75.c.cm trunc_emit_snR75.fa -E 1000
+snR75.c.cm trunc_emit_snR75.fa --hmmmax --bottomonly -E 1000
 CASES
+
+# --hmmonly searches every model with its filter HMM alone, as the local cases on snR75.c.cm
+# (no base pairs) do unless --nohmmonly; --anytrunc adds pass 5 (hits truncated anywhere)
 
 # trunc.fa and trunc_long.fa.gz (dev/ref/make_trunc_targets.py) have tRNAs cut by the ends of
 # their sequences, for the passes that look for truncated hits (no --notrunc);
@@ -111,4 +124,12 @@ longdesc.fa -g -E 1000
 snR75.c.cm trunc.fa -g -E 1000
 trunc_emit_tRNA5.fa -g -E 1000
 snR75.c.cm trunc_emit_snR75.fa -g -E 1000
+snR75.c.cm trunc_emit_snR75.fa -E 1000
+snR75.c.cm targets.fa --notextw --acc
+snR75.c.cm trunc_emit_snR75.fa --hmmF1 0.1 --hmmF2 0.01 --hmmF3 0.001 --hmmnobias --hmmnonull2 -T 10
+snR75.c.cm trunc_emit_snR75.fa --hmmmax --toponly --noali -E 1000
+snR75.c.cm trunc.fa --nohmmonly -E 1000
+trunc.fa --hmmonly --acc -E 1000
+trunc.fa --anytrunc -E 1000
+trunc_emit_tRNA5.fa --anytrunc --noali --bottomonly -E 1000
 CASES

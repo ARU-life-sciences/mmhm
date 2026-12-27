@@ -256,6 +256,8 @@ impl CmscanArgs {
             null3: !self.nonull3,
             f6: self.f6,
             fz: self.fz,
+            anytrunc: false,
+            hmmonly: Default::default(),
         })
     }
 }

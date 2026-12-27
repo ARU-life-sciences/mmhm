@@ -488,11 +488,17 @@ pub struct AliDisplay {
     pub cto_span: i32,
     pub clen: i32,
     pub gc: f32,
+    /// An alignment of the filter HMM (`cm_alidisplay_CreateFromP7()`): no NC line, and
+    /// "-" for its truncation.
+    pub hmmonly: bool,
 }
 
 impl AliDisplay {
-    /// `cm_alidisplay_TruncString()` for an untruncated alignment.
+    /// `cm_alidisplay_TruncString()`.
     pub fn trunc_str(&self) -> &'static str {
+        if self.hmmonly {
+            return "-";
+        }
         let t5 = self.cfrom_emit != self.cfrom_span;
         let t3 = self.cto_emit != self.cto_span;
         match (t5, t3) {
@@ -628,6 +634,7 @@ pub fn alidisplay_tr(
         cto_span,
         clen: cm.clen as i32,
         gc: 0.0,
+        hmmonly: false,
     };
     // residue at 1-based hit position x; positions just outside the hit (a delete state's
     // empty span) read as gaps, as Infernal's sentinels do
@@ -1060,7 +1067,9 @@ pub fn print_alidisplay(
         };
         let w0 = namewidth + coordwidth + 1;
         let blk = |v: &[u8]| s(&v[pos..end]);
-        let _ = writeln!(out, "  {:>w0$} {} {:pad$}NC", "", blk(&ad.ncline), "");
+        if !ad.hmmonly {
+            let _ = writeln!(out, "  {:>w0$} {} {:pad$}NC", "", blk(&ad.ncline), "");
+        }
         let _ = writeln!(out, "  {:>w0$} {} {:pad$}CS", "", blk(&ad.csline), "");
         let _ = writeln!(
             out,

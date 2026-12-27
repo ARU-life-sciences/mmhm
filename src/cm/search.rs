@@ -23,7 +23,12 @@
 //! first maxW residues, for hits that the target's start truncates (pass 2); the 3' end
 //! likewise (pass 3); and a window that holds both ends and is no longer than maxW, for hits
 //! truncated at both (pass 4). These passes use the truncated profiles of the filter HMM,
-//! the truncated CP9s for bands and the truncated CM scanners and alignment.
+//! the truncated CP9s for bands and the truncated CM scanners and alignment. With
+//! `--anytrunc`, every window is searched once more, whole, for hits truncated anywhere
+//! (pass 5, [`super::anytrunc`]).
+//!
+//! A local search of a model without base pairs, and of every model with `--hmmonly`, uses
+//! the filter HMM alone ([`super::hmmonly`]), unless `--nohmmonly`.
 //!
 //! Windows are searched on the thread pool and their hits put back in Infernal's order (window
 //! by window, top strand then bottom), which decides ties when the hits are sorted. Then, as
@@ -43,6 +48,7 @@ use super::display::{AliDisplay, ModelDisplay, TrInfo, alidisplay, alidisplay_tr
 use super::dpsmall::cyk_align;
 use super::exp_mode;
 use super::hmmband::{self, BandWork, iterate_seq2bands_pass, mxsize_limit_from_w};
+use super::hmmonly;
 use super::p7filter::{Counts, Envelope, FilterWork, Overrides, P7Filter, Pipeline, Thresholds};
 use super::parsetree::Parsetree;
 use super::scan::{Bands, ScanModel, ScanOpts, cyk_scan, fcount, inside_scan, null3_of_seq};
@@ -122,6 +128,37 @@ pub struct SearchOpts {
     /// Look for hits truncated at the ends of the targets too (cmsearch without
     /// `--notrunc`); the HMM pipelines only, as `--nohmm` and `--max` never do.
     pub trunc: bool,
+    /// `--anytrunc`: and for hits truncated anywhere (pass 5); the HMM pipelines only.
+    pub anytrunc: bool,
+    /// When models are searched with their filter HMM alone, and its settings.
+    pub hmmonly: HmmOnlyOpts,
+}
+
+/// cmsearch's options of the HMM-only pipeline ([`super::hmmonly`]): `--hmmonly` (every
+/// model), `--nohmmonly` (none, not even those without base pairs), and `--hmmF1`, `--hmmF2`,
+/// `--hmmF3`, `--hmmmax`, `--hmmnobias`, `--hmmnonull2`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HmmOnlyOpts {
+    pub always: bool,
+    pub never: bool,
+    pub f1: Option<f64>,
+    pub f2: Option<f64>,
+    pub f3: Option<f64>,
+    pub max: bool,
+    pub nobias: bool,
+    pub nonull2: bool,
+}
+
+impl SearchOpts {
+    /// Whether a model with `nbp` base pairs is searched with its filter HMM alone
+    /// (`cm_pli_NewModel()`): in a local search with the HMM filters, if it has none or with
+    /// `--hmmonly`, unless `--nohmmonly`.
+    pub fn hmmonly_for(&self, mode: Mode, nbp: usize) -> bool {
+        self.strategy.hmm()
+            && mode == Mode::Local
+            && !self.hmmonly.never
+            && (self.hmmonly.always || nbp == 0)
+    }
 }
 
 impl Default for SearchOpts {
@@ -141,6 +178,8 @@ impl Default for SearchOpts {
             f6: None,
             fz: None,
             trunc: false,
+            anytrunc: false,
+            hmmonly: HmmOnlyOpts::default(),
         }
     }
 }
@@ -164,12 +203,24 @@ pub struct CmHit {
     pub pvalue: f64,
     pub evalue: f64,
     /// The pipeline pass that found it (`pass_idx`): 1 for the standard pass, 2 to 4 for
-    /// hits truncated 5', 3' or both ([`pass`]).
+    /// hits truncated 5', 3' or both at the target's ends, 5 for hits truncated anywhere, 6
+    /// for the filter HMM's ([`pass`]).
     pub pass: usize,
     /// Removed as overlapping a better hit.
     pub removed: bool,
     pub reported: bool,
     pub included: bool,
+}
+
+impl CmHit {
+    /// The reports' `mdl` column: `hmm` for a hit of the filter HMM alone, else `cm`.
+    pub fn mdl(&self) -> &'static str {
+        if self.pass == pass::HMM_ONLY_ANY {
+            "hmm"
+        } else {
+            "cm"
+        }
+    }
 }
 
 /// What a search of one model found.
@@ -200,6 +251,9 @@ pub struct CmResult {
     pub nres_researched: u64,
     /// The alignment of each reported hit, by index into `hits`.
     pub ali: Vec<Option<AliDisplay>>,
+    /// Searched with the filter HMM alone: the hits are pass 6's, `t` and the E-values the
+    /// filter HMM's, and `counts` the HMM-only pipeline's.
+    pub hmmonly: bool,
 }
 
 /// One window of a sequence (`esl_sqio_ReadWindow()`): residues `start..=end`, of which the
@@ -241,6 +295,8 @@ struct Plan<'a> {
     final_mu: f64,
     final_lambda: f64,
     hb: Option<HbStages>,
+    /// The model is searched with its filter HMM alone.
+    hmmonly: bool,
 }
 
 /// The HMM filters and the HMM banded CM stages of one model.
@@ -312,11 +368,17 @@ struct HbAli {
     tri: TrInfo,
 }
 
+/// A hit's alignment: the CM's, or the filter HMM's display made at once.
+enum Ali {
+    Cm(HbAli),
+    Hmm(AliDisplay),
+}
+
 /// Hits of one strand of one window, in the window's coordinates, and the filter counts.
 struct StrandHits {
     hits: Vec<CmHit>,
     /// The HMM banded path's alignment of each hit.
-    ali: Vec<Option<HbAli>>,
+    ali: Vec<Option<Ali>>,
     past_cyk: u64,
     past_cyk_res: u64,
     counts: Counts,
@@ -445,14 +507,53 @@ impl Plan<'_> {
         out
     }
 
+    /// `cm_Pipeline()` on one strand of a window for a model searched with its filter HMM
+    /// alone: pass 6 only ([`hmmonly::strand`]).
+    fn strand_hmmonly(
+        &self,
+        hb: &HbStages,
+        wk: &mut HbWork,
+        w: &[u8],
+        seq: usize,
+        in_rc: bool,
+    ) -> Result<StrandHits> {
+        let mut out = StrandHits::new();
+        if w.is_empty() {
+            return Ok(out);
+        }
+        let found = hmmonly::strand(&hb.p7, &mut wk.fw, &self.c.cm, w, self.t, &mut out.counts)?;
+        for h in found {
+            out.hits.push(CmHit {
+                seq,
+                start: h.start,
+                stop: h.stop,
+                in_rc,
+                score: h.score,
+                bias: h.bias,
+                gc: h.ad.gc,
+                cfrom: 0,
+                cto: 0,
+                pvalue: h.pvalue,
+                evalue: 0.0,
+                pass: pass::HMM_ONLY_ANY,
+                removed: false,
+                reported: false,
+                included: false,
+            });
+            out.ali.push(Some(Ali::Hmm(h.ad)));
+        }
+        Ok(out)
+    }
+
     /// `cm_Pipeline()` on one strand of a window with the HMM filters and the HMM banded CM
     /// stages (`pli_p7_filter()`, `pli_p7_env_def()`, `pli_cyk_env_filter()`,
     /// `pli_final_stage()` with `pli_align_hit()`), pass by pass. With truncated hits on,
     /// the passes that look for them run where the window holds an end of the target
-    /// (`have5term`, `have3term`: the strand's 5' and 3' ends), unless no window of the
-    /// standard pass got past the local Forward filters. Their hits come after the standard
-    /// pass's, as in Infernal, which runs the HMM stages of every pass before the CM stages
-    /// of any: the order of the stages within a pass is all that matters.
+    /// (`have5term`, `have3term`: the strand's 5' and 3' ends), and with `--anytrunc` the pass
+    /// for hits truncated anywhere runs on every window, unless no window of the standard pass
+    /// got past the local Forward filters. Their hits come after the standard pass's, as in
+    /// Infernal, which runs the HMM stages of every pass before the CM stages of any: the order
+    /// of the stages within a pass is all that matters.
     #[allow(clippy::too_many_arguments)]
     fn strand_hb(
         &self,
@@ -470,7 +571,7 @@ impl Plan<'_> {
         }
         let n = w.len();
         let max_w = hb.p7.max_w;
-        let tr = hb.tr.is_some();
+        let (tr, any) = (self.o.trunc, self.o.anytrunc);
         // cm_pipeline_Reuse(), which cmsearch calls after each cm_Pipeline()
         hb.p7.reuse(&mut wk.fw);
         let mut nwin_pass_std_any = None;
@@ -479,20 +580,24 @@ impl Plan<'_> {
             pass::P5_ONLY_FORCE,
             pass::P3_ONLY_FORCE,
             pass::P5_AND_3P_FORCE,
+            pass::P5_AND_3P_ANY,
         ] {
             let on = match p {
                 pass::STD_ANY => true,
                 pass::P5_ONLY_FORCE => tr && have5term,
                 pass::P3_ONLY_FORCE => tr && have3term,
-                _ => tr && have5term && have3term && n <= max_w,
+                pass::P5_AND_3P_FORCE => tr && have5term && have3term && n <= max_w,
+                _ => any,
             };
             if !on {
                 continue;
             }
-            // residues searched by the pass (nres_top/bot): all but in the terminal passes
+            // residues searched by the pass (nres_top/bot): all but in the terminal passes;
+            // pass 5's, whole windows less their context, are the standard pass's, which
+            // cmsearch_cached() counts
             if p == pass::STD_ANY {
                 out.nres_std += n as u64;
-            } else {
+            } else if p != pass::P5_AND_3P_ANY {
                 out.nres_re += max_w.min(n) as u64;
             }
             // no window survived the local Forward filters: the ends won't have any either
@@ -500,7 +605,11 @@ impl Plan<'_> {
                 continue;
             }
             // sq2search, and the offset of its first residue in the window
-            let (sq, offset) = if p == pass::STD_ANY || p == pass::P5_AND_3P_FORCE || n <= max_w {
+            let whole = matches!(
+                p,
+                pass::STD_ANY | pass::P5_AND_3P_FORCE | pass::P5_AND_3P_ANY
+            );
+            let (sq, offset) = if whole || n <= max_w {
                 (w, 0)
             } else if p == pass::P5_ONLY_FORCE {
                 (&w[..max_w], 0)
@@ -710,7 +819,7 @@ impl Plan<'_> {
                     ))
                 })?;
                 let sc = if self.o.null3 { a.sc - bias } else { a.sc };
-                out.ali.push(Some(HbAli {
+                out.ali.push(Some(Ali::Cm(HbAli {
                     tr: a.tr,
                     ppstr: a.ppstr,
                     avgpp: a.avgpp,
@@ -720,7 +829,7 @@ impl Plan<'_> {
                         have_i0: h.start == 1,
                         have_j0: h.stop == sq.len() as i64,
                     },
-                }));
+                })));
                 out.hits.push(CmHit {
                     seq,
                     start: h.start + offset,
@@ -760,11 +869,18 @@ pub fn cmsearch_cached(
     o: &SearchOpts,
 ) -> Result<CmResult> {
     let cm = &c.cm;
-    let Some(exp) = &cm.exp else {
-        return Err(Error::Input(format!(
-            "model {} has no E-value parameters (ECM lines): run cmcalibrate on it first",
-            cm.name
-        )));
+    // cm_pli_NewModel(): HMM-only or not; cmsearch needs the CM's E-value parameters unless
+    // it is
+    let hmmonly = o.hmmonly_for(c.mode, cm.nbp());
+    let ecm = match &cm.exp {
+        _ if hmmonly => None,
+        Some(exp) => Some(exp),
+        None => {
+            return Err(Error::Input(format!(
+                "model {} has no E-value parameters (ECM lines): run cmcalibrate on it first",
+                cm.name
+            )));
+        }
     };
     let nres: u64 = seqs.iter().map(|s| s.dsq.len() as u64).sum();
     let z = o.z.unwrap_or_else(|| {
@@ -775,34 +891,63 @@ pub fn cmsearch_cached(
         Mode::Glocal => (exp_mode::GC, exp_mode::GI),
         Mode::Local => (exp_mode::LC, exp_mode::LI),
     };
-    let fe = &exp[fmode];
-    let fe_final = &exp[final_mode];
-    let eff = fe_final.eff_dbsize(z as f64);
-    // E2ScoreGivenExpInfo(), in float
-    let t = if o.by_e {
-        (fe_final.mu_extrap + (o.e / eff).ln() / (-fe_final.lambda)) as f32 as f64
-    } else {
-        o.t
-    };
+    let ecm = ecm.map(|exp| (&exp[fmode], &exp[final_mode]));
+    let h = &o.hmmonly;
     let ov = Overrides {
         f6: o.f6,
+        hmm_f1: h.f1,
+        hmm_f2: h.f2,
+        hmm_f3: h.f3,
+        hmm_max: h.max,
+        hmm_nobias: h.nobias,
+        hmm_nonull2: h.nonull2,
         ..Overrides::default()
     };
     let th = Thresholds::new(o.strategy.pipeline(), z, o.fz, &ov);
-    let fcyk_cutoff = (fe.mu_extrap + th.f6.ln() / (-fe.lambda)) as f32;
     let max_w = (1.0f32 * c.w as f32).max(1.25f32 * cm.clen as f32) as usize;
-    let hb = if o.strategy.hmm() {
-        // cm_pli_NewModel(): a local search of a model without base pairs is HMM-only
-        if cm.nbp() == 0 && c.mode == Mode::Local {
-            return Err(Error::Input(format!(
-                "model {} has no base pairs: Infernal searches it locally with its filter HMM alone, which mmhm does not offer yet (-g searches it with the CM)",
-                cm.name
-            )));
+    let p7 = match o.strategy.hmm() {
+        true => Some(cache.filter(raw, c.w, th)?),
+        false => None,
+    };
+    // the final threshold (pli->T), the effective search space of the E-values, the CYK
+    // filter's cutoff and the final stage's E-value parameters
+    let (t, eff, fcyk_cutoff, final_mu, final_lambda) = match (ecm, &p7) {
+        (Some((fe, fe_final)), _) => {
+            let eff = fe_final.eff_dbsize(z as f64);
+            // E2ScoreGivenExpInfo(), in float
+            let t = if o.by_e {
+                (fe_final.mu_extrap + (o.e / eff).ln() / (-fe_final.lambda)) as f32 as f64
+            } else {
+                o.t
+            };
+            let fcyk_cutoff = (fe.mu_extrap + th.f6.ln() / (-fe.lambda)) as f32;
+            (t, eff, fcyk_cutoff, fe_final.mu_extrap, fe_final.lambda)
         }
+        // HMM-only: cm_p7_E2Score(), and E-values over the hits of the filter HMM's MAXL
+        (None, Some(f)) => {
+            let maxl = hmmonly::max_length(f)?;
+            let t = if o.by_e {
+                hmmonly::e2score(o.e, z as f64, maxl, f.ev.lftau, f.ev.lflambda)
+            } else {
+                o.t
+            };
+            (t, hmmonly::eff_dbsize(z as f64, maxl), 0.0, 0.0, 0.0)
+        }
+        (None, None) => unreachable!("an HMM-only search has its filter HMM"),
+    };
+    let hb = p7.map(|p7| {
         // F6env = ESL_MIN(1.0, F6 * (float) cykenvx), and the score of that P-value
         let f6env = (th.f6 * CYKENVX).min(1.0);
-        Some(HbStages {
-            p7: cache.filter(raw, c.w, th)?,
+        let (cyk_env_cutoff, fcyk_mu, fcyk_lambda) = match ecm {
+            Some((fe, _)) => (
+                (fe.mu_extrap + f6env.ln() / (-fe.lambda)) as f32,
+                fe.mu_extrap,
+                fe.lambda,
+            ),
+            None => (0.0, 0.0, 0.0),
+        };
+        HbStages {
+            p7,
             cp9: cache
                 .cp9
                 .get_or_init(|| Arc::new(Cp9::for_model(raw, c)))
@@ -812,27 +957,26 @@ pub fn cmsearch_cached(
                 .get_or_init(|| Arc::new(ModelDisplay::new(c)))
                 .clone(),
             f6: th.f6,
-            cyk_env_cutoff: (fe.mu_extrap + f6env.ln() / (-fe.lambda)) as f32,
-            fcyk_mu: fe.mu_extrap,
-            fcyk_lambda: fe.lambda,
+            cyk_env_cutoff,
+            fcyk_mu,
+            fcyk_lambda,
             mxsize: mxsize_limit_from_w(c.w),
-            tr: o.trunc.then(|| TrStages {
+            tr: ((o.trunc || o.anytrunc) && !hmmonly).then(|| TrStages {
                 trp: TrPenalties::new(raw),
                 cp9s: Cp9::truncated(raw, c),
             }),
-        })
-    } else {
-        None
-    };
+        }
+    });
     let plan = Plan {
         c,
         sm: (!o.strategy.hmm()).then(|| ScanModel::new(c)),
         o,
         fcyk_cutoff,
         t,
-        final_mu: fe_final.mu_extrap,
-        final_lambda: fe_final.lambda,
+        final_mu,
+        final_lambda,
         hb,
+        hmmonly,
     };
 
     let wins = windows(seqs, max_w);
@@ -879,6 +1023,9 @@ pub fn cmsearch_cached(
                 let (first, last) = (w.start == 1, w.end == srcl);
                 let (have5term, have3term) = if in_rc { (last, first) } else { (first, last) };
                 let mut sh = match (&plan.hb, wk.as_mut()) {
+                    (Some(hb), Some(wk)) if plan.hmmonly => {
+                        plan.strand_hmmonly(hb, wk, strand, w.seq, in_rc)?
+                    }
                     (Some(hb), Some(wk)) => {
                         plan.strand_hb(hb, wk, strand, w.seq, in_rc, have5term, have3term)?
                     }
@@ -897,20 +1044,29 @@ pub fn cmsearch_cached(
                         h.stop = w.end as i64 - h.stop + 1;
                     }
                     let ad = a.take().map(|a| {
-                        let hb = plan.hb.as_ref().expect("HMM banded alignments");
-                        let ad = alidisplay_tr(
-                            c,
-                            &hb.md,
-                            &a.tr,
-                            a.ppstr.as_deref(),
-                            a.sc,
-                            a.avgpp,
-                            &strand[(ws - 1) as usize..we as usize],
-                            &seqs[h.seq].name,
-                            h.start,
-                            h.stop,
-                            a.tri,
-                        );
+                        let ad = match a {
+                            Ali::Hmm(mut ad) => {
+                                (ad.sqfrom, ad.sqto) = (h.start, h.stop);
+                                ad.sqname = seqs[h.seq].name.clone();
+                                ad
+                            }
+                            Ali::Cm(a) => {
+                                let hb = plan.hb.as_ref().expect("HMM banded alignments");
+                                alidisplay_tr(
+                                    c,
+                                    &hb.md,
+                                    &a.tr,
+                                    a.ppstr.as_deref(),
+                                    a.sc,
+                                    a.avgpp,
+                                    &strand[(ws - 1) as usize..we as usize],
+                                    &seqs[h.seq].name,
+                                    h.start,
+                                    h.stop,
+                                    a.tri,
+                                )
+                            }
+                        };
                         h.cfrom = ad.cfrom_emit;
                         h.cto = ad.cto_emit;
                         ad
@@ -933,6 +1089,10 @@ pub fn cmsearch_cached(
         counts.add(&s.counts);
         hits.extend(s.hits);
         alis.extend(ads);
+    }
+    // pass 5 searches every residue again on each strand, as the standard pass does
+    if o.anytrunc && plan.hb.as_ref().is_some_and(|hb| hb.tr.is_some()) {
+        nres_researched += nres_std;
     }
 
     // cm_tophits_ComputeEvalues()
@@ -1029,6 +1189,7 @@ pub fn cmsearch_cached(
         nres_searched: nres_std + nres_researched,
         nres_researched,
         ali: alis,
+        hmmonly,
     };
     if !o.strategy.hmm() {
         align_reported(c, seqs, o, &mut res);

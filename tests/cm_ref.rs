@@ -16,7 +16,10 @@
 //! the last window of a long one; `trunc_emit_tRNA5.fa` and `trunc_emit_snR75.fa` are the
 //! farm differential's truncation targets for those two models (`CASES=trunc
 //! dev/ref/cm_report_diff.sh`), which catch mutants of the truncated passes that `trunc.fa`
-//! doesn't.
+//! doesn't. The `--anytrunc` cases add pass 5 (hits truncated anywhere).
+//!
+//! Local searches of `snR75.c.cm` (no base pairs) use its filter HMM alone, Infernal's HMM-only
+//! pipeline, as `--hmmonly` does for any model (`--nohmmonly` turns it off).
 
 use std::path::Path;
 
@@ -64,7 +67,7 @@ fn configured_models_match_infernal() {
         );
         n += 1;
     }
-    assert_eq!(n, 8);
+    assert_eq!(n, 12);
 }
 
 #[test]
@@ -127,14 +130,20 @@ fn cmsearch_tables_match_infernal() {
     let mut n = 0;
     for case in want.split("== ").skip(1) {
         let (head, table) = case.split_once('\n').unwrap();
-        let (target, opts) = head.split_once(' ').unwrap();
+        let (mut target, mut opts) = head.split_once(' ').unwrap();
+        // a case may start with its model
+        let mut model = "tRNA5.c.cm";
+        if target.ends_with(".cm") {
+            model = target;
+            (target, opts) = opts.split_once(' ').unwrap();
+        }
         let tbl = tmp.join(format!("{n}.tbl"));
         let out = std::process::Command::new(env!("CARGO_BIN_EXE_mmhm"))
             .arg("cmsearch")
             .args(opts.split(' '))
             .arg("--tblout")
             .arg(&tbl)
-            .arg(data.join("cm/tRNA5.c.cm"))
+            .arg(data.join("cm").join(model))
             .arg(data.join("cm").join(target))
             .env("MM_NO_PROVENANCE", "1")
             .output()
@@ -148,7 +157,7 @@ fn cmsearch_tables_match_infernal() {
         assert_eq!(got, table, "cmsearch {opts} on {target}: table differs");
         n += 1;
     }
-    assert_eq!(n, 15);
+    assert_eq!(n, 20);
 }
 
 /// The text report without what Infernal and mmhm write differently on purpose: lines 2-4
@@ -207,7 +216,7 @@ fn cmsearch_reports_match_infernal() {
         }
         n += 1;
     }
-    assert_eq!(n, 30);
+    assert_eq!(n, 38);
 }
 
 #[test]
@@ -216,23 +225,23 @@ fn cmsearch_refuses_what_it_does_not_offer_and_empty_targets() {
     let empty = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cmsearch_empty.fa");
     std::fs::write(&empty, "").unwrap();
     for (opts, msg) in [
-        ("--anytrunc", "not offered"),
         ("-g --anytrunc", "cannot be used with"),
         ("--max --F6 0.01", "cannot be used with"),
         ("--Fmid 0.1 --notrunc", "--mid"),
-        // local, without base pairs: Infernal's HMM-only search
-        ("--notrunc", "no base pairs"),
+        // Infernal's incompatible options of --hmmonly and the HMM-only pipeline's
+        ("-g --hmmonly", "cannot be used with"),
+        ("--hmmonly --anytrunc", "cannot be used with"),
+        ("--hmmonly --mid", "cannot be used with"),
+        ("--hmmonly --nohmmonly", "cannot be used with"),
+        ("--hmmmax --hmmF1 0.1", "cannot be used with"),
+        ("--nohmmonly --hmmnonull2", "cannot be used with"),
         ("--nohmm --textw 100", "100 is not in 120.."),
         ("-g --max --notrunc", "is empty or misformatted"),
     ] {
         let out = std::process::Command::new(env!("CARGO_BIN_EXE_mmhm"))
             .arg("cmsearch")
             .args(opts.split(' '))
-            .arg(data.join(if msg.contains("base pairs") {
-                "snR75.c.cm"
-            } else {
-                "tRNA5.c.cm"
-            }))
+            .arg(data.join("tRNA5.c.cm"))
             .arg(if msg.contains("empty") {
                 empty.clone()
             } else {
@@ -243,6 +252,55 @@ fn cmsearch_refuses_what_it_does_not_offer_and_empty_targets() {
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(!out.status.success() && err.contains(msg), "{opts}: {err}");
     }
+}
+
+/// A model without base pairs is searched locally with its filter HMM alone, which needs no
+/// E-value parameters of the CM (Infernal checks them only for the CM's searches): without its
+/// ECM lines, snR75 finds the same hits locally, and `-g` (the CM) is refused.
+#[test]
+fn hmm_only_search_needs_no_cm_calibration() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/cm");
+    let tmp = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cmsearch_nocal");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let cm = std::fs::read_to_string(data.join("snR75.c.cm")).unwrap();
+    let nocal: String = cm
+        .lines()
+        .filter(|l| !l.starts_with("ECM"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert!(nocal.len() < cm.len());
+    std::fs::write(tmp.join("nocal.cm"), nocal).unwrap();
+    let run = |model: &Path, opts: &[&str], tbl: &str| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_mmhm"))
+            .arg("cmsearch")
+            .args(opts)
+            .args(["-E", "1000", "--tblout"])
+            .arg(tmp.join(tbl))
+            .arg(model)
+            .arg(data.join("trunc_emit_snR75.fa"))
+            .env("MM_NO_PROVENANCE", "1")
+            .output()
+            .unwrap()
+    };
+    assert!(
+        run(&data.join("snR75.c.cm"), &[], "cal.tbl")
+            .status
+            .success()
+    );
+    assert!(
+        run(&tmp.join("nocal.cm"), &[], "nocal.tbl")
+            .status
+            .success()
+    );
+    let table = |f: &str| body(&std::fs::read_to_string(tmp.join(f)).unwrap());
+    assert_eq!(table("nocal.tbl"), table("cal.tbl"));
+    assert!(table("nocal.tbl").contains(" hmm "));
+    let out = run(&tmp.join("nocal.cm"), &["-g"], "g.tbl");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !out.status.success() && err.contains("no E-value parameters"),
+        "{err}"
+    );
 }
 
 #[test]

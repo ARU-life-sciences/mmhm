@@ -197,7 +197,7 @@ pub fn targets(
             h.start,
             h.stop,
             if h.in_rc { '-' } else { '+' },
-            "cm",
+            h.mdl(),
             ad.trunc_str(),
             f(ad.gc as f64, 4, 2),
         );
@@ -336,7 +336,7 @@ pub fn hit_alignments(
             g(h.evalue, 9, 2),
             f(h.score as f64, 6, 1),
             f(h.bias as f64, 5, 1),
-            "cm",
+            h.mdl(),
             ad.cfrom_emit,
             ad.cto_emit,
             h.start,
@@ -490,6 +490,118 @@ pub fn statistics(out: &mut String, s: &Stats) {
         s.n_output,
         g(frac(s.pos_output + s.pos_output_trunc), 0, 4),
         s.n_output_trunc
+    );
+    out.push('\n');
+}
+
+/// What the HMM-only pipeline's statistics summary reports (`CM_PLI_ACCT` of
+/// `PLI_PASS_HMM_ONLY_ANY`, and the pipeline's settings).
+#[derive(Clone, Debug, Default)]
+pub struct HmmOnlyStats {
+    /// cmscan's summary (query sequences, target models), not cmsearch's.
+    pub scan: bool,
+    /// `--hmmonly`, not models without base pairs.
+    pub always: bool,
+    /// CM models were searched too: the lines are spaced as the CM summary's.
+    pub match_cm: bool,
+    pub nmodels: u64,
+    pub nnodes: u64,
+    pub nseqs: usize,
+    /// Residues searched, both strands (`nres_top` + `nres_bot`).
+    pub nres: u64,
+    pub ssv: (u64, u64, f64),
+    pub msvbias: Filter,
+    pub vit: Filter,
+    pub fwd: Filter,
+    pub n_output: u64,
+    pub pos_output: u64,
+}
+
+/// `pli_hmmonly_pass_statistics()`, and the blank line after it.
+pub fn hmmonly_statistics(out: &mut String, s: &HmmOnlyStats) {
+    let frac = |pos: u64| {
+        if s.nres == 0 {
+            0.0
+        } else {
+            pos as f64 / s.nres as f64
+        }
+    };
+    let sp = |w: &'static str| if s.match_cm { w } else { "" };
+    if s.always {
+        out.push_str("Internal HMM-only pipeline statistics summary: (--hmmonly used)\n");
+        out.push_str(&"-".repeat(63));
+    } else {
+        out.push_str(
+            "Internal HMM-only pipeline statistics summary: (run for model(s) with zero basepairs)\n",
+        );
+        out.push_str(&"-".repeat(86));
+    }
+    out.push('\n');
+    // labels in 43 columns, then the CM summary's extra spaces if it follows
+    if s.scan {
+        let per_model = s.nres.checked_div(s.nmodels).unwrap_or(0) as i32;
+        let _ = writeln!(
+            out,
+            "{:<43}{}{:>15}  ({per_model} residues searched)",
+            "Query sequence(s):",
+            sp("        "),
+            s.nseqs,
+        );
+        let _ = writeln!(
+            out,
+            "{:<43}{}{:>15}  ({} consensus positions)",
+            "Target model(s):",
+            sp("        "),
+            s.nmodels,
+            s.nnodes
+        );
+    } else {
+        let _ = writeln!(
+            out,
+            "{:<43}{}{:>15}  ({} consensus positions)",
+            "Query model(s):",
+            sp("       "),
+            s.nmodels,
+            s.nnodes
+        );
+        let _ = writeln!(
+            out,
+            "{:<43}{}{:>15}  ({} residues searched)",
+            "Target sequences:",
+            sp("        "),
+            s.nseqs,
+            s.nres
+        );
+    }
+    let (a, b, c) = (sp("  "), sp(" "), sp("     "));
+    let mut line = |what: &str, flt: &Filter| match flt {
+        Some((n, pos, p)) => {
+            let _ = writeln!(
+                out,
+                "Windows {a}passing {b}local HMM {what}filter: {n:>15}  ({}); expected ({})",
+                g(frac(*pos), 0, 4),
+                g(*p, 0, 4)
+            );
+        }
+        None => {
+            let _ = writeln!(
+                out,
+                "Windows {a}passing {b}local HMM {what}filter: {:>15}  (off)",
+                ""
+            );
+        }
+    };
+    line(&format!("SSV      {c}"), &Some(s.ssv));
+    line(&format!("MSV {c}bias "), &s.msvbias);
+    line(&format!("Viterbi  {c}"), &s.vit);
+    line(&format!("Forward  {c}"), &s.fwd);
+    let _ = writeln!(
+        out,
+        "{:<43}{}{:>15}  ({})",
+        "Total HMM hits reported:",
+        sp("        "),
+        s.n_output as i32,
+        g(frac(s.pos_output), 0, 4)
     );
     out.push('\n');
 }

@@ -1,15 +1,17 @@
 //! `mmhm cmsearch`: Infernal's cmsearch, local or glocal (`-g`), with the default pipeline or
 //! `--mid`, `--rfam`, `--nohmm` or `--max`, with hits truncated at the ends of the targets
-//! (the HMM pipelines' default) or without (`--notrunc`, which `--nohmm` and `--max` imply):
-//! its text report and `--tblout` as Infernal 1.1.5 writes them.
+//! (the HMM pipelines' default), anywhere (`--anytrunc`) or not at all (`--notrunc`, which
+//! `--nohmm` and `--max` imply), and models searched with their filter HMM alone (those
+//! without base pairs, or all with `--hmmonly`): its text report and `--tblout` as Infernal
+//! 1.1.5 writes them.
 
 use std::io::{self, Write};
 
 use clap::Args;
 use mmhm::Alphabet;
 use mmhm::cfmt::g;
-use mmhm::cm::report::{self, Layout, Stats};
-use mmhm::cm::search::{SearchOpts, Strategy, cmsearch as search};
+use mmhm::cm::report::{self, HmmOnlyStats, Layout, Stats};
+use mmhm::cm::search::{HmmOnlyOpts, SearchOpts, Strategy, cmsearch as search};
 use mmhm::cm::{CmReader, Mode, config::configure, tblout};
 use mmhm::seqfile::{decode_threads, open_input, read_fasta_from};
 use mmio::log::{Unit, step};
@@ -117,10 +119,40 @@ pub struct CmsearchArgs {
     /// Don't look for hits truncated at the ends of the targets (--nohmm and --max never do)
     #[arg(long, help_heading = "Pipeline")]
     pub notrunc: bool,
-    /// Truncated hits anywhere in the targets, not only at their ends: not offered yet
+    /// Look for hits truncated anywhere in the targets too, not only at their ends
     #[arg(long, help_heading = "Pipeline",
           conflicts_with_all = ["glocal", "notrunc", "max", "nohmm"])]
     pub anytrunc: bool,
+    /// Search with the filter HMM only, never the CM
+    #[arg(long, help_heading = "HMM-only",
+          conflicts_with_all = ["glocal", "max", "nohmm", "mid", "rfam", "fz", "f6", "anytrunc",
+                                "nonull3", "nohmmonly"])]
+    pub hmmonly: bool,
+    /// Never search with the filter HMM alone, not even models without base pairs
+    #[arg(long, help_heading = "HMM-only", conflicts_with = "hmmmax")]
+    pub nohmmonly: bool,
+    /// HMM-only: no filters
+    #[arg(long, help_heading = "HMM-only",
+          conflicts_with_all = ["hmm_f1", "hmm_f2", "hmm_f3", "hmmnobias"])]
+    pub hmmmax: bool,
+    /// HMM-only: P-value threshold of the SSV filter [default: 0.02]
+    #[arg(long = "hmmF1", value_name = "X", help_heading = "HMM-only", value_parser = positive,
+          conflicts_with = "nohmmonly")]
+    pub hmm_f1: Option<f64>,
+    /// HMM-only: P-value threshold of the Viterbi filter [default: 1e-3]
+    #[arg(long = "hmmF2", value_name = "X", help_heading = "HMM-only", value_parser = positive,
+          conflicts_with = "nohmmonly")]
+    pub hmm_f2: Option<f64>,
+    /// HMM-only: P-value threshold of the Forward filter [default: 1e-5]
+    #[arg(long = "hmmF3", value_name = "X", help_heading = "HMM-only", value_parser = positive,
+          conflicts_with = "nohmmonly")]
+    pub hmm_f3: Option<f64>,
+    /// HMM-only: no bias composition filter
+    #[arg(long, help_heading = "HMM-only", conflicts_with = "nohmmonly")]
+    pub hmmnobias: bool,
+    /// HMM-only: no null2 score correction
+    #[arg(long, help_heading = "HMM-only", conflicts_with = "nohmmonly")]
+    pub hmmnonull2: bool,
     /// P-value threshold of the CYK filter [default: 1e-4]
     #[arg(long = "F6", value_name = "X", help_heading = "Pipeline", value_parser = positive)]
     pub f6: Option<f64>,
@@ -152,14 +184,6 @@ impl CmsearchArgs {
         } else {
             Strategy::Default
         };
-        if self.anytrunc {
-            return Err(
-                "--anytrunc (truncated hits anywhere in the targets) is not offered \
-                        yet: mmhm looks for truncated hits at the ends of the targets (the \
-                        default), or not at all with --notrunc"
-                    .into(),
-            );
-        }
         let d = SearchOpts::default();
         Ok(SearchOpts {
             strategy,
@@ -180,6 +204,17 @@ impl CmsearchArgs {
             f6: self.f6,
             fz: self.fz,
             trunc: strategy.hmm() && !self.notrunc,
+            anytrunc: self.anytrunc,
+            hmmonly: HmmOnlyOpts {
+                always: self.hmmonly,
+                never: self.nohmmonly,
+                f1: self.hmm_f1,
+                f2: self.hmm_f2,
+                f3: self.hmm_f3,
+                max: self.hmmmax,
+                nobias: self.hmmnobias,
+                nonull2: self.hmmnonull2,
+            },
         })
     }
 }
@@ -281,35 +316,56 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
         }
         let (th, k) = (&res.th, &res.counts);
         let flt = |on: bool, n: u64, pos: i64, p: f64| on.then_some((n, pos as u64, p));
-        let stats = Stats {
-            clen: cm.clen,
-            nseqs: res.nseqs,
-            nres: res.nres_searched,
-            nres_researched: res.nres_researched,
-            trunc: opts.trunc,
-            ssv: flt(th.do_msv, k.n_past_msv, k.pos_past_msv, th.f1),
-            vit: flt(th.do_vit, k.n_past_vit, k.pos_past_vit, th.f2),
-            vitbias: flt(th.do_vitbias, k.n_past_vitbias, k.pos_past_vitbias, th.f2b),
-            fwd: flt(th.do_fwd, k.n_past_fwd, k.pos_past_fwd, th.f3),
-            fwdbias: flt(th.do_fwdbias, k.n_past_fwdbias, k.pos_past_fwdbias, th.f3b),
-            gfwd: flt(th.do_gfwd, k.n_past_gfwd, k.pos_past_gfwd, th.f4),
-            gfwdbias: flt(
-                th.do_gfwdbias,
-                k.n_past_gfwdbias,
-                k.pos_past_gfwdbias,
-                th.f4b,
-            ),
-            edef: flt(th.do_edef, k.n_past_edef, k.pos_past_edef, th.f5),
-            cyk: th
-                .do_fcyk
-                .then_some((res.past_cyk, res.past_cyk_res, th.f6)),
-            glocal: opts.mode == Mode::Glocal,
-            n_output,
-            pos_output,
-            n_output_trunc,
-            pos_output_trunc,
-        };
-        report::statistics(&mut text, &stats);
+        if res.hmmonly {
+            // pli_hmmonly_pass_statistics(): this model's pipeline searched no CM
+            let h = &th.hmmonly;
+            let stats = HmmOnlyStats {
+                scan: false,
+                always: a.hmmonly,
+                match_cm: false,
+                nmodels: 1,
+                nnodes: cm.clen as u64,
+                nseqs: res.nseqs,
+                nres: res.nres_searched,
+                ssv: (k.n_past_msv, k.pos_past_msv as u64, h.f1),
+                msvbias: flt(h.do_bias, k.n_past_msvbias, k.pos_past_msvbias, h.f1),
+                vit: flt(!h.do_max, k.n_past_vit, k.pos_past_vit, h.f2),
+                fwd: flt(!h.do_max, k.n_past_fwd, k.pos_past_fwd, h.f3),
+                n_output,
+                pos_output,
+            };
+            report::hmmonly_statistics(&mut text, &stats);
+        } else {
+            let stats = Stats {
+                clen: cm.clen,
+                nseqs: res.nseqs,
+                nres: res.nres_searched,
+                nres_researched: res.nres_researched,
+                trunc: opts.trunc || opts.anytrunc,
+                ssv: flt(th.do_msv, k.n_past_msv, k.pos_past_msv, th.f1),
+                vit: flt(th.do_vit, k.n_past_vit, k.pos_past_vit, th.f2),
+                vitbias: flt(th.do_vitbias, k.n_past_vitbias, k.pos_past_vitbias, th.f2b),
+                fwd: flt(th.do_fwd, k.n_past_fwd, k.pos_past_fwd, th.f3),
+                fwdbias: flt(th.do_fwdbias, k.n_past_fwdbias, k.pos_past_fwdbias, th.f3b),
+                gfwd: flt(th.do_gfwd, k.n_past_gfwd, k.pos_past_gfwd, th.f4),
+                gfwdbias: flt(
+                    th.do_gfwdbias,
+                    k.n_past_gfwdbias,
+                    k.pos_past_gfwdbias,
+                    th.f4b,
+                ),
+                edef: flt(th.do_edef, k.n_past_edef, k.pos_past_edef, th.f5),
+                cyk: th
+                    .do_fcyk
+                    .then_some((res.past_cyk, res.past_cyk_res, th.f6)),
+                glocal: opts.mode == Mode::Glocal,
+                n_output,
+                pos_output,
+                n_output_trunc,
+                pos_output_trunc,
+            };
+            report::statistics(&mut text, &stats);
+        }
         let (user1, sys1) = report::process_cpu();
         report::cpu_time(
             &mut text,
@@ -416,8 +472,18 @@ fn header(o: &mut String, a: &CmsearchArgs) {
     if let Some(f) = a.fmid {
         line(o, "HMM Forward filter thresholds set to", &g(f, 0, 6));
     }
+    if a.hmmonly {
+        line(
+            o,
+            "HMM-only mode (for all models)",
+            "on [CM will not be used]",
+        );
+    }
     if a.notrunc {
         line(o, "truncated sequence detection", "off");
+    }
+    if a.anytrunc {
+        line(o, "allowing truncated sequences anywhere", "on");
     }
     if a.nonull3 {
         line(o, "null3 bias corrections", "off");
@@ -435,6 +501,14 @@ fn header(o: &mut String, a: &CmsearchArgs) {
             &format!("<= {}", g(p, 0, 6)),
         );
     }
+    hmmonly_header(
+        o,
+        a.hmmmax,
+        [a.hmm_f1, a.hmm_f2, a.hmm_f3],
+        a.hmmnobias,
+        a.hmmnonull2,
+        a.nohmmonly,
+    );
     if !a.notrunc {
         if a.max {
             line(o, "truncated hit detection", "off [due to --max]");
@@ -445,4 +519,43 @@ fn header(o: &mut String, a: &CmsearchArgs) {
     }
     report::header_threads(o, a.cpu);
     report::header_end(o);
+}
+
+/// The HMM-only pipeline's lines of the run header, as cmsearch and cmscan write them (some
+/// without a colon): `--hmmmax`, `--hmmF1` ... `--hmmF3`, `--hmmnobias`, `--hmmnonull2`,
+/// `--nohmmonly`.
+pub(crate) fn hmmonly_header(
+    o: &mut String,
+    hmmmax: bool,
+    f: [Option<f64>; 3],
+    nobias: bool,
+    nonull2: bool,
+    nohmmonly: bool,
+) {
+    use std::fmt::Write as _;
+    if hmmmax {
+        report::header_line(
+            o,
+            "max sensitivity mode   (HMM-only)",
+            "on [all heuristic filters off]",
+        );
+    }
+    for (x, what) in f.into_iter().zip(["MSV", "Vit", "Fwd"]) {
+        if let Some(x) = x {
+            let _ = writeln!(
+                o,
+                "# HMM {what} filter P threshold (HMM-only)  <= {}",
+                g(x, 0, 6)
+            );
+        }
+    }
+    if nobias {
+        o.push_str("# HMM MSV biased comp filter (HMM-only)  off\n");
+    }
+    if nonull2 {
+        report::header_line(o, "null2 bias corrections (HMM-only)", "off");
+    }
+    if nohmmonly {
+        report::header_line(o, "HMM-only mode for 0 basepair models", "no");
+    }
 }

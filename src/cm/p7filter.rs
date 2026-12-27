@@ -10,14 +10,16 @@
 //! F1..F5 come from the search space size and the options ([`Thresholds::new`]), as in
 //! `cm_pipeline_Create()`.
 //!
-//! [`P7Filter::envelopes_pass`] does the same for any pass of `cm_Pipeline()` but the one that
-//! allows truncated hits anywhere: the passes that look for hits truncated at the ends of the
-//! target define envelopes with the truncated profiles ([`TruncProfiles`]), only in windows
-//! that reach the end(s) of the target the pass forces into its hits, and score them with the
-//! local Forward statistics.
+//! [`P7Filter::envelopes_pass`] does the same for any pass of `cm_Pipeline()`: the passes that
+//! look for hits truncated at the ends of the target define envelopes with the truncated
+//! profiles ([`TruncProfiles`]), only in windows that reach the end(s) of the target the pass
+//! forces into its hits, and score them with the local Forward statistics; the pass that
+//! allows truncated hits anywhere (`--anytrunc`) defines them in local mode
+//! ([`super::anytrunc`]). [`P7Filter::hmmonly_windows`] runs the local stages with the
+//! HMM-only pipeline's settings, for models searched with the filter HMM alone
+//! ([`super::hmmonly`]).
 //!
-//! Not covered: `--anytrunc`'s pass (local envelope definition), `--null2`, `--localenv`,
-//! HMM-only searches of models without base pairs, and `--seed 0`.
+//! Not covered: `--null2`, `--localenv` and `--seed 0`.
 //!
 //! The counters ([`Counts`]) are `CM_PLI_ACCT`'s `n_past_*` and `pos_past_*`, from which
 //! cmsearch's "Internal CM pipeline statistics summary" is printed.
@@ -33,6 +35,7 @@ use super::trunc::{
 };
 use crate::alphabet::Alphabet;
 use crate::bg::Bg;
+use crate::domaindef::DomainDef;
 use crate::dp::Filters;
 use crate::dp::fwdback::{DpRange, FMatrix, FwdJob, Xf, forward_batch};
 use crate::dp::longtarget::{self as lt, ScoreData, SsvParams, Window};
@@ -64,7 +67,8 @@ pub enum Pipeline {
 
 /// cmsearch's options that change single filters, each `None` or `false` when not given:
 /// `--F1` ... `--F6` (capped at 1), `--noF1`, `--noF2`, `--noF3`, `--noF4`, `--noF6`, `--doF1b`,
-/// `--noF2b`, `--noF3b`, `--noF4b`, `--doF5b`.
+/// `--noF2b`, `--noF3b`, `--noF4b`, `--doF5b`; and the HMM-only pipeline's `--hmmF1`,
+/// `--hmmF2`, `--hmmF3`, `--hmmmax`, `--hmmnobias` and `--hmmnonull2`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Overrides {
     pub f1: Option<f64>,
@@ -88,6 +92,26 @@ pub struct Overrides {
     pub no_f3b: bool,
     pub no_f4b: bool,
     pub do_f5b: bool,
+    pub hmm_f1: Option<f64>,
+    pub hmm_f2: Option<f64>,
+    pub hmm_f3: Option<f64>,
+    pub hmm_max: bool,
+    pub hmm_nobias: bool,
+    pub hmm_nonull2: bool,
+}
+
+/// The HMM-only pipeline's switches and thresholds (`pli->do_max_hmmonly`,
+/// `do_bias_hmmonly`, `do_null2_hmmonly`, `F1_hmmonly` ... `F3_hmmonly`): SSV at `f1`, the
+/// MSV bias filter at `f1` too, Viterbi at `f2` and Forward at `f3` (neither with `--hmmmax`),
+/// and the null2 correction of the hits' scores.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HmmOnly {
+    pub do_max: bool,
+    pub do_bias: bool,
+    pub do_null2: bool,
+    pub f1: f64,
+    pub f2: f64,
+    pub f3: f64,
 }
 
 /// Filter switches and P-value thresholds (`pli->do_*`, `pli->F*`).
@@ -121,6 +145,8 @@ pub struct Thresholds {
     pub f5: f64,
     pub f5b: f64,
     pub f6: f64,
+    /// The HMM-only pipeline's, which models without base pairs use (`cm_pipeline_Create()`).
+    pub hmmonly: HmmOnly,
 }
 
 impl Thresholds {
@@ -151,6 +177,14 @@ impl Thresholds {
             f5: 0.0,
             f5b: 0.0,
             f6: 0.0,
+            hmmonly: HmmOnly {
+                do_max: false,
+                do_bias: true,
+                do_null2: true,
+                f1: 0.02,
+                f2: 1e-3,
+                f3: 1e-5,
+            },
         };
         let all = |t: &mut Thresholds, f: f64| {
             (t.f1, t.f2, t.f3, t.f4, t.f5) = (f, f, f, f, f);
@@ -261,6 +295,19 @@ impl Thresholds {
         t.do_fwdbias &= !ov.no_f3b;
         t.do_gfwdbias &= !ov.no_f4b;
         t.do_edefbias |= ov.do_f5b;
+        // ESL_MIN(1.0, x) of --hmmF1, --hmmF2, --hmmF3; --hmmmax turns the bias filter off and
+        // sets F1 0.3, F2 and F3 1
+        let h = &mut t.hmmonly;
+        let min1 = |v: f64| if 1.0 < v { 1.0 } else { v };
+        h.f1 = min1(ov.hmm_f1.unwrap_or(0.02));
+        h.f2 = min1(ov.hmm_f2.unwrap_or(1e-3));
+        h.f3 = min1(ov.hmm_f3.unwrap_or(1e-5));
+        if ov.hmm_max {
+            (h.do_max, h.do_bias) = (true, false);
+            (h.f1, h.f2, h.f3) = (0.3, 1.0, 1.0);
+        }
+        h.do_null2 &= !ov.hmm_nonull2;
+        h.do_bias &= !ov.hmm_nobias;
         t
     }
 }
@@ -438,16 +485,18 @@ pub struct P7Filter {
     sd: ScoreData,
     ssv_rows: Option<SsvRows>,
     ssv_thresh: u8,
+    /// The SSV threshold of the HMM-only pass, from its own F1.
+    ssv_thresh_hmmonly: u8,
     /// cmsearch's `--seed` for the envelope definition's sampling (default 181).
     pub seed: u32,
 }
 
 /// Reusable work space for [`P7Filter::envelopes`] (one per thread).
 pub struct FilterWork {
-    om: OProfile,
+    pub(super) om: OProfile,
     gm: Profile,
     tr: TruncProfiles,
-    bg: Bg,
+    pub(super) bg: Bg,
     filters: Filters,
     /// The Forward filter's matrices, one per window of a chunk ([`FWD_CHUNK`]).
     fwds: Vec<FMatrix>,
@@ -455,6 +504,36 @@ pub struct FilterWork {
     gxb: GMatrix,
     ssv_dp: Vec<A64>,
     pub ddef: GlocalDef,
+    /// The local envelope definition's (passes 5 and 6), made when first needed.
+    pub(super) local: Option<Box<LocalDef>>,
+}
+
+/// Work space of HMMER's local domain definition, which the passes that allow truncated
+/// hits anywhere and the HMM-only pass use: `pli->ddef` and the Forward and Backward
+/// parser matrices `pli->oxf`, `pli->oxb`.
+pub(super) struct LocalDef {
+    pub ddef: DomainDef,
+    pub fwd: FMatrix,
+    pub bck: FMatrix,
+}
+
+/// The local stages' switches and thresholds in one pass (`pli_p7_filter()`'s `cur_do_*`
+/// and `cur_F*`): the CM pipeline's, or in the HMM-only pass the HMM-only pipeline's, whose
+/// SSV is always on, whose bias filter is MSV's at F1, and whose Viterbi and Forward have no
+/// bias filters.
+#[derive(Clone, Copy)]
+struct Stages {
+    msv: bool,
+    msvbias: bool,
+    vit: bool,
+    vitbias: bool,
+    fwd: bool,
+    fwdbias: bool,
+    f1b: f64,
+    f2: f64,
+    f2b: f64,
+    f3: f64,
+    f3b: f64,
 }
 
 impl P7Filter {
@@ -506,6 +585,9 @@ impl P7Filter {
         let nullsc = bg2.null_one(max_w);
         let invp = to_f32(gumbel_invsurv(th.f1, e.msv_mu as f64, e.msv_lambda as f64));
         let ssv_thresh = lt::ssv_threshold(&om, nullsc, invp);
+        let f1 = th.hmmonly.f1;
+        let invp = to_f32(gumbel_invsurv(f1, e.msv_mu as f64, e.msv_lambda as f64));
+        let ssv_thresh_hmmonly = lt::ssv_threshold(&om, nullsc, invp);
         Ok(P7Filter {
             th,
             ev,
@@ -519,6 +601,7 @@ impl P7Filter {
             sd,
             ssv_rows,
             ssv_thresh,
+            ssv_thresh_hmmonly,
             seed: 181,
         })
     }
@@ -536,13 +619,48 @@ impl P7Filter {
             gxb: GMatrix::new(),
             ssv_dp: Vec::new(),
             ddef: GlocalDef::new(self.seed),
+            local: None,
+        }
+    }
+
+    /// The local stages' settings in pass `p` ([`Stages`]).
+    fn stages(&self, p: usize) -> Stages {
+        let t = &self.th;
+        if p == pass::HMM_ONLY_ANY {
+            let h = &t.hmmonly;
+            return Stages {
+                msv: true,
+                msvbias: h.do_bias,
+                vit: !h.do_max,
+                vitbias: false,
+                fwd: !h.do_max,
+                fwdbias: false,
+                f1b: h.f1,
+                f2: h.f2,
+                f2b: 1.0,
+                f3: h.f3,
+                f3b: 1.0,
+            };
+        }
+        Stages {
+            msv: t.do_msv,
+            msvbias: t.do_msv && t.do_msvbias,
+            vit: t.do_vit,
+            vitbias: t.do_vitbias,
+            fwd: t.do_fwd,
+            fwdbias: t.do_fwdbias,
+            f1b: t.f1b,
+            f2: t.f2,
+            f2b: t.f2b,
+            f3: t.f3,
+            f3b: t.f3b,
         }
     }
 
     /// The SSV windows of `dsq` (`p7_SSVFilter_longtarget` and
-    /// `p7_pli_ExtendAndMergeWindows`), split into pieces of at most 2W overlapping by W:
-    /// 1-based (start, end).
-    fn ssv_windows(&self, ws: &mut FilterWork, dsq: &[u8]) -> Vec<(i64, i64)> {
+    /// `p7_pli_ExtendAndMergeWindows`) at SSV threshold `thresh`, split into pieces of at most
+    /// 2W overlapping by W: 1-based (start, end).
+    fn ssv_windows(&self, ws: &mut FilterWork, dsq: &[u8], thresh: u8) -> Vec<(i64, i64)> {
         let ml = self.max_w;
         let om = &mut ws.om;
         om.reconfig_msv_length(ml);
@@ -550,17 +668,9 @@ impl P7Filter {
         match &self.ssv_rows {
             Some(rows) => {
                 let p = SsvParams::new(om);
-                ssv_scan(
-                    &p,
-                    &self.sd,
-                    rows,
-                    dsq,
-                    self.ssv_thresh,
-                    &mut ws.ssv_dp,
-                    &mut wins,
-                );
+                ssv_scan(&p, &self.sd, rows, dsq, thresh, &mut ws.ssv_dp, &mut wins);
             }
-            None => lt::ssv_longtarget_scalar(om, &self.sd, dsq, self.ssv_thresh, &mut wins),
+            None => lt::ssv_longtarget_scalar(om, &self.sd, dsq, thresh, &mut wins),
         }
         if !wins.is_empty() {
             lt::extend_and_merge(&mut wins, &self.sd, ml, 0.0);
@@ -614,7 +724,7 @@ impl P7Filter {
     /// Pass `p` of the HMM stages (`pli_p7_filter()` and `pli_p7_env_def()` with
     /// `pli->cur_pass_idx` = `p`) on `dsq`, the sequence that pass searches: the number of
     /// windows that survived the local Forward filters, merged (`nwin`), and the envelopes.
-    /// Passes 1 to 4. The caller calls [`Self::reuse`] once per window and strand, before its
+    /// Passes 1 to 5. The caller calls [`Self::reuse`] once per window and strand, before its
     /// first pass, as cmsearch calls `cm_pipeline_Reuse()` after each `cm_Pipeline()`.
     pub fn envelopes_pass(
         &self,
@@ -624,23 +734,74 @@ impl P7Filter {
         counts: &mut Counts,
         mut detail: Option<&mut Detail>,
     ) -> Result<(usize, Vec<Envelope>)> {
-        let th = &self.th;
-        if !th.do_edef {
+        if !self.th.do_edef {
             return Err(Error::Input(
                 "the HMM filter stages are off (--max or --nohmm)".into(),
             ));
         }
-        if !(pass::STD_ANY..=pass::P5_AND_3P_FORCE).contains(&p) {
+        if !(pass::STD_ANY..=pass::P5_AND_3P_ANY).contains(&p) {
             return Err(Error::Input(format!("pipeline pass {p} is not offered")));
         }
         let n = dsq.len() as i64;
         if n == 0 {
             return Ok((0, Vec::new()));
         }
+        let st = self.stages(p);
+        let merged =
+            self.local_stages(ws, dsq, &st, self.ssv_thresh, counts, detail.as_deref_mut())?;
 
+        // pli_p7_env_def()
+        let mut envs = Vec::new();
+        for (i, &(s, e, _)) in merged.iter().enumerate() {
+            // a window without the residue the pass forces into its hits doesn't survive
+            if enforces_first_res(p) && s != 1 || enforces_final_res(p) && e != n {
+                continue;
+            }
+            let sub = &dsq[(s - 1) as usize..e as usize];
+            if p == pass::P5_AND_3P_ANY {
+                super::anytrunc::local_envelopes(self, ws, sub, s, counts, &mut envs)?;
+                continue;
+            }
+            let g = self.glocal_stages(ws, sub, i, s, e, p, counts, &mut envs)?;
+            if let Some(d) = detail.as_deref_mut() {
+                d.glocal.push(g);
+            }
+        }
+        Ok((merged.len(), envs))
+    }
+
+    /// The HMM-only pass's local stages (`pli_p7_filter()` with `pli->cur_pass_idx` =
+    /// `PLI_PASS_HMM_ONLY_ANY`) on `dsq`: the windows that survived them, merged, 1-based.
+    pub fn hmmonly_windows(
+        &self,
+        ws: &mut FilterWork,
+        dsq: &[u8],
+        counts: &mut Counts,
+    ) -> Result<Vec<(i64, i64)>> {
+        if dsq.is_empty() {
+            return Ok(Vec::new());
+        }
+        let st = self.stages(pass::HMM_ONLY_ANY);
+        let merged = self.local_stages(ws, dsq, &st, self.ssv_thresh_hmmonly, counts, None)?;
+        Ok(merged.into_iter().map(|(s, e, _)| (s, e)).collect())
+    }
+
+    /// `pli_p7_filter()` with the settings `st` and SSV threshold `ssv_thresh`: the windows
+    /// of `dsq` (non-empty) that survive the local stages, overlapping ones merged, with the
+    /// best score each reached.
+    fn local_stages(
+        &self,
+        ws: &mut FilterWork,
+        dsq: &[u8],
+        st: &Stages,
+        ssv_thresh: u8,
+        counts: &mut Counts,
+        mut detail: Option<&mut Detail>,
+    ) -> Result<Vec<(i64, i64, f32)>> {
+        let n = dsq.len() as i64;
         // pli_p7_filter(): windows
-        let wins: Vec<(i64, i64)> = if th.do_msv {
-            self.ssv_windows(ws, dsq)
+        let wins: Vec<(i64, i64)> = if st.msv {
+            self.ssv_windows(ws, dsq, ssv_thresh)
         } else {
             let mw = self.max_w as i64;
             let mut nwin = 1i64;
@@ -688,6 +849,7 @@ impl P7Filter {
                 let on = self.pre_fwd_stages(
                     ws,
                     sub(w),
+                    st,
                     &mut filtersc,
                     &mut wd,
                     &mut wb[c0 + k],
@@ -702,7 +864,7 @@ impl P7Filter {
             // N, C and J transitions of its length, as p7_oprofile_ReconfigLength() sets them)
             fwdsc.clear();
             fwdsc.resize(need.len(), Ok(0.0));
-            if th.do_fwd && !need.is_empty() {
+            if st.fwd && !need.is_empty() {
                 let FilterWork { om, fwds, .. } = &mut *ws;
                 if fwds.len() < need.len() {
                     fwds.resize_with(need.len(), FMatrix::new);
@@ -740,6 +902,7 @@ impl P7Filter {
                     r = self.post_fwd_stages(
                         ws,
                         sub(chunk[k]),
+                        st,
                         fwdsc[nf],
                         &mut filtersc,
                         &mut wd,
@@ -801,39 +964,27 @@ impl P7Filter {
             merged.push(cur);
             i = i2;
         }
-        if let Some(d) = detail.as_deref_mut() {
+        if let Some(d) = detail {
             d.after_local = *counts;
             d.merged = merged.clone();
         }
-
-        // pli_p7_env_def()
-        let mut envs = Vec::new();
-        for (i, &(s, e, _)) in merged.iter().enumerate() {
-            // a window without the residue the pass forces into its hits doesn't survive
-            if enforces_first_res(p) && s != 1 || enforces_final_res(p) && e != n {
-                continue;
-            }
-            let sub = &dsq[(s - 1) as usize..e as usize];
-            let g = self.glocal_stages(ws, sub, i, s, e, p, counts, &mut envs)?;
-            if let Some(d) = detail.as_deref_mut() {
-                d.glocal.push(g);
-            }
-        }
-        Ok((merged.len(), envs))
+        Ok(merged)
     }
 
     /// One window's local stages before Forward: F1b (MSV bias, off by default), F2 and F2b
     /// (Viterbi). `wd.surv` and `wb` record how far it got; true if it passed them.
+    #[allow(clippy::too_many_arguments)]
     fn pre_fwd_stages(
         &self,
         ws: &mut FilterWork,
         sub: &[u8],
+        st: &Stages,
         filtersc: &mut Option<f32>,
         wd: &mut WinDetail,
         wb: &mut f32,
         counts: &mut Counts,
     ) -> bool {
-        let (th, ev) = (&self.th, &self.ev);
+        let ev = &self.ev;
         let wlen = sub.len();
         let nullsc = wd.nullsc;
         let bits = |sc: f32, null: f32| to_f32(ftz(sc - null) as f64 / LOG2);
@@ -841,14 +992,14 @@ impl P7Filter {
             om, bg, filters, ..
         } = ws;
         wd.surv[0] = true;
-        let msvbias = th.do_msv && th.do_msvbias;
+        let msvbias = st.msvbias;
         if msvbias {
             om.reconfig_msv_length(wlen);
             let mfsc = filters.msv(om, sub).score().unwrap();
             let fs = bg.filter_score(sub);
             *filtersc = Some(fs);
             let p = gumbel_surv(bits(mfsc, fs) as f64, ev.lmmu as f64, ev.lmlambda as f64);
-            if p > th.f1b {
+            if p > st.f1b {
                 return false;
             }
         }
@@ -860,24 +1011,24 @@ impl P7Filter {
             om.reconfig_length(wlen);
         }
         let mut vfsc = 0.0f32;
-        if th.do_vit {
+        if st.vit {
             vfsc = filters.vit(om, sub).score().unwrap();
             wd.vfsc = Some(vfsc);
             let wsc = bits(vfsc, nullsc);
             *wb = wsc;
             let p = gumbel_surv(wsc as f64, ev.lvmu as f64, ev.lvlambda as f64);
-            if p > th.f2 {
+            if p > st.f2 {
                 return false;
             }
         }
         counts.n_past_vit += 1;
         wd.surv[2] = true;
-        if th.do_vit && th.do_vitbias {
+        if st.vit && st.vitbias {
             let fs = *filtersc.get_or_insert_with(|| bg.filter_score(sub));
             let wsc = bits(vfsc, fs);
             *wb = wsc;
             let p = gumbel_surv(wsc as f64, ev.lvmu as f64, ev.lvlambda as f64);
-            if p > th.f2b {
+            if p > st.f2b {
                 return false;
             }
         }
@@ -893,19 +1044,20 @@ impl P7Filter {
         &self,
         ws: &mut FilterWork,
         sub: &[u8],
+        st: &Stages,
         fwd: std::result::Result<f32, DpRange>,
         filtersc: &mut Option<f32>,
         wd: &mut WinDetail,
         wb: &mut f32,
         counts: &mut Counts,
     ) -> Result<()> {
-        let (th, ev) = (&self.th, &self.ev);
+        let ev = &self.ev;
         let wlen = sub.len();
         let nullsc = wd.nullsc;
         let bits = |sc: f32, null: f32| to_f32(ftz(sc - null) as f64 / LOG2);
         let bg = &mut ws.bg;
         let mut fwdsc = 0.0f32;
-        if th.do_fwd {
+        if st.fwd {
             // HMMER raises an exception on a NaN, zero or infinite score, which cmsearch's
             // default handler makes fatal
             fwdsc = fwd.map_err(|e: DpRange| {
@@ -917,13 +1069,13 @@ impl P7Filter {
             let wsc = bits(fwdsc, nullsc);
             *wb = wsc;
             let p = exp_surv(wsc as f64, ev.lftau as f64, ev.lflambda as f64);
-            if p > th.f3 {
+            if p > st.f3 {
                 return Ok(());
             }
         }
         counts.n_past_fwd += 1;
         wd.surv[4] = true;
-        if th.do_fwd && th.do_fwdbias {
+        if st.fwd && st.fwdbias {
             let fs = match *filtersc {
                 Some(fs) => fs,
                 None => {
@@ -935,7 +1087,7 @@ impl P7Filter {
             let wsc = bits(fwdsc, fs);
             *wb = wsc;
             let p = exp_surv(wsc as f64, ev.lftau as f64, ev.lflambda as f64);
-            if p > th.f3b {
+            if p > st.f3b {
                 return Ok(());
             }
         }

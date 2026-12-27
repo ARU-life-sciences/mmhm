@@ -112,7 +112,7 @@ pub fn targets(
             l("-", taccw),
             l(qname, qnamew),
             l(qacc, qaccw),
-            "cm",
+            h.mdl(),
             h.cfrom,
             h.cto,
             r(&h.start.to_string(), posw),
