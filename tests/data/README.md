@@ -95,3 +95,35 @@ calls scored in HMMER's order
 included); `tests/cli.rs` through the binary at `--cpu 0, 1, 3, 8`,
 from stdin, and the errors (window options out of range, a protein database, a model without
 MAXL, `--cut_tc` on a model without TC).
+
+## hmmbuild
+
+`build/` holds the alignments for `mmhm hmmbuild`; `ref/hmmbuild.txt.gz` is HMMER 3.4's
+hmmbuild on them, written by `dev/ref/hmmbuild_golden.sh` (49 cases: per case the exit status,
+the model without its DATE lines, the `-o` summary without its version lines and CPU time, and
+stderr). `tests/hmmbuild_ref.rs` checks mmhm against every case, again at `--cpu 3` and 8, from
+stdin, and the options mmhm refuses.
+
+| File | Source |
+|---|---|
+| `build/globins4.sto`, `globins4.pfam`, `3box.sto`, `PSE.sto`, `tRNA5.sto`, `tRNA5-hand.sto`, `M1.sto`, `minifam.sto` | HMMER 3.4 tutorial and testsuite, unchanged (minifam: 5 Pfam seeds; M1 fails in both tools) |
+| `build/anysym.afa` | the first 12 sequences of globins45 with U, O, B, Z, J, runs of X, `*` stops and a lowercase stretch put in, aligned with `mafft --auto --anysymbol` (as rep aligns) |
+| `build/frags.afa`, `allgap.afa`, `allgap_noempty.afa`, `dups.afa`, `one.afa` | from anysym.afa: fragments (for `--fragthresh`), an all-gap sequence, repeated names, one sequence |
+| `build/long_dna.afa` | 7 mutated copies of the L2-1_Crp consensus (te_refdb `te_nucl.fa`), 1,319 columns, with an N run, R/Y/K/M, lowercase and a fragment |
+| `build/hand_wt.sto` | globins4 with RF, SS_cons, WT weights, AC, DE (trailing spaces), GA/TC/NC, `~` at a fragment's start and `*` in a sequence, for `--hand` and `--wgiven` |
+| `build/nocons.afa` | 6 sequences with a gap in every column (no consensus column at `--symfrac 1`) |
+| `build/headerless.sto`, `unnamed2.sto` | errors: Stockholm without its header (HMMER: not even SELEX), globins4.sto twice (no name for the second) |
+
+## hmmfetch
+
+`fetch/` holds small model files for `mmhm hmmfetch`, cut from `models/` with HMMER's own
+hmmfetch and hmmconvert: `legacy_3a.hmm` (test, M1 and XYPPX in HMMER3/a), `legacy_3c.hmm`
+(ecori and 3box in HMMER3/c), `dupname.hmm` (XYPPX, M1, XYPPX), `dupacc.hmm` (XYPPX, M1, XYPPX
+renamed XYPPX2: one accession twice), `mixed_abc.hmm` (XYPPX, ecori, M1: two alphabets),
+`trunc.hmm` (XYPPX, then M1 without its `//`), and key files (`keys.txt` with comments, blank
+lines and accessions out of file order; `keys_missing.txt`; `keys_dup.txt`).
+`ref/hmmfetch.txt.gz` is HMMER 3.4's hmmfetch on these and `models/*.hmm`, written by
+`dev/ref/hmmfetch_golden.sh` (85 steps in 13 cases: every model by name and by accession, `-f`
+with and without an SSI index, `-o`, `-O`, stdin, `--index` on every file, and the errors).
+Fetched models and SSI indexes are kept as POSIX `cksum`s. `tests/hmmfetch.rs` runs each step
+and checks status, stdout, stderr and every file written, the SSI indexes to the byte.

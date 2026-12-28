@@ -21,9 +21,13 @@ use rayon::prelude::*;
 mod cmscan_cmd;
 mod cmsearch_cmd;
 mod hmmalign_cmd;
+mod hmmbuild_cmd;
+mod hmmfetch_cmd;
 use cmscan_cmd::CmscanArgs;
 use cmsearch_cmd::CmsearchArgs;
 use hmmalign_cmd::HmmalignArgs;
+use hmmbuild_cmd::HmmbuildArgs;
+use hmmfetch_cmd::HmmfetchArgs;
 
 #[derive(Parser)]
 #[command(
@@ -67,6 +71,10 @@ enum Cmd {
     Cmscan(CmscanArgs),
     /// Align sequences to a profile HMM (HMMER's hmmalign)
     Hmmalign(HmmalignArgs),
+    /// Build profile HMM(s) from multiple sequence alignment(s), as HMMER 3.4's hmmbuild
+    Hmmbuild(Box<HmmbuildArgs>),
+    /// Retrieve profile HMM(s) from a file by name or accession, or index it (HMMER 3.4's hmmfetch)
+    Hmmfetch(HmmfetchArgs),
 }
 
 #[derive(Args)]
@@ -644,6 +652,20 @@ impl Cmd {
                 inputs: vec![&a.hmmfile, &a.seqfile],
                 no_provenance: a.no_provenance,
                 to_stdout: to_stdout(&a.output),
+            },
+            Cmd::Hmmbuild(a) => RunInfo {
+                command: "hmmbuild",
+                cpu: a.cpu.as_ref().map(|c| c.v),
+                inputs: vec![&a.msafile],
+                no_provenance: a.no_provenance,
+                to_stdout: to_stdout(&a.output),
+            },
+            Cmd::Hmmfetch(a) => RunInfo {
+                command: "hmmfetch",
+                cpu: None,
+                inputs: vec![&a.hmmfile],
+                no_provenance: true,
+                to_stdout: !a.index && a.output.is_none() && !a.outkey,
             },
             Cmd::Hmmpress(a) => RunInfo {
                 command: "hmmpress",
@@ -1974,6 +1996,8 @@ fn main() -> ExitCode {
         Cmd::Cmsearch(a) => cmsearch_cmd::cmsearch(a),
         Cmd::Cmscan(a) => cmscan_cmd::cmscan(a),
         Cmd::Hmmalign(a) => hmmalign_cmd::hmmalign(a),
+        Cmd::Hmmbuild(a) => hmmbuild_cmd::hmmbuild(a),
+        Cmd::Hmmfetch(a) => hmmfetch_cmd::hmmfetch(a),
     };
     match r {
         Ok(()) => {

@@ -1,0 +1,286 @@
+//! E-value calibration (`evalues.c`): lambda from the model's mean relative entropy, the
+//! MSV and Viterbi Gumbel locations and the Forward exponential tail, each fitted to the
+//! scores of random sequences drawn from the background with Easel's generator, reseeded for
+//! every model as hmmbuild does, so that the results are reproducible and HMMER's.
+
+use super::model::mean_match_relative_entropy;
+use super::vec::{exp, log};
+use crate::bg::Bg;
+use crate::dp::fwdback::{FMatrix, forward};
+use crate::dp::{FilterScore, Filters};
+use crate::hmm::{EvParams, Hmm};
+use crate::oprofile::OProfile;
+use crate::profile::{Mode, Profile};
+use crate::rng::Rng;
+
+// eslCONST_LOG2 and eslCONST_PI: the same doubles as std's
+const LOG2: f64 = std::f64::consts::LN_2;
+const PI: f64 = std::f64::consts::PI;
+
+/// The calibration settings (`--EmL` .. `--Eft`).
+#[derive(Clone, Copy, Debug)]
+pub struct CalOpts {
+    pub eml: usize,
+    pub emn: usize,
+    pub evl: usize,
+    pub evn: usize,
+    pub efl: usize,
+    pub efn: usize,
+    pub eft: f64,
+}
+
+impl Default for CalOpts {
+    fn default() -> Self {
+        CalOpts {
+            eml: 200,
+            emn: 200,
+            evl: 200,
+            evn: 200,
+            efl: 100,
+            efn: 200,
+            eft: 0.04,
+        }
+    }
+}
+
+/// `esl_rnd_FChoose` over fixed probabilities, with the thresholds `sum / norm` computed
+/// once (the same doubles Easel computes on every call).
+struct Chooser {
+    thresh: Vec<f64>,
+}
+
+impl Chooser {
+    fn new(p: &[f32]) -> Chooser {
+        let mut norm = 0.0f64;
+        for &x in p {
+            norm += x as f64;
+        }
+        let mut sum = 0.0f64;
+        let thresh = p
+            .iter()
+            .map(|&x| {
+                sum += x as f64;
+                sum / norm
+            })
+            .collect();
+        Chooser { thresh }
+    }
+
+    /// `esl_rsq_xfIID`: `l` residues (no sentinels).
+    fn iid(&self, r: &mut Rng, l: usize, dsq: &mut Vec<u8>) {
+        dsq.clear();
+        for _ in 0..l {
+            let roll = r.random();
+            let x = self
+                .thresh
+                .iter()
+                .position(|&t| roll < t)
+                .expect("esl_rnd_FChoose: probabilities don't sum to one");
+            dsq.push(x as u8);
+        }
+    }
+}
+
+/// `esl_gumbel_FitCompleteLoc`: the maximum likelihood location for a known lambda.
+fn gumbel_fit_loc(x: &[f64], lambda: f64) -> f64 {
+    let mut esum = 0.0;
+    for &xi in x {
+        esum += exp(-lambda * xi);
+    }
+    -log(esum / x.len() as f64) / lambda
+}
+
+/// `lawless416`: the ML equation for lambda and its derivative.
+fn lawless416(x: &[f64], lambda: f64) -> (f64, f64) {
+    let (mut esum, mut xesum, mut xxesum, mut xsum) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    for &xi in x {
+        xsum += xi;
+        xesum += xi * exp(-lambda * xi);
+        xxesum += xi * xi * exp(-lambda * xi);
+        esum += exp(-lambda * xi);
+    }
+    let n = x.len() as f64;
+    let f = (1.0 / lambda) - (xsum / n) + (xesum / esum);
+    let df = ((xesum / esum) * (xesum / esum)) - (xxesum / esum) - (1.0 / (lambda * lambda));
+    (f, df)
+}
+
+/// `esl_gumbel_FitComplete`: maximum likelihood mu and lambda.
+fn gumbel_fit(x: &[f64]) -> Option<(f64, f64)> {
+    let n = x.len();
+    if n <= 1 {
+        return None;
+    }
+    // esl_stats_DMean's variance
+    let (mut sum, mut sqsum) = (0.0f64, 0.0f64);
+    for &xi in x {
+        sum += xi;
+        sqsum += xi * xi;
+    }
+    let nf = n as f64;
+    let variance = ((sqsum - sum * sum / nf) / (nf - 1.0)).abs();
+    let tol = 1e-5;
+    let mut lambda = PI / (6.0 * variance).sqrt();
+    let mut i = 0;
+    while i < 100 {
+        let (fx, dfx) = lawless416(x, lambda);
+        if fx.abs() < tol {
+            break;
+        }
+        lambda -= fx / dfx;
+        if lambda <= 0.0 {
+            lambda = 0.001;
+        }
+        i += 1;
+    }
+    if i == 100 {
+        let mut left = 0.0f64;
+        let mut right = PI / (6.0 * variance).sqrt();
+        let (mut fx, _) = lawless416(x, lambda);
+        while fx > 0.0 {
+            right *= 2.0;
+            if right > 1000.0 {
+                return None;
+            }
+            fx = lawless416(x, right).0;
+        }
+        let mut mid = 0.0;
+        let mut j = 0;
+        while j < 100 {
+            mid = (left + right) / 2.0;
+            let (fx, _) = lawless416(x, mid);
+            if fx.abs() < tol {
+                break;
+            }
+            if fx > 0.0 {
+                left = mid;
+            } else {
+                right = mid;
+            }
+            j += 1;
+        }
+        if j == 100 {
+            return None;
+        }
+        lambda = mid;
+    }
+    let mut esum = 0.0;
+    for &xi in x {
+        esum += exp(-lambda * xi);
+    }
+    let mu = -log(esum / nf) / lambda;
+    Some((mu, lambda))
+}
+
+/// The random number generator a builder carries (`bld->r`), reseeded before each model
+/// unless the seed is 0.
+pub struct CalRng {
+    rng: Rng,
+    reseed: bool,
+}
+
+impl CalRng {
+    /// `esl_randomness_CreateFast(seed)`; seed 0 picks an arbitrary seed and turns reseeding
+    /// off, as in HMMER.
+    pub fn new(seed: u32) -> CalRng {
+        if seed == 0 {
+            let t = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(1, |d| d.as_nanos() as u64);
+            let s = ((t ^ (t >> 32) ^ std::process::id() as u64) as u32).max(1);
+            CalRng {
+                rng: Rng::new(s),
+                reseed: false,
+            }
+        } else {
+            CalRng {
+                rng: Rng::new(seed),
+                reseed: true,
+            }
+        }
+    }
+}
+
+/// `p7_Calibrate`: the model's E-value parameters. `bg` is the worker's null model (its
+/// length is changed).
+pub fn calibrate(hmm: &Hmm, bg: &mut Bg, cr: &mut CalRng, o: &CalOpts) -> Result<EvParams, String> {
+    if cr.reseed {
+        cr.rng.reinit();
+    }
+    let r = &mut cr.rng;
+    let gm = Profile::config(hmm, bg, o.evl, Mode::Local);
+    let mut om = OProfile::convert(&gm);
+    let mut filters = Filters::new(&om);
+    let chooser = Chooser::new(&bg.f);
+    let mut dsq = Vec::with_capacity(o.eml.max(o.evl).max(o.efl));
+
+    // p7_Lambda
+    let h = mean_match_relative_entropy(hmm, bg);
+    let lambda = LOG2 + 1.44 / (hmm.m as f64 * h);
+
+    // p7_MSVMu
+    let maxsc = (255 - om.base_b as i32) as f32 / om.scale_b;
+    om.reconfig_length(o.eml);
+    bg.set_length(o.eml);
+    let mut xv = Vec::with_capacity(o.emn.max(o.evn).max(o.efn));
+    for _ in 0..o.emn {
+        chooser.iid(r, o.eml, &mut dsq);
+        let nullsc = bg.null_one(o.eml);
+        let sc = match filters.msv(&om, &dsq) {
+            FilterScore::Score(s) => s,
+            FilterScore::Overflow => maxsc,
+            FilterScore::Undecided => unreachable!("the MSV filter always decides"),
+        };
+        xv.push((sc - nullsc) as f64 / LOG2);
+    }
+    if xv.len() <= 1 {
+        return Err("failed to determine msv mu".into());
+    }
+    let mmu = gumbel_fit_loc(&xv, lambda);
+
+    // p7_ViterbiMu
+    let maxsc = ((32767.0 - om.base_w as f64) / om.scale_w as f64) as f32;
+    om.reconfig_length(o.evl);
+    bg.set_length(o.evl);
+    xv.clear();
+    for _ in 0..o.evn {
+        chooser.iid(r, o.evl, &mut dsq);
+        let nullsc = bg.null_one(o.evl);
+        let sc = match filters.vit(&om, &dsq) {
+            FilterScore::Score(s) => s,
+            FilterScore::Overflow => maxsc,
+            FilterScore::Undecided => unreachable!("the Viterbi filter always decides"),
+        };
+        xv.push((sc - nullsc) as f64 / LOG2);
+    }
+    if xv.len() <= 1 {
+        return Err("failed to determine vit mu".into());
+    }
+    let vmu = gumbel_fit_loc(&xv, lambda);
+
+    // p7_Tau
+    om.reconfig_length(o.efl);
+    bg.set_length(o.efl);
+    xv.clear();
+    let mut mx = FMatrix::default();
+    for _ in 0..o.efn {
+        chooser.iid(r, o.efl, &mut dsq);
+        let fsc = forward(&om, &dsq, &mut mx, false).map_err(|_| "failed to determine fwd tau")?;
+        let nullsc = bg.null_one(o.efl);
+        xv.push((fsc - nullsc) as f64 / LOG2);
+    }
+    let (gmu, glam) = gumbel_fit(&xv).ok_or("failed to determine fwd tau")?;
+    let tailp = o.eft;
+    // esl_gumbel_invcdf(1 - tailp, gmu, glam) + log(tailp) / lambda
+    let tau = (gmu - (log(-log(1.0 - tailp)) / glam)) + (log(tailp) / lambda);
+
+    let lam = lambda as f32;
+    Ok(EvParams {
+        msv_mu: mmu as f32,
+        msv_lambda: lam,
+        vit_mu: vmu as f32,
+        vit_lambda: lam,
+        fwd_tau: tau as f32,
+        fwd_lambda: lam,
+    })
+}

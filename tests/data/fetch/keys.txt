@@ -1,0 +1,7 @@
+# models by name and accession, out of file order
+Pkinase   the kinase
+
+   PF00041.13
+#fn3
+globins4	
+PF02162.8 # XYPPX
