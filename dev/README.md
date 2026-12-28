@@ -1530,8 +1530,7 @@ of the E-value sort survives as before.
 
 Farm, frozen binary of ce2848f against Infernal 1.1.5: `cm_report_diff.sh` CASES=all
 272, trunc 170, hmmonly 102, anytrunc 102 cases, all identical (LSF 795239-795242);
-`cmscan_diff.sh` CASES=all 184 (the last 9 cases of TRNAinf-bact-iso, from `-g --nohmm` on,
-still running when this was written), hmmonly 42, anytrunc 35, identical at `--cpu 1` and 4
+`cmscan_diff.sh` CASES=all 193, hmmonly 42, anytrunc 35, identical at `--cpu 1` and 4
 (LSF 795243-795245); `cm_window_diff.sh` (new: 17 models x 5 option sets x 3 targets: a
 2.45 Mb file of 43 sequences from 659 bp to 1.25 Mb, the 8 Mb of *Adonis* gzipped, the 8 Mb of
 squirrel) 245 cases identical at `--cpu 1` and at `--cpu 4` a window a segment, the other 10
