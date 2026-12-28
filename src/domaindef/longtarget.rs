@@ -51,9 +51,24 @@ pub fn update_fwd_emissions(
 ) -> Vec<f32> {
     let (k, kp) = (abc.k(), abc.kp());
     let nq = nqf(m);
+    // each degenerate code's residues and the sum of their frequencies (the same at every node)
+    let degen: Vec<(u32, f32)> = (k + 1..=kp - 3)
+        .map(|x| {
+            let mask = abc.degeneracy(x as u8);
+            let mut denom = 0.0f32;
+            for (y, &f) in bgf.iter().enumerate().take(k) {
+                if mask & (1 << y) != 0 {
+                    denom = ftz(denom + f);
+                }
+            }
+            (mask, denom)
+        })
+        .collect();
     // scores by node (padding nodes past M: -inf, so expf gives 0), then expf four nodes at a
     // time in their striped order, as HMMER does
     let mut all = vec![f32::NEG_INFINITY; (4 * nq + 1) * kp];
+    // each residue's score times its frequency, by residue then node (for the degenerate codes)
+    let mut wsc = vec![0.0f32; k * m];
     for node in 1..=m {
         let sc = &mut all[node * kp..(node + 1) * kp];
         let masked = mm.is_some_and(|mm| mm[node] == b'm');
@@ -63,25 +78,41 @@ pub fn update_fwd_emissions(
             } else {
                 to_f32(log(fwd_em[node * kp + x] as f64 / bgf[x] as f64))
             };
+            wsc[x * m + node - 1] = ftz(sc[x] * bgf[x]);
         }
-        for x in k + 1..=kp - 3 {
-            let mask = abc.degeneracy(x as u8);
-            let (mut result, mut denom) = (0.0f32, 0.0f32);
-            for y in 0..k {
-                if mask & (1 << y) != 0 {
-                    result = ftz(result + ftz(sc[y] * bgf[y]));
-                    denom = ftz(denom + bgf[y]);
-                }
+    }
+    // esl_abc_FExpectScVec: a degenerate code's score is the mean of its residues' scores
+    // weighted by their frequencies, the residues added in ascending order (one code at a time
+    // over all the nodes, so that the same steps run on many nodes at once)
+    let mut acc = vec![0.0f32; m];
+    for (d, &(mask, denom)) in degen.iter().enumerate() {
+        acc.fill(0.0);
+        let mut bits = mask;
+        while bits != 0 {
+            let y = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            for (a, &w) in acc.iter_mut().zip(&wsc[y * m..(y + 1) * m]) {
+                *a = ftz(*a + w);
             }
-            sc[x] = ftz(result / denom);
+        }
+        for (node, &a) in (1..=m).zip(&acc) {
+            all[node * kp + k + 1 + d] = ftz(a / denom);
         }
     }
     let mut rfv = vec![0.0f32; kp * nq * 4];
+    #[cfg(x86simd)]
+    if let Some(e8) = crate::dp::expf8::Expf8::new() {
+        e8.striped(&all, nq, kp, &mut rfv);
+        return rfv;
+    }
     for q in 0..nq {
         let lane = |z: usize, x: usize| all[(q + 1 + z * nq) * kp + x];
         for x in 0..kp {
-            let e = sse_expf4([lane(0, x), lane(1, x), lane(2, x), lane(3, x)]);
-            rfv[(x * nq + q) * 4..][..4].copy_from_slice(&e);
+            let v = [lane(0, x), lane(1, x), lane(2, x), lane(3, x)];
+            // (expf of -inf is +0, which rfv holds: the gap, '*' and '~' codes, and nodes past M)
+            if v != [f32::NEG_INFINITY; 4] {
+                rfv[(x * nq + q) * 4..][..4].copy_from_slice(&sse_expf4(v));
+            }
         }
     }
     rfv
@@ -433,10 +464,8 @@ impl DomainDef {
             drop(fj);
             for (&(dsq, len, i, j), (f, _)) in batch.iter().zip(&mats) {
                 om.reconfig_multihit(len);
-                if self.n2sc.len() <= j {
-                    self.n2sc.resize(j + 1, 0.0);
-                }
-                let nc = self.region_trace_ensemble(om, f, dsq, i, j);
+                // (null2 comes from the envelopes' rescoring, so the region's isn't needed)
+                let nc = self.region_trace_ensemble(om, f, dsq, i, j, false);
                 out.push(
                     self.sp.sigc[..nc]
                         .iter()
@@ -845,5 +874,111 @@ impl LongPlan {
     /// Whether it has none.
     pub fn is_empty(&self) -> bool {
         self.envs.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dp::testrand::Rand;
+
+    /// `update_fwd_emissions` as first written: the degenerate codes' products and
+    /// frequency sums formed for each code, and every quad through expf.
+    fn update_fwd_emissions_ref(
+        m: usize,
+        abc: Alphabet,
+        fwd_em: &[f32],
+        bgf: &[f32],
+        mm: Option<&[u8]>,
+    ) -> Vec<f32> {
+        let (k, kp) = (abc.k(), abc.kp());
+        let nq = nqf(m);
+        let mut all = vec![f32::NEG_INFINITY; (4 * nq + 1) * kp];
+        for node in 1..=m {
+            let sc = &mut all[node * kp..(node + 1) * kp];
+            let masked = mm.is_some_and(|mm| mm[node] == b'm');
+            for x in 0..k {
+                sc[x] = if masked {
+                    0.0
+                } else {
+                    to_f32(log(fwd_em[node * kp + x] as f64 / bgf[x] as f64))
+                };
+            }
+            for x in k + 1..=kp - 3 {
+                let mask = abc.degeneracy(x as u8);
+                let (mut result, mut denom) = (0.0f32, 0.0f32);
+                for y in 0..k {
+                    if mask & (1 << y) != 0 {
+                        result = ftz(result + ftz(sc[y] * bgf[y]));
+                        denom = ftz(denom + bgf[y]);
+                    }
+                }
+                sc[x] = ftz(result / denom);
+            }
+        }
+        let mut rfv = vec![0.0f32; kp * nq * 4];
+        for q in 0..nq {
+            let lane = |z: usize, x: usize| all[(q + 1 + z * nq) * kp + x];
+            for x in 0..kp {
+                let e = sse_expf4([lane(0, x), lane(1, x), lane(2, x), lane(3, x)]);
+                rfv[(x * nq + q) * 4..][..4].copy_from_slice(&e);
+            }
+        }
+        rfv
+    }
+
+    /// The emissions rebuilt with the products shared between degenerate codes, and the
+    /// all -inf quads left at +0, are the first version's bits: DNA, RNA and amino acids,
+    /// model sizes around the segment boundaries, masked nodes, zero emission probabilities
+    /// and backgrounds with a zero frequency.
+    #[test]
+    fn rebuilt_emissions_match_the_first_version() {
+        let bits = |v: &[f32]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+        assert_eq!(
+            bits(&sse_expf4([f32::NEG_INFINITY; 4])),
+            bits(&[0.0f32; 4]),
+            "expf(-inf) is +0"
+        );
+        let mut rng = Rand(0xfeed);
+        let mut unif = || (rng.next() >> 40) as f32 / (1u64 << 24) as f32;
+        let mut n = 0;
+        for abc in [Alphabet::Dna, Alphabet::Rna, Alphabet::Amino] {
+            let (k, kp) = (abc.k(), abc.kp());
+            for m in [1, 2, 3, 4, 5, 7, 8, 9, 31, 33, 123, 200, 317] {
+                for case in 0..6 {
+                    let mut fwd_em = vec![0.0f32; (m + 1) * kp];
+                    for node in 1..=m {
+                        let row = &mut fwd_em[node * kp..node * kp + k];
+                        for v in row.iter_mut() {
+                            *v = if case == 3 && unif() < 0.2 {
+                                0.0
+                            } else {
+                                unif()
+                            };
+                        }
+                        let s: f32 = row.iter().sum();
+                        if s > 0.0 {
+                            row.iter_mut().for_each(|v| *v /= s);
+                        }
+                    }
+                    let mut bgf: Vec<f32> = (0..k).map(|_| 0.05 + unif()).collect();
+                    if case == 4 {
+                        bgf[k / 2] = 0.0;
+                    }
+                    let s: f32 = bgf.iter().sum();
+                    bgf.iter_mut().for_each(|v| *v /= s);
+                    let mm: Option<Vec<u8>> = (case == 5).then(|| {
+                        (0..=m)
+                            .map(|z| if z > 0 && z % 3 == 0 { b'm' } else { b'-' })
+                            .collect()
+                    });
+                    let want = update_fwd_emissions_ref(m, abc, &fwd_em, &bgf, mm.as_deref());
+                    let got = update_fwd_emissions(m, abc, &fwd_em, &bgf, mm.as_deref());
+                    assert_eq!(bits(&want), bits(&got), "{abc:?} M={m} case {case}");
+                    n += 1;
+                }
+            }
+        }
+        assert_eq!(n, 3 * 13 * 6);
     }
 }

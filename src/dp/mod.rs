@@ -11,6 +11,8 @@ pub mod avx2;
 #[cfg(x86simd)]
 pub mod avx512;
 pub mod decoding;
+#[cfg(x86simd)]
+pub(crate) mod expf8;
 pub mod f4;
 #[cfg(x86simd)]
 pub(crate) mod f8;

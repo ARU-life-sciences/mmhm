@@ -6,9 +6,9 @@ use crate::dp::decoding::domain_decoding;
 use crate::dp::fwdback::{
     BckJob, DpRange, FMatrix, FwdJob, backward, backward_batch, forward, forward_batch,
 };
-use crate::dp::null2::{Null2Work, null2_by_expectation, null2_by_trace_into};
+use crate::dp::null2::{Null2Work, null2_by_expectation};
 use crate::dp::optacc::{decoding_optacc, oa_trace};
-use crate::dp::stotrace::stochastic_trace;
+use crate::dp::stotrace::Sampler;
 use crate::float::{ftz, logf};
 use crate::oprofile::{OProfile, nqf};
 use crate::profile::Mode;
@@ -62,6 +62,8 @@ pub struct DomainDef {
     tr: Trace,
     /// Room for null2 of each sampled domain.
     n2w: Null2Work,
+    /// The trace ensembles' sampler.
+    smp: Sampler,
     fwd: FMatrix,
     bck: FMatrix,
     /// Forward and Backward matrices for envelopes rescored together.
@@ -96,6 +98,7 @@ impl DomainDef {
             sp: SpEnsemble::default(),
             tr: Trace::new(true),
             n2w: Null2Work::default(),
+            smp: Sampler::default(),
             fwd: FMatrix::new(),
             bck: FMatrix::new(),
             envm: Vec::new(),
@@ -168,7 +171,7 @@ impl DomainDef {
                     // (HMMER ignores this Forward's status)
                     let mut fwd = std::mem::take(&mut self.fwd);
                     let _ = forward(om, &dsq[i0 - 1..j], &mut fwd, true);
-                    let nc = self.region_trace_ensemble(om, &fwd, dsq, i0, j);
+                    let nc = self.region_trace_ensemble(om, &fwd, dsq, i0, j, true);
                     self.fwd = fwd;
                     om.reconfig_unihit(save_l);
                     for d in 0..nc {
@@ -231,7 +234,8 @@ impl DomainDef {
     }
 
     /// `region_trace_ensemble`: sample tracebacks of region ireg..jreg (whose Forward matrix is
-    /// `fwd`), set its null2 scores, and cluster the sampled domains. Returns how many
+    /// `fwd`), set its null2 scores (with `null2`; nhmmer's envelopes take theirs from
+    /// elsewhere, and leave `n2sc` alone), and cluster the sampled domains. Returns how many
     /// clusters survive, in `self.sp.sigc`.
     fn region_trace_ensemble(
         &mut self,
@@ -240,45 +244,51 @@ impl DomainDef {
         dsq: &[u8],
         ireg: usize,
         jreg: usize,
+        null2: bool,
     ) -> usize {
         let lr = jreg - ireg + 1;
-        self.n2sc[ireg..=jreg].fill(0.0);
+        if null2 {
+            self.n2sc[ireg..=jreg].fill(0.0);
+        }
         if self.do_reseeding {
             self.rng.reinit();
         }
+        let kp = om.abc.kp();
+        let off = ireg as i32 - 1;
+        self.smp.prepare(om, fwd);
         for t in 0..self.nsamples {
-            stochastic_trace(&mut self.rng, om, fwd, &mut self.tr);
-            self.tr.index();
+            let n2w = null2.then_some(&mut self.n2w);
+            self.smp.sample(&mut self.rng, om, fwd, n2w);
+            let smp = &self.smp;
             let mut pos = 1;
-            for d in 0..self.tr.ndom {
-                let tr = &self.tr;
-                let off = ireg as i32 - 1;
-                self.sp.add(
-                    t,
-                    tr.sqfrom[d] + off,
-                    tr.sqto[d] + off,
-                    tr.hmmfrom[d],
-                    tr.hmmto[d],
-                );
-                let null2 = null2_by_trace_into(om, tr, tr.tfrom[d], tr.tto[d], &mut self.n2w);
+            // (the sampler gives the domains last first)
+            for (d, &[sqfrom, sqto, hmmfrom, hmmto]) in smp.doms.iter().enumerate().rev() {
+                self.sp.add(t, sqfrom + off, sqto + off, hmmfrom, hmmto);
+                if !null2 {
+                    continue;
+                }
+                let null2 = &smp.null2[d * kp..(d + 1) * kp];
                 // (HMMER's first loop includes sqfrom itself)
-                while pos <= tr.sqfrom[d] as usize {
+                while pos <= sqfrom as usize {
                     self.n2sc[ireg + pos - 1] += 1.0;
                     pos += 1;
                 }
-                while pos <= tr.sqto[d] as usize {
+                while pos <= sqto as usize {
                     self.n2sc[ireg + pos - 1] += null2[dsq[ireg + pos - 2] as usize];
                     pos += 1;
                 }
             }
-            while pos <= lr {
-                self.n2sc[ireg + pos - 1] += 1.0;
-                pos += 1;
+            if null2 {
+                while pos <= lr {
+                    self.n2sc[ireg + pos - 1] += 1.0;
+                    pos += 1;
+                }
             }
-            self.tr.reuse();
         }
-        for pos in ireg..=jreg {
-            self.n2sc[pos] = logf(ftz(self.n2sc[pos] / self.nsamples as f32));
+        if null2 {
+            for pos in ireg..=jreg {
+                self.n2sc[pos] = logf(ftz(self.n2sc[pos] / self.nsamples as f32));
+            }
         }
         let lp = LinkParams {
             min_overlap: self.min_overlap,
