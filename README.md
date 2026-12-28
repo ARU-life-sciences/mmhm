@@ -120,8 +120,8 @@ Within a row every run was on the same node (hmmsearch and nhmmer: Xeon Gold 622
 EPYC 7713). mmhm uses more memory than HMMER at high thread counts. Each thread keeps its own
 matrices (1,955 MB at 16 threads for 10 Dfam TE models, against HMMER's 228 MB). hmmscan reads a
 pressed database over 512 MiB from its cache, a block of queries at a time (94 MB for Pfam-A on
-one thread). cmsearch holds the target file in memory (326 MB for a 166 Mb genome, against
-Infernal's 10 MB). Scripts, more cases and memory are in [`dev/README.md`](dev/README.md).
+one thread). cmsearch reads its target file in windows, as Infernal does (11 MB for a 166 Mb
+genome on one thread, against Infernal's 10 MB). A target on stdin is held whole. Scripts, more cases and memory are in [`dev/README.md`](dev/README.md).
 
 **Correctness.** The tables are byte-identical to HMMER 3.4's in every case compared: the golden
 cases in `tests/data`, and cluster runs of Pfam-A, Dfam, rRNA and telomere-repeat models against

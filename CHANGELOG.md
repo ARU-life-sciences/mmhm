@@ -44,6 +44,17 @@
   eight-wide AVX2 expf. 52 telomere-repeat models x 49 organelle genomes with `--max`: 299.6 to
   213.2 s on one thread (HMMER 3.4: 290.1 s), 121 to 87.5 s on four; output unchanged.
   hmmsearch and hmmscan are 3-8% faster on the TE and Pfam cases.
+- cmsearch reads its target file in windows of 100,000 residues plus the model's window, as
+  Infernal does, instead of holding the whole file: snR75 against a 166 Mb genome peaks at
+  11-19 MB instead of 326 MB on one thread (Infernal 1.1.5: 10 MB), at the same speed or faster.
+  A target on stdin is held whole, and a gzipped target searched with several models (which
+  Infernal refuses) is still accepted. `MMHM_CMSEARCH_STREAM=never` holds the target as before.
+- Forward and Backward skip the software flush-to-zero on rows where bounds on the cells prove no
+  product can be subnormal, so every output is unchanged. The one-problem kernels take 32-49%
+  less time per cell (faster than HMMER 3.4's), the paired kernels 9-16% less. hmmbuild is
+  22-31% faster (1,000 Pfam seed alignments: 43.4 to 30.8 s on one thread; HMMER 117.7 s), and
+  hmmsearch with long models 17-22%. hmmbuild's calibration scores its Forward samples 32 at a
+  time, which costs `--dna` 10 MB more.
 
 ## 0.1.4 (Euryops)
 
