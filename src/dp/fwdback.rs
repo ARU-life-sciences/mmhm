@@ -15,7 +15,6 @@ use crate::dp::f4::F4;
 use crate::float::{ftz, log, to_f32};
 use crate::oprofile::{OProfile, nqf, ots, oxs};
 use crate::profile::xs;
-use std::borrow::Cow;
 
 /// Special-state cells per row (`p7X_NXCELLS`): E N J B C and the row's scale factor.
 pub mod xc {
@@ -328,26 +327,86 @@ impl TBounds {
     }
 }
 
+impl RBound {
+    /// Nothing known: rows of this residue keep the flush.
+    const UNKNOWN: RBound = RBound {
+        nz: 0.0,
+        all: false,
+        ok: false,
+    };
+
+    /// The bounds of one residue's odds vectors `v` (`nq` of them, `m` real nodes).
+    fn of(v: &[F4], m: usize, nq: usize) -> RBound {
+        let mut r = RBound {
+            nz: INF,
+            all: true,
+            ok: true,
+        };
+        for k in 1..=4 * nq {
+            let x = lane(v, nq, k);
+            r.ok &= nonneg(x);
+            if x > 0.0 {
+                r.nz = r.nz.min(x);
+            }
+            r.all &= if k <= m { x > 0.0 } else { x == 0.0 };
+        }
+        r
+    }
+}
+
 /// The bounds of each residue's odds in the emission table `rf` (laid out as `om.rf4`).
 pub(crate) fn rbounds(rf: &[F4], m: usize, nq: usize) -> Vec<RBound> {
-    rf.chunks_exact(nq)
-        .map(|v| {
-            let mut r = RBound {
-                nz: INF,
-                all: true,
-                ok: true,
-            };
-            for k in 1..=4 * nq {
-                let x = lane(v, nq, k);
-                r.ok &= nonneg(x);
-                if x > 0.0 {
-                    r.nz = r.nz.min(x);
-                }
-                r.all &= if k <= m { x > 0.0 } else { x == 0.0 };
+    rf.chunks_exact(nq).map(|v| RBound::of(v, m, nq)).collect()
+}
+
+/// Codes an emission table of a call's own may have without [`Rbs`] allocating (HMMER's
+/// alphabets have at most 29).
+const RBS_K: usize = 32;
+
+/// The odds bounds a call reads: those of `om`'s own table (kept in [`OProfile::fb`]), or, for
+/// a table of the call's own (nhmmer's reparameterised envelopes), those of the residues in
+/// its sequence, worked out on the stack (the others are [`RBound::UNKNOWN`]: no row reads
+/// them).
+pub(crate) enum Rbs<'a> {
+    Model(&'a [RBound]),
+    Own([RBound; RBS_K]),
+    Wide(Vec<RBound>),
+}
+
+impl<'a> Rbs<'a> {
+    pub(crate) fn new(om: &OProfile, fb: &'a FbBounds, rf: &[F4], dsq: &[u8]) -> Rbs<'a> {
+        if std::ptr::eq(rf, &om.rf4[..]) {
+            return Rbs::Model(&fb.r);
+        }
+        let nq = nqf(om.m);
+        let kp = rf.len() / nq;
+        if kp > RBS_K {
+            return Rbs::Wide(rbounds(rf, om.m, nq));
+        }
+        let mut seen = 0u32;
+        for &c in dsq {
+            if (c as usize) < kp {
+                seen |= 1 << c;
             }
-            r
-        })
-        .collect()
+        }
+        let mut a = [RBound::UNKNOWN; RBS_K];
+        for (c, r) in a.iter_mut().enumerate().take(kp) {
+            if seen >> c & 1 == 1 {
+                *r = RBound::of(&rf[c * nq..(c + 1) * nq], om.m, nq);
+            }
+        }
+        Rbs::Own(a)
+    }
+
+    /// Residue `c`'s bounds.
+    #[inline(always)]
+    pub(crate) fn get(&self, c: u8) -> RBound {
+        match self {
+            Rbs::Model(r) => r[c as usize],
+            Rbs::Own(a) => a[c as usize],
+            Rbs::Wide(v) => v[c as usize],
+        }
+    }
 }
 
 impl FbBounds {
@@ -363,15 +422,6 @@ impl FbBounds {
 #[inline]
 pub(crate) fn bounds(om: &OProfile) -> &FbBounds {
     om.fb.get_or_init(|| FbBounds::new(om))
-}
-
-/// The odds bounds of emission table `rf`: `om`'s own (kept in `fb`) or worked out.
-pub(crate) fn rbounds_of<'a>(om: &OProfile, fb: &'a FbBounds, rf: &[F4]) -> Cow<'a, [RBound]> {
-    if std::ptr::eq(rf, &om.rf4[..]) {
-        Cow::Borrowed(&fb.r)
-    } else {
-        Cow::Owned(rbounds(rf, om.m, nqf(om.m)))
-    }
 }
 
 /// The D->D passes 2-4 of a row whose cells that can receive from D->D are all >= `d`: the
@@ -1020,7 +1070,7 @@ pub(crate) fn forward_impl(
     let nq = nqf(om.m);
     let (tq, tdd) = trans(om, nq);
     let fb = bounds(om);
-    let rb = rbounds_of(om, fb, rf);
+    let rb = Rbs::new(om, fb, rf, dsq);
     let mut x = fwd_begin(nq, xf, l, mx, full);
     for i in 1..=l {
         let c = dsq[i - 1];
@@ -1035,7 +1085,7 @@ pub(crate) fn forward_impl(
             i,
             &mut x,
             &fb.t,
-            rb[c as usize],
+            rb.get(c),
         );
     }
     fwd_end(xf, mx, &x, l)
@@ -1397,12 +1447,12 @@ pub(crate) fn backward_impl(
     let nq = nqf(om.m);
     let (tq, tdd) = trans(om, nq);
     let fb = bounds(om);
-    let rb = rbounds_of(om, fb, rf);
+    let rb = Rbs::new(om, fb, rf, dsq);
     let mut x = bck_begin(tq, tdd, xf, l, fwd, bck, full);
     for i in (1..l).rev() {
         let c = dsq[i]; // residue i+1
         let rv = odds_in(rf, c, nq);
-        bck_row(tq, tdd, rv, xf, fwd, bck, i, &mut x, &fb.t, rb[c as usize]);
+        bck_row(tq, tdd, rv, xf, fwd, bck, i, &mut x, &fb.t, rb.get(c));
     }
     bck_end(tq, odds_in(rf, dsq[0], nq), xf, bck, &x, l)
 }

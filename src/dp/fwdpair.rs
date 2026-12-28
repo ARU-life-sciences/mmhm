@@ -20,12 +20,11 @@
 use crate::dp::f4::F4;
 use crate::dp::f8::F8;
 use crate::dp::fwdback::{
-    BckB, BckJob, BckX, D_, FMatrix, FwdJob, FwdX, I_, M_, RBound, TBounds, Xf, bck_begin, bck_end,
-    bck_plan, bck_rescale_f, bck_row, bck_specials, bck_tail_plan, bounds, fwd_begin, fwd_end,
-    fwd_plan, fwd_row, fwd_specials_f, odds_in, rbounds_of, row_mut, rows2, trans, xc,
+    BckB, BckJob, BckX, D_, FMatrix, FwdJob, FwdX, I_, M_, RBound, Rbs, TBounds, Xf, bck_begin,
+    bck_end, bck_plan, bck_rescale_f, bck_row, bck_specials, bck_tail_plan, bounds, fwd_begin,
+    fwd_end, fwd_plan, fwd_row, fwd_specials_f, odds_in, row_mut, rows2, trans, xc,
 };
 use crate::oprofile::{OProfile, nqf, ots};
-use std::borrow::Cow;
 
 /// The most pairs run side by side.
 pub(crate) const PAIRS: usize = 3;
@@ -234,14 +233,14 @@ fn fsp<'a>(
     om: &'a OProfile,
     nq: usize,
     job: &'a mut FwdJob,
-    rb: &[RBound],
+    rb: &Rbs,
     i: usize,
     x: &'a mut FwdX,
 ) -> FSp<'a> {
     let FMatrix { xmx, totscale, .. } = &mut *job.mx;
     FSp {
         rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i - 1], nq),
-        rb: rb[job.dsq[i - 1] as usize],
+        rb: rb.get(job.dsq[i - 1]),
         xf: &job.xf,
         xmx: &mut xmx[i],
         totscale,
@@ -256,7 +255,7 @@ fn fsplit<'a>(
     om: &'a OProfile,
     nq: usize,
     job: &'a mut FwdJob,
-    rb: &[RBound],
+    rb: &Rbs,
     i: usize,
     x: &'a mut FwdX,
 ) -> (&'a [[F4; 3]], &'a mut [[F4; 3]], FSp<'a>) {
@@ -267,7 +266,7 @@ fn fsplit<'a>(
     let (prev, cur) = rows2(dp, nq, pr, cr);
     let sp = FSp {
         rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i - 1], nq),
-        rb: rb[job.dsq[i - 1] as usize],
+        rb: rb.get(job.dsq[i - 1]),
         xf: &job.xf,
         xmx: &mut xmx[i],
         totscale,
@@ -505,7 +504,7 @@ fn bsp<'a>(
     om: &'a OProfile,
     nq: usize,
     job: &'a mut BckJob,
-    rb: &[RBound],
+    rb: &Rbs,
     i: usize,
     x: &'a mut BckX,
 ) -> BSp<'a> {
@@ -517,7 +516,7 @@ fn bsp<'a>(
     } = &mut *job.bck;
     BSp {
         rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i], nq),
-        rb: rb[job.dsq[i] as usize],
+        rb: rb.get(job.dsq[i]),
         xf: &job.xf,
         fwd_scale: job.fwd.xmx[i][xc::SCALE],
         xmx: &mut xmx[i],
@@ -534,7 +533,7 @@ fn bsplit<'a>(
     om: &'a OProfile,
     nq: usize,
     job: &'a mut BckJob,
-    rb: &[RBound],
+    rb: &Rbs,
     i: usize,
     x: &'a mut BckX,
 ) -> (&'a [[F4; 3]], &'a mut [[F4; 3]], BSp<'a>) {
@@ -549,7 +548,7 @@ fn bsplit<'a>(
     let (nxt, cur) = rows2(dp, nq, pr, cr);
     let sp = BSp {
         rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i], nq),
-        rb: rb[job.dsq[i] as usize],
+        rb: rb.get(job.dsq[i]),
         xf: &job.xf,
         fwd_scale: job.fwd.xmx[i][xc::SCALE],
         xmx: &mut xmx[i],
@@ -971,7 +970,7 @@ fn fwd_run<const P: usize>(
     jobs: &mut [FwdJob],
     slots: &mut [Option<Slot<FwdX>>; SLOTS],
     pool: Option<&mut Pool>,
-    (tb, rbs): (&TBounds, &[Cow<[RBound]>]),
+    (tb, rbs): (&TBounds, &[Rbs]),
 ) {
     let nq = tdd.len();
     let idle = waiting(slots, P);
@@ -1037,7 +1036,7 @@ pub(crate) unsafe fn forward_batch_avx2(om: &OProfile, jobs: &mut [FwdJob], full
     let fb = bounds(om);
     let rbs: Vec<_> = jobs
         .iter()
-        .map(|j| rbounds_of(om, fb, j.rf.unwrap_or(&om.rf4)))
+        .map(|j| Rbs::new(om, fb, j.rf.unwrap_or(&om.rf4), j.dsq))
         .collect();
     let bd = (&fb.t, &rbs[..]);
     let mut pool = (!full).then(|| Pool::new(nq));
@@ -1082,7 +1081,7 @@ pub(crate) unsafe fn forward_batch_avx2(om: &OProfile, jobs: &mut [FwdJob], full
                         i,
                         &mut s.x,
                         &fb.t,
-                        rb[c as usize],
+                        rb.get(c),
                     );
                 }
                 jb.sc = fwd_end(&jb.xf, jb.mx, &s.x, l);
@@ -1156,7 +1155,7 @@ fn bck_run<const P: usize>(
     jobs: &mut [BckJob],
     slots: &mut [Option<Slot<BckX>>; SLOTS],
     pool: Option<&mut Pool>,
-    (tb, rbs): (&TBounds, &[Cow<[RBound]>]),
+    (tb, rbs): (&TBounds, &[Rbs]),
 ) {
     let nq = tdd.len();
     let idle = waiting(slots, P);
@@ -1216,7 +1215,7 @@ pub(crate) unsafe fn backward_batch_avx2(om: &OProfile, jobs: &mut [BckJob], ful
     let fb = bounds(om);
     let rbs: Vec<_> = jobs
         .iter()
-        .map(|j| rbounds_of(om, fb, j.rf.unwrap_or(&om.rf4)))
+        .map(|j| Rbs::new(om, fb, j.rf.unwrap_or(&om.rf4), j.dsq))
         .collect();
     let bd = (&fb.t, &rbs[..]);
     let mut pool = (!full).then(|| Pool::new(nq));
@@ -1262,7 +1261,7 @@ pub(crate) unsafe fn backward_batch_avx2(om: &OProfile, jobs: &mut [BckJob], ful
                         i,
                         &mut s.x,
                         &fb.t,
-                        rb[c as usize],
+                        rb.get(c),
                     );
                 }
                 jb.sc = bck_end(
