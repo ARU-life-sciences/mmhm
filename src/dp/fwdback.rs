@@ -366,7 +366,8 @@ const RBS_K: usize = 32;
 /// The odds bounds a call reads: those of `om`'s own table (kept in [`OProfile::fb`]), or, for
 /// a table of the call's own (nhmmer's reparameterised envelopes), those of the residues in
 /// its sequence, worked out on the stack (the others are [`RBound::UNKNOWN`]: no row reads
-/// them).
+/// them). Kept unboxed, once per call on the stack: boxing `Own` would bring back the allocation.
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum Rbs<'a> {
     Model(&'a [RBound]),
     Own([RBound; RBS_K]),
