@@ -39,6 +39,11 @@
 - cmsearch and cmscan share one HMM-banded matrix between scan and alignment, as Infernal does:
   tRNAscan-SE's `--mid` searches take 19-32% less memory.
 - hmmpress peaks at 30 MB instead of 150 MB on one thread.
+- nhmmer: trace ensembles sample domains straight from the Forward matrix (no traces built; null2
+  skipped where nhmmer never uses it), and the per-envelope Forward emissions are rebuilt with an
+  eight-wide AVX2 expf. 52 telomere-repeat models x 49 organelle genomes with `--max`: 299.6 to
+  213.2 s on one thread (HMMER 3.4: 290.1 s), 121 to 87.5 s on four; output unchanged.
+  hmmsearch and hmmscan are 3-8% faster on the TE and Pfam cases.
 
 ## 0.1.4 (Euryops)
 
