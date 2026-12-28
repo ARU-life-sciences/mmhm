@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Summarise results.tsv (from compare.py): identity counts, a per-case table and the time split.
+For runs without the shim (run_links.sh; per-call columns NA): identity counts and whole-run
+times by mode only.
 Usage: summarise.py results.tsv"""
 import csv
 import sys
@@ -11,6 +13,25 @@ ident = sum(r["identical"] == "yes" for r in rows)
 ok = sum(r["base_exit"] == "0" and r["var_exit"] == "0" for r in rows)
 print(f"cases: {n}; outputs identical: {ident}/{n}; both runs exit 0: {ok}/{n}")
 print(f"raw differing files: {dict((k, sum(r['raw_differing'] == k for r in rows)) for k in set(r['raw_differing'] for r in rows))}")
+if all(r["var_calls_mmhm"] == "NA" for r in rows):
+    print(f"files compared: {sum(int(r['files']) for r in rows)}")
+    agg = defaultdict(lambda: defaultdict(float))
+    for r in rows:
+        a = agg[(r["args"], r["threads"])]
+        a["n"] += 1
+        a["base"] += float(r["base_wall_s"])
+        a["var"] += float(r["var_wall_s"])
+        a["base_mb"] = max(a["base_mb"], float(r["base_rss_mb"]))
+        a["var_mb"] = max(a["var_mb"], float(r["var_rss_mb"]))
+    print()
+    print("| mode | thr | cases | Infernal s | mmhm s | faster | peak MB Infernal | peak MB mmhm |")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|")
+    for (m, t), a in sorted(agg.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        print(f"| `{m}` | {t} | {int(a['n'])} | {a['base']:.1f} | {a['var']:.1f} | {a['base'] / a['var']:.2f}x "
+              f"| {a['base_mb']:.0f} | {a['var_mb']:.0f} |")
+    b, v = sum(float(r["base_wall_s"]) for r in rows), sum(float(r["var_wall_s"]) for r in rows)
+    print(f"| all | | {n} | {b:.1f} | {v:.1f} | {b / v:.2f}x | | |")
+    sys.exit(0)
 calls = defaultdict(int)
 for r in rows:
     calls["mmhm"] += int(r["var_calls_mmhm"])
