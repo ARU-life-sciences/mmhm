@@ -1066,6 +1066,12 @@ fn hmmscan(a: &ScanArgs) -> Result<(), String> {
         plural(db.len(), "model"),
         loaded_from(from, &a.hmmdb)
     );
+    if db.streamed() {
+        detail!(
+            "the models are read from the cache for each block of queries (MMHM_SCAN_STREAM=never holds them all)"
+        );
+    }
+    let (block_seqs, block_res) = db.block_size().unwrap_or((SCAN_BLOCK_SEQS, SCAN_BLOCK_RES));
     let mut queries = SeqBlocks {
         s: open_stream(&a.seqfile, db.alphabet, nt)?,
         eof: false,
@@ -1101,7 +1107,7 @@ fn hmmscan(a: &ScanArgs) -> Result<(), String> {
     let io_err = |e: io::Error| format!("write failed: {e}");
     let mut nquery = 0;
     loop {
-        let (block, read_err) = queries.next(SCAN_BLOCK_SEQS, SCAN_BLOCK_RES);
+        let (block, read_err) = queries.next(block_seqs, block_res);
         let scanned = db.scan(&block);
         for (sq, res) in block.iter().zip(&scanned.results) {
             nquery += 1;

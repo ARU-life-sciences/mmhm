@@ -46,7 +46,7 @@ use super::hmmband::{self, BandWork, iterate_seq2bands_pass, mxsize_limit_from_w
 use super::p7filter::{Counts, Envelope, FilterWork, Overrides, P7Filter, Pipeline, Thresholds};
 use super::parsetree::Parsetree;
 use super::scan::{Bands, ScanModel, ScanOpts, cyk_scan, fcount, inside_scan, null3_of_seq};
-use super::scan_hb::{HbMx, cyk_scan_hb, inside_scan_hb};
+use super::scan_hb::{cyk_scan_hb, inside_scan_hb};
 use super::scan_trhb::{TrHbMx, ftr_inside_scan_hb, tr_cyk_scan_hb};
 use super::trunc::{TrPenalties, cp9_for_pass, enforces_final_res, enforces_first_res, pass};
 use crate::alphabet::Alphabet;
@@ -292,12 +292,13 @@ impl SearchCache {
     }
 }
 
-/// Work space of the HMM banded path, one per task.
+/// Work space of the HMM banded path, one per task. The banded scanners fill `aw.mx`, the
+/// alignment's Inside and optimal accuracy matrix, as Infernal's fill `cm->hb_mx` for both:
+/// a scan's hits are taken from it before any of them is aligned.
 struct HbWork {
     fw: FilterWork,
     b: hmmband::Bands,
     bw: BandWork,
-    mx: HbMx,
     aw: AlignWork,
     trmx: TrHbMx,
     traw: TrAlignWork,
@@ -596,7 +597,7 @@ impl Plan<'_> {
                     let r = cyk_scan_hb(
                         c,
                         &wk.b,
-                        &mut wk.mx,
+                        &mut wk.aw.mx,
                         sq,
                         i0,
                         j0,
@@ -669,7 +670,7 @@ impl Plan<'_> {
                     inside_scan_hb(
                         c,
                         &wk.b,
-                        &mut wk.mx,
+                        &mut wk.aw.mx,
                         sq,
                         es,
                         ee,
@@ -854,7 +855,6 @@ pub fn cmsearch_cached(
                     fw: hb.p7.work(),
                     b: hmmband::Bands::new(hb.cp9.m, cm.m),
                     bw: BandWork::default(),
-                    mx: HbMx::default(),
                     aw: AlignWork::default(),
                     trmx: TrHbMx::default(),
                     traw: TrAlignWork::default(),
