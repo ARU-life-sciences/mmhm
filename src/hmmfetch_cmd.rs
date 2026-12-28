@@ -34,7 +34,7 @@ pub struct HmmfetchArgs {
     #[arg(value_name = "KEY")]
     pub key: Vec<String>,
     /// The second argument is a file of names or accessions to fetch (first word of each line;
-    /// `#` starts a comment)
+    /// lines starting with `#` are skipped)
     #[arg(short = 'f', conflicts_with = "index")]
     pub keyfile: bool,
     /// Write the models to FILE, not stdout
