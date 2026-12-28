@@ -11,14 +11,45 @@ use clap::Args;
 use mmhm::Alphabet;
 use mmhm::cfmt::g;
 use mmhm::cm::report::{self, HmmOnlyStats, Layout, Stats};
-use mmhm::cm::search::{HmmOnlyOpts, SearchOpts, Strategy, cmsearch as search};
+use mmhm::cm::search::{
+    HmmOnlyOpts, SearchCache, SearchOpts, Strategy, StreamOpts, cmsearch as search, cmsearch_stream,
+};
 use mmhm::cm::{CmReader, Mode, config::configure, tblout};
-use mmhm::seqfile::{decode_threads, open_input, read_fasta_from};
+use mmhm::seqfile::{FastaStream, Seq, decode_threads, open_input, read_fasta_from};
 use mmio::log::{Unit, step};
 
 use super::{
-    create, ctime_utc, plural, positive, provenance, text_size, threads, write_provenance,
+    Through, create, ctime_utc, plural, positive, provenance, text_size, threads, write_provenance,
 };
+
+/// Bytes of the target's text read at a time.
+const TEXT_BUF: usize = 1 << 20;
+
+/// Whether the target is read in windows, twice (as cmsearch reads it): a file, unless
+/// `MMHM_CMSEARCH_STREAM=never`. Stdin or a pipe can't be read again, so it is held whole.
+fn streamed(path: &str) -> bool {
+    path != "-"
+        && std::fs::metadata(path).is_ok_and(|m| m.is_file())
+        && std::env::var("MMHM_CMSEARCH_STREAM").map_or(true, |v| v != "never")
+}
+
+fn open_target(path: &str, nt: usize) -> Result<FastaStream, String> {
+    let r = open_input(path, decode_threads(nt)).map_err(|e| e.to_string())?;
+    Ok(FastaStream::with_buffer(r, path, Alphabet::Rna, TEXT_BUF))
+}
+
+/// The segments the target is read in, for `nt` threads ([`StreamOpts::for_threads`]), or
+/// `MMHM_CMSEARCH_SEGMENT` windows a segment (for tests).
+fn stream_opts(nt: usize) -> StreamOpts {
+    let mut so = StreamOpts::for_threads(nt);
+    if let Some(n) = std::env::var("MMHM_CMSEARCH_SEGMENT")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+    {
+        so.seg_windows = n.max(1);
+    }
+    so
+}
 
 #[derive(Args)]
 #[command(
@@ -252,19 +283,40 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
     out.write_all(text.as_bytes()).map_err(io_err)?;
 
     let mut reader = CmReader::open(&a.cmfile).map_err(|e| e.to_string())?;
+    // A file is read as cmsearch reads it: once to count its residues (the search space,
+    // which sets the filters' thresholds and the E-values, is needed before any search, and
+    // the whole file is checked before any output), then again for each model, a segment of
+    // windows at a time while the segments before it are searched. From stdin, held whole.
+    let stream = streamed(&a.seqfile);
     step!("reading the target sequences in {}", a.seqfile);
-    let reading = mmio::log::progress("reading", text_size(&a.seqfile), Unit::Bytes);
-    let input = open_input(&a.seqfile, decode_threads(nt)).map_err(|e| e.to_string())?;
-    let seqs = read_fasta_from(reading.reader(input), &a.seqfile, Alphabet::Rna)
-        .map_err(|e| e.to_string())?;
-    reading.finish();
-    if seqs.is_empty() {
-        // as Infernal, which reads no sequence from it either
-        return Err(format!(
-            "Sequence file {} is empty or misformatted",
-            a.seqfile
-        ));
-    }
+    let (held, nres): (Vec<Seq>, u64) = if stream {
+        let mut reading = Through::new("reading", &a.seqfile);
+        let (nseq, nres) = open_target(&a.seqfile, nt)?
+            .count(|p| reading.to(p))
+            .map_err(|e| e.to_string())?;
+        reading.finish();
+        if nseq == 0 {
+            // as Infernal, which reads no sequence from it either
+            return Err(format!(
+                "Sequence file {} is empty or misformatted",
+                a.seqfile
+            ));
+        }
+        (Vec::new(), nres)
+    } else {
+        let reading = mmio::log::progress("reading", text_size(&a.seqfile), Unit::Bytes);
+        let input = open_input(&a.seqfile, decode_threads(nt)).map_err(|e| e.to_string())?;
+        let seqs = read_fasta_from(reading.reader(input), &a.seqfile, Alphabet::Rna)
+            .map_err(|e| e.to_string())?;
+        reading.finish();
+        if seqs.is_empty() {
+            return Err(format!(
+                "Sequence file {} is empty or misformatted",
+                a.seqfile
+            ));
+        }
+        (seqs, 0)
+    };
 
     // the bands stored with each model must be the ones --nohmm uses (--fbeta, --beta)
     let betas = match opts.strategy {
@@ -286,16 +338,38 @@ pub fn cmsearch(a: &CmsearchArgs) -> Result<(), String> {
             cm.desc.as_deref(),
         );
         let c = configure(&cm, opts.mode, betas).map_err(|e| e.to_string())?;
-        let res = search(&cm, &c, &seqs, &opts).map_err(|e| e.to_string())?;
+        let found;
+        let held_lens: Vec<usize>;
+        let (res, seqs, lens) = if stream {
+            let mut searching = Through::new("searching", &a.seqfile);
+            let s = open_target(&a.seqfile, nt)?;
+            found = cmsearch_stream(
+                &SearchCache::default(),
+                &cm,
+                &c,
+                s,
+                nres,
+                &opts,
+                stream_opts(nt),
+                &mut |p| searching.to(p),
+            )
+            .map_err(|e| e.to_string())?;
+            searching.finish();
+            (found.res, &found.seqs[..], &found.lens[..])
+        } else {
+            let res = search(&cm, &c, &held, &opts).map_err(|e| e.to_string())?;
+            held_lens = held.iter().map(|s| s.dsq.len()).collect();
+            (res, &held[..], &held_lens[..])
+        };
         nhits += res.nreported;
-        report::targets(&mut text, &res, &res.ali, &seqs, lay);
+        report::targets(&mut text, &res, &res.ali, seqs, lay);
         text.push_str("\n\n");
         if !a.noali {
-            report::hit_alignments(&mut text, &res, &res.ali, &seqs, lay);
+            report::hit_alignments(&mut text, &res, &res.ali, seqs, lens, lay);
             text.push_str("\n\n");
         }
         if let Some(t) = &mut tbl {
-            tblout::targets(t, &cm.name, cm.acc.as_deref(), &res, &seqs, nquery == 1)
+            tblout::targets(t, &cm.name, cm.acc.as_deref(), &res, seqs, nquery == 1)
                 .map_err(io_err)?;
             t.flush().map_err(io_err)?;
         }

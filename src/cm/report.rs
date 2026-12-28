@@ -230,12 +230,14 @@ fn prefix(s: &str, n: usize) -> &str {
     &s[..n]
 }
 
-/// `cm_tophits_HitAlignments()`
+/// `cm_tophits_HitAlignments()`; `lens[i]` is the length of `seqs[i]` (`hit->srcL`), whose
+/// residues may not be held.
 pub fn hit_alignments(
     out: &mut String,
     res: &CmResult,
     ali: &[Option<AliDisplay>],
     seqs: &[Seq],
+    lens: &[usize],
     lay: Layout,
 ) {
     let rankw = rank_width(res.nreported);
@@ -300,7 +302,7 @@ pub fn hit_alignments(
         } else {
             let _ = writeln!(out, " {:>6} {:>5} {:>4}", "------", "-----", "----");
         }
-        let src_l = sq.dsq.len() as i64;
+        let src_l = lens[h.seq] as i64;
         let (lmod, lseq) = if ad.cfrom_emit != ad.cfrom_span {
             ('~', '~')
         } else {
