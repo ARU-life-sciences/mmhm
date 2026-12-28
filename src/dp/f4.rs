@@ -68,6 +68,12 @@ mod imp {
                 F4(_mm_andnot_ps(tiny, r))
             }
         }
+        /// Plain product, not flushed: only where the product is known to be +0 or normal,
+        /// when it is the flushed one.
+        #[inline(always)]
+        pub fn mul_plain(self, o: F4) -> F4 {
+            F4(unsafe { _mm_mul_ps(self.0, o.0) })
+        }
         /// Per lane `self > o`, as an all-ones mask.
         #[inline(always)]
         pub fn gt_mask(self, o: F4) -> F4 {
@@ -82,6 +88,20 @@ mod imp {
         #[inline(always)]
         pub fn any_mask(self) -> bool {
             unsafe { _mm_movemask_ps(self.0) != 0 }
+        }
+        /// `self` with the lanes below `t` set to +0 (NaN lanes kept): the flush of
+        /// [`mul_ftz_nn`](Self::mul_ftz_nn) at another threshold.
+        #[inline(always)]
+        pub fn zero_below(self, t: F4) -> F4 {
+            F4(unsafe { _mm_andnot_ps(_mm_cmplt_ps(self.0, t.0), self.0) })
+        }
+        /// Are all four lanes +0 (all bits clear)?
+        #[inline(always)]
+        pub fn is_zero(self) -> bool {
+            unsafe {
+                let z = _mm_cmpeq_epi32(_mm_castps_si128(self.0), _mm_setzero_si128());
+                _mm_movemask_epi8(z) == 0xffff
+            }
         }
         /// Sum (of non-negative values: never subnormal).
         #[inline(always)]
@@ -201,6 +221,10 @@ mod imp {
             }
         }
         #[inline(always)]
+        pub fn mul_plain(self, o: F4) -> F4 {
+            F4(unsafe { vmulq_f32(self.0, o.0) })
+        }
+        #[inline(always)]
         pub fn gt_mask(self, o: F4) -> F4 {
             F4(float(unsafe { vcgtq_f32(self.0, o.0) }))
         }
@@ -215,6 +239,16 @@ mod imp {
         #[inline(always)]
         pub fn plus(self, o: F4) -> F4 {
             F4(unsafe { vaddq_f32(self.0, o.0) })
+        }
+        #[inline(always)]
+        pub fn zero_below(self, t: F4) -> F4 {
+            F4(float(unsafe {
+                vbicq_u32(bits(self.0), vcltq_f32(self.0, t.0))
+            }))
+        }
+        #[inline(always)]
+        pub fn is_zero(self) -> bool {
+            unsafe { vmaxvq_u32(bits(self.0)) == 0 }
         }
         #[inline(always)]
         pub fn shift_in_zero(self) -> F4 {
@@ -302,6 +336,10 @@ mod imp {
             }))
         }
         #[inline(always)]
+        pub fn mul_plain(self, o: F4) -> F4 {
+            F4(std::array::from_fn(|i| self.0[i] * o.0[i]))
+        }
+        #[inline(always)]
         pub fn gt_mask(self, o: F4) -> F4 {
             F4(std::array::from_fn(|i| {
                 if self.0[i] > o.0[i] {
@@ -324,6 +362,16 @@ mod imp {
         #[inline(always)]
         pub fn plus(self, o: F4) -> F4 {
             F4(std::array::from_fn(|i| self.0[i] + o.0[i]))
+        }
+        #[inline(always)]
+        pub fn zero_below(self, t: F4) -> F4 {
+            F4(std::array::from_fn(|i| {
+                if self.0[i] < t.0[i] { 0.0 } else { self.0[i] }
+            }))
+        }
+        #[inline(always)]
+        pub fn is_zero(self) -> bool {
+            self.0.iter().all(|v| v.to_bits() == 0)
         }
         #[inline(always)]
         pub fn shift_in_zero(self) -> F4 {
@@ -487,6 +535,30 @@ mod tests {
             assert_eq!(a.hmax().to_bits(), hmax.to_bits(), "hmax {ctx}");
             let hsum = (x[0] + x[1]) + (x[2] + x[3]);
             assert_eq!(a.hsum().to_bits(), hsum.to_bits(), "hsum {ctx}");
+            assert!(
+                same(a.mul_plain(b).to_array(), lanes(&|p, q| p * q)),
+                "mul_plain {ctx}"
+            );
+            assert!(
+                same(
+                    a.zero_below(b).to_array(),
+                    lanes(&|p, q| if p < q { 0.0 } else { p })
+                ),
+                "zero_below {ctx}"
+            );
+            assert_eq!(
+                a.is_zero(),
+                x.iter().all(|p| p.to_bits() == 0),
+                "is_zero {ctx}"
+            );
+        }
+        assert!(F4::zero().is_zero());
+        for z in 0..4 {
+            for p in [-0.0, f32::from_bits(1), f32::NAN] {
+                let mut x = [0.0; 4];
+                x[z] = p;
+                assert!(!F4::from_array(x).is_zero(), "is_zero {x:?}");
+            }
         }
     }
 

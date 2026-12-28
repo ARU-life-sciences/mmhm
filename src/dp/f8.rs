@@ -52,6 +52,21 @@ impl F8 {
             F8(_mm256_andnot_ps(tiny, r))
         }
     }
+    /// [`F4::mul_plain`] per half.
+    #[inline(always)]
+    pub fn mul_plain(self, o: F8) -> F8 {
+        F8(unsafe { _mm256_mul_ps(self.0, o.0) })
+    }
+    /// [`F4::zero_below`] per half.
+    #[inline(always)]
+    pub fn zero_below(self, t: F8) -> F8 {
+        unsafe {
+            F8(_mm256_andnot_ps(
+                _mm256_cmp_ps(self.0, t.0, _CMP_LT_OS),
+                self.0,
+            ))
+        }
+    }
     #[inline(always)]
     pub fn plus(self, o: F8) -> F8 {
         F8(unsafe { _mm256_add_ps(self.0, o.0) })
