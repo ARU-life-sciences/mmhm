@@ -314,7 +314,7 @@ fn dd_rest_halves() {
     // one problem alone: D after the passes, and the sum of E
     let single = |k: &Kind, check: bool| -> (Vec<[F4; 3]>, [u32; 4]) {
         let mut r = row(k.0);
-        fwd_dd_rest(&mut r, &tdd, F4::from_array(k.1), check);
+        fwd_dd_rest::<false>(&mut r, &tdd, F4::from_array(k.1), check, 0.0);
         let mut x = F4::splat(k.2);
         for c in &r {
             x = c[1].plus(x);
@@ -448,7 +448,7 @@ fn dd_rest_random_avx2() {
         let (mut fw, mut bw) = (rows.clone(), rows.clone());
         let mut fx = Vec::new();
         for (k, row) in fw.iter_mut().enumerate() {
-            fwd_dd_rest(row, &tdd, v0[k], check);
+            fwd_dd_rest::<false>(row, &tdd, v0[k], check, 0.0);
             let x = if k % 2 == 0 {
                 xm[k / 2].lo()
             } else {
@@ -462,7 +462,7 @@ fn dd_rest_random_avx2() {
             );
         }
         for (k, row) in bw.iter_mut().enumerate() {
-            bck_dd_rest(row, &tdd, v0[k]);
+            bck_dd_rest::<false>(row, &tdd, v0[k], 0.0);
             let mut dcv = row[0][D].shift_out_zero();
             for q in (0..nq).rev() {
                 row[q][M] = row[q][M].plus(dcv.mul_ftz_nn(tq[q][ots::MD]));
@@ -566,15 +566,18 @@ fn fwd_dd_pairs<const P: usize>(
     let nq = tdd.len();
     let mut ib = interleave(&cur, nq);
     let old = ib.clone();
-    let xi = super::fwd_dd_rest(&mut Inter::new(&old, &mut ib), tdd, v, xm, check);
+    let tau = [F8::zero(); P];
+    let xi =
+        super::fwd_dd_rest::<P, false, _>(&mut Inter::new(&old, &mut ib), tdd, v, xm, check, tau);
     let z = vec![[F4::zero(); 3]; nq];
     let rows = cur.each_mut().map(|[a, b]| [&mut **a, &mut **b]);
-    let xs = super::fwd_dd_rest(
+    let xs = super::fwd_dd_rest::<P, false, _>(
         &mut Split::new([[&z[..], &z[..]]; P], rows),
         tdd,
         v,
         xm,
         check,
+        tau,
     );
     same_rows(&cur, &ib);
     for p in 0..P {
@@ -598,9 +601,16 @@ fn bck_dd_pairs<const P: usize>(
     let nq = tdd.len();
     let mut ib = interleave(&cur, nq);
     let old = ib.clone();
-    super::bck_dd_rest(&mut Inter::new(&old, &mut ib), tq, tdd, v);
+    let tau = [F8::zero(); P];
+    super::bck_dd_rest::<P, false, _>(&mut Inter::new(&old, &mut ib), tq, tdd, v, tau);
     let z = vec![[F4::zero(); 3]; nq];
     let rows = cur.each_mut().map(|[a, b]| [&mut **a, &mut **b]);
-    super::bck_dd_rest(&mut Split::new([[&z[..], &z[..]]; P], rows), tq, tdd, v);
+    super::bck_dd_rest::<P, false, _>(
+        &mut Split::new([[&z[..], &z[..]]; P], rows),
+        tq,
+        tdd,
+        v,
+        tau,
+    );
     same_rows(&cur, &ib);
 }

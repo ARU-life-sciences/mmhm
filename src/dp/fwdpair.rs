@@ -20,18 +20,31 @@
 use crate::dp::f4::F4;
 use crate::dp::f8::F8;
 use crate::dp::fwdback::{
-    BckJob, BckX, D_, FMatrix, FwdJob, FwdX, I_, M_, Xf, bck_begin, bck_end, bck_rescale_f,
-    bck_row, bck_specials, fwd_begin, fwd_end, fwd_row, fwd_specials_f, odds_in, row_mut, rows2,
-    trans, xc,
+    BckB, BckJob, BckX, D_, FMatrix, FwdJob, FwdX, I_, M_, RBound, TBounds, Xf, bck_begin, bck_end,
+    bck_plan, bck_rescale_f, bck_row, bck_specials, bck_tail_plan, bounds, fwd_begin, fwd_end,
+    fwd_plan, fwd_row, fwd_specials_f, odds_in, rbounds_of, row_mut, rows2, trans, xc,
 };
 use crate::oprofile::{OProfile, nqf, ots};
+use std::borrow::Cow;
 
 /// The most pairs run side by side.
 pub(crate) const PAIRS: usize = 3;
 const SLOTS: usize = 2 * PAIRS;
 
-/// Steps of a D->D pass between checks for chains that have died out.
+/// Steps of a D->D pass between checks for chains that have died out (or dropped below what
+/// can change a D cell).
 const BLK: usize = 4;
+
+/// A product, flushed unless `FAST` (where every half's bounds show it normal or 0, so the
+/// same; see [`crate::dp::fwdback::fwd_plan`]).
+#[inline(always)]
+fn mul8<const FAST: bool>(a: F8, b: F8) -> F8 {
+    if FAST {
+        a.mul_plain(b)
+    } else {
+        a.mul_ftz_nn(b)
+    }
+}
 
 /// The transitions with each vector in both halves, so that products can take them straight
 /// from memory.
@@ -165,14 +178,22 @@ impl<const P: usize> Rows<P> for Inter<'_> {
 }
 
 /// Multiplies pair `p`'s current row by `f` (sparse rescaling; a half that is not rescaled
-/// has 1 there, which leaves it as it is).
+/// has 1 there, which leaves it as it is), plain if `fast` (its products known normal or 0).
 #[inline(always)]
-fn scale<const P: usize, R: Rows<P>>(r: &mut R, p: usize, f: F8) {
-    for q in 0..r.nq() {
-        for s in 0..3 {
-            let v = r.cur(q, p, s).mul_ftz_nn(f);
-            r.set(q, p, s, v);
+fn scale<const P: usize, R: Rows<P>>(r: &mut R, p: usize, f: F8, fast: bool) {
+    #[inline(always)]
+    fn go<const P: usize, const FAST: bool, R: Rows<P>>(r: &mut R, p: usize, f: F8) {
+        for q in 0..r.nq() {
+            for s in 0..3 {
+                let v = mul8::<FAST>(r.cur(q, p, s), f);
+                r.set(q, p, s, v);
+            }
         }
+    }
+    if fast {
+        go::<P, true, R>(r, p, f)
+    } else {
+        go::<P, false, R>(r, p, f)
     }
 }
 
@@ -200,18 +221,27 @@ fn dead<const P: usize>(v: &[F8; P]) -> bool {
 /// states, and where the row's special cells go.
 pub(crate) struct FSp<'a> {
     rv: &'a [F4],
+    rb: RBound,
     xf: &'a Xf,
     xmx: &'a mut [f32; 6],
     totscale: &'a mut f32,
     x: &'a mut FwdX,
 }
 
-/// `job`'s part in its Forward row `i`, whose specials are `x`.
+/// `job`'s part in its Forward row `i`, whose specials are `x` (`rb`: its odds bounds).
 #[inline(always)]
-fn fsp<'a>(om: &'a OProfile, nq: usize, job: &'a mut FwdJob, i: usize, x: &'a mut FwdX) -> FSp<'a> {
+fn fsp<'a>(
+    om: &'a OProfile,
+    nq: usize,
+    job: &'a mut FwdJob,
+    rb: &[RBound],
+    i: usize,
+    x: &'a mut FwdX,
+) -> FSp<'a> {
     let FMatrix { xmx, totscale, .. } = &mut *job.mx;
     FSp {
         rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i - 1], nq),
+        rb: rb[job.dsq[i - 1] as usize],
         xf: &job.xf,
         xmx: &mut xmx[i],
         totscale,
@@ -226,6 +256,7 @@ fn fsplit<'a>(
     om: &'a OProfile,
     nq: usize,
     job: &'a mut FwdJob,
+    rb: &[RBound],
     i: usize,
     x: &'a mut FwdX,
 ) -> (&'a [[F4; 3]], &'a mut [[F4; 3]], FSp<'a>) {
@@ -236,6 +267,7 @@ fn fsplit<'a>(
     let (prev, cur) = rows2(dp, nq, pr, cr);
     let sp = FSp {
         rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i - 1], nq),
+        rb: rb[job.dsq[i - 1] as usize],
         xf: &job.xf,
         xmx: &mut xmx[i],
         totscale,
@@ -248,7 +280,7 @@ fn fsplit<'a>(
 /// the segment before). Returns the M->D vector out of the last segment, and the sum of M.
 #[allow(clippy::needless_range_loop)]
 #[inline(always)]
-fn fwd_main<const P: usize, R: Rows<P>>(
+fn fwd_main<const P: usize, const FAST: bool, R: Rows<P>>(
     tq: &[[F8; 7]],
     r: &mut R,
     p: usize,
@@ -257,6 +289,7 @@ fn fwd_main<const P: usize, R: Rows<P>>(
 ) -> (F8, F8) {
     let nq = tq.len();
     assert!(r.nq() == nq && a.rv.len() == nq && b.rv.len() == nq);
+    let mul = mul8::<FAST>;
     let mut dcv = F8::zero();
     let mut xev = F8::zero();
     let xbv = F8::splat2(a.x.xb, b.x.xb);
@@ -266,23 +299,25 @@ fn fwd_main<const P: usize, R: Rows<P>>(
     let mut ipv = r.old(last, p, I_).shift_in_zero();
     for q in 0..nq {
         let t = &tq[q];
-        let mut sv = xbv.mul_ftz_nn(t[ots::BM]);
-        sv = sv.plus(mpv.mul_ftz_nn(t[ots::MM]));
-        sv = sv.plus(ipv.mul_ftz_nn(t[ots::IM]));
-        sv = sv.plus(dpv.mul_ftz_nn(t[ots::DM]));
-        sv = sv.mul_ftz_nn(j(a.rv[q], b.rv[q]));
+        let mut sv = mul(xbv, t[ots::BM]);
+        sv = sv.plus(mul(mpv, t[ots::MM]));
+        sv = sv.plus(mul(ipv, t[ots::IM]));
+        sv = sv.plus(mul(dpv, t[ots::DM]));
+        sv = mul(sv, j(a.rv[q], b.rv[q]));
         xev = xev.plus(sv);
         mpv = r.old(q, p, M_);
         dpv = r.old(q, p, D_);
         ipv = r.old(q, p, I_);
-        let iv = mpv.mul_ftz_nn(t[ots::MI]).plus(ipv.mul_ftz_nn(t[ots::II]));
+        let iv = mul(mpv, t[ots::MI]).plus(mul(ipv, t[ots::II]));
         r.set3(q, p, [sv, dcv, iv]);
-        dcv = sv.mul_ftz_nn(t[ots::MD]);
+        dcv = mul(sv, t[ots::MD]);
     }
     (dcv, xev)
 }
 
-/// Forward rows of `P` pairs: their DP rows `r`, and each problem's part `sp`.
+/// Forward rows of `P` pairs: their DP rows `r`, and each problem's part `sp`. Each problem's
+/// plan ([`fwd_plan`], from the bounds `tb`) says what its row can do without the flush; the
+/// pairs skip it where every problem's plan does.
 #[allow(clippy::needless_range_loop)]
 #[inline(always)]
 fn fwd_rows<const P: usize, R: Rows<P>>(
@@ -291,14 +326,71 @@ fn fwd_rows<const P: usize, R: Rows<P>>(
     check: bool,
     r: &mut R,
     mut sp: [[FSp; 2]; P],
+    tb: &TBounds,
 ) {
     let nq = tdd.len();
     assert!(r.nq() == nq);
+    let plans = sp
+        .each_ref()
+        .map(|h| h.each_ref().map(|s| fwd_plan(tb, s.rb, s.x.xb, s.x.b)));
+    let fast = plans.iter().flatten().all(|pl| pl.fast);
+    let fast_dd = plans.iter().flatten().all(|pl| pl.fast_dd);
+    #[cfg(test)]
+    {
+        use super::fwdback::ways;
+        ways::took(ways::PFWD, fast);
+        ways::took(ways::PFWD_DD, fast_dd);
+    }
+    let tau = plans.map(|[a, b]| F8::splat2(a.tau, b.tau));
+    let (v, xm) = if fast {
+        fwd_first::<P, true, R>(tq, tdd, r, &sp)
+    } else {
+        fwd_first::<P, false, R>(tq, tdd, r, &sp)
+    };
+    let xev = if fast_dd {
+        fwd_dd_rest::<P, true, R>(r, tdd, v, xm, check, tau)
+    } else {
+        fwd_dd_rest::<P, false, R>(r, tdd, v, xm, check, tau)
+    };
+    for p in 0..P {
+        let (xea, xeb) = xev[p].hsum2();
+        let [a, b] = &mut sp[p];
+        let [pa, pb] = plans[p];
+        let (ca, fa) = fwd_specials_f(a.xf, xea, a.x, a.totscale);
+        let (cb, fb) = fwd_specials_f(b.xf, xeb, b.x, b.totscale);
+        *a.xmx = ca;
+        *b.xmx = cb;
+        (a.x.b, b.x.b) = (pa.b, pb.b);
+        let mut fast = true;
+        for (x, pl, f) in [(&mut *a.x, pa, fa), (&mut *b.x, pb, fb)] {
+            if let Some(f) = f {
+                let ok;
+                (x.b, ok) = pl.b.scaled(f);
+                fast &= ok;
+            }
+        }
+        if let Some(f) = factor2(fa, fb) {
+            scale(r, p, f, fast);
+        }
+    }
+}
+
+/// The main loops of `P` pairs' Forward rows and their first D->D pass (adding M->D and
+/// D->D): returns each pair's chain out of the pass and its sum of M. Plain products if `FAST`.
+#[allow(clippy::needless_range_loop)]
+#[inline(always)]
+fn fwd_first<const P: usize, const FAST: bool, R: Rows<P>>(
+    tq: &[[F8; 7]],
+    tdd: &[F8],
+    r: &mut R,
+    sp: &[[FSp; 2]; P],
+) -> ([F8; P], [F8; P]) {
+    let nq = tdd.len();
     let mut v = [F8::zero(); P];
     let mut xm = [F8::zero(); P];
     for p in 0..P {
         let [a, b] = &sp[p];
-        let (dcv, xev) = fwd_main(tq, r, p, a, b);
+        let (dcv, xev) = fwd_main::<P, FAST, R>(tq, r, p, a, b);
         v[p] = dcv.shift_in_zero();
         xm[p] = xev;
         r.set(0, p, D_, F8::zero());
@@ -309,21 +401,10 @@ fn fwd_rows<const P: usize, R: Rows<P>>(
         for p in 0..P {
             let d = v[p].plus(r.cur(q, p, D_));
             r.set(q, p, D_, d);
-            v[p] = d.mul_ftz_nn(t);
+            v[p] = mul8::<FAST>(d, t);
         }
     }
-    let xev = fwd_dd_rest(r, tdd, v, xm, check);
-    for p in 0..P {
-        let (xea, xeb) = xev[p].hsum2();
-        let [a, b] = &mut sp[p];
-        let (ca, fa) = fwd_specials_f(a.xf, xea, a.x, a.totscale);
-        let (cb, fb) = fwd_specials_f(b.xf, xeb, b.x, b.totscale);
-        *a.xmx = ca;
-        *b.xmx = cb;
-        if let Some(f) = factor2(fa, fb) {
-            scale(r, p, f);
-        }
-    }
+    (v, xm)
 }
 
 /// D->D passes 2-4 of the Forward rows of `P` pairs (`r`; `v`: their chains from pass 1), as
@@ -333,16 +414,19 @@ fn fwd_rows<const P: usize, R: Rows<P>>(
 /// With the early exit (`check`, M >= 100) a half whose pass changed nothing is done: its
 /// chain is zeroed, so the passes the other halves still need add +0 to its D values, which
 /// leaves them as they are (they are never -0). The sums of D are taken in every pass; the last
-/// pass run, after which no D value changes, gives the final ones. The passes also stop once
-/// every chain is +0 ([`dead`]), after summing the rest of that pass's D values.
+/// pass run, after which no D value changes, gives the final ones. Each half drops the lanes
+/// of its chain below its `tau` at every check, as the 4-lane passes do, and the passes stop
+/// once every chain is +0 ([`dead`]), after summing the rest of that pass's D values. With
+/// `FAST` the steps between checks multiply plain.
 #[allow(clippy::needless_range_loop)]
 #[inline(always)]
-pub(crate) fn fwd_dd_rest<const P: usize, R: Rows<P>>(
+pub(crate) fn fwd_dd_rest<const P: usize, const FAST: bool, R: Rows<P>>(
     r: &mut R,
     tdd: &[F8],
     mut v: [F8; P],
     xm: [F8; P],
     check: bool,
+    tau: [F8; P],
 ) -> [F8; P] {
     let nq = tdd.len();
     assert!(r.nq() == nq);
@@ -359,6 +443,9 @@ pub(crate) fn fwd_dd_rest<const P: usize, R: Rows<P>>(
         }
         let mut lo = 0;
         while lo < nq {
+            for p in 0..P {
+                v[p] = v[p].zero_below(tau[p]);
+            }
             if dead(&v) {
                 for q in lo..nq {
                     for p in 0..P {
@@ -378,7 +465,7 @@ pub(crate) fn fwd_dd_rest<const P: usize, R: Rows<P>>(
                     }
                     r.set(q, p, D_, sv);
                     xs[p] = sv.plus(xs[p]);
-                    v[p] = v[p].mul_ftz_nn(t);
+                    v[p] = mul8::<FAST>(v[p], t);
                 }
             }
             lo = hi;
@@ -403,6 +490,7 @@ pub(crate) fn fwd_dd_rest<const P: usize, R: Rows<P>>(
 /// cells go.
 pub(crate) struct BSp<'a> {
     rv: &'a [F4],
+    rb: RBound,
     xf: &'a Xf,
     fwd_scale: f32,
     xmx: &'a mut [f32; 6],
@@ -411,9 +499,16 @@ pub(crate) struct BSp<'a> {
     x: &'a mut BckX,
 }
 
-/// `job`'s part in its Backward row `i`, whose specials are `x`.
+/// `job`'s part in its Backward row `i`, whose specials are `x` (`rb`: its odds bounds).
 #[inline(always)]
-fn bsp<'a>(om: &'a OProfile, nq: usize, job: &'a mut BckJob, i: usize, x: &'a mut BckX) -> BSp<'a> {
+fn bsp<'a>(
+    om: &'a OProfile,
+    nq: usize,
+    job: &'a mut BckJob,
+    rb: &[RBound],
+    i: usize,
+    x: &'a mut BckX,
+) -> BSp<'a> {
     let FMatrix {
         xmx,
         totscale,
@@ -422,6 +517,7 @@ fn bsp<'a>(om: &'a OProfile, nq: usize, job: &'a mut BckJob, i: usize, x: &'a mu
     } = &mut *job.bck;
     BSp {
         rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i], nq),
+        rb: rb[job.dsq[i] as usize],
         xf: &job.xf,
         fwd_scale: job.fwd.xmx[i][xc::SCALE],
         xmx: &mut xmx[i],
@@ -438,6 +534,7 @@ fn bsplit<'a>(
     om: &'a OProfile,
     nq: usize,
     job: &'a mut BckJob,
+    rb: &[RBound],
     i: usize,
     x: &'a mut BckX,
 ) -> (&'a [[F4; 3]], &'a mut [[F4; 3]], BSp<'a>) {
@@ -452,6 +549,7 @@ fn bsplit<'a>(
     let (nxt, cur) = rows2(dp, nq, pr, cr);
     let sp = BSp {
         rv: odds_in(job.rf.unwrap_or(&om.rf4), job.dsq[i], nq),
+        rb: rb[job.dsq[i] as usize],
         xf: &job.xf,
         fwd_scale: job.fwd.xmx[i][xc::SCALE],
         xmx: &mut xmx[i],
@@ -466,7 +564,7 @@ fn bsplit<'a>(
 /// E's contributions. Returns the sum of the B->M moves.
 #[allow(clippy::needless_range_loop)]
 #[inline(always)]
-fn bck_main<const P: usize, R: Rows<P>>(
+fn bck_main<const P: usize, const FAST: bool, R: Rows<P>>(
     tq: &[[F8; 7]],
     r: &mut R,
     p: usize,
@@ -475,32 +573,32 @@ fn bck_main<const P: usize, R: Rows<P>>(
 ) -> F8 {
     let nq = tq.len();
     assert!(r.nq() == nq && a.rv.len() == nq && b.rv.len() == nq);
+    let mul = mul8::<FAST>;
     // segment 0's vectors shifted, for k+1 of the last segment
     let mut tmmv = tq[0][ots::MM].shift_out_zero();
     let mut timv = tq[0][ots::IM].shift_out_zero();
     let mut tdmv = tq[0][ots::DM].shift_out_zero();
-    let mut mpv = r
-        .old(0, p, M_)
-        .mul_ftz_nn(j(a.rv[0], b.rv[0]))
-        .shift_out_zero();
+    let mut mpv = mul(r.old(0, p, M_), j(a.rv[0], b.rv[0])).shift_out_zero();
     let mut xbv = F8::zero();
     for q in (0..nq).rev() {
         let t = &tq[q];
         let ipv = r.old(q, p, I_);
-        let iv = ipv.mul_ftz_nn(t[ots::II]).plus(mpv.mul_ftz_nn(timv));
-        let dv = mpv.mul_ftz_nn(tdmv);
-        let mcv = ipv.mul_ftz_nn(t[ots::MI]).plus(mpv.mul_ftz_nn(tmmv));
-        mpv = r.old(q, p, M_).mul_ftz_nn(j(a.rv[q], b.rv[q]));
+        let iv = mul(ipv, t[ots::II]).plus(mul(mpv, timv));
+        let dv = mul(mpv, tdmv);
+        let mcv = mul(ipv, t[ots::MI]).plus(mul(mpv, tmmv));
+        mpv = mul(r.old(q, p, M_), j(a.rv[q], b.rv[q]));
         r.set3(q, p, [mcv, dv, iv]);
         tdmv = t[ots::DM];
         timv = t[ots::IM];
         tmmv = t[ots::MM];
-        xbv = xbv.plus(mpv.mul_ftz_nn(t[ots::BM]));
+        xbv = xbv.plus(mul(mpv, t[ots::BM]));
     }
     xbv
 }
 
-/// Backward rows of `P` pairs: their DP rows `r`, and each problem's part `sp`.
+/// Backward rows of `P` pairs: their DP rows `r`, and each problem's part `sp`. Each problem's
+/// plans ([`bck_plan`], [`bck_tail_plan`], from the bounds `tb`) say what its row can do
+/// without the flush; the pairs skip it where every problem's plans do.
 #[allow(clippy::needless_range_loop)]
 #[inline(always)]
 fn bck_rows<const P: usize, R: Rows<P>>(
@@ -508,20 +606,81 @@ fn bck_rows<const P: usize, R: Rows<P>>(
     tdd: &[F8],
     r: &mut R,
     mut sp: [[BSp; 2]; P],
+    tb: &TBounds,
 ) {
     let nq = tdd.len();
     assert!(r.nq() == nq);
+    let plans = sp
+        .each_ref()
+        .map(|h| h.each_ref().map(|s| bck_plan(tb, s.rb, s.x.b)));
+    let fast = plans.iter().flatten().all(|pl| pl.0);
     let mut xb = [[0f32; 2]; P];
     let mut xe = [[0f32; 2]; P];
     let mut xev = [F8::zero(); P];
     for p in 0..P {
         let [a, b] = &mut sp[p];
-        let (xba, xbb) = bck_main(tq, r, p, a, b).hsum2();
+        let xbv = if fast {
+            bck_main::<P, true, R>(tq, r, p, a, b)
+        } else {
+            bck_main::<P, false, R>(tq, r, p, a, b)
+        };
+        let (xba, xbb) = xbv.hsum2();
         xb[p] = [xba, xbb];
         xe[p] = [bck_specials(a.xf, xba, a.x), bck_specials(b.xf, xbb, b.x)];
         xev[p] = F8::splat2(xe[p][0], xe[p][1]);
     }
+    let tails = xe.map(|h| h.map(|x| bck_tail_plan(tb, x)));
+    let fast_tail = tails.iter().flatten().all(|t| t.0 && t.2);
+    #[cfg(test)]
+    {
+        use super::fwdback::ways;
+        ways::took(ways::PBCK, fast);
+        ways::took(ways::PBCK_TAIL, fast_tail);
+    }
+    let fast = fast_tail;
+    let tau = tails.map(|[a, b]| F8::splat2(a.1, b.1));
+    if fast {
+        bck_rest::<P, true, R>(tq, tdd, r, xev, tau);
+    } else {
+        bck_rest::<P, false, R>(tq, tdd, r, xev, tau);
+    }
+    for p in 0..P {
+        let [a, b] = &mut sp[p];
+        let (ca, fa) = bck_rescale_f(a.fwd_scale, xb[p][0], xe[p][0], a.x, a.own, a.totscale);
+        let (cb, fb) = bck_rescale_f(b.fwd_scale, xb[p][1], xe[p][1], b.x, b.own, b.totscale);
+        *a.xmx = ca;
+        *b.xmx = cb;
+        let mut fast = true;
+        for (h, (x, f)) in [(&mut *a.x, fa), (&mut *b.x, fb)].into_iter().enumerate() {
+            x.b = BckB {
+                m: tails[p][h].3,
+                i: plans[p][h].1,
+            };
+            if let Some(f) = f {
+                let ok;
+                (x.b, ok) = x.b.scaled(f);
+                fast &= ok;
+            }
+        }
+        if let Some(f) = factor2(fa, fb) {
+            scale(r, p, f, fast);
+        }
+    }
+}
 
+/// The rest of `P` pairs' Backward rows (`xev`: each pair's xE): the first D->D pass with E's
+/// moves into M and D, then [`bck_dd_rest`] (with the thresholds `tau`). Plain products if
+/// `FAST`.
+#[allow(clippy::needless_range_loop)]
+#[inline(always)]
+fn bck_rest<const P: usize, const FAST: bool, R: Rows<P>>(
+    tq: &[[F8; 7]],
+    tdd: &[F8],
+    r: &mut R,
+    xev: [F8; P],
+    tau: [F8; P],
+) {
+    let nq = tdd.len();
     // pass 1: D->D, with E's contributions to M and D
     let mut dpv = [F8::zero(); P];
     for p in 0..P {
@@ -531,7 +690,7 @@ fn bck_rows<const P: usize, R: Rows<P>>(
     for q in (0..nq).rev() {
         let t = tdd[q];
         for p in 0..P {
-            v[p] = dpv[p].mul_ftz_nn(t);
+            v[p] = mul8::<FAST>(dpv[p], t);
             let d = r.cur(q, p, D_).plus(v[p].plus(xev[p]));
             r.set(q, p, D_, d);
             dpv[p] = d;
@@ -539,32 +698,25 @@ fn bck_rows<const P: usize, R: Rows<P>>(
             r.set(q, p, M_, m);
         }
     }
-    bck_dd_rest(r, tq, tdd, v);
-    for p in 0..P {
-        let [a, b] = &mut sp[p];
-        let (ca, fa) = bck_rescale_f(a.fwd_scale, xb[p][0], xe[p][0], a.x, a.own, a.totscale);
-        let (cb, fb) = bck_rescale_f(b.fwd_scale, xb[p][1], xe[p][1], b.x, b.own, b.totscale);
-        *a.xmx = ca;
-        *b.xmx = cb;
-        if let Some(f) = factor2(fa, fb) {
-            scale(r, p, f);
-        }
-    }
+    bck_dd_rest::<P, FAST, R>(r, tq, tdd, v, tau);
 }
 
 /// D->D passes 2-4 of the Backward rows of `P` pairs (`v`: their chains from pass 1), and
 /// then M's move into the D of the next node (`M += D(k+1) * tMD(k)`), as `bck_dd_rest` and
 /// the pass after it in [`crate::dp::fwdback`] do them for one problem.
 ///
-/// The moves into D are taken within the last pass, as each D becomes final. The passes stop
-/// once every chain is +0 ([`dead`]): what is left of them would add +0 to every D.
+/// The moves into D are taken within the last pass, as each D becomes final. Each half drops
+/// the lanes of its chain below its `tau` at every check, as the 4-lane passes do, and the
+/// passes stop once every chain is +0 ([`dead`]): what is left of them would add +0 to every
+/// D. Plain products if `FAST`.
 #[allow(clippy::needless_range_loop)]
 #[inline(always)]
-pub(crate) fn bck_dd_rest<const P: usize, R: Rows<P>>(
+pub(crate) fn bck_dd_rest<const P: usize, const FAST: bool, R: Rows<P>>(
     r: &mut R,
     tq: &[[F8; 7]],
     tdd: &[F8],
     mut v: [F8; P],
+    tau: [F8; P],
 ) {
     let nq = tdd.len();
     assert!(tq.len() == nq && r.nq() == nq);
@@ -573,16 +725,16 @@ pub(crate) fn bck_dd_rest<const P: usize, R: Rows<P>>(
     let mut alive = true;
     for _ in 1..3 {
         if alive {
-            alive = bck_pass::<P, false, R>(r, tq, tdd, &mut v, &mut md);
+            alive = bck_pass::<P, false, FAST, R>(r, tq, tdd, &mut v, &mut md, tau);
         }
     }
     if alive {
-        bck_pass::<P, true, R>(r, tq, tdd, &mut v, &mut md);
+        bck_pass::<P, true, FAST, R>(r, tq, tdd, &mut v, &mut md, tau);
     }
     for q in 0..md {
         let t = tq[q][ots::MD];
         for p in 0..P {
-            let m = r.cur(q, p, M_).plus(r.cur(q + 1, p, D_).mul_ftz_nn(t));
+            let m = r.cur(q, p, M_).plus(mul8::<FAST>(r.cur(q + 1, p, D_), t));
             r.set(q, p, M_, m);
         }
     }
@@ -590,7 +742,7 @@ pub(crate) fn bck_dd_rest<const P: usize, R: Rows<P>>(
     let t = tq[nq - 1][ots::MD];
     for p in 0..P {
         let dn = r.cur(0, p, D_).shift_out_zero();
-        let m = r.cur(nq - 1, p, M_).plus(dn.mul_ftz_nn(t));
+        let m = r.cur(nq - 1, p, M_).plus(mul8::<FAST>(dn, t));
         r.set(nq - 1, p, M_, m);
     }
 }
@@ -599,12 +751,13 @@ pub(crate) fn bck_dd_rest<const P: usize, R: Rows<P>>(
 /// it stopped because the chains died.
 #[allow(clippy::needless_range_loop)]
 #[inline(always)]
-fn bck_pass<const P: usize, const LAST: bool, R: Rows<P>>(
+fn bck_pass<const P: usize, const LAST: bool, const FAST: bool, R: Rows<P>>(
     r: &mut R,
     tq: &[[F8; 7]],
     tdd: &[F8],
     v: &mut [F8; P],
     md: &mut usize,
+    tau: [F8; P],
 ) -> bool {
     let nq = tdd.len();
     assert!(tq.len() == nq && r.nq() == nq);
@@ -614,6 +767,9 @@ fn bck_pass<const P: usize, const LAST: bool, R: Rows<P>>(
     let mut dn = [F8::zero(); P];
     let mut hi = nq;
     while hi > 0 {
+        for p in 0..P {
+            v[p] = v[p].zero_below(tau[p]);
+        }
         if dead(v) {
             return false;
         }
@@ -622,11 +778,11 @@ fn bck_pass<const P: usize, const LAST: bool, R: Rows<P>>(
             let t = tdd[q];
             let tmd = tq[q][ots::MD];
             for p in 0..P {
-                v[p] = v[p].mul_ftz_nn(t);
+                v[p] = mul8::<FAST>(v[p], t);
                 let d = r.cur(q, p, D_).plus(v[p]);
                 r.set(q, p, D_, d);
                 if LAST && q + 1 < nq {
-                    let m = r.cur(q, p, M_).plus(dn[p].mul_ftz_nn(tmd));
+                    let m = r.cur(q, p, M_).plus(mul8::<FAST>(dn[p], tmd));
                     r.set(q, p, M_, m);
                 }
                 dn[p] = d;
@@ -815,6 +971,7 @@ fn fwd_run<const P: usize>(
     jobs: &mut [FwdJob],
     slots: &mut [Option<Slot<FwdX>>; SLOTS],
     pool: Option<&mut Pool>,
+    (tb, rbs): (&TBounds, &[Cow<[RBound]>]),
 ) {
     let nq = tdd.len();
     let idle = waiting(slots, P);
@@ -834,10 +991,10 @@ fn fwd_run<const P: usize>(
                 let (jb, s) = (ji.next().unwrap(), si.next().unwrap());
                 let i = s.i;
                 s.i += 1;
-                fsp(om, nq, jb, i, &mut s.x)
+                fsp(om, nq, jb, &rbs[s.job], i, &mut s.x)
             };
             let sp: [[FSp; 2]; P] = std::array::from_fn(|_| [next(), next()]);
-            fwd_rows(tq, tdd, check, &mut pool.rows(), sp);
+            fwd_rows(tq, tdd, check, &mut pool.rows(), sp, tb);
             pool.flip();
         }
     } else {
@@ -848,7 +1005,7 @@ fn fwd_run<const P: usize>(
                 let (jb, s) = (ji.next().unwrap(), si.next().unwrap());
                 let i = s.i;
                 s.i += 1;
-                fsplit(om, nq, jb, i, &mut s.x)
+                fsplit(om, nq, jb, &rbs[s.job], i, &mut s.x)
             };
             let parts: [[_; 2]; P] = std::array::from_fn(|_| [next(), next()]);
             let mut old: [[&[[F4; 3]]; 2]; P] = [[&[]; 2]; P];
@@ -861,7 +1018,7 @@ fn fwd_run<const P: usize>(
                 k += 1;
                 [sa, sb]
             });
-            fwd_rows(tq, tdd, check, &mut Split::new(old, cur), sp);
+            fwd_rows(tq, tdd, check, &mut Split::new(old, cur), sp, tb);
         }
     }
 }
@@ -877,6 +1034,12 @@ pub(crate) unsafe fn forward_batch_avx2(om: &OProfile, jobs: &mut [FwdJob], full
     let (tq, tdd) = trans(om, nq);
     let (t8, d8) = trans8(tq, tdd);
     let check = om.m >= 100;
+    let fb = bounds(om);
+    let rbs: Vec<_> = jobs
+        .iter()
+        .map(|j| rbounds_of(om, fb, j.rf.unwrap_or(&om.rf4)))
+        .collect();
+    let bd = (&fb.t, &rbs[..]);
     let mut pool = (!full).then(|| Pool::new(nq));
     let mut next = 0;
     let mut slots: [Option<Slot<FwdX>>; SLOTS] = [None; SLOTS];
@@ -893,9 +1056,9 @@ pub(crate) unsafe fn forward_batch_avx2(om: &OProfile, jobs: &mut [FwdJob], full
         compact(&mut slots, pool.as_mut());
         let busy = slots.iter().filter(|s| s.is_some()).count();
         match busy / 2 {
-            3 => fwd_run::<3>(om, &t8, &d8, check, jobs, &mut slots, pool.as_mut()),
-            2 => fwd_run::<2>(om, &t8, &d8, check, jobs, &mut slots, pool.as_mut()),
-            1 => fwd_run::<1>(om, &t8, &d8, check, jobs, &mut slots, pool.as_mut()),
+            3 => fwd_run::<3>(om, &t8, &d8, check, jobs, &mut slots, pool.as_mut(), bd),
+            2 => fwd_run::<2>(om, &t8, &d8, check, jobs, &mut slots, pool.as_mut(), bd),
+            1 => fwd_run::<1>(om, &t8, &d8, check, jobs, &mut slots, pool.as_mut(), bd),
             _ => {
                 let Some(s) = slots[0].as_mut() else { break };
                 // the last one: alone, on the 4-lane rows, in its own matrix
@@ -905,9 +1068,22 @@ pub(crate) unsafe fn forward_batch_avx2(om: &OProfile, jobs: &mut [FwdJob], full
                     let r = jb.mx.row(s.i - 1);
                     pool.unload(0, 0, row_mut(&mut jb.mx.dp, nq, r));
                 }
+                let (rf, rb) = (jb.rf.unwrap_or(&om.rf4), &rbs[s.job]);
                 for i in s.i..=l {
-                    let rv = odds_in(jb.rf.unwrap_or(&om.rf4), jb.dsq[i - 1], nq);
-                    fwd_row(tq, tdd, rv, check, &jb.xf, jb.mx, i, &mut s.x);
+                    let c = jb.dsq[i - 1];
+                    let rv = odds_in(rf, c, nq);
+                    fwd_row(
+                        tq,
+                        tdd,
+                        rv,
+                        check,
+                        &jb.xf,
+                        jb.mx,
+                        i,
+                        &mut s.x,
+                        &fb.t,
+                        rb[c as usize],
+                    );
                 }
                 jb.sc = fwd_end(&jb.xf, jb.mx, &s.x, l);
                 slots[0] = None;
@@ -980,6 +1156,7 @@ fn bck_run<const P: usize>(
     jobs: &mut [BckJob],
     slots: &mut [Option<Slot<BckX>>; SLOTS],
     pool: Option<&mut Pool>,
+    (tb, rbs): (&TBounds, &[Cow<[RBound]>]),
 ) {
     let nq = tdd.len();
     let idle = waiting(slots, P);
@@ -994,10 +1171,10 @@ fn bck_run<const P: usize>(
                 let (jb, s) = (ji.next().unwrap(), si.next().unwrap());
                 let i = s.i;
                 s.i -= 1;
-                bsp(om, nq, jb, i, &mut s.x)
+                bsp(om, nq, jb, &rbs[s.job], i, &mut s.x)
             };
             let sp: [[BSp; 2]; P] = std::array::from_fn(|_| [next(), next()]);
-            bck_rows(tq, tdd, &mut pool.rows(), sp);
+            bck_rows(tq, tdd, &mut pool.rows(), sp, tb);
             pool.flip();
         }
     } else {
@@ -1008,7 +1185,7 @@ fn bck_run<const P: usize>(
                 let (jb, s) = (ji.next().unwrap(), si.next().unwrap());
                 let i = s.i;
                 s.i -= 1;
-                bsplit(om, nq, jb, i, &mut s.x)
+                bsplit(om, nq, jb, &rbs[s.job], i, &mut s.x)
             };
             let parts: [[_; 2]; P] = std::array::from_fn(|_| [next(), next()]);
             let mut old: [[&[[F4; 3]]; 2]; P] = [[&[]; 2]; P];
@@ -1021,7 +1198,7 @@ fn bck_run<const P: usize>(
                 k += 1;
                 [sa, sb]
             });
-            bck_rows(tq, tdd, &mut Split::new(old, cur), sp);
+            bck_rows(tq, tdd, &mut Split::new(old, cur), sp, tb);
         }
     }
 }
@@ -1036,6 +1213,12 @@ pub(crate) unsafe fn backward_batch_avx2(om: &OProfile, jobs: &mut [BckJob], ful
     let nq = nqf(om.m);
     let (tq, tdd) = trans(om, nq);
     let (t8, d8) = trans8(tq, tdd);
+    let fb = bounds(om);
+    let rbs: Vec<_> = jobs
+        .iter()
+        .map(|j| rbounds_of(om, fb, j.rf.unwrap_or(&om.rf4)))
+        .collect();
+    let bd = (&fb.t, &rbs[..]);
     let mut pool = (!full).then(|| Pool::new(nq));
     let mut next = 0;
     let mut slots: [Option<Slot<BckX>>; SLOTS] = [None; SLOTS];
@@ -1053,9 +1236,9 @@ pub(crate) unsafe fn backward_batch_avx2(om: &OProfile, jobs: &mut [BckJob], ful
         compact(&mut slots, pool.as_mut());
         let busy = slots.iter().filter(|s| s.is_some()).count();
         match busy / 2 {
-            3 => bck_run::<3>(om, &t8, &d8, jobs, &mut slots, pool.as_mut()),
-            2 => bck_run::<2>(om, &t8, &d8, jobs, &mut slots, pool.as_mut()),
-            1 => bck_run::<1>(om, &t8, &d8, jobs, &mut slots, pool.as_mut()),
+            3 => bck_run::<3>(om, &t8, &d8, jobs, &mut slots, pool.as_mut(), bd),
+            2 => bck_run::<2>(om, &t8, &d8, jobs, &mut slots, pool.as_mut(), bd),
+            1 => bck_run::<1>(om, &t8, &d8, jobs, &mut slots, pool.as_mut(), bd),
             _ => {
                 let Some(s) = slots[0].as_mut() else { break };
                 // the last one: alone, on the 4-lane rows, in its own matrix
@@ -1065,9 +1248,22 @@ pub(crate) unsafe fn backward_batch_avx2(om: &OProfile, jobs: &mut [BckJob], ful
                     let r = jb.bck.row(s.i + 1);
                     pool.unload(0, 0, row_mut(&mut jb.bck.dp, nq, r));
                 }
+                let (rf, rb) = (jb.rf.unwrap_or(&om.rf4), &rbs[s.job]);
                 for i in (1..=s.i).rev() {
-                    let rv = odds_in(jb.rf.unwrap_or(&om.rf4), jb.dsq[i], nq);
-                    bck_row(tq, tdd, rv, &jb.xf, jb.fwd, jb.bck, i, &mut s.x);
+                    let c = jb.dsq[i];
+                    let rv = odds_in(rf, c, nq);
+                    bck_row(
+                        tq,
+                        tdd,
+                        rv,
+                        &jb.xf,
+                        jb.fwd,
+                        jb.bck,
+                        i,
+                        &mut s.x,
+                        &fb.t,
+                        rb[c as usize],
+                    );
                 }
                 jb.sc = bck_end(
                     tq,
