@@ -23,7 +23,8 @@
 # HMM-only pipeline, as --hmmonly does for every model; --nohmmonly turns it off), here also on
 # trunc_emit_snR75.fa (emissions of snR75, see cm_golden.sh); --anytrunc adds hits truncated
 # anywhere (on trunc_long.fa.gz, two windows, Infernal also takes snR75's window overlap off
-# pass 5's residues, though snR75's search has no pass 5). Cases with `-o /dev/null`
+# pass 5's residues, though snR75's search has no pass 5); snr_q3.fa is three of those
+# emissions, for a report with both summaries and the hits of both kinds. Cases with `-o /dev/null`
 # check the table alone, to keep the goldens small; the last case is tRNAscan-SE's isotype search
 # (`exec_cmscan()` in lib/tRNAscanSE/CM.pm, scan_flag 2), which reads only the table.
 # Infernal needs the databases pressed; mmhm reads their text.
@@ -40,7 +41,7 @@ cd "$data/cm"
 cat tRNA5.c.cm tRNA.c.cm snR75.c.cm > "$w/trio.cm"
 cat tRNA5.c.cm tRNA.c.cm > "$w/duo.cm"
 cp trio.clanin hb_targets.fa tandem.fa longdesc.fa boundary.fa.gz trnascan.fa mito_q22.fa \
-  trunc.fa trunc_long.fa.gz trunc_emit_snR75.fa "$w/"
+  trunc.fa trunc_long.fa.gz trunc_emit_snR75.fa snr_q3.fa "$w/"
 for db in TRNAinf-euk-iso TRNAinf-mito-mammal; do
   for f in "$M/$db" "$M/$db".i1{m,i,f,p}; do ln -s "$f" "$w/"; done
 done
@@ -86,5 +87,6 @@ trio.cm trunc_emit_snR75.fa --nohmmonly --fmt 3 -E 1000 -o /dev/null
 duo.cm trunc.fa --anytrunc --noali --fmt 2 -E 1000
 trio.cm trunc_emit_snR75.fa --anytrunc --fmt 3 -E 1000 -o /dev/null
 trio.cm trunc_long.fa.gz --anytrunc --noali --fmt 3
+trio.cm snr_q3.fa --noali -E 1000
 CASES
 wc -c "$data/ref/cmscan.txt"

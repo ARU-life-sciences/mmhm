@@ -5337,3 +5337,131 @@ tRNA                 RF00005   long                 -          cm       19      
 tRNA5                -         long                 -          cm        1       52   100097   100150      +    3'    3 0.59   0.0   25.9   3.7e-05 !        72  100150 -
 tRNA                 RF00005   long                 -          cm        1       51   100097   100150      +    3'    3 0.59   0.0   23.3    0.0019 !        71  100150 tRNA
 tRNA                 RF00005   long                 -          cm        9       38    13541    13511      - 5'&3'    5 0.42   0.0   10.8         6 ?        71  100150 tRNA
+== trio.cm snr_q3.fa --noali -E 1000
+# cmscan :: search sequence(s) against a CM database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query sequence file:                   snr_q3.fa
+# target CM database:                    trio.cm
+# tabular output of hits:                tbl
+# show alignments in output:             no
+# sequence reporting threshold:          E-value <= 1000
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       c0_5p_snR75-sample1  [L=90]
+Hit scores:
+ rank     E-value  score  bias  modelname  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  --------- ------ ------   --- ----- ----  -----------
+  (1) !   2.2e-07   19.4   0.0  snR75          3     89 + hmm     - 0.45  Small nucleolar RNA snR75
+
+
+Internal HMM-only pipeline statistics summary: (run for model(s) with zero basepairs)
+--------------------------------------------------------------------------------------
+Query sequence(s):                                               1  (180 residues searched)
+Target model(s):                                                 1  (88 consensus positions)
+Windows   passing  local HMM SSV           filter:               1  (0.5); expected (0.02)
+Windows   passing  local HMM MSV      bias filter:               1  (0.5); expected (0.02)
+Windows   passing  local HMM Viterbi       filter:               1  (0.5); expected (0.001)
+Windows   passing  local HMM Forward       filter:               1  (0.5); expected (1e-05)
+Total HMM hits reported:                                         1  (0.4833)
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query sequence(s):                                               1  (180 residues searched)
+Query sequences re-searched for truncated hits:                  1  (540.0 residues re-searched, avg per model)
+Target model(s):                                                 2  (143 consensus positions)
+Windows   passing  local HMM SSV           filter:               1  (0.05903); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:               0  (0); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:               0  (0); expected (0.02)
+Windows   passing glocal HMM Forward       filter:               0  (0); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:               0  (0); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:               0  (0); expected (0.02)
+Envelopes passing  local CM  CYK           filter:               0  (0); expected (0.0001)
+Total CM hits reported:                                          0  (0); includes 0 truncated hit(s)
+
+Total CM and HMM hits reported:                                  1
+
+//
+Query:       c3_ends_snR75-sample4  [L=300]
+Hit scores:
+ rank     E-value  score  bias  modelname  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  --------- ------ ------   --- ----- ----  -----------
+
+   [No hits detected that satisfy reporting thresholds]
+
+
+Internal HMM-only pipeline statistics summary: (run for model(s) with zero basepairs)
+--------------------------------------------------------------------------------------
+Query sequence(s):                                               1  (600 residues searched)
+Target model(s):                                                 1  (88 consensus positions)
+Windows   passing  local HMM SSV           filter:               2  (0.2867); expected (0.02)
+Windows   passing  local HMM MSV      bias filter:               2  (0.2867); expected (0.02)
+Windows   passing  local HMM Viterbi       filter:               1  (0.15); expected (0.001)
+Windows   passing  local HMM Forward       filter:               0  (0); expected (1e-05)
+Total HMM hits reported:                                         0  (0)
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query sequence(s):                                               1  (600 residues searched)
+Query sequences re-searched for truncated hits:                  1  (616.0 residues re-searched, avg per model)
+Target model(s):                                                 2  (143 consensus positions)
+Windows   passing  local HMM SSV           filter:               1  (0.04605); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:               0  (0); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:               0  (0); expected (0.02)
+Windows   passing glocal HMM Forward       filter:               0  (0); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:               0  (0); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:               0  (0); expected (0.02)
+Envelopes passing  local CM  CYK           filter:               0  (0); expected (0.0001)
+Total CM hits reported:                                          0  (0); includes 0 truncated hit(s)
+
+Total CM and HMM hits reported:                                  0
+
+//
+Query:       c7_ends_snR75-sample8  [L=211]
+Hit scores:
+ rank     E-value  score  bias  modelname  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  --------- ------ ------   --- ----- ----  -----------
+  (1) !   3.6e-07   19.9   0.0  snR75          7     81 + hmm     - 0.48  Small nucleolar RNA snR75
+  (2) !   6.9e-05   12.5   0.0  snR75        142    203 + hmm     - 0.47  Small nucleolar RNA snR75
+
+
+Internal HMM-only pipeline statistics summary: (run for model(s) with zero basepairs)
+--------------------------------------------------------------------------------------
+Query sequence(s):                                               1  (422 residues searched)
+Target model(s):                                                 1  (88 consensus positions)
+Windows   passing  local HMM SSV           filter:               1  (0.5); expected (0.02)
+Windows   passing  local HMM MSV      bias filter:               1  (0.5); expected (0.02)
+Windows   passing  local HMM Viterbi       filter:               1  (0.5); expected (0.001)
+Windows   passing  local HMM Forward       filter:               1  (0.5); expected (1e-05)
+Total HMM hits reported:                                         2  (0.3246)
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query sequence(s):                                               1  (422 residues searched)
+Query sequences re-searched for truncated hits:                  1  (813.0 residues re-searched, avg per model)
+Target model(s):                                                 2  (143 consensus positions)
+Windows   passing  local HMM SSV           filter:               1  (0.03806); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:               0  (0); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:               0  (0); expected (0.02)
+Windows   passing glocal HMM Forward       filter:               0  (0); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:               0  (0); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:               0  (0); expected (0.02)
+Envelopes passing  local CM  CYK           filter:               0  (0); expected (0.0001)
+Total CM hits reported:                                          0  (0); includes 0 truncated hit(s)
+
+Total CM and HMM hits reported:                                  2
+
+//
+[ok]
+=- tblout
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+snR75                RF01185   c0_5p_snR75-sample1  -         hmm        7       87        3       89      +     -    6 0.45   0.0   19.4   2.2e-07 !   Small nucleolar RNA snR75
+snR75                RF01185   c7_ends_snR75-sample8 -         hmm       16       87        7       81      +     -    6 0.48   0.0   19.9   3.6e-07 !   Small nucleolar RNA snR75
+snR75                RF01185   c7_ends_snR75-sample8 -         hmm        6       66      142      203      +     -    6 0.47   0.0   12.5   6.9e-05 !   Small nucleolar RNA snR75
