@@ -5,6 +5,7 @@
 //! write HMMER-compatible `--tblout`/`--domtblout` tables. The scope is in `docs/scope.md` and
 //! the design, including how results are kept bit-identical to HMMER 3.4, in `docs/design.md`.
 
+pub mod align;
 pub mod alphabet;
 pub mod bg;
 pub mod cfmt;
