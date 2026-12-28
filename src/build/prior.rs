@@ -5,7 +5,7 @@
 //! values and the order in which they are summed are the C code's, so the estimates are
 //! bit-identical.
 
-use super::vec::{dlog_norm, dnorm, dsum, log, log_gamma};
+use super::vec::{dlog_norm, dnorm, dsum, log, log_gamma, log_gamma_n};
 use crate::alphabet::Alphabet;
 
 /// A mixture Dirichlet (`ESL_MIXDCHLET`), with the count-independent terms cached.
@@ -22,6 +22,8 @@ pub struct MixDchlet {
     lg_alpha: Vec<Vec<f64>>,
     /// `LogGamma(sum2)`, with sum2 the plain running sum of `alpha[c]`.
     lg_sum2: Vec<f64>,
+    /// `LogGamma(1)`, the count term of a zero count.
+    lg1: f64,
 }
 
 impl MixDchlet {
@@ -44,6 +46,7 @@ impl MixDchlet {
                 .iter()
                 .map(|a| log_gamma(a.iter().fold(0.0, |s, &x| s + x)))
                 .collect(),
+            lg1: log_gamma(1.0),
             alpha,
         }
     }
@@ -63,28 +66,72 @@ impl MixDchlet {
             // a one-component mixture's posterior is exactly 1 (log-normalising one finite value)
             postq[0] = 1.0;
         } else {
-            // terms of esl_dirichlet_logpdf_c that depend only on the counts
-            let mut lg_c1 = [0.0f64; 32];
+            // esl_dirichlet_logpdf_c for each component. A zero count (most residues in most
+            // columns) needs no LogGamma: LogGamma(0 + 1) is one constant and LogGamma(alpha +
+            // 0) the cached LogGamma(alpha). The others are computed in one batch, each the
+            // double the C code computes, and summed in the C code's order.
+            const MAXK: usize = 32;
+            const NX: usize = 16 * (MAXK + 1) + MAXK + 1;
+            assert!(k <= MAXK);
+            let mut nz = [0usize; MAXK];
+            let mut nnz = 0;
             let mut sum3 = 0.0f64;
-            for a in 0..k {
-                sum3 += c[a];
-                lg_c1[a] = log_gamma(c[a] + 1.0);
+            for (a, &ca) in c.iter().enumerate() {
+                sum3 += ca;
+                if ca != 0.0 {
+                    nz[nnz] = a;
+                    nnz += 1;
+                }
             }
-            let lg_sum3 = log_gamma(sum3 + 1.0);
+            let nz = &nz[..nnz];
+            // xs: the count terms and sum3 + 1, then per component its alpha + count terms and
+            // its sum1
+            let mut xs = [0.0f64; NX];
+            for (x, &a) in xs.iter_mut().zip(nz) {
+                *x = c[a] + 1.0;
+            }
+            xs[nnz] = sum3 + 1.0;
+            // each component's sum1, summed over a in order; the components side by side
+            let mut sum1 = [0.0f64; 16];
+            for a in 0..k {
+                for (s, al) in sum1.iter_mut().zip(&self.alpha) {
+                    *s += c[a] + al[a];
+                }
+            }
+            let mut nx = nnz + 1;
             for j in 0..nq {
                 if self.q[j] > 0.0 {
                     let alpha = &self.alpha[j];
-                    let lga = &self.lg_alpha[j];
-                    let mut logp = 0.0f64;
-                    let mut sum1 = 0.0f64;
-                    for a in 0..k {
-                        sum1 += c[a] + alpha[a];
-                        let a1 = log_gamma(alpha[a] + c[a]);
-                        logp += a1 - lg_c1[a] - lga[a];
+                    for (x, &a) in xs[nx..].iter_mut().zip(nz) {
+                        *x = alpha[a] + c[a];
                     }
-                    let a1 = log_gamma(sum1);
-                    logp += self.lg_sum2[j] + lg_sum3 - a1;
+                    xs[nx + nnz] = sum1[j];
+                    nx += nnz + 1;
+                }
+            }
+            let mut lg = [0.0f64; NX];
+            log_gamma_n(&xs[..nx], &mut lg);
+            let mut lg_c1 = [self.lg1; MAXK];
+            for (m, &a) in nz.iter().enumerate() {
+                lg_c1[a] = lg[m];
+            }
+            let lg_sum3 = lg[nnz];
+            let mut off = nnz + 1;
+            for j in 0..nq {
+                if self.q[j] > 0.0 {
+                    let lga = &self.lg_alpha[j];
+                    let mut a1 = [0.0f64; MAXK];
+                    a1[..k].copy_from_slice(lga);
+                    for (m, &a) in nz.iter().enumerate() {
+                        a1[a] = lg[off + m];
+                    }
+                    let mut logp = 0.0f64;
+                    for a in 0..k {
+                        logp += a1[a] - lg_c1[a] - lga[a];
+                    }
+                    logp += self.lg_sum2[j] + lg_sum3 - lg[off + nnz];
                     postq[j] = self.logq[j] + logp;
+                    off += nnz + 1;
                 } else {
                     postq[j] = f64::NEG_INFINITY;
                 }
@@ -95,9 +142,9 @@ impl MixDchlet {
         p.iter_mut().for_each(|x| *x = 0.0);
         for j in 0..nq {
             let denom = totc + self.totalpha[j];
-            let alpha = &self.alpha[j];
-            for a in 0..k {
-                p[a] += postq[j] * (c[a] + alpha[a]) / denom;
+            let pq = postq[j];
+            for ((pa, &ca), &al) in p.iter_mut().zip(c).zip(&self.alpha[j]) {
+                *pa += pq * (ca + al) / denom;
             }
         }
         dnorm(p);
