@@ -481,6 +481,109 @@ file"); mmhm ran regardless. mmhm now makes Easel's guess the same way and fails
 (`tests/cli.rs` checks the 4000-residue boundary), and that case passes `--dna`.
 
 
+## nhmmer `--max` with small models (round 3, December 2026)
+
+The aim: the 52 telomere-repeat models x the 49 organelle contigs with `--max`, one thread,
+the row of the table above where mmhm was slowest against HMMER, at least as fast as HMMER
+with the tables unchanged. The 355 s there is df3ffbd's; by 0.1.4 (1eb20f6) later rounds had
+already brought it under HMMER on the nodes measured: HMMER 352.4 s, 1eb20f6 319.5 s (node-13-15,
+LSF 770566), and 360.2 against 339.9 s on node-14-14 (LSF 769613). This round takes it well
+below, on that case and on the others that run trace ensembles.
+
+Where the time went (perf, cpu-clock, both programs on node-13-15 in LSF 770566). 1eb20f6:
+the region trace ensembles 41% (`region_trace_ensemble` 32.2%, `Trace::append`, `index` and
+`reverse` 8.9%), Forward and Backward on the regions 25.4%, rebuilding the Forward emissions
+for each envelope (`update_fwd_emissions`) 8.8%, decoding and optimal accuracy 5.6%,
+clustering the ensemble 3.1%, the filters about 7%. HMMER: Forward 15.9%, Backward 13.1%, the
+ensembles about 36% (`esl_rnd_FChoose` 7.4, `esl_vec_FNorm` 7.2, `p7_StochasticTrace` 5.5,
+`p7_Null2_ByTrace` 5.0, `p7_trace_Reverse` 3.9, `link_spsamples` 3.8, `p7_trace_Append` 2.3,
+`p7_trace_Index` 2.0), the emissions about 10% (`esl_abc_FExpectScVec` 3.1, `esl_sse_expf`
+3.1, `log` 1.9, `p7_oprofile_UpdateFwdEmissionScores` 1.7), SSV 5.9%, Viterbi 3.8%.
+
+What changed, each step keeping every table identical:
+
+- **Domains sampled straight from the Forward matrix** (`dp/stotrace.rs`, `Sampler`). For each
+  of a region's 200 samples HMMER builds a stochastic trace, reverses it, indexes it and keeps
+  only the domains' coordinates. The sampler walks the same path with the same random numbers
+  but builds no trace: it records the domains (backwards) as it passes E and B states, and
+  stops at the first N state (the rest is N states down to S, with no draws). The choices are
+  `esl_rnd_FChoose`'s, worked out with fewer operations: the thresholds of C, J and B
+  (running sums of the normalised path probabilities over their total, summed as `fchoose`
+  sums them) depend only on the row and are computed once a row for all samples; E(i)'s cell is
+  found by binary search on the row's kept running sums (they never fall, every term being
+  +0 or more; rows with a negative or NaN cell, or a number past the last sum, take HMMER's
+  scan); and an M, D or I state's thresholds depend only on its cell, so they are kept in an
+  open-addressing table for the region (77% of the M, D and I steps revisit a cell: 33.1M
+  visits to 7.5M cells on four genomes; 160 KB to 10 MB, reset per region).
+  `sampler_matches_stochastic_traces` checks it against `stochastic_trace` + `Trace::index`
+  on 87,600 samples (fixture models, random and repeat targets) and
+  `kept_e_sums_draw_as_the_scan` the E search against the scan, negative rows included.
+- **No null2 in the long-target ensembles.** HMMER's nhmmer never reads `n2sc` after a region's
+  ensemble (null2 comes from the envelopes' own decoding), so the sampler counts null2 only for
+  the protein pipelines (hmmsearch, hmmscan), during the walk (`Null2Work::count`).
+- **Clustering** (`spensemble.rs`): members grouped by a counting sort instead of a scan per
+  cluster, and `link` returns at once when two samples don't overlap and an overlap is required.
+- **Forward emissions per envelope** (`update_fwd_emissions`): the degenerate codes'
+  denominators once per call, each residue's score x frequency once per node, the degenerate
+  sums one code at a time over all nodes (residues added in ascending order, as
+  `esl_abc_FExpectScVec`), and HMMER's striped `esl_sse_expf` eight lanes at a time with AVX2
+  (`dp/expf8.rs`: the same steps in the same order with no FMA, flushing only the input and
+  the final product, the only places a subnormal can change the result; bit for bit
+  `sse_expf4` on all 2^32 floats, `cargo test --release -- --ignored expf8_all_inputs`, 15 s on
+  16 threads). 142 to 72 us a call at M = 317 (microbenchmark);
+  `rebuilt_emissions_match_the_first_version` compares 234 cases with the first version.
+
+### Checks
+
+`cargo test --release` (every target, `golden`, `longtarget_ref` and `longtarget_vector`
+among them) and the debug library tests pass; fmt and clippy are clean. On the farm, binary
+b8fab7e at `--cpu 0` and `--cpu 4`, tables compared byte for byte apart from the trailer's
+option, directory and date lines:
+
+- `opt_par/run2.sh`'s 32 cases (LSF 774074 and 774075): the hmmsearch cases of
+  `fb_ref/cases.txt` against HMMER rerun on the node, 36 of 36 comparisons identical (620,400
+  `--tblout` and `--domtblout` rows, summed over the comparisons as below); the nhmmer cases of
+  `nhmmer_ref/cases.txt` against HMMER's cached tables, 40 of 40 identical (98,624 rows; te40 x
+  Arabidopsis 9,095 rows a table, mmhm 30,306 s at `--cpu 0` and 15,888 s at `--cpu 4` with
+  6.7 GB, HMMER 31,330 s at `--cpu 0`); the three stage dumps against `p7ref`, identical
+  (482,983, 57,659 and 181,049 lines).
+- `scan_ref`'s 11 hmmscan cases (LSF 774076): 44 of 44 identical (296,682 rows).
+- `nhscan_ref`'s 12 nhmmscan cases (LSF 774077): 24 of 24 identical (62,406 rows).
+
+### Timings
+
+LSF 774078: each case on one node, HMMER 3.4 at `--cpu 0` once, then 1eb20f6 (0.1.4) and
+b8fab7e in turn, three rounds at `--cpu 0` and three at `--cpu 4` (the order swapped each
+round); medians in seconds, every table identical to HMMER's. Cases 1-6 are `opt_dd/bigtime.sh`'s
+(the table above), then the telomere repeats on Arabidopsis and Pfam-A with the defaults.
+
+| case | node | HMMER | 1eb20f6 | b8fab7e | change | 1eb20f6 `--cpu 4` | b8fab7e `--cpu 4` | change |
+|------|------|-------|---------|---------|--------|-------------------|-------------------|--------|
+| te_T (hmmsearch) | 13-10 | 91.8 | 54.6 | 50.3 | -7.9% | 17.3 | 17.9 | +3.6% |
+| max_te (hmmsearch) | 14-11 | 235.6 | 148.8 | 142.3 | -4.4% | 68.5 | 68.1 | -0.6% |
+| Pfam-A defaults (hmmsearch) | 14-12 | 76.8 | 36.5 | 35.5 | -3.0% | 17.4 | 17.7 | +1.5% |
+| barrnap x organelles | 11-4-4 | 303.9 | 268.3 | 261.5 | -2.5% | 109.0 | 107.2 | -1.6% |
+| **tr52 x organelles `--max`** | 11-5-1 | 290.1 | 299.6 | **213.2** | -28.8% | 121.0 | 87.5 | -27.7% |
+| tr52 x Arabidopsis | 13-25 | 351.6 | 184.0 | 169.9 | -7.6% | 71.2 | 64.2 | -9.9% |
+| barrnap x Arabidopsis | 14-09 | 1488.6 | 879.6 | 874.0 | -0.6% | 230.6 | 222.4 | -3.5% |
+| Dfam (40) x organelles | 13-07 | 1745.5 | 1241.6 | 1224.8 | -1.4% | 428.2 | 430.1 | +0.5% |
+
+On the target case b8fab7e takes 26.5% less time than HMMER (1eb20f6 was 3% slower than HMMER on
+this node, 6-9% faster on the two above: nodes differ). The other gains are the cases whose
+ensembles or envelopes count; at `--cpu 4` the short cases spread by more than the differences
+(te_T 13.8 to 18.4 s, and one Dfam run took 706 s). Peak memory at one thread: tr52 x
+organelles 134 to 142 MB, tr52 x Arabidopsis 259 to 294 MB (the sampler's kept E sums, at most
+16 MB, and its cell table, at most 10 MB, per thread), the rest within the runs' spread (HMMER:
+29 and 40 MB on those two). Within the round, 74db409 (the sampler, clustering and the first
+emission changes) against b8fab7e (the eight-wide expf and the degenerate sums), alternating
+three times on node-13-24 (LSF 772712): 279.8 and 263.6 s.
+
+Where the time goes now (perf on agentic1, b8fab7e, the 52 models x the Acaena mitogenome
+`--max`: 5.4 s, HMMER 10.0 s on the same machine): Forward and Backward on the regions 29.7%,
+on the envelopes 15.2%, the ensembles 11.9%, decoding and optimal accuracy 8.6%, the filters
+11.6%, the emissions 4.1% (`log` included). Forward/Backward is what is left to gain, as under
+"Forward/Backward speed".
+
 ## Threads, memory and filters (round 2, December 2026)
 
 Every change below keeps the tables identical to HMMER 3.4's at any `--cpu`; how that was
