@@ -1527,3 +1527,85 @@ pub fn backward_batch(om: &OProfile, jobs: &mut [BckJob], full: bool) {
         );
     }
 }
+
+/// The guards on the bounds' structure, which random models rarely reach: each broken
+/// precondition takes away exactly the bound or the skipping that relied on it.
+#[cfg(test)]
+mod guard_tests {
+    use super::*;
+
+    /// Bounds with every precondition met, then `f` applied.
+    fn tb(f: impl FnOnce(&mut TBounds)) -> TBounds {
+        let mut t = TBounds {
+            t: [0.5; 8],
+            ok: true,
+            bm_all: true,
+            d_ok: true,
+            i_ok: true,
+            bi_ok: true,
+            dd_le1: true,
+        };
+        f(&mut t);
+        t
+    }
+    const R: RBound = RBound {
+        nz: 0.5,
+        all: true,
+        ok: true,
+    };
+    // the row before: every bound 1; or I's unknown, so that this row's comes only from M's
+    const P: FwdB = FwdB {
+        m_nz: 1.0,
+        m_lo: 1.0,
+        d_nz: 1.0,
+        i_nz: 1.0,
+    };
+    const P0: FwdB = FwdB { i_nz: 0.0, ..P };
+    const BP: BckB = BckB { m: 1.0, i: 1.0 };
+    const BP0: BckB = BckB { m: 1.0, i: 0.0 };
+
+    #[test]
+    fn broken_preconditions_take_their_bounds_away() {
+        let all = tb(|_| ());
+        let p = fwd_plan(&all, R, 1.0, P);
+        assert!(p.fast && p.fast_dd && p.tau > 0.0 && p.b.m_lo > 0.0 && p.b.d_nz > 0.0);
+        assert!(fwd_plan(&all, R, 1.0, P0).b.i_nz > 0.0);
+        assert!(bck_plan(&all, R, BP).0 && bck_plan(&all, R, BP0).1 > 0.0);
+        assert!(bck_tail_plan(&all, 1.0).1 > 0.0);
+
+        // a tDD > 1: nothing dropped from the D->D passes, in either direction
+        let t = tb(|t| t.dd_le1 = false);
+        let p = fwd_plan(&t, R, 1.0, P);
+        assert!(p.tau == 0.0 && !p.fast_dd);
+        let (_, tau, fast_dd, _) = bck_tail_plan(&t, 1.0);
+        assert!(tau == 0.0 && !fast_dd);
+        // a D cell with no M->D move into it: no bound on D, so nothing that needs one
+        let p = fwd_plan(&tb(|t| t.d_ok = false), R, 1.0, P);
+        assert!(p.b.d_nz == 0.0 && p.tau == 0.0 && !p.fast_dd && !p.fast);
+        // an I cell with no M->I move into it: I's bound only from the I cells before
+        assert!(fwd_plan(&tb(|t| t.i_ok = false), R, 1.0, P0).b.i_nz == 0.0);
+        // a Backward I cell with no I->M move out
+        assert!(bck_plan(&tb(|t| t.bi_ok = false), R, BP0).1 == 0.0);
+        // glocal (a tBM of 0), or a zero odds: no lower bound on M
+        assert!(fwd_plan(&tb(|t| t.bm_all = false), R, 1.0, P).b.m_lo == 0.0);
+        let r = RBound { all: false, ..R };
+        assert!(fwd_plan(&all, r, 1.0, P).b.m_lo == 0.0 && bck_plan(&all, r, BP0).1 == 0.0);
+        // a -0, negative or NaN parameter: nothing skipped
+        let t = tb(|t| t.ok = false);
+        assert!(!fwd_plan(&t, R, 1.0, P).fast && !bck_plan(&t, R, BP).0);
+        assert!(!bck_tail_plan(&t, 1.0).0);
+        let r = RBound { ok: false, ..R };
+        assert!(!fwd_plan(&all, r, 1.0, P).fast && !bck_plan(&all, r, BP).0);
+        for (v, ok) in [
+            (0.0, true),
+            (-0.0, false),
+            (-1.0, false),
+            (f32::NAN, false),
+            (INF, true),
+        ] {
+            assert_eq!(nonneg(v), ok, "{v:?}");
+        }
+        let lanes = |x: f32| [F4::from_array([0.5, 0.5, x, 0.5])];
+        assert!(RBound::of(&lanes(0.5), 4, 1).ok && !RBound::of(&lanes(-0.0), 4, 1).ok);
+    }
+}
