@@ -5,12 +5,12 @@
 
 use crate::dp::f4::F4;
 use crate::dp::fwdback::{
-    BckJob, DpRange, FMatrix, FwdJob, Xf, backward_batch, backward_with, bck_dd_rest, dd_plan_for,
-    forward_batch, forward_with, fwd_dd_rest, half_gap_for, ways,
+    BckJob, D_, DpRange, FMatrix, FwdJob, I_, M_, Xf, backward_batch, backward_with, bck_dd_rest,
+    dd_plan_for, forward_batch, forward_with, fwd_dd_rest, half_gap_for, ways, xc,
 };
 use crate::dp::fwdback_ref::{self as old, backward_ref, forward_ref};
 use crate::dp::testrand::{Rand, fixture_models, random_seq, resized};
-use crate::oprofile::{OProfile, nqf};
+use crate::oprofile::{OProfile, nqf, ots};
 use crate::profile::xs;
 use crate::{Bg, Hmm, Mode, Profile};
 
@@ -69,6 +69,131 @@ fn compare(om: &OProfile, rf: &[F4], xf: &Xf, xfb: &Xf, dsq: &[u8], what: &str) 
     }
 }
 
+/// Checks what the 4-lane kernels assume when they skip the flush, on full matrices. The bounds
+/// kept for each row hold for its cells: Forward, each M cell of a real node >= `m_lo` (or NaN)
+/// and each M, D and I cell 0, NaN, +inf or >= its `nz` bound; Backward, each M and D cell >=
+/// `m` (or NaN, padding included) and each I cell 0, NaN, +inf or >= `i`. And where a row's
+/// main loop ran plain, none of its products is a positive subnormal (each worked out here
+/// from the row before, as HMMER computes it). Returns the rows with a lower bound on every M
+/// cell above 0, and the plain rows checked.
+fn check_bounds(
+    om: &OProfile,
+    rf: &[F4],
+    xf: &Xf,
+    xfb: &Xf,
+    dsq: &[u8],
+    what: &str,
+) -> (usize, usize) {
+    let (m, nq) = (om.m, nqf(om.m));
+    let nz = |v: f32, b: f32| v.is_nan() || v == 0.0 || v == f32::INFINITY || v >= b;
+    let lo = |v: f32, b: f32| v.is_nan() || v >= b;
+    let sub = |v: f32| v > 0.0 && v < f32::MIN_POSITIVE;
+    let ftz = |v: f32| if sub(v) { 0.0 } else { v };
+    // node k's cell `s` of row i (0 outside the model's segments), transition j, odds of c
+    let cell = |mx: &FMatrix, i: usize, s: usize, k: usize| {
+        if k == 0 || k > 4 * nq {
+            return 0.0;
+        }
+        let (q, z) = ((k - 1) % nq, (k - 1) / nq);
+        mx.dp[i * 3 * nq + 3 * q + s].to_array()[z]
+    };
+    let t = |j: usize, k: usize| {
+        if k > 4 * nq {
+            return 0.0;
+        }
+        let (v, z) = tpos(nq, j, k);
+        om.tf4[v].to_array()[z]
+    };
+    let odds = |c: u8, k: usize| {
+        if k > 4 * nq {
+            return 0.0;
+        }
+        let (q, z) = ((k - 1) % nq, (k - 1) / nq);
+        rf[c as usize * nq + q].to_array()[z]
+    };
+    let (mut live, mut plain) = (0, 0);
+    let mut f = FMatrix::new();
+    ways::record_rows(true);
+    let ok = forward_with(om, rf, xf, dsq, &mut f, true).is_ok();
+    for (i, [m_nz, m_lo, d_nz, i_nz], fast) in ways::record_rows(false) {
+        if !ok {
+            break;
+        }
+        let w = |k: usize| {
+            format!("{what}: Forward row {i}, node {k}, bounds {m_nz:e} {m_lo:e} {d_nz:e} {i_nz:e}")
+        };
+        for k in 1..=4 * nq {
+            let (mv, dv, iv) = (cell(&f, i, M_, k), cell(&f, i, D_, k), cell(&f, i, I_, k));
+            assert!(
+                nz(mv, m_nz) && nz(dv, d_nz) && nz(iv, i_nz),
+                "{}: M {mv:e} D {dv:e} I {iv:e}",
+                w(k)
+            );
+            assert!(k > m || lo(mv, m_lo), "{}: M {mv:e}", w(k));
+            if fast {
+                let into = [
+                    f.xmx[i - 1][xc::B] * t(ots::BM, k),
+                    cell(&f, i - 1, M_, k - 1) * t(ots::MM, k),
+                    cell(&f, i - 1, I_, k - 1) * t(ots::IM, k),
+                    cell(&f, i - 1, D_, k - 1) * t(ots::DM, k),
+                ];
+                let sv = into.iter().fold(0.0, |a, &p| a + ftz(p));
+                let mk = sv * odds(dsq[i - 1], k);
+                let rest = [
+                    mk,
+                    ftz(mk) * t(ots::MD, k),
+                    cell(&f, i - 1, M_, k) * t(ots::MI, k),
+                    cell(&f, i - 1, I_, k) * t(ots::II, k),
+                ];
+                for (n, p) in into.iter().chain(&rest).enumerate() {
+                    assert!(!sub(*p), "{}: plain, but product {n} is {p:e}", w(k));
+                }
+            }
+        }
+        live += usize::from(m_lo > 0.0);
+        plain += usize::from(fast);
+    }
+    if dsq.is_empty() {
+        return (live, plain);
+    }
+    let mut b = FMatrix::new();
+    ways::record_rows(true);
+    let ok = backward_with(om, rf, xfb, dsq, &f, &mut b, true).is_ok();
+    for (i, [mb, ib, _, _], fast) in ways::record_rows(false) {
+        if !ok {
+            break;
+        }
+        let w = |k: usize| format!("{what}: Backward row {i}, node {k}, bounds {mb:e} {ib:e}");
+        let mp = |k: usize| cell(&b, i + 1, M_, k) * odds(dsq[i], k);
+        for k in 1..=4 * nq {
+            let (mv, dv, iv) = (cell(&b, i, M_, k), cell(&b, i, D_, k), cell(&b, i, I_, k));
+            assert!(
+                lo(mv, mb) && lo(dv, mb) && nz(iv, ib),
+                "{}: M {mv:e} D {dv:e} I {iv:e}",
+                w(k)
+            );
+            if fast {
+                let (m1, m2, ip) = (ftz(mp(k)), ftz(mp(k + 1)), cell(&b, i + 1, I_, k));
+                let products = [
+                    mp(k),
+                    ip * t(ots::II, k),
+                    m2 * t(ots::IM, k + 1),
+                    m2 * t(ots::DM, k + 1),
+                    ip * t(ots::MI, k),
+                    m2 * t(ots::MM, k + 1),
+                    m1 * t(ots::BM, k),
+                ];
+                for (n, p) in products.iter().enumerate() {
+                    assert!(!sub(*p), "{}: plain, but product {n} is {p:e}", w(k));
+                }
+            }
+        }
+        live += usize::from(mb > 0.0);
+        plain += usize::from(fast);
+    }
+    (live, plain)
+}
+
 /// Lane `z` of segment `q` of every transition vector of kind `j` (0..7 in `ots` order, 7 DD),
 /// as (vector index, lane) pairs, for node `k` (1-based).
 fn tpos(nq: usize, j: usize, k: usize) -> (usize, usize) {
@@ -83,10 +208,12 @@ fn set_t(om: &mut OProfile, j: usize, k: usize, f: impl Fn(f32) -> f32) {
     om.tf4[v] = F4::from_array(a);
 }
 
-/// Changes `om`'s transitions (before any Forward has run on it) in one of 8 ways: none; one
+/// Changes `om`'s transitions (before any Forward has run on it) in one of 9 ways: none; one
 /// kind scaled down by up to 1e-36; every tDD close to 1 (long D->D chains); zeros that break
-/// the bounds' structure (a tBM, a tMD with tDD > 0, a tMI with tII > 0, a tIM); a -0; every
-/// transition scaled down; a tDD > 1; a tiny tDD.
+/// the bounds' structure (a tBM, a tMD with tDD > 0, a tMI with tII > 0, a tIM); a -0, or a
+/// node of them; every transition scaled down; tDD > 1 along up to 16 nodes; a tiny tDD; and
+/// tMD and tIM zero at about half the nodes, with tDD and tII scaled down by up to 1e-36 (D
+/// and I cells fed only by their own chains).
 fn perturb(om: &mut OProfile, kind: usize, rng: &mut Rand) {
     let (m, nq) = (om.m, nqf(om.m));
     let node = |rng: &mut Rand| 1 + rng.below(m);
@@ -116,7 +243,13 @@ fn perturb(om: &mut OProfile, kind: usize, rng: &mut Rand) {
         }
         4 => {
             let (j, k) = (rng.below(8), 1 + rng.below(4 * nq));
-            set_t(om, j, k, |_| -0.0);
+            if rng.below(2) == 0 {
+                set_t(om, j, k, |_| -0.0);
+            } else {
+                for j in 0..8 {
+                    set_t(om, j, k, |_| -0.0);
+                }
+            }
         }
         5 => {
             let s = 10f32.powi(-(rng.below(14) as i32));
@@ -126,11 +259,24 @@ fn perturb(om: &mut OProfile, kind: usize, rng: &mut Rand) {
         }
         6 => {
             let k = node(rng);
-            set_t(om, 7, k, |v| if v > 0.0 { 1.25 } else { v });
+            for k in k..(k + 1 + rng.below(16)).min(m + 1) {
+                set_t(om, 7, k, |v| if v > 0.0 { 1.25 } else { v });
+            }
         }
         7 => {
             let k = node(rng);
             set_t(om, 7, k, |v| if v > 0.0 { 1e-30 } else { v });
+        }
+        8 => {
+            let s = 10f32.powi(-(rng.below(37) as i32));
+            for k in 1..=m {
+                if rng.below(2) == 0 {
+                    set_t(om, 4, k, |_| 0.0);
+                    set_t(om, 2, k, |_| 0.0);
+                }
+                set_t(om, 7, k, |v| v * s);
+                set_t(om, 6, k, |v| v * s);
+            }
         }
         _ => {}
     }
@@ -245,7 +391,7 @@ fn target(rng: &mut Rand, hmm: &Hmm, cons: &[u8]) -> Vec<u8> {
 fn kernels_match_reference() {
     let mut rng = Rand(0x0123_4567_89ab_cdef);
     let before = ways::counts();
-    let mut cases = 0;
+    let (mut cases, mut live, mut plain) = (0, 0, 0);
     for (n, hmm) in models().iter().enumerate() {
         let bg = Bg::new(hmm.alphabet);
         let cons = consensus(hmm);
@@ -254,7 +400,7 @@ fn kernels_match_reference() {
             .enumerate()
         {
             let gm = Profile::config(hmm, &bg, 100, mode);
-            for kind in 0..8 {
+            for kind in 0..9 {
                 if (mi > 0 || hmm.m > 300) && rng.below(3) != 0 {
                     continue;
                 }
@@ -272,15 +418,21 @@ fn kernels_match_reference() {
                         dsq.len()
                     );
                     compare(&om, rf, &xf, &xfb, &dsq, &what);
+                    let (l, p) = check_bounds(&om, rf, &xf, &xfb, &dsq, &what);
+                    (live, plain) = (live + l, plain + p);
                     cases += 1;
                 }
             }
         }
     }
     let w = ways::since(before);
-    eprintln!("{cases} cases; rows plain/flushed {:?}", &w[..ways::PFWD]);
+    eprintln!(
+        "{cases} cases, {live} rows with a lower bound on M, {plain} plain rows' products checked; rows plain/flushed {:?}",
+        &w[..ways::PFWD]
+    );
     // every way taken, plain and flushed, many times
     assert!(w[..ways::PFWD].iter().all(|&n| n > 100), "{w:?}");
+    assert!(live > 10000 && plain > 10000, "{live} {plain}");
 }
 
 /// A target, its own emission table if any, and its special transitions for Forward and for
@@ -364,7 +516,7 @@ fn batches_match_reference() {
             .enumerate()
         {
             let gm = Profile::config(hmm, &bg, 100, mode);
-            for kind in 0..8 {
+            for kind in 0..9 {
                 if (mi > 0 || hmm.m > 300) && rng.below(3) != 0 {
                     continue;
                 }

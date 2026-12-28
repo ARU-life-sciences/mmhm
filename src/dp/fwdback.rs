@@ -630,6 +630,24 @@ pub(crate) mod ways {
     pub(crate) const N_WAYS: usize = 18;
     thread_local! {
         static N: [Cell<u64>; N_WAYS] = Default::default();
+        static ROWS: std::cell::RefCell<Option<Vec<Row>>> = const {
+            std::cell::RefCell::new(None)
+        };
+    }
+    /// What the 4-lane kernels kept for a row: its index, the bounds on its cells after its
+    /// rescaling (Forward: `[m_nz, m_lo, d_nz, i_nz]`; Backward: `[m, i, 0, 0]`), and whether
+    /// its main loop ran plain.
+    pub(crate) type Row = (usize, [f32; 4], bool);
+    /// Starts (`on`) or stops recording each row; returns the rows since the last call.
+    pub(crate) fn record_rows(on: bool) -> Vec<Row> {
+        ROWS.with(|r| r.replace(on.then(Vec::new)).unwrap_or_default())
+    }
+    pub(crate) fn row(i: usize, b: [f32; 4], fast: bool) {
+        ROWS.with(|r| {
+            if let Some(v) = r.borrow_mut().as_mut() {
+                v.push((i, b, fast));
+            }
+        });
     }
     /// Counts way `w` (one of the above) plain (`fast`) or flushed.
     pub(crate) fn took(w: usize, fast: bool) {
@@ -882,6 +900,8 @@ pub(crate) fn fwd_row(
         x.b = b;
     }
     mx.xmx[i] = cells;
+    #[cfg(test)]
+    ways::row(i, [x.b.m_nz, x.b.m_lo, x.b.d_nz, x.b.i_nz], plan.fast);
 }
 
 /// The match and insert cells of a Forward row and its first D->D pass (adding M->D and
@@ -1095,6 +1115,8 @@ pub(crate) fn bck_begin(
     }
     bck.totscale = to_f32(log(s as f64));
     bck.xmx[l] = [xe, xn, xj, xb, xc, s];
+    #[cfg(test)]
+    ways::row(l, [b.m, b.i, 0.0, 0.0], false);
     BckX { xn, xj, xc, b }
 }
 
@@ -1163,6 +1185,8 @@ pub(crate) fn bck_row(
     let (fast, i_nz) = bck_plan(tb, rb, x.b);
     #[cfg(test)]
     ways::took(ways::BCK, fast);
+    #[cfg(test)]
+    let fast_main = fast;
     let xb = if fast {
         bck_main::<true>(tq, rv, nxt, cur)
     } else {
@@ -1196,6 +1220,8 @@ pub(crate) fn bck_row(
         x.b = b;
     }
     bck.xmx[i] = cells;
+    #[cfg(test)]
+    ways::row(i, [x.b.m, x.b.i, 0.0, 0.0], fast_main);
 }
 
 /// The match, delete and insert cells of a Backward row before the D->D paths and E's moves;
