@@ -722,6 +722,10 @@ pub fn set_consensus(hmm: &mut Hmm) {
 /// `p7_Builder_MaxLength`: the length at which the probability mass of longer hits falls
 /// below `emit_thresh`, capped at max(M, min(20M, 100000)). Every product is flushed as
 /// HMMER's FTZ/DAZ setting flushes subnormals: long models reach them.
+///
+/// The C code's cells, each the same double: a column's match and insert cells depend only on
+/// the previous column, so they are computed in one vectorisable pass, then the delete chain
+/// and the surviving mass in k order.
 pub fn max_length(hmm: &Hmm, emit_thresh: f64) -> usize {
     let ml = hmm.m;
     if ml == 1 {
@@ -730,55 +734,109 @@ pub fn max_length(hmm: &Hmm, emit_thresh: f64) -> usize {
     let length_bound = ml.max((20 * ml).min(100_000));
     let t = &hmm.t;
     let f = ftz64;
-    let tt = |k: usize, x: usize| t[k][x] as f64;
-    // [state k][column 0/1]
-    let mut mm = vec![[0.0f64; 2]; ml + 1];
-    let mut ii = vec![[0.0f64; 2]; ml + 1];
-    let mut dd = vec![[0.0f64; 2]; ml + 1];
-    mm[1][0] = 1.0;
-    dd[2][0] = tt(1, tr::MD);
-    for k in 3..=ml {
-        dd[k][0] = f(tt(k - 1, tr::DD) * dd[k - 1][0]);
+    // ftz64 of a value that is never negative (every cell is a sum of products of
+    // probabilities). Only products need it: a sum of two flushed values that are never
+    // negative is 0 or at least f64::MIN_POSITIVE, which ftz64 leaves as it is.
+    #[inline(always)]
+    fn fz(x: f64) -> f64 {
+        if x < f64::MIN_POSITIVE { 0.0 } else { x }
     }
-    ii[1][1] = f(tt(1, tr::MI) * mm[1][0]);
-    mm[2][1] = f(tt(1, tr::MM) * mm[1][0]);
+    // the transitions as doubles, by state k; (1 - t) is a float
+    let tv = |x: usize| -> Vec<f64> { t.iter().map(|r| r[x] as f64).collect() };
+    let (tmm, tdm, tim) = (tv(tr::MM), tv(tr::DM), tv(tr::IM));
+    let (tmi, tii, tmd, tdd) = (tv(tr::MI), tv(tr::II), tv(tr::MD), tv(tr::DD));
+    let omd: Vec<f64> = t.iter().map(|r| (1.0f32 - r[tr::MD]) as f64).collect();
+    let odd: Vec<f64> = t.iter().map(|r| (1.0f32 - r[tr::DD]) as f64).collect();
+    let n = ml + 1;
+    assert!(t.len() == n);
+    // columns 1 and 2, then the two alternate as the previous and the current column
+    let mut prev = Col::new(n);
+    let mut cur = Col::new(n);
+    cur.m[1] = 1.0;
+    cur.d[2] = tmd[1];
     for k in 3..=ml {
-        mm[k][1] = f(tt(k - 1, tr::DM) * dd[k - 1][0]);
-        ii[k][1] = 0.0;
-        dd[k][1] = f(f(tt(k - 1, tr::MD) * mm[k - 1][1]) + f(tt(k - 1, tr::DD) * dd[k - 1][1]));
+        cur.d[k] = f(tdd[k - 1] * cur.d[k - 1]);
     }
-    let mut p_sum = f(f(f(mm[ml][0] + mm[ml][1]) + dd[ml][0]) + dd[ml][1]);
-    let mut cp = 0usize;
+    prev.i[1] = f(tmi[1] * cur.m[1]);
+    prev.m[2] = f(tmm[1] * cur.m[1]);
+    for k in 3..=ml {
+        prev.m[k] = f(tdm[k - 1] * cur.d[k - 1]);
+        prev.d[k] = f(f(tmd[k - 1] * prev.m[k - 1]) + f(tdd[k - 1] * prev.d[k - 1]));
+    }
+    let mut p_sum = f(f(f(cur.m[ml] + prev.m[ml]) + cur.d[ml]) + prev.d[ml]);
+    let (mut xa, mut xb) = (vec![0.0f64; n], vec![0.0f64; n]);
     for col in 3..=length_bound {
-        let pp = 1 - cp;
-        let mut surv = 0.0f64;
-        mm[1][cp] = 0.0;
-        dd[1][cp] = 0.0;
-        ii[1][cp] = f(tt(1, tr::II) * ii[1][pp]);
-        surv = f(surv + ii[1][cp]);
-        for k in 2..=ml {
-            mm[k][cp] = f(f(
-                f(tt(k - 1, tr::MM) * mm[k - 1][pp]) + f(tt(k - 1, tr::DM) * dd[k - 1][pp])
-            ) + f(tt(k - 1, tr::IM) * ii[k - 1][pp]));
-            ii[k][cp] = f(f(tt(k, tr::MI) * mm[k][pp]) + f(tt(k, tr::II) * ii[k][pp]));
-            dd[k][cp] =
-                f(f(tt(k - 1, tr::MD) * mm[k - 1][cp]) + f(tt(k - 1, tr::DD) * dd[k - 1][cp]));
-            // (1 - t) is a float
-            let one_md = (1.0f32 - t[k][tr::MD]) as f64;
-            let one_dd = (1.0f32 - t[k][tr::DD]) as f64;
-            surv = f(surv + f(f(ii[k][cp] + f(mm[k][cp] * one_md)) + f(dd[k][cp] * one_dd)));
+        cur.m[1] = 0.0;
+        cur.d[1] = 0.0;
+        cur.i[1] = f(tii[1] * prev.i[1]);
+        // match cells (from state k - 1) and insert cells (state k) of the previous column
+        for ((((((c, &a), &pm), &b), &pd), &e), &pi) in cur.m[2..]
+            .iter_mut()
+            .zip(&tmm[1..ml])
+            .zip(&prev.m[1..ml])
+            .zip(&tdm[1..ml])
+            .zip(&prev.d[1..ml])
+            .zip(&tim[1..ml])
+            .zip(&prev.i[1..ml])
+        {
+            *c = (fz(a * pm) + fz(b * pd)) + fz(e * pi);
         }
-        let tail =
-            f(f(f(mm[ml][cp] * tt(ml, tr::MD)) + f(dd[ml][cp] * tt(ml, tr::DD))) - ii[ml][cp]);
+        for ((((c, &a), &pm), &b), &pi) in cur.i[2..]
+            .iter_mut()
+            .zip(&tmi[2..])
+            .zip(&prev.m[2..])
+            .zip(&tii[2..])
+            .zip(&prev.i[2..])
+        {
+            *c = fz(a * pm) + fz(b * pi);
+        }
+        // the delete cells' and the surviving mass's terms that don't depend on the delete
+        // cells, then the delete chain along k and the surviving mass summed in k order
+        for ((x, &a), &pm) in xa[2..].iter_mut().zip(&tmd[1..ml]).zip(&cur.m[1..ml]) {
+            *x = fz(a * pm);
+        }
+        for (((x, &cm), &ci), &o) in xb[2..]
+            .iter_mut()
+            .zip(&cur.m[2..])
+            .zip(&cur.i[2..])
+            .zip(&omd[2..])
+        {
+            *x = ci + fz(cm * o);
+        }
+        let mut surv = f(0.0 + cur.i[1]);
+        let mut d = cur.d[1];
+        for k in 2..=ml {
+            d = xa[k] + fz(tdd[k - 1] * d);
+            cur.d[k] = d;
+            surv += xb[k] + fz(d * odd[k]);
+        }
+        let tail = f(f(f(cur.m[ml] * tmd[ml]) + f(cur.d[ml] * tdd[ml])) - cur.i[ml]);
         surv = f(surv + tail);
-        p_sum = f(p_sum + f(mm[ml][cp] + dd[ml][cp]));
+        p_sum = f(p_sum + f(cur.m[ml] + cur.d[ml]));
         surv = f(surv / f(surv + p_sum));
         if surv < emit_thresh {
             return col;
         }
-        cp = 1 - cp;
+        std::mem::swap(&mut cur, &mut prev);
     }
     length_bound
+}
+
+/// One column of [`max_length`]'s table: match, insert and delete cells by state.
+struct Col {
+    m: Vec<f64>,
+    i: Vec<f64>,
+    d: Vec<f64>,
+}
+
+impl Col {
+    fn new(n: usize) -> Col {
+        Col {
+            m: vec![0.0; n],
+            i: vec![0.0; n],
+            d: vec![0.0; n],
+        }
+    }
 }
 
 /// The sum of match emission counts in node `k`, as `esl_vec_FSum` gives it.
