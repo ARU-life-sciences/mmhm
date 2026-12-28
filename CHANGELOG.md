@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+- New subcommand `hmmbuild`: HMMER 3.4's hmmbuild for Stockholm (multi-alignment, Pfam) and
+  aligned FASTA input, with HMMER's construction, weighting (`--wpb`, `--wnone`, `--wgiven`),
+  effective sequence number (`--eent`, `--enone`, `--eset`), prior, calibration and window-length
+  options. Models are byte-identical to HMMER's apart from DATE: 53,275 of 53,275 Pfam 39 seed
+  models, 840 of 840 TE protein models from MAFFT alignments, and 138 of 138 DNA models. On one
+  thread it built the Pfam seeds in 1,613 s against HMMER's 5,149 s, and it scales with `--cpu`.
+  `--wgsc`, `--wblosum`, `--eclust`, `--eentexp`, `--singlemx` and A2M, Clustal, PHYLIP and
+  SELEX input are refused with a message.
+- New subcommand `hmmfetch`: HMMER 3.4's hmmfetch by name or accession (`-f`, `-o`, `-O`), with
+  byte-identical output. `--index` writes HMMER's own SSI index byte for byte, so the two tools
+  share indexes. On Pfam-A.hmm it indexes in 4.4 s against 77 s, and without an index it fetches
+  2,000 keys in 7 s against 81 s.
+- New subcommand `hmmalign`: HMMER 3.4's hmmalign, byte-identical alignments in all ten output
+  formats (Stockholm with PP/RF/MM annotation, Pfam, A2M, PSIBLAST, SELEX, AFA, Clustal,
+  Clustallike, PHYLIP, PHYLIPS), with `-o`, `--trim`, `--amino/--dna/--rna`, `--outformat`, stdin
+  and compressed FASTA, aligning sequences on all threads. `--mapali` and non-FASTA `--informat`
+  are refused. On the farm, 72 of 72 cases on telomerase RNA loci of 35 species and 138 of 138
+  cases on 4,800 emitted sequences were identical at 1 and 4 threads; HMMER's speed on
+  one thread, 1.4 to 3 times as fast on four.
+- cmsearch and cmscan search models without base pairs as Infernal does: in local mode with the
+  HMM filters they use the filter HMM alone (mdl `hmm` in `--tblout`), and such models need no
+  calibration. Also new: `--hmmonly`, `--nohmmonly`, `--hmmmax`, `--hmmF1/F2/F3`, `--hmmnobias`,
+  `--hmmnonull2`. `--anytrunc` (hits truncated anywhere, Infernal's pass 5) is offered in both
+  commands. On the farm cmsearch gave 176 of 176 identical cases (was 164) and cmscan 193 of 193
+  (was 185); the new `--hmmonly` and `--anytrunc` option sets were all identical (cmsearch
+  102 + 102, cmscan 42 + 35).
+- mmhm run under the name of one of its subcommands (a link named `cmsearch`, `cmscan`,
+  `hmmscan`...) is that program, so tools that run Infernal's or HMMER's programs by name can use
+  it. tRNAscan-SE 2.0.12 runs on mmhm through a directory of two links named in a copy of its
+  configuration file (`docs/trnascan.md`), with output identical to Infernal 1.1.5's in all 61
+  test cases. Through a link the run log on stderr is off unless `-v` or `MM_LOG` asks for it.
+- hmmscan streams a large pressed database (over 512 MiB of cache, e.g. Pfam-A) from its cache
+  instead of holding it: Pfam-A x 2,000 ORFs takes 94 MB instead of 1.5 GB on one thread (300 MB
+  instead of 1.7 GB on 16), and runs 10-30% faster; `MMHM_SCAN_STREAM=never` holds it as before.
+- cmsearch and cmscan share one HMM-banded matrix between scan and alignment, as Infernal does:
+  tRNAscan-SE's `--mid` searches take 19-32% less memory.
+- hmmpress peaks at 30 MB instead of 150 MB on one thread.
+
 ## 0.1.4 (Euryops)
 
 - Truncated hits: `cmsearch` and `cmscan` now find hits cut off by the ends of the sequences

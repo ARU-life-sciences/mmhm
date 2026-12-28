@@ -3,8 +3,9 @@
 mmhm is a command-line tool and Rust library for profile searches of DNA, RNA and protein
 sequences. It reads HMMER 3 profile HMMs and Infernal 1.1 covariance models, runs HMMER's and
 Infernal's searches (hmmsearch, nhmmer, hmmscan, nhmmscan, cmsearch, cmscan), and writes their
-tables. It reimplements HMMER 3.4 and Infernal 1.1.5 with the same tables, byte for byte, and is
-faster: AVX2, better threading, and no per-call overhead.
+tables. It also runs hmmbuild, hmmfetch and hmmalign. It reimplements HMMER 3.4 and Infernal
+1.1.5 with the same output, byte for byte, and is faster: AVX2, better threading, and no
+per-call overhead.
 
 ## Install
 
@@ -29,12 +30,16 @@ mmhm hmmpress Pfam-A.hmm
 mmhm hmmscan --cpu 16 --tblout hits.tbl --domtblout hits.dom Pfam-A.hmm proteins.fa
 # RNA covariance models (Infernal), glocal; Infernal's report on stdout
 mmhm cmsearch -g --mid --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt
+# a profile HMM from an alignment (Stockholm or aligned FASTA)
+mmhm hmmbuild --amino -n kinase kinase.hmm kinase.afa
+# sequences aligned to one profile: Stockholm with posterior probabilities
+mmhm hmmalign --dna --trim -o aligned.sto model.hmm seqs.fa
 ```
 
 Each subcommand takes HMMER's or Infernal's options (`-E`, `-T`, `--cut_ga`, `--max`, `--cpu`,
 ...); `mmhm COMMAND -h` lists them.
 
-| Command | Same as | Searches |
+| Command | Same as | Does |
 |---|---|---|
 | `hmmsearch` | HMMER `hmmsearch` | protein profiles against a protein database |
 | `nhmmer` | HMMER `nhmmer` | DNA/RNA profiles against DNA/RNA sequences, both strands |
@@ -43,9 +48,16 @@ Each subcommand takes HMMER's or Infernal's options (`-E`, `-T`, `--cut_ga`, `--
 | `hmmpress` | (its own cache) | writes `DB.hmm.mmhm`, which the scans read instead of the `.hmm` text |
 | `cmsearch` | Infernal `cmsearch` | covariance models against DNA/RNA sequences, both strands |
 | `cmscan` | Infernal `cmscan` | DNA/RNA sequences against a covariance-model database |
+| `hmmbuild` | HMMER `hmmbuild` | profile HMMs from alignments (Stockholm, aligned FASTA) |
+| `hmmfetch` | HMMER `hmmfetch` | models by name or accession; `--index` writes HMMER's SSI index |
+| `hmmalign` | HMMER `hmmalign` | sequences aligned to one profile HMM, in HMMER's ten formats |
 
 The scans read the `.hmm` (or `.cm`) text directly: neither `hmmpress` nor `cmpress` is needed.
 `hmmpress` only makes loading a large database faster; an out-of-date cache is never used.
+
+Run under the name of a subcommand, mmhm is that program: a link named `cmsearch` to the mmhm
+binary runs `mmhm cmsearch`. Tools that call HMMER's or Infernal's programs by name can use
+it this way. tRNAscan-SE runs on two such links ([`docs/trnascan.md`](docs/trnascan.md)).
 
 ### Library
 
@@ -72,13 +84,15 @@ fn main() -> mmhm::Result<()> {
 - **stdout:** hmmsearch, nhmmer, hmmscan and nhmmscan print one tab-separated summary line per
   query (hits passing each filter stage, reported and included), not HMMER's text report; `-o FILE`
   writes it to a file. cmsearch and cmscan print Infernal's text report (hits, alignments, pipeline
-  statistics), or write it to `-o FILE`.
+  statistics), or write it to `-o FILE`. hmmbuild prints HMMER's summary table; hmmalign writes
+  the alignment (Stockholm unless `--outformat`); hmmfetch writes the models.
 - **Provenance:** each output file starts with one `#mm {json}` line (tool, version, commit,
   arguments, input fingerprints), above HMMER's header. HMMER-style readers skip `#` lines. It is
   never written to a pipe or the terminal; `--no-provenance` or `MM_NO_PROVENANCE=1` leaves it out.
 - **stderr:** a run log, as in every mm* tool: a start line, steps with elapsed time, progress for
   searches over 2 s, and a summary with CPU time and peak memory. `-q` keeps only warnings and
-  errors, `-v`/`-vv` add detail, `--log FILE` keeps everything.
+  errors, `-v`/`-vv` add detail, `--log FILE` keeps everything. Through a link the log is off
+  unless `-v` or `MM_LOG` asks for it.
 
 ```
 $ mmhm nhmmer tests/data/models/MADE1.hmm tests/data/seqs/dna_target.fa > /dev/null
@@ -92,19 +106,22 @@ mmhm done in 0.0s · CPU 0.0s · peak memory 14.3 MB
 
 Seconds; the reference is HMMER 3.4 or Infernal 1.1.5, at the thread counts shown.
 
-| Search (data) | Reference | mmhm |
+| Run (data) | Reference | mmhm |
 |---|---|---|
 | hmmsearch: Pfam-A × 200 proteins | 222.6 (16 threads) | 48.1 (1 thread), 6.2 (16) |
 | nhmmer: 52 telomere-repeat models × *A. thaliana* (139 Mb) | 58.1 (16) | 27.5 (16) |
 | hmmscan: Pfam-A × 2,000 ORFs | 848.4 (1) | 52.1 (1), 5.7 (16) |
 | cmsearch `-g --mid`: a tRNA model × an archaeal genome (2.9 Mb) | 3.04 (1) | 2.45 (1) |
 | cmscan: 440 tRNAs × 22 eukaryotic isotype models | 75.6 (1), 51.2 (4) | 58.6 (1), 25.6 (4) |
+| hmmbuild: Pfam 39 seed alignments (53,275) | 5,149 (1) | 1,613 (1) |
+| hmmfetch `--index`: Pfam-A (53,275 models) | 77 | 4.4 |
 
 Within a row every run was on the same node (hmmsearch and nhmmer: Xeon Gold 6226R; hmmscan:
 EPYC 7713). mmhm uses more memory than HMMER at high thread counts. Each thread keeps its own
-matrices (1,955 MB at 16 threads for 10 Dfam TE models, against HMMER's 228 MB). hmmscan holds the database
-in memory (1,481 MB for Pfam-A, against 14 MB). Scripts, more cases and memory are
-in [`dev/README.md`](dev/README.md).
+matrices (1,955 MB at 16 threads for 10 Dfam TE models, against HMMER's 228 MB). hmmscan reads a
+pressed database over 512 MiB from its cache, a block of queries at a time (94 MB for Pfam-A on
+one thread). cmsearch holds the target file in memory (326 MB for a 166 Mb genome, against
+Infernal's 10 MB). Scripts, more cases and memory are in [`dev/README.md`](dev/README.md).
 
 **Correctness.** The tables are byte-identical to HMMER 3.4's in every case compared: the golden
 cases in `tests/data`, and cluster runs of Pfam-A, Dfam, rRNA and telomere-repeat models against
@@ -112,15 +129,16 @@ proteins, organelle genomes and whole assemblies, at 1 to 16 threads. cmsearch a
 reports and tables match Infernal 1.1.5's, apart from the banner's version lines and the CPU time.
 With mmhm running every cmsearch and cmscan call (the truncated-tRNA search included),
 tRNAscan-SE 2.0.12 wrote the same output as with Infernal in 61 of 61 runs (`dev/trnascan/`).
+hmmbuild's models match HMMER's apart from the DATE line (all 53,275 Pfam 39 seed alignments),
+and hmmalign's alignments match in all 210 cases compared, in every output format.
 
 ## Limitations
 
-- **Truncated hits:** cmsearch and cmscan find hits cut off by the ends of the sequences, as
-  Infernal does, but `--anytrunc` (truncated hits anywhere) is refused with a message.
-- **A local search of a covariance model without base pairs** is refused with a message (Infernal
-  searches it with the HMM alone); `-g` searches it with the CM.
-- **Searches only:** build models with HMMER's `hmmbuild` and Infernal's `cmbuild` and
-  `cmcalibrate` (E-values need calibrated models). No `phmmer`, `jackhmmer` or `hmmalign`.
+- **Models:** covariance models still need Infernal's `cmbuild` and `cmcalibrate` (E-values need
+  calibrated models). No `phmmer` or `jackhmmer`.
+- **hmmbuild and hmmalign refuse a few options and input formats** with a message (hmmbuild's
+  `--wgsc`, `--wblosum`, `--eclust`; hmmalign's `--mapali`): [`docs/hmmbuild.md`](docs/hmmbuild.md),
+  [`docs/hmmalign.md`](docs/hmmalign.md).
 - **No HMMER pressed files:** mmhm neither reads nor writes `.h3m/.h3f/.h3p/.h3i`.
 - **A damaged or truncated compressed file is an error,** where HMMER keeps what `gzip -dc` gave.
 - **macOS:** its C library rounds a few `exp`/`log` results differently from glibc, so a score can
@@ -132,7 +150,8 @@ tRNAscan-SE 2.0.12 wrote the same output as with Infernal in 61 of 61 runs (`dev
   input, provenance, the run log and platforms, in full.
 - Apple silicon, and x86_64 CPUs without AVX2, run portable kernels: the same tables, slower.
   `MMHM_PORTABLE=1 cargo build` builds only those on x86_64.
-- [`dev/trnascan/`](dev/trnascan/): running tRNAscan-SE with mmhm as its cmsearch and cmscan.
+- [`docs/trnascan.md`](docs/trnascan.md): running tRNAscan-SE on mmhm through links;
+  [`dev/trnascan/`](dev/trnascan/) has the checks.
 - [`docs/scope.md`](docs/scope.md) and [`docs/design.md`](docs/design.md): scope, the
   compatibility contract, and how results are kept bit-identical.
 

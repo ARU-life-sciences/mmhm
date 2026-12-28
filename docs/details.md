@@ -29,9 +29,9 @@ default pipeline (HMM filters, then the HMM-banded CYK filter, Inside and optima
 alignment), `--mid`, `--rfam`, `--nohmm` or `--max`, and hits truncated at the ends of the
 targets (as Infernal, unless `--notrunc`; `--nohmm` and `--max` never look for them). Reports and
 tables are identical to Infernal's on the cases compared (`tests/data/ref`, `dev/README.md`),
-apart from the banner's version lines and the CPU time. Not offered yet: `--anytrunc` (truncated
-hits anywhere in the targets), and a local search of a model without base pairs (Infernal
-searches those with the HMM alone); both are refused with a message.
+apart from the banner's version lines and the CPU time. Local searches of models without base
+pairs use the filter HMM alone, as Infernal's do (`--hmmonly` does it for every model), and
+`--anytrunc` finds hits truncated anywhere in the targets.
 [`cm-scope/cm-scope.typ`](cm-scope/cm-scope.typ) has the plan. These cover the searches
 tRNAscan-SE runs; its isotype step is `cmscan` (below). With mmhm running every cmsearch and
 cmscan call, tRNAscan-SE 2.0.12 wrote the same output as with Infernal in 61 of 61 runs
@@ -50,7 +50,7 @@ mmhm cmsearch -g --mid --cpu 8 --tblout hits.tbl tRNA.cm genome.fa > hits.txt
 
 `mmhm cmscan` is Infernal's cmscan on the same terms: each query sequence against every model of a
 CM database, with cmsearch's pipelines and options (hits truncated at the ends of the queries
-included, unless `--notrunc`; `--anytrunc` is refused), the report and `--tblout` (`--fmt 1`,
+included, unless `--notrunc`, and anywhere with `--anytrunc`), the report and `--tblout` (`--fmt 1`,
 `2` or `3`; format 2 marks the hits that overlap a better one of another model, with
 `--clanin`, `--oclan` and `--oskip`). It reads the database's text, so it needs no `cmpress` (Infernal's
 cmscan does). Reports and tables are identical to Infernal 1.1.5's on the cases compared

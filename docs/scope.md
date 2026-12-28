@@ -63,14 +63,14 @@ Defaults are F1 0.02, F2 3e-3, F3 3e-5, and `--max` sets F1 to 0.3. Options: `--
 These are the same pipelines with the loops swapped. Keep all models in memory and stream the queries; Z = the number of models. Don't read or write `.h3m/.h3f/.h3p/.h3i`: they are an SSE-layout cache. mmhm parses the `.hmm` text and may cache its own single binary file, which also keeps the file count down.
 
 ### Later, as separate decisions
-- **hmmbuild** (`--dna`/`--amino`, `-n`) and hmmfetch. hmmbuild needs HMMER's calibration simulation (mu/tau fitting) and its entropy weighting. Keep using HMMER's hmmbuild until mmhm searches are proven.
+- **hmmbuild** (`--dna`/`--amino`, `-n`) and hmmfetch. hmmbuild needs HMMER's calibration simulation (mu/tau fitting) and its entropy weighting. Keep using HMMER's hmmbuild until mmhm searches are proven. (2026-12-28: ported, with byte-identical models and HMMER's SSI index; refused options are in `docs/hmmbuild.md`.)
 - **A narrow covariance-model engine** (possibly its own crate) for tRNA detection (tRNAscan-SE `-O`) and the TR CMs in tol_telomeres, where cmsearch costs 75 times nhmmer:
   - glocal mode only, no truncated hits;
   - CYK with QDB bands (port `cm_qdband.c`), then unbanded Inside on candidate windows, null3, and the traceback for the structure and anticodon;
   - optionally pre-filtered with the HMM embedded in each `.cm`, run through mmhm's nhmmer.
 
   Validate it first against `cmsearch --max -g --notrunc`, then against tRNAscan-SE `-O` on RefSeq mitogenomes and plastomes. tRNAscan-SE's cutoffs are bit scores (15 bits for `-O`, 20 for the default mode), so keep Infernal's score scale. An HMM plus a simple stem check would break those cutoffs.
-- **hmmalign** (`--dna --trim`): one script uses it.
+- **hmmalign** (`--dna --trim`): one script uses it. (2026-12-28: ported, all ten output formats; `docs/hmmalign.md`.)
 
 ### Out of scope
 - phmmer and jackhmmer, which need calibration of query-built models.
@@ -82,8 +82,8 @@ These are the same pipelines with the loops swapped. Keep all models in memory a
   (2026-12-17: the covariance-model engine above grew into `cmsearch` and `cmscan` in 0.1.3, with
   Infernal's pipelines, local CM mode and HMM bands, and tRNAscan-SE's `-E`, `-B`, `-A` and isotype
   step run on them. Since then (2026-12-18) both also find hits truncated at the ends of the
-  sequences, so tRNAscan-SE runs on mmhm alone; `--anytrunc` is not ported. `dev/README.md` has
-  how each was checked.)
+  sequences, so tRNAscan-SE runs on mmhm alone; since 2026-12-28 `--anytrunc` and HMM-only
+  searches too. `dev/README.md` has how each was checked.)
 
 ## The compatibility contract and how to test it
 

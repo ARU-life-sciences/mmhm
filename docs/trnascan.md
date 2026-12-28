@@ -15,8 +15,7 @@ ln -s "$(command -v mmhm)" ~/mmhm-infernal/cmsearch
 ln -s "$(command -v mmhm)" ~/mmhm-infernal/cmscan
 
 # 2. a copy of tRNAscan-SE's configuration file, with infernal_dir pointing there (the file is
-#    installed next to the tRNAscan-SE script, e.g. in $CONDA_PREFIX/bin; on the farm it is
-#    /software/team301/tRNAscan-SE/tRNAscan-SE.conf)
+#    installed next to the tRNAscan-SE script, e.g. in $CONDA_PREFIX/bin)
 conf=$(dirname "$(command -v tRNAscan-SE)")/tRNAscan-SE.conf
 sed "s#^infernal_dir:.*#infernal_dir: $HOME/mmhm-infernal#" "$conf" > ~/tRNAscan-SE.mmhm.conf
 
