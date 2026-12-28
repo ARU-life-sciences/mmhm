@@ -7,6 +7,7 @@
 
 pub mod align_hb;
 pub mod align_trhb;
+pub mod anytrunc;
 pub mod cmscan;
 pub mod config;
 pub mod cp9;
@@ -15,6 +16,7 @@ pub mod dpsmall;
 pub mod file;
 pub mod gdp;
 pub mod hmmband;
+pub mod hmmonly;
 pub mod p7envdef;
 pub mod p7filter;
 pub mod parsetree;

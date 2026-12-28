@@ -6,3 +6,7 @@ tRNA5.c.cm	-g --nohmm	108419	000000b7cc199169
 tRNA5.c.cm	--nohmm	107996	000000b6f81a78b5
 tRNA5.c.cm	-g --max	108419	000000b7cc199169
 tRNA5.c.cm	--max	107996	000000b6f81a78b5
+tRNA.c.cm	-g --nohmm	107120	000000b39b4fc013
+tRNA.c.cm	--nohmm	106603	000000b272ddbaf8
+tRNA.c.cm	-g --max	107120	000000b39b4fc013
+tRNA.c.cm	--max	106603	000000b272ddbaf8

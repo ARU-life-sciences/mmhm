@@ -17,9 +17,9 @@ use std::fmt::Write as _;
 
 use super::display::{AliDisplay, print_alidisplay};
 use super::p7filter::{Counts, Thresholds};
-use super::report::Layout;
+use super::report::{HmmOnlyStats, Layout, hmmonly_statistics};
 use super::search::{CmHit, CmResult};
-use super::trunc::pass::STD_ANY;
+use super::trunc::pass::{HMM_ONLY_ANY, STD_ANY};
 use crate::cfmt::{f, g};
 
 const DASHES: &str = "# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -";
@@ -74,18 +74,21 @@ pub struct QueryHits {
     pub qlen: i64,
 }
 
-/// What the statistics summary adds up over the models (`CM_PLI_ACCT` of the summed pass).
+/// What the statistics summary adds up over the models (`CM_PLI_ACCT` of the summed pass, for
+/// the models searched with their CM, and of the HMM-only pass, for those searched with their
+/// filter HMM alone).
 #[derive(Clone, Debug)]
 pub struct Totals {
+    /// Models searched with their CM.
     pub nmodels: usize,
-    /// Consensus positions of the models.
+    /// Consensus positions of those models.
     pub nnodes: usize,
     /// Residues searched, summed over the models: the query once per strand per model, and
     /// the residues searched again for truncated hits.
     pub nres: u64,
     /// The residues searched again for truncated hits (the passes after the first).
     pub nres_researched: u64,
-    /// Truncated hits were looked for (`do_trunc_ends`).
+    /// Truncated hits were looked for (`do_trunc_ends`, `do_trunc_any`).
     pub trunc: bool,
     pub th: Thresholds,
     pub counts: Counts,
@@ -98,12 +101,22 @@ pub struct Totals {
     pub pos_output: u64,
     pub n_output_trunc: u64,
     pub pos_output_trunc: u64,
+    /// The same for the models searched with their filter HMM alone (`nmodels_hmmonly`,
+    /// `nnodes_hmmonly`, `acct[PLI_PASS_HMM_ONLY_ANY]`); `--hmmonly` was given.
+    pub hmm_nmodels: usize,
+    pub hmm_nnodes: usize,
+    pub hmm_nres: u64,
+    pub hmm_counts: Counts,
+    pub hmm_n_output: u64,
+    pub hmm_pos_output: u64,
+    pub hmm_always: bool,
 }
 
 /// Puts one query's searches together, `results[m]` being model `m`'s (each with the query as
 /// its only target): the hits in cmscan's order of discovery, overlaps between models marked
 /// (`--oclan`: only within a clan; `models` has the clans), sorted by E-value, and the totals
-/// for the statistics (`trunc`: the searches looked for truncated hits).
+/// for the statistics (`trunc`: the searches looked for truncated hits; `hmm_always`:
+/// `--hmmonly`).
 pub fn collect(
     results: Vec<CmResult>,
     models: &[Target],
@@ -111,10 +124,11 @@ pub fn collect(
     clans_only: bool,
     glocal: bool,
     trunc: bool,
+    hmm_always: bool,
 ) -> (QueryHits, Totals) {
     let mut tot = Totals {
-        nmodels: models.len(),
-        nnodes: models.iter().map(|m| m.clen).sum(),
+        nmodels: 0,
+        nnodes: 0,
         nres: 0,
         nres_researched: 0,
         trunc,
@@ -127,16 +141,35 @@ pub fn collect(
         pos_output: 0,
         n_output_trunc: 0,
         pos_output_trunc: 0,
+        hmm_nmodels: 0,
+        hmm_nnodes: 0,
+        hmm_nres: 0,
+        hmm_counts: Counts::default(),
+        hmm_n_output: 0,
+        hmm_pos_output: 0,
+        hmm_always,
     };
     // serial_loop() searches the top strand with every model, then the bottom strand with
     // every model; cmsearch() gives a model's hits window by window, top strand then bottom
     let (mut top, mut bot) = (Vec::new(), Vec::new());
+    let mut pass5_lost = 0;
     for (m, res) in results.into_iter().enumerate() {
-        tot.nres += res.nres_searched;
-        tot.nres_researched += res.nres_researched;
-        tot.counts.add(&res.counts);
-        tot.past_cyk += res.past_cyk;
-        tot.past_cyk_res += res.past_cyk_res;
+        // cm_pli_NewModel(): the model's pipeline, and its accounting
+        if res.hmmonly {
+            tot.hmm_nmodels += 1;
+            tot.hmm_nnodes += models[m].clen;
+            tot.hmm_nres += res.nres_searched;
+            tot.hmm_counts.add(&res.counts);
+            pass5_lost += res.pass5_overlap;
+        } else {
+            tot.nmodels += 1;
+            tot.nnodes += models[m].clen;
+            tot.nres += res.nres_searched;
+            tot.nres_researched += res.nres_researched;
+            tot.counts.add(&res.counts);
+            tot.past_cyk += res.past_cyk;
+            tot.past_cyk_res += res.past_cyk_res;
+        }
         let n = res.hits.len();
         let alis = res.ali.into_iter().chain(std::iter::repeat(None)).take(n);
         for (h, ali) in res.hits.into_iter().zip(alis) {
@@ -155,6 +188,10 @@ pub fn collect(
             }
         }
     }
+    // the HMM-only models' windows' context comes off pass 5's residues, in the summed CM
+    // pass ([`CmResult::pass5_overlap`])
+    tot.nres = tot.nres.saturating_sub(pass5_lost);
+    tot.nres_researched = tot.nres_researched.saturating_sub(pass5_lost);
     top.extend(bot);
     let mut q = QueryHits {
         hits: top,
@@ -178,6 +215,11 @@ pub fn collect(
         q.nincluded += h.hit.included as usize;
         if h.hit.reported || h.hit.included {
             let len = h.hit.start.abs_diff(h.hit.stop) + 1;
+            if h.hit.pass == HMM_ONLY_ANY {
+                tot.hmm_n_output += 1;
+                tot.hmm_pos_output += len;
+                continue;
+            }
             tot.n_output += 1;
             tot.pos_output += len;
             if h.hit.pass != STD_ANY {
@@ -466,7 +508,7 @@ pub fn targets(out: &mut String, q: &QueryHits, models: &[Target], lay: Layout) 
             h.start,
             h.stop,
             if h.in_rc { '-' } else { '+' },
-            "cm",
+            h.mdl(),
             ad.trunc_str(),
             f(ad.gc as f64, 4, 2),
         );
@@ -585,7 +627,7 @@ pub fn hit_alignments(out: &mut String, q: &QueryHits, models: &[Target], lay: L
             g(h.evalue, 9, 2),
             f(h.score as f64, 6, 1),
             f(h.bias as f64, 5, 1),
-            "cm",
+            h.mdl(),
             ad.cfrom_emit,
             ad.cto_emit,
             h.start,
@@ -618,11 +660,49 @@ pub fn hit_alignments(out: &mut String, q: &QueryHits, models: &[Target], lay: L
     }
 }
 
-/// `cm_pli_Statistics()` in scan mode (`pli_pass_statistics()` for the summed pass), up to and
-/// including the blank line before the CPU time line. As in cmsearch's, the fractions are of
-/// every residue searched, re-searched ones included, and the hits' one counts the truncated
-/// hits' residues twice.
+/// `cm_pli_Statistics()` in scan mode: the HMM-only pipeline's summary
+/// (`pli_hmmonly_pass_statistics()`) if a model was searched with its filter HMM alone, the CM
+/// pipeline's (`pli_pass_statistics()` for the summed pass) if one was searched with its CM,
+/// and the hits of both if both were, up to and including the blank line before the CPU time
+/// line.
 pub fn statistics(out: &mut String, t: &Totals) {
+    if t.hmm_nmodels > 0 {
+        let h = &t.th.hmmonly;
+        let k = &t.hmm_counts;
+        let flt = |on: bool, n: u64, pos: i64, p: f64| on.then_some((n, pos as u64, p));
+        let s = HmmOnlyStats {
+            scan: true,
+            always: t.hmm_always,
+            match_cm: t.nmodels > 0,
+            nmodels: t.hmm_nmodels as u64,
+            nnodes: t.hmm_nnodes as u64,
+            nseqs: 1,
+            nres: t.hmm_nres,
+            ssv: (k.n_past_msv, k.pos_past_msv as u64, h.f1),
+            msvbias: flt(h.do_bias, k.n_past_msvbias, k.pos_past_msvbias, h.f1),
+            vit: flt(!h.do_max, k.n_past_vit, k.pos_past_vit, h.f2),
+            fwd: flt(!h.do_max, k.n_past_fwd, k.pos_past_fwd, h.f3),
+            n_output: t.hmm_n_output,
+            pos_output: t.hmm_pos_output,
+        };
+        hmmonly_statistics(out, &s);
+    }
+    if t.nmodels > 0 {
+        cm_statistics(out, t);
+    }
+    if t.nmodels > 0 && t.hmm_nmodels > 0 {
+        let _ = writeln!(
+            out,
+            "Total CM and HMM hits reported:                    {:>15}\n",
+            t.n_output as i32 + t.hmm_n_output as i32
+        );
+    }
+}
+
+/// `pli_pass_statistics()` for the summed pass in scan mode, and the blank line after it. As
+/// in cmsearch's, the fractions are of every residue searched, re-searched ones included, and
+/// the hits' one counts the truncated hits' residues twice.
+fn cm_statistics(out: &mut String, t: &Totals) {
     let nres = t.nres;
     let frac = |pos: u64| {
         if nres == 0 {
@@ -817,7 +897,7 @@ fn row_middle(s: &mut String, sh: &ScanHit, w: &TabWidths) {
     let _ = write!(
         s,
         " {:>3} {:>8} {:>8} {} {} {:>6} {:>5} {:>4} {} {} {} {} {:<3}",
-        "cm",
+        h.mdl(),
         h.cfrom,
         h.cto,
         r(&h.start.to_string(), w.posw),
@@ -1099,7 +1179,7 @@ pub fn tabular2(
         let _ = writeln!(
             out,
             " {:>3} {:>8} {:>8} {} {} {:>6} {:>5} {:>4} {} {} {} {} {:>3} {:>3} {} {:>6} {:>6} {} {:>6} {:>6} {} {} {}",
-            "cm",
+            h.mdl(),
             h.cfrom,
             h.cto,
             r(&h.start.to_string(), w.posw),

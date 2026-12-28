@@ -6,7 +6,10 @@
 //!
 //! The databases are made here as the script makes them, from `tests/data/cm`: `trio.cm` (tRNA5,
 //! tRNA and snR75, which has no base pairs) and `duo.cm` (tRNA5 and tRNA); the cases on
-//! `trunc.fa` and `trunc_long.fa.gz` find hits truncated at the ends of the queries. The cases on
+//! `trunc.fa` and `trunc_long.fa.gz` find hits truncated at the ends of the queries, and with
+//! `--anytrunc` anywhere. Local searches of `trio.cm` search snR75 with its filter HMM alone
+//! (Infernal's HMM-only pipeline, which `--hmmonly` uses for every model), here also on
+//! `trunc_emit_snR75.fa` (emissions of snR75). The cases on
 //! tRNAscan-SE 2's models (TRNAinf-euk-iso and TRNAinf-mito-mammal, 1.2 MB each, not committed)
 //! run when tRNAscan-SE's copies are there (or `TRNASCAN_MODELS` names their folder), and are
 //! skipped otherwise.
@@ -43,6 +46,9 @@ fn workdir(name: &str) -> (PathBuf, bool) {
         "mito_q22.fa",
         "trunc.fa",
         "trunc_long.fa.gz",
+        "trunc_emit_snR75.fa",
+        "snr_q3.fa",
+        "met_q1.fa",
     ] {
         std::fs::copy(data.join(f), w.join(f)).unwrap();
     }
@@ -164,7 +170,7 @@ fn cmscan_matches_infernal() {
     if skipped > 0 {
         eprintln!("skipped {skipped} cases on tRNAscan-SE's models (not found)");
     }
-    assert_eq!(n + skipped, 22);
+    assert_eq!(n + skipped, 32);
 }
 
 /// The same results on several threads: the cases with the most hits and overlaps, and those
@@ -282,15 +288,31 @@ fn cmscan_refuses_what_it_does_not_offer_and_bad_input() {
     std::fs::write(dir.join("unknown.clanin"), "CL1 tRNA5 nosuch\n").unwrap();
     std::fs::write(dir.join("twice.clanin"), "CL1 tRNA5\nCL2 tRNA5 tRNA\n").unwrap();
     for (db, query, opts, msg) in [
-        // truncated hits anywhere are not ported (at the ends they are)
+        // Infernal's incompatible options of --hmmonly and --anytrunc
         (
             "duo.cm",
             "hb_targets.fa",
-            "--anytrunc",
-            "--anytrunc (truncated hits anywhere in the queries) is not offered yet",
+            "-g --anytrunc",
+            "cannot be used with",
         ),
-        // local, without base pairs: Infernal's HMM-only search
-        ("trio.cm", "hb_targets.fa", "--notrunc", "no base pairs"),
+        (
+            "duo.cm",
+            "hb_targets.fa",
+            "-g --hmmonly",
+            "cannot be used with",
+        ),
+        (
+            "duo.cm",
+            "hb_targets.fa",
+            "--hmmonly --rfam",
+            "cannot be used with",
+        ),
+        (
+            "duo.cm",
+            "hb_targets.fa",
+            "--hmmmax --hmmnobias",
+            "cannot be used with",
+        ),
         (
             "duo.cm",
             "hb_targets.fa",

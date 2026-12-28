@@ -1483,3 +1483,127 @@ where HMMER's hmmpress takes 7.8 MB (29.9 s). It now takes 8 a thread (32 to 512
 nhmmscan holds every model (it does not read the cache yet); its peak is the per-thread
 matrices, already under the budget of the nhmmscan section, and was not measured again here.
 cmsearch's targets read whole: above.
+
+## HMM-only searches and `--anytrunc` (December 2026)
+
+mmhm 0.1.4 refused the two searches of Infernal's pipeline it did not have: models searched
+with the filter HMM alone, and `--anytrunc`. Both are in cmsearch and cmscan now.
+
+Infernal's `cm_pli_NewModel()` searches a model with its filter HMM alone (`do_hmmonly_cur`)
+with `--hmmonly`, and when the model has no base pairs (Rfam's snR75) unless the search is
+glocal or `--nohmmonly`, `--max` or `--nohmm` is given. The search is then pass 6
+(`PLI_PASS_HMM_ONLY_ANY`) alone, and is nhmmer's: per window, the filter HMM's local stages
+with their own thresholds (`--hmmF1/2/3`, default 0.02, 1e-3 and 1e-5; the MSV bias filter on
+unless `--hmmnobias`, no Viterbi or Forward bias filter; `--hmmmax` keeps only SSV, at 0.3,
+and no bias filter), HMMER's domain definition on every window that passes
+(`p7_domaindef_ByPosteriorHeuristics()`, overlapping domains searched again as nhmmer does),
+nhmmer's score correction for the window length capped at MAXL (`om->max_length`), null2
+unless `--hmmnonull2`, the threshold from `cm_p7_E2Score()` and E-values over Z/MAXL. These
+are the HMM's local Forward statistics, not the CM's, so such models need no ECM lines:
+cmsearch and cmscan ask for them only when a model will be searched with the CM, as
+Infernal does. Hits show "hmm" in the mdl column and "-" as truncation, and their
+alignments come from the domain's trace (`p7_alidisplay_Create()`: posterior codes rounded
+as there, no NC line). The statistics are the HMM-only block
+(`pli_hmmonly_pass_statistics()`); cmscan prints it, summed over its HMM-only models, before
+the CM block, and "Total CM and HMM hits reported" when it searched both kinds. In mmhm:
+`src/cm/hmmonly.rs` (the final stage, E2Score, the display), `hmmonly_windows` in
+`src/cm/p7filter.rs`, `Plan::strand_hmmonly` in `src/cm/search.rs`, `HmmOnlyStats` in
+`src/cm/report.rs`.
+
+`--anytrunc` (`do_trunc_any`) replaces the 5', 3' and 5'&3' passes by pass 5
+(`PLI_PASS_5P_AND_3P_ANY`) on every window: the standard pass's filters, then a local
+envelope definition (Forward and Backward of the local profile, `ByPosteriorHeuristics`,
+and the F5 filter on each envelope's score at the window's length, envsc + (wlen - env_len)
+* log(wlen / (wlen + 3))), then the truncated CM stages with the 5'&3' profiles. Like the
+other truncated passes it is skipped after an empty standard pass unless `--max`, and its
+residues (every window, both strands) count as re-searched. In mmhm: `src/cm/anytrunc.rs`
+and the `P5_AND_3P_ANY` arm of `Plan::strand_hb`. One quirk of Infernal's shows only in
+cmscan: `cm_pli_AdjustNresForOverlaps()` takes each window's overlap off pass 5's residue
+count whenever `--anytrunc` is on, also for the models searched with the HMM alone, which
+run no pass 5, so with a query of more than one window the CM block's re-searched residues
+are lower by the HMM-only models' overlap (`CmResult::pass5_overlap`; the golden `trio.cm
+trunc_long.fa.gz --anytrunc` has it, and the first farm run below found it).
+
+Checks:
+
+- Goldens from Infernal 1.1.5, all additions (no line of the earlier goldens changed):
+  `ref/cm_golden.sh` 5 tables and 9 reports (HMM-only searches of snR75 with the defaults,
+  `--hmmmax`, the `--hmmF*` thresholds and switches, `--nohmmonly`; `--hmmonly` with tRNA5;
+  `--anytrunc` on the truncated targets, one and both strands; `inner_tRNA.fa`, below),
+  `ref/cmscan_golden.sh` 10 cases (trio.cm, which holds snR75, in `--fmt 2` and `3`;
+  `--hmmonly` with clans; `--anytrunc` on one and on two windows; `snr_q3.fa`, three snR75
+  emissions, for a report with both summaries; `met_q1.fa` with TRNAinf-euk-iso, below).
+  `cm_config.tsv` also gained tRNA.c.cm's four lines
+  (the fixture came after the golden was last made). The refusals left are Infernal's option
+  conflicts (`--hmmonly` with `-g`, `--mid`, `--rfam`, `--anytrunc` or `--nohmmonly`,
+  `--hmmmax` with `--hmmF1`, `--hmmnobias`, `-g --anytrunc`, ...), and
+  `hmm_only_search_needs_no_cm_calibration` checks that snR75 without its ECM lines gives
+  the same table and that `-g` then stops.
+- By hand, against Infernal 1.1.5 (report and table): cmsearch with snR75 on its truncated
+  emissions, `targets.fa` and `trunc.fa` (the defaults, `--notextw`, `--hmmmax`, the
+  `--hmmF*` options, `--toponly -T 10`, `--bottomonly -Z 5 --incE`, and `-g`, `--mid`,
+  `--rfam`, `--nohmm`, `--max`, `--notrunc`, `--nohmmonly`, which search it with the CM),
+  `--hmmonly` with tRNA5 and the trio, snR75 and the trio without their ECM lines; `--anytrunc`
+  with tRNA5, tRNA and snR75 on the truncated targets, `trunc_long.fa.gz`, `targets.fa` and
+  `boundary.fa.gz` (with `--mid`, `--rfam`, `--toponly`, `--nohmmonly`); cmscan with trio, duo
+  and snR75 databases in `--fmt 1|2|3`, with clans, `--oskip`, `--acc`, long descriptions,
+  `-Z`, `--toponly` and `--bottomonly`, at `--cpu 1` and `4`: all identical.
+- Farm, 2026-12-27, the branch frozen before the pass-5 overlap fix, which changes only cmscan
+  with `--anytrunc` (LSF 770716-770722; reports and tables compared whole).
+  `ref/cm_report_diff.sh`: `CASES=hmmonly` 102 of 102
+  identical (17 model files x 5 `--hmmonly` option sets and `--nohmmonly`; 1,856 hits),
+  `CASES=anytrunc` 102 of 102 (17 x 6; 3,929 hits, 2,499 of them truncated), `CASES=trunc` 170
+  of 170 (4,630 hits) and `CASES=all` 176 of 176 (9,204 hits); 0.1.4 had 158 of 170 and 164 of
+  176, with 12 refused (the 4 local option sets on snR75.c, 4.c and 5.c, which hold snR75).
+  `ref/cmscan_diff.sh`, each case also at `--cpu 4`: `CASES=all` 193 of 193 (74,633 hits,
+  15,969 truncated; 0.1.4 had 185, with 8 refused: the local searches of 5.c.cm, which reach
+  snR75; one thread, Infernal 19,304 s, mmhm 12,650 s, of which the 154 cases with the HMM
+  filters 3,125 s and 2,770 s), `CASES=hmmonly` 42 of 42 (7 databases x 6 option sets; 21,279
+  hits; Infernal 1,870 s, mmhm 1,607 s). `CASES=anytrunc` found the overlap quirk above:
+  5.c.cm's 5 cases differed in the CM summary's re-searched residues and the fractions under
+  them (tables identical). After the fix (LSF 771181) 35 of 35 identical (17,205 hits, 13,723
+  truncated; Infernal 3,303 s, mmhm 2,827 s).
+- Mutation checks (`cm_mutate.py`: the 25 new mutants and the 5'&3' one, whose line changed;
+  LSF 771188): 21 caught by the goldens as they were. Of the other 5, three led to new
+  goldens: the HMM-only hits counted in cmscan's CM summary (no golden kept the report of a
+  search that found hits of both kinds: `trio.cm snr_q3.fa` now); pass 5's envelopes scored
+  with log(wlen/(wlen+2)), which the farm caught in 56 of 94 cmsearch and 20 of 23 cmscan
+  `--anytrunc` cases (`tRNA.c.cm inner_tRNA.fa --anytrunc`, three of those targets, now); and
+  a domain starting exactly where the one before it ended not searched again (`<` for
+  `<=`), which the farm caught in 2 TRNAinf-euk-iso cmscan `--hmmonly` cases, 2 hits lost
+  (`met_q1.fa`, the query of both, with that database now; like the other tRNAscan-SE cases
+  it runs only where tRNAscan-SE's models are). Each new case was checked to fail with its
+  mutant. Two survive: the Viterbi stage on under `--hmmmax` (equivalent: its threshold is
+  then 1, so every window passes; it costs time only), and the score correction for an
+  envelope longer than MAXL taken at MAXL (Infernal's own comment calls such envelopes
+  extremely rare; none in the 144 farm HMM-only cases, which a binary with it gave identical,
+  nor on simple repeats with `--hmmmax`). So 24 of 26 are caught by `cargo test`.
+- Speed, 2026-12-27 (one farm node per job, both tools on it; cmsearch the median of 3 runs,
+  cmscan one run; wall seconds at 1 and 4 threads and peak MB; every report and table
+  identical). The nematode is *Acrobeloides maximus* nxAcrMaxi1.1 (166 Mb, 8 sequences),
+  `pieces200.fa` *M. ruminantium*'s genome in 14,687 pieces of 200 nt, and the 440 tRNAs
+  emissions of TRNAinf-euk-iso:
+
+  | case                                            | hits  | Infernal s, 1 / 4 | mmhm s, 1 / 4 | Infernal MB | mmhm MB |
+  |-------------------------------------------------|------:|------------------:|--------------:|------------:|--------:|
+  | cmsearch snR75 (HMM-only) x nematode            | 54    | 6.34 / 2.60       | 3.89 / 1.91   | 10-21       | 326     |
+  | cmsearch `--hmmonly` tRNA5 x nematode           | 8,080 | 8.33 / 3.27       | 6.92 / 2.74   | 18-30       | 326     |
+  | cmsearch `--hmmonly --hmmmax` snR75 x genome    | 63    | 10.61 / 3.26      | 13.84 / 3.71  | 10-22       | 13-23   |
+  | cmsearch `--anytrunc` tRNA5 x genome            | 56    | 9.29 / 3.74       | 7.75 / 3.76   | 35-100      | 57-146  |
+  | cmsearch `--anytrunc` tRNA5 x pieces200         | 58    | 8.95 / 3.00       | 10.02 / 3.56  | 36-97       | 71-145  |
+  | cmsearch tRNA5 x pieces200 (for comparison)     | 57    | 2.93 / 1.22       | 3.47 / 1.49   | 26-60       | 49-84   |
+  | cmscan trio.cm x pieces200 (snR75 HMM-only)     | 225   | 103.9 / 110.0     | 50.1 / 21.5   | 32-68       | 50-103  |
+  | cmscan `--anytrunc` trio.cm x pieces200         | 290   | 163.9 / 164.9     | 95.0 / 48.4   | 71-154      | 105-217 |
+  | cmscan `--hmmonly` TRNAinf-euk-iso x 440 tRNAs  | 5,154 | 14.3 / 8.6        | 4.6 / 1.6     | 8-14        | 22-43   |
+  | cmscan `--anytrunc` TRNAinf-euk-iso x 440 tRNAs | 8,582 | 4,133 / 1,468     | 3,692 / 861   | 285-727     | 488-1,082 |
+
+  The last case has 1,236 truncated hits; pass 5 runs the truncated CM stages on nearly every
+  query and model, hence the hour. mmhm's cmsearch holds the whole target in memory (as 0.1.4
+  does), hence 326 MB for the nematode. Two kinds of case are slower than Infernal on one
+  thread. `--hmmmax` sends every window that passes SSV at 0.3 (53% of the genome) to domain
+  definition, and 43% of mmhm's time is the stochastic traceback ensemble
+  (`region_trace_ensemble` in `src/domaindef.rs`, shared with nhmmer and hmmsearch), which was
+  not touched here. On the 14,687 pieces the truncated CM stages take most of the time in both
+  tools (mmhm: TrCYK scan and the truncated alignment's Outside and optimal accuracy; Infernal:
+  TrCYKScanHB, FLogsum, TrOutside), and the case without `--anytrunc` is as far behind, so it
+  is the per-target cost of the pipeline rather than pass 5; runs on a shared node vary by 20%.
