@@ -136,3 +136,6 @@ trunc.fa --anytrunc -E 1000
 trunc_emit_tRNA5.fa --anytrunc --noali --bottomonly -E 1000
 tRNA.c.cm inner_tRNA.fa --anytrunc -E 1000
 CASES
+
+# cmsearch_windows.txt: targets longer than a window (its own script, which documents it)
+"$here/cm_window_golden.sh"
