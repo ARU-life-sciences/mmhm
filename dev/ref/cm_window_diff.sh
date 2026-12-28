@@ -14,7 +14,9 @@
 # else: report lines 2-4 (Infernal's version, copyright, licence), the "# CPU time:" line, the
 # tblout's comment lines; at --cpu 4 also "# number of worker threads:". Writes
 # WORKDIR/<model>/cases.tsv: model, target, options, cpu1 same/DIFF, cpu4 same/DIFF, Infernal's
-# and mmhm's --cpu 1 wall seconds and peak kB, mmhm's --cpu 4 ones, Infernal's hits (truncated).
+# and mmhm's --cpu 1 wall seconds and peak kB, mmhm's --cpu 4 ones, Infernal's hits (truncated);
+# or "Infernal refused" and its message (a gzipped target with a file of several models, which
+# Infernal can't rewind; mmhm opens the file again for each model).
 set -euo pipefail
 bin=$1
 work=$2
@@ -66,8 +68,14 @@ for target in $TARGETS; do
   for opts in "${cases[@]}"; do
     n=$((n + 1))
     mkdir -p r n n4
+    # Infernal refuses a gzipped target with a file of several models (it can't rewind it)
     # shellcheck disable=SC2086
-    (cd r && timed ../t.r "$I/src/cmsearch" --cpu 1 $opts -o out --tblout tbl ../model.cm "$target")
+    if ! (cd r && timed ../t.r "$I/src/cmsearch" --cpu 1 $opts -o out --tblout tbl ../model.cm \
+      "$target" 2>err); then
+      printf '%s\t%s\t%s\tInfernal refused: %s\n' "$name" "$(basename "$target")" "$opts" \
+        "$(tail -1 r/err)" >> cases.tsv
+      continue
+    fi
     # shellcheck disable=SC2086
     (cd n && MM_NO_PROVENANCE=1 timed ../t.n "$bin" cmsearch --cpu 1 $opts -o out --tblout tbl \
       ../model.cm "$target" 2>err) || echo "mmhm --cpu 1 failed: $(cat n/err)" >> "case$n.err"
