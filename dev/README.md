@@ -281,7 +281,9 @@ Decided 2026-12-09: mmhm keeps the software flush. Switching MXCSR around the ke
 Rust would be undefined behaviour (Rust and LLVM assume the default floating-point mode, and may
 fold, move or inline float operations across the switch), and a C kernel through FFI (sound) was
 not wanted either. The gain would have been about 20-30% on Forward/Backward-heavy runs, where
-mmhm is already faster than HMMER apart from `--max` on short models.
+mmhm is already faster than HMMER apart from `--max` on short models. Since then the rows where
+bounds prove that no product can be subnormal skip the flush (below, "Forward/Backward without
+the flush where it changes nothing").
 
 ## nhmmer
 
@@ -1710,3 +1712,130 @@ Checks:
   tools (mmhm: TrCYK scan and the truncated alignment's Outside and optimal accuracy; Infernal:
   TrCYKScanHB, FLogsum, TrOutside), and the case without `--anytrunc` is as far behind, so it
   is the per-target cost of the pipeline rather than pass 5; runs on a shared node vary by 20%.
+
+## Forward/Backward without the flush where it changes nothing (December 2026)
+
+HMMER runs Forward and Backward with the CPU's flush-to-zero on; mmhm emulates it on every
+product (`mul_ftz_nn`: a multiply, a compare with `FLT_MIN` and an and-not), which costs two
+instructions a product and lengthens the D->D chains. On HMMER's own benchmark (FTZ on, as
+hmmsearch) f8ffc28's 4-lane kernels took 3.5-4.0 ns a cell where HMMER takes 2.5-2.9. The
+software flush stays (decided 2026-12-09, above), but a plain multiply gives the same bits as
+the flushing one unless the product is a positive subnormal (no operand is ever -0: the bounds
+below reject models with one). So each row now takes the plain multiplies when cheap bounds
+prove that none of its products can be subnormal, and the flushing ones otherwise
+(`src/dp/fwdback.rs`, "Bounds"):
+
+- Per model, cached in `OProfile::fb` (cleared by `set_rfv`): the least nonzero transition of
+  each kind, and flags for the structure the bounds rely on (no tMD, tIM or local tBM zeros, no
+  -0, tDD <= 1). Per residue, the least nonzero odds and whether any real node's odds is zero.
+  A call with an emission table of its own (nhmmer's reparameterised envelopes) works out the
+  bounds of the residues its target holds, on the stack (`Rbs`).
+- Per row, Forward keeps a bound for each of M, D and I such that every cell is 0, NaN, +inf or
+  at least the bound, and in local mode a bound under every real node's M cell (each gets at
+  least xB tBM odds); Backward keeps xE under every M and D cell and a bound for I. A product's
+  bound is a cell bound times the least transition, flushed, so a bound in the subnormal range
+  becomes 0 and the row takes the flushing path. Rescaling carries the bounds through the
+  factor.
+- The D->D passes 2-4 carry only the chain values. Every 4 steps the lanes below tau, just under
+  half an ulp of the least D cell they can reach, are set to 0 (adding them would round back to
+  the same D, exact while tDD <= 1), and a pass ends once every lane is 0. Within the 4 steps the
+  products are plain when tau x tDD_min^4 >= FLT_MIN.
+- The paired kernels (`fwdpair.rs`) take the plain path for a step only if every problem in the
+  registers can.
+
+On random targets every row and every D-pass block took the plain path (a temporary counter,
+4 models x L = 400, single and batched). Separately, hmmbuild's calibration now scores
+`p7_Tau`'s Forward samples in batches of 32 on the paired kernels (`build/calibrate.rs`; the
+same draws in HMMER's order).
+
+### Checks
+
+- `dp/fwdback_tests.rs` compares the kernels bit for bit (every cell, special cell and score)
+  with f8ffc28's, kept test-only in `dp/fwdback_ref.rs`: `kernels_match_reference`, 1,002 cases
+  (fixture models up to 300 nodes, a protein model resized to M = 1-101, DNA to M = 1-900; transitions
+  perturbed eight ways across the subnormal boundary, with -0, tDD > 1 and zeros; scaled,
+  zeroed and padded emission tables; tiny special transitions); `batches_match_reference`, 498
+  batches of 2-9 targets through the paired kernels; `dd_rest_matches_reference`, 20,000 D-pass
+  trials. The first also records each row's bounds and checks them against every cell of the
+  full matrices (175,540 rows with a bound under every M cell), and, for the 107,258 rows that
+  ran plain, that none of the row's products is a positive subnormal.
+- `guard_tests` in `fwdback.rs` checks the guards on the bounds' structure directly: each
+  broken precondition (tDD > 1, a D cell without an M->D move, an I cell without its M->I or
+  I->M move, a tBM or an odds of 0, a -0) takes away the bound or the skipping that needs it.
+- Mutation check (`mutants.py`: 32 hand-made mutants of the bounds, the plans, the paired
+  kernels' choices and the own tables' bounds, each built and run against the tests above; LSF
+  805138 and 808705): 27 caught. The 5 that survive cannot change an output: the four that never
+  drop a lane in passes 2-4 (dropping only ends the passes sooner: a dropped value is under half
+  an ulp of every D it could reach), and a block check over 3 steps instead of 4 (a 4th-step
+  product under `FLT_MIN` is then under tau as well, since tau x tDD_min^3 >= `FLT_MIN` and tDD
+  <= 1, so it rounds away exactly as the flushed 0 does).
+- On 78a4d7d (LSF 805137 and 807171): `cargo test` debug and release, 162 passed and 3 ignored
+  in 22 test binaries each; `MMHM_PORTABLE=1 cargo test --release`, 155 passed and 2 ignored;
+  clippy on every target with no warning; fmt and `--no-default-features` clean. With the guard
+  test (f573277, LSF 808705 and 809197): release 163 passed, the debug `dp::` tests pass, clippy
+  and fmt clean.
+- On the farm, at `--cpu 0` and `--cpu 4`, tables byte for byte apart from the trailer's
+  option, directory and date lines. f5696b5 (LSF 803059): `fb_ref`'s hmmsearch cases against
+  HMMER rerun on the node, 36 of 36 comparisons identical (620,400 rows); `scan_ref`'s hmmscan
+  cases, 40 of 44 (189,194 rows; the 20,000-ORF case was still running); `nhmmer_ref`'s nhmmer
+  cases against HMMER's cached tables, 38 of 38 run (80,434 rows) and the three stage dumps
+  against `p7ref` (482,983, 57,659 and 181,049 lines); `nhscan_ref`, 24 of 24 (62,406 rows).
+  3761810, whose change touches only the envelopes' own tables (LSF 805135-805136): the nhmmer
+  cases, the dumps and nhmmscan again, all identical. te40 x Arabidopsis (about 13 hours over
+  both thread counts) was left out of both rounds; LSF 806227 runs it on 3761810.
+- End to end (below), every mmhm table and model was identical to HMMER's `--cpu 0` one (models
+  DATE lines aside): 1,000 Pfam seed models, 40 DNA models from alignments emitted from the te40
+  Dfam models, tr_tert's two alignments. (HMMER's own nhmmer `--cpu 4` table differed from its
+  `--cpu 0` one on tr52 x organelles `--max`; mmhm's matched `--cpu 0` at both.)
+
+### Timings
+
+ns per DP cell, 300 random targets of 400 residues, medians of 3 alternating runs on one node
+(node-14-13, EPYC 7713, LSF 803061; `examples/bench_fwdback.rs` and HMMER's `fwdback.c`
+benchmark with FTZ on). "4-lane" is one problem at a time, "paired" is batches through
+`fwdpair.rs` (the benchmark's paired full-matrix figures are dominated by its allocations and
+left out):
+
+| matrices | kernel | Pkinase (M 260) | rrna1 (M 1477, RNA) | tr1 (M 204, DNA) |
+|---|---|---|---|---|
+| parsers, Forward | HMMER 3.4 | 2.56 | 2.65 | 2.45 |
+| | f8ffc28 4-lane / paired | 3.78 / 1.38 | 3.57 / 1.37 | 3.51 / 1.50 |
+| | new 4-lane / paired | **2.03** / 1.19 | **1.91** / 1.25 | **2.39** / 1.31 |
+| parsers, Forward+Backward | HMMER 3.4 | 4.81 | 5.36 | 4.90 |
+| | f8ffc28 4-lane / paired | 8.03 / 2.85 | 7.69 / 3.01 | 7.45 / 3.27 |
+| | new 4-lane / paired | **4.13** / 2.57 | **4.15** / 2.69 | **4.75** / 2.75 |
+| full, Forward | HMMER 3.4 / f8ffc28 / new | 2.88 / 3.78 / **2.08** | 2.65 / 3.97 / **2.50** | 2.45 / 3.68 / **2.44** |
+| full, Forward+Backward | HMMER 3.4 / f8ffc28 / new | 5.77 / 7.94 / **4.21** | 6.72 / 8.58 / **5.49** | 5.31 / 7.78 / **4.85** |
+
+The 4-lane kernels lost 32-49% of their time and are now under HMMER's in every cell above; the paired ones,
+which already hid much of the flush behind their second problem, 9-16%.
+
+End to end (`bench.sh`, LSF 803262 and 804067: each case on one node, HMMER 3.4 once, then
+f8ffc28 and f5696b5 ("new") in turn, three rounds at `--cpu 0` and three at `--cpu 4`, order
+swapped each round; median seconds, peak RSS in MB at `--cpu 0`):
+
+| case | node | HMMER | f8ffc28 | new | change | HMMER `--cpu 4` | f8ffc28 `--cpu 4` | new `--cpu 4` | change | MB f8ffc28 / new |
+|---|---|---|---|---|---|---|---|---|---|---|
+| hmmbuild 1,000 Pfam seeds | 12-5-3 | 117.7 | 43.4 | 30.8 | -29.0% | 31.3 | 12.8 | 8.9 | -30.9% | 42 / 43 |
+| hmmbuild `--dna` 40 emitted Dfam sets | 14-13 | 15.7 | 17.4 | 13.6 | -21.8% | 5.3 | 5.8 | 4.2 | -26.6% | 47 / 57 |
+| hmmsearch te10 x prot200 `--max` | 12-2-3 | 226.6 | 174.2 | 136.2 | -21.8% | 235.4 | 51.9 | 42.3 | -18.5% | 383 / 383 |
+| hmmsearch te10 x prot200 `-T 20` (te_T) | 12-4-4 | 74.3 | 69.9 | 57.8 | -17.3% | 79.6 | 22.0 | 17.1 | -22.1% | 355 / 365 |
+| hmmsearch Pfam-A x prot200 | 11-3-1 | 173.9 | 70.4 | 69.7 | -1.0% | 178.6 | 21.1 | 21.3 | +0.9% | 55 / 55 |
+| hmmscan Pfam-A x 2,000 ORFs | 12-9 | 930.4 | 45.4 | 36.8 | (spread 37-56) | | 13.0 | 12.9 | -0.8% | 98 / 97 |
+| nhmmer tr52 x organelles `--max` | 10-4-4 | 335.8 | 248.5 | 238.0 | -4.2% | 136.5 | 87.9 | 91.5 | +4.1% | 143 / 143 |
+
+tr_tert's two alignments (hmmbuild `--dna`) take 0.1-0.2 s in every program. Where Forward and
+Backward weigh most (hmmbuild's calibration, now also batched; hmmsearch on long models, whose
+regions' full Forward runs on the 4-lane kernel) the time falls by a fifth to a third. Pfam-A searches with the default
+thresholds and hmmscan spend little time in Forward/Backward and don't change (hmmscan's three
+`--cpu 0` rounds spread from 37 to 56 s for both binaries). nhmmer `--max` scores its windows,
+regions and envelopes mostly in batches on the paired kernels, which gained least; its change is
+within the runs' spread. The hmmbuild `--dna` peak grew by 10 MB (models of 1,065-6,560 nodes),
+most likely the calibration batch's 32 matrices (not measured apart).
+
+The nhmmer case alone, twice more: LSF 804064 (node-13-25, f8ffc28 and f5696b5, five rounds at
+`--cpu 4`, then one thread) gave medians of 68.9 and 71.6 s at `--cpu 4` and 236.4 and 245.0 s on
+one thread; LSF 805134 (node-13-20, f8ffc28, f5696b5 and 3761810 in rotation) 79.5, 80.4 and 80.2
+s, and 274.4, 220.5 and 248.6 s, with single runs off by up to ten times on that busy node. No
+change beyond the noise, and none from 3761810 (the own tables' bounds on the stack), whose aim
+was to take a per-call allocation out of the envelopes' Forward and Backward.
