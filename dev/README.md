@@ -1529,57 +1529,66 @@ the hits' order, sequence lengths and numbering, the residues counted) are all c
 of the E-value sort survives as before.
 
 Farm, frozen binary of ce2848f against Infernal 1.1.5: `cm_report_diff.sh` CASES=all
-REP_ALL, trunc 170, hmmonly 102, anytrunc 102 cases, all identical (LSF 795239-795242);
-`cmscan_diff.sh` CASES=all SCAN_ALL, hmmonly 42, anytrunc SCAN_ANY, identical at `--cpu 1`
-and 4 (LSF 795243-795245); `cm_window_diff.sh` (new: 17 models x 5 option sets x 3 targets: a
+272, trunc 170, hmmonly 102, anytrunc 102 cases, all identical (LSF 795239-795242);
+`cmscan_diff.sh` CASES=all 184 (the last 9 cases of TRNAinf-bact-iso, from `-g --nohmm` on,
+still running when this was written), hmmonly 42, anytrunc 35, identical at `--cpu 1` and 4
+(LSF 795243-795245); `cm_window_diff.sh` (new: 17 models x 5 option sets x 3 targets: a
 2.45 Mb file of 43 sequences from 659 bp to 1.25 Mb, the 8 Mb of *Adonis* gzipped, the 8 Mb of
 squirrel) 245 cases identical at `--cpu 1` and at `--cpu 4` a window a segment, the other 10
-the gzipped target with 4.c.cm and 5.c.cm, which Infernal refuses (LSF 795246, 795335).
+the gzipped target with 4.c.cm and 5.c.cm, which Infernal refuses (LSF 795246, 795335). On
+the final binary (0246c96): `cm_window_diff.sh` the same 245 identical and 10 refused (LSF
+800337), `cm_report_diff.sh` trunc 170, anytrunc 102 and hmmonly 102, all identical (LSF
+800339, 800343, 800348).
 tRNAscan-SE through links (`dev/trnascan/run_links.sh`, rows 1, 4, 5, 14, 24, 28, 29, 32-34,
 36, 37): all 12 cases identical to the Infernal runs (LSF 795332-795333).
 
-Timings (LSF 795340, one node, AMD EPYC 7713; the tools in rotating order, medians of 3;
-seconds / peak MB, the range of the three peaks where it differs; every report and table
-identical to Infernal's). The nematode is *Acrobeloides maximus* nxAcrMaxi1.1 (166 Mb, 8
-sequences, gzipped as released, and a plain copy), also cut in pieces of 2 kb (`mmft windows -W
-2000`); the 8 Mb pieces are tRNAscan-SE's test inputs (`dev/trnascan/make_data.sh`), searched
-as tRNAscan-SE's poa mode does:
+Timings (LSF 801134, one node, AMD EPYC 7713; the final binary, 0246c96; the tools in
+rotating order, medians of 3; seconds / peak MB, the range of the three peaks where it differs;
+every report and table identical to Infernal's). The nematode is *Acrobeloides maximus*
+nxAcrMaxi1.1 (166 Mb, 8 sequences, gzipped as released, and a plain copy), also cut in pieces
+of 2 kb (`mmft windows -W 2000`); the 8 Mb pieces are tRNAscan-SE's test inputs
+(`dev/trnascan/make_data.sh`), searched as tRNAscan-SE's poa mode does:
 
-| case | threads | Infernal 1.1.5 | main (df87f96) | windowed (ce2848f) |
+| case | threads | Infernal 1.1.5 | main (df87f96) | windowed (0246c96) |
 |---|---|---|---|---|
-| snR75 (HMM-only) x nematode, gzipped (54 hits) | 1 | 5.13 / 10.2 | 2.93 / 329.2 | 2.60 / 18.7 |
-| | 4 | 3.31 / 21.2 | 1.41 / 342.6 | 1.39 / 42.1 |
-| snR75 x nematode, plain | 1 | 3.86 / 10.1 | 2.81 / 326.4 | 2.54 / 11.4 |
-| | 4 | 1.99 / 21.1 | 1.43 / 326.4 | 1.32 / 18.2 |
-| snR75 x nematode in 2 kb pieces (52 hits) | 1 | 3.95 / 10.8 | 3.05 / 339.4 | 2.79 / 10.8 |
-| | 4 | 2.06 / 21.2 | 1.54 / 339.6 | 1.38 / 16.9 |
-| `--hmmonly` tRNA5 x nematode, gzipped (8,080 hits) | 1 | 6.54 / 18.7 | 4.92 / 329.2 | 4.77 / 49.5 |
-| | 4 | 3.87 / 30.3 | 2.25 / 342.6 | 2.23 / 66.8 (62-70) |
-| `-g --mid --notrunc` TRNAinf-euk, 8 Mb of squirrel (1,159 hits) | 1 | 30.50 / 131.4 | 26.16 / 152.9 | 26.01 / 134.2 |
-| | 4 | 11.34 / 283.5 (283-308) | 10.63 / 261.9 | 10.33 / 302.5 |
-| ditto, 8 Mb of *Adonis* (23 hits) | 1 | 7.39 / 51.3 | 5.07 / 78.0 | 5.01 / 55.8 |
-| | 4 | 2.57 / 101.4 | 2.15 / 120.3 | 2.15 / 117.4 |
+| snR75 (HMM-only) x nematode, gzipped (54 hits) | 1 | 6.64 / 10.1 | 3.77 / 329.2 | 3.46 / 18.7 |
+| | 4 | 4.30 / 21.4 | 1.79 / 341.9 | 1.78 / 40.8 |
+| snR75 x nematode, plain | 1 | 5.27 / 10.3 | 3.57 / 326.4 | 3.39 / 11.4 |
+| | 4 | 2.55 / 21.3 | 1.88 / 326.5 | 1.72 / 15.9 |
+| snR75 x nematode in 2 kb pieces (52 hits) | 1 | 5.42 / 10.7 | 4.03 / 339.4 | 3.62 / 10.9 |
+| | 4 | 2.60 / 21.2 | 2.15 / 339.6 | 1.81 / 15.3 |
+| `--hmmonly` tRNA5 x nematode, gzipped (8,080 hits) | 1 | 8.79 / 18.6 | 6.23 / 329.2 | 5.99 / 45.7 |
+| | 4 | 4.70 / 30.5 | 2.79 / 342.0 | 2.78 / 62.4 (59-67) |
+| `-g --mid --notrunc` TRNAinf-euk, 8 Mb of squirrel (1,159 hits) | 1 | 37.46 / 131.3 | 32.32 / 152.8 | 32.33 / 126.8 |
+| | 4 | 13.92 / 284.5 (283-301) | 12.79 / 263.1 | 12.75 / 224.2 |
+| ditto, 8 Mb of *Adonis* (23 hits) | 1 | 9.03 / 51.2 | 6.17 / 78.1 | 6.23 / 64.9 |
+| | 4 | 3.15 / 100.5 | 2.62 / 121.6 | 2.61 / 103.6 |
 
-The two passes take less time than main's one read and parse, at every size. What is left
-above Infernal: a gzipped file costs 7 MB at one thread and 24 MB at four (mmft decodes it on
+Before 0246c96 the work spaces were kept for the run (ce2848f, LSF 795340, another EPYC node
+where every tool ran a fifth faster): the squirrel at 4 threads took 302.5 MB (main 261.9), the
+*Adonis* piece at one thread 55.8 MB (main 78.0); the other memory figures as above.
+
+The two passes take no more time than main's one read and parse, at every size. What is left
+above Infernal: a gzipped file costs 7 MB at one thread and 25 MB at four (mmft decodes it on
 up to four threads from a memory map, whose touched pages count in the peak); many hits cost
-what main's do: of the 8,080 hits' 34 MB (one thread; 16.9 MB with `-T 1000`, which keeps none),
-about 23 MB is the hits, 2.9 KB each against about 1 KB in Infernal (each alignment display is a
-dozen allocations in mmhm, one block in Infernal), and 10 MB the report's alignments, built in
-memory before they are written (40.4 MB with `--noali`), where Infernal writes as it goes; and
-the HMM-banded work spaces. Kept for the whole run, one a thread, as
-Infernal keeps them, they grow to the largest envelope each thread has met: `-g --mid` on the
-8 Mb of squirrel at 4 threads took 300-334 MB, more than main's 228-298 MB, whose `map_init`
-dropped them with each split of its task list. Each is now dropped after three windows
-(300,000 residues searched; `WORK_RESIDUES` in `search.rs`), which takes that case back to
-main's (231-271 MB) at no measurable cost (LSF 798611, the same job and node: 15.4-22.7 s
-against 14.3-16.3 s kept, on a node whose times varied that much for all of them; at one
-thread 55.5-55.7 s against 55.1-55.4 s). The 8 Mb in 2 kb pieces: 246-269 MB against 324-333
-MB kept (main 241-268, Infernal 259-285). At one thread it costs 9 MB on the *Adonis* piece
-(65 against 56 MB; main 78) and saves 7 MB on the squirrel (127 against 134; main 153). A
-fresh work space for every window took the squirrel at 4 threads to 226-238 MB, but doubled
-the time of short sequences (snR75 x the nematode in 2 kb pieces: 7.8 s against 3.6 s at one
-thread, 7.0 s against 1.9 s at four; LSF 797710).
+what main's do: of the 8,080 hits' 34 MB (one thread, ce2848f on farm22-agentic1; 16.9 MB with
+`-T 1000`, which keeps none), about 23 MB is the hits, 2.9 KB each against about 1 KB in
+Infernal (each alignment display is a dozen allocations in mmhm, one block in Infernal), and
+10 MB the report's alignments, built in memory before they are written (40.4 MB with
+`--noali`), where Infernal writes as it goes; and at one thread the *Adonis* piece's 65 MB
+against 51 MB, the HMM-banded work spaces made again and again (below).
+
+Work spaces: kept for the whole run, one a thread, as Infernal keeps them, they grow to the
+largest envelope each thread has met, and `-g --mid` on the 8 Mb of squirrel at 4 threads took
+300-334 MB, more than main's 228-298 MB, whose `map_init` dropped them with each split of its
+task list (LSF 798611, one node for all). Each is now dropped after three windows (300,000
+residues searched; `WORK_RESIDUES` in `search.rs`): 231-245 MB in that job, 224 MB in the
+table, at the same speed; the 8 Mb in 2 kb pieces 246-269 MB against 324-333 kept (main
+241-268, Infernal 259-285). At one thread it costs 9 MB on the *Adonis* piece (65 against 56;
+main 78) and saves 7 MB on the squirrel (127 against 134; main 153). A fresh work space for
+every window took the squirrel at 4 threads to 226-238 MB, but doubled the time of short
+sequences (snR75 x the nematode in 2 kb pieces: 7.8 s against 3.6 s at one thread, 7.0 s
+against 1.9 s at four; LSF 797710).
 
 ### Not changed
 
