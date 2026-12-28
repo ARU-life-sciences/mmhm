@@ -1501,10 +1501,9 @@ row, `-o` reports identical to 0.1.4's):
 | ditto, TRNAinf-1415, Arabidopsis mitogenome (NC_037304.1) | 1.1 / 37.8 | 1.0 / 32.7 | 1.0 / 32.4 |
 | `cmscan -g --mid --toponly --notrunc --fmt 2`, 440 tRNAs x TRNAinf-euk-iso | 77.1 / 41.8 | 59.2-61.4 / 80.1 | 57.3-58.9 / 62.7 |
 
-What is left: mmhm's cmsearch reads the whole target file and holds it digitized, where
-Infernal reads windows, so the 8 Mb pieces take 21-26 MB more than Infernal (the 1 Mb one 2.5
-MB). Reading targets in windows would close that; it is the cmsearch command's reading, not
-the search. cmscan: the branch's final binary took 52.2-54.1 MB on the 440 tRNAs (LSF 770250,
+What was left: mmhm's cmsearch read the whole target file and held it digitized, where
+Infernal reads windows, so the 8 Mb pieces took 21-26 MB more than Infernal (the 1 Mb one 2.5
+MB). It reads windows now ("cmsearch: the target read in windows", below). cmscan: the branch's final binary took 52.2-54.1 MB on the 440 tRNAs (LSF 770250,
 cmscan's code unchanged since f725a39, which took 62.7 MB in LSF 769865); with 44 of the tRNAs
 both take 24.4 MB. The rest above Infernal's 42 MB is the work spaces grown to the largest
 (model, query) pair and kept, and the 22 models held configured (Infernal reads the database
@@ -1581,11 +1580,123 @@ where HMMER's hmmpress takes 7.8 MB (29.9 s). It now takes 8 a thread (32 to 512
 `--cpu 0` 29.6 MB, 12.5-12.7 s (0.1.4: 12.6-16.9 s); at 16 threads 81-83 MB, 4.9-5.9 s
 (0.1.4: 177 MB, 4.9-5.1 s). The caches are byte-identical to 0.1.4's (LSF 769864).
 
+### cmsearch: the target read in windows (2026-12-28)
+
+Infernal's cmsearch reads a target file twice. `dbsize_and_seq_lengths()` reads it through
+(`esl_sqio_ReadInfo()`) for the search space (its residues, times two unless `--toponly` or
+`--bottomonly`) and each sequence's length; then, for each model, the file rewound (a gzipped
+one reopened, so Infernal refuses a gzipped target with a file of several models),
+`esl_sqio_ReadWindow(dbfp, pli->maxW, CM_MAX_RESIDUE_COUNT, sq)` gives windows of 100,000 new
+residues (`CM_MAX_RESIDUE_COUNT`, infernal.h) with the last maxW residues of the window before
+as context (maxW = max(W, 1.25 clen), `cm_pli_NewModel()`; at most the previous window's
+length). With threads, `esl_sqio_ReadBlock()` reads blocks of such windows, the work queue
+holding two blocks a thread. The search space is needed before the first window: it sets the
+filters' thresholds, the final threshold and the E-values.
+
+mmhm held the whole file, its text and then its residues digitized: 326-339 MB for the 166 Mb
+nematode below, against Infernal's 10-21 MB. Now `mmhm cmsearch` reads a file as Infernal
+does: `FastaStream::count` reads it once for its sequences and residues (with the parser's
+errors, so a bad record stops the run before any search), and for each model it is read again
+a segment of windows at a time by nhmmer's `SegmentReader` (`src/pipeline/ltstream.rs`).
+`cmsearch_stream` (`src/cm/search.rs`) cuts each segment into the windows `windows()` makes of a
+whole sequence and starts every window and strand as a rayon task as soon as its segment is
+read, with no barrier between segments: at most four segments in flight, each of
+ceil(threads / 2) windows (`StreamOpts::for_threads`; Infernal's queue holds two blocks a
+thread). The windows' hits are put back in task order at the end, so nothing depends on the
+order tasks finish in. Only the names and lengths of the sequences with hits are kept, and for
+`--nohmm` and `--max` each hit's residues, which they align once the reported hits are known.
+The residues read the second time must match the count ("the target sequence file changed
+while it was searched"). stdin, and any file that isn't a regular file, is held whole as before
+(Infernal refuses them), as is any target with `MMHM_CMSEARCH_STREAM=never`;
+`MMHM_CMSEARCH_SEGMENT=N` sets the windows a segment (tests). `cmsearch_cached()` (cmscan's
+entry) and the streamed search share `Plan::new`, `Plan::window` and `Plan::finish`. cmscan
+is unchanged: Infernal's cmscan reads each query whole (`esl_sqio_Read()`, cmscan.c) and windows
+it in memory, as mmhm does.
+
+Tests: `tests/cm_windows.rs`, ten goldens of Infernal on `windows.fa.gz`
+(`dev/ref/make_window_targets.py`, `dev/ref/cm_window_golden.sh`): a sequence of four windows
+with tRNAs on both strands across and beside the boundaries and cut by both ends, sequences of
+exactly one window and of one window and one residue, two windows of snR75 (overlap 177), short
+and empty sequences; local, glocal, `--mid`, `--anytrunc`, `--hmmonly`, `-Z`, snR75 HMM-only
+and CM. Each case runs as made (`--cpu 1`), on 4 threads a window a segment, on 3 threads two
+windows a segment from a plain copy, from stdin and held whole. Unit tests in `search.rs`
+compare `cmsearch_stream` with `cmsearch` over 1-64 windows a segment, 1, 3 and 4 threads and
+1-4 segments in flight (called on a pool thread, which runs tasks while it waits), for five
+option sets and `--nohmm`. All the earlier goldens on files (`boundary.fa.gz`,
+`trunc_long.fa.gz` among them) now run the streamed path too.
+
+Mutation checks (`dev/cm_mutate.py`, LSF 796546, on a copy of 7fc029d): the nine new mutants
+of the windowed reading (windows' context and start, the last window, both sequence-end flags,
+the hits' order, sequence lengths and numbering, the residues counted) are all caught by
+`tests/cm_windows.rs`; of the 13 earlier mutants of `search.rs`, 12 are caught and the pass key
+of the E-value sort survives as before.
+
+Farm, frozen binary of ce2848f against Infernal 1.1.5: `cm_report_diff.sh` CASES=all
+272, trunc 170, hmmonly 102, anytrunc 102 cases, all identical (LSF 795239-795242);
+`cmscan_diff.sh` CASES=all 193, hmmonly 42, anytrunc 35, identical at `--cpu 1` and 4
+(LSF 795243-795245); `cm_window_diff.sh` (new: 17 models x 5 option sets x 3 targets: a
+2.45 Mb file of 43 sequences from 659 bp to 1.25 Mb, the 8 Mb of *Adonis* gzipped, the 8 Mb of
+squirrel) 245 cases identical at `--cpu 1` and at `--cpu 4` a window a segment, the other 10
+the gzipped target with 4.c.cm and 5.c.cm, which Infernal refuses (LSF 795246, 795335). On
+the final binary (0246c96): `cm_window_diff.sh` the same 245 identical and 10 refused (LSF
+800337), `cm_report_diff.sh` trunc 170, anytrunc 102 and hmmonly 102, all identical (LSF
+800339, 800343, 800348).
+tRNAscan-SE through links (`dev/trnascan/run_links.sh`, rows 1, 4, 5, 14, 24, 28, 29, 32-34,
+36, 37): all 12 cases identical to the Infernal runs (LSF 795332-795333).
+
+Timings (LSF 801134, one node, AMD EPYC 7713; the final binary, 0246c96; the tools in
+rotating order, medians of 3; seconds / peak MB, the range of the three peaks where it differs;
+every report and table identical to Infernal's). The nematode is *Acrobeloides maximus*
+nxAcrMaxi1.1 (166 Mb, 8 sequences, gzipped as released, and a plain copy), also cut in pieces
+of 2 kb (`mmft windows -W 2000`); the 8 Mb pieces are tRNAscan-SE's test inputs
+(`dev/trnascan/make_data.sh`), searched as tRNAscan-SE's poa mode does:
+
+| case | threads | Infernal 1.1.5 | main (df87f96) | windowed (0246c96) |
+|---|---|---|---|---|
+| snR75 (HMM-only) x nematode, gzipped (54 hits) | 1 | 6.64 / 10.1 | 3.77 / 329.2 | 3.46 / 18.7 |
+| | 4 | 4.30 / 21.4 | 1.79 / 341.9 | 1.78 / 40.8 |
+| snR75 x nematode, plain | 1 | 5.27 / 10.3 | 3.57 / 326.4 | 3.39 / 11.4 |
+| | 4 | 2.55 / 21.3 | 1.88 / 326.5 | 1.72 / 15.9 |
+| snR75 x nematode in 2 kb pieces (52 hits) | 1 | 5.42 / 10.7 | 4.03 / 339.4 | 3.62 / 10.9 |
+| | 4 | 2.60 / 21.2 | 2.15 / 339.6 | 1.81 / 15.3 |
+| `--hmmonly` tRNA5 x nematode, gzipped (8,080 hits) | 1 | 8.79 / 18.6 | 6.23 / 329.2 | 5.99 / 45.7 |
+| | 4 | 4.70 / 30.5 | 2.79 / 342.0 | 2.78 / 62.4 (59-67) |
+| `-g --mid --notrunc` TRNAinf-euk, 8 Mb of squirrel (1,159 hits) | 1 | 37.46 / 131.3 | 32.32 / 152.8 | 32.33 / 126.8 |
+| | 4 | 13.92 / 284.5 (283-301) | 12.79 / 263.1 | 12.75 / 224.2 |
+| ditto, 8 Mb of *Adonis* (23 hits) | 1 | 9.03 / 51.2 | 6.17 / 78.1 | 6.23 / 64.9 |
+| | 4 | 3.15 / 100.5 | 2.62 / 121.6 | 2.61 / 103.6 |
+
+Before 0246c96 the work spaces were kept for the run (ce2848f, LSF 795340, another EPYC node
+where every tool ran a fifth faster): the squirrel at 4 threads took 302.5 MB (main 261.9), the
+*Adonis* piece at one thread 55.8 MB (main 78.0); the other memory figures as above.
+
+The two passes take no more time than main's one read and parse, at every size. What is left
+above Infernal: a gzipped file costs 7 MB at one thread and 25 MB at four (mmft decodes it on
+up to four threads from a memory map, whose touched pages count in the peak); many hits cost
+what main's do: of the 8,080 hits' 34 MB (one thread, ce2848f on farm22-agentic1; 16.9 MB with
+`-T 1000`, which keeps none), about 23 MB is the hits, 2.9 KB each against about 1 KB in
+Infernal (each alignment display is a dozen allocations in mmhm, one block in Infernal), and
+10 MB the report's alignments, built in memory before they are written (40.4 MB with
+`--noali`), where Infernal writes as it goes; and at one thread the *Adonis* piece's 65 MB
+against 51 MB, the HMM-banded work spaces made again and again (below).
+
+Work spaces: kept for the whole run, one a thread, as Infernal keeps them, they grow to the
+largest envelope each thread has met, and `-g --mid` on the 8 Mb of squirrel at 4 threads took
+300-334 MB, more than main's 228-298 MB, whose `map_init` dropped them with each split of its
+task list (LSF 798611, one node for all). Each is now dropped after three windows (300,000
+residues searched; `WORK_RESIDUES` in `search.rs`): 231-245 MB in that job, 224 MB in the
+table, at the same speed; the 8 Mb in 2 kb pieces 246-269 MB against 324-333 kept (main
+241-268, Infernal 259-285). At one thread it costs 9 MB on the *Adonis* piece (65 against 56;
+main 78) and saves 7 MB on the squirrel (127 against 134; main 153). A fresh work space for
+every window took the squirrel at 4 threads to 226-238 MB, but doubled the time of short
+sequences (snR75 x the nematode in 2 kb pieces: 7.8 s against 3.6 s at one thread, 7.0 s
+against 1.9 s at four; LSF 797710).
+
 ### Not changed
 
 nhmmscan holds every model (it does not read the cache yet); its peak is the per-thread
 matrices, already under the budget of the nhmmscan section, and was not measured again here.
-cmsearch's targets read whole: above.
+cmsearch's targets are read in windows now (above).
 
 ## HMM-only searches and `--anytrunc` (December 2026)
 

@@ -1,0 +1,1576 @@
+== local tRNA5.c.cm -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              windows.fa.gz
+# sequence reporting threshold:          E-value <= 1000
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+  (1) !     2e-18   68.7   0.0  win4      50073  50001 -  cm    no 0.67  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (2) !   3.4e-17   64.9   0.0  win4      99931 100004 +  cm    no 0.60  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (3) !     2e-16   62.5   0.0  win4      99914  99840 -  cm    no 0.61  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (4) !   3.6e-16   61.7   0.0  win4     299988 299915 -  cm    no 0.53  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (5) !   2.1e-15   59.2   0.0  w100000   40001  40073 +  cm    no 0.51  exactly one window, tRNAs cut at both ends
+  (6) !   2.2e-15   59.2   0.0  short1      700    774 +  cm    no 0.60  1,500 nt, a tRNA inside
+  (7) !   8.7e-11   44.7   0.0  win4          1     57 +  cm    5' 0.51  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (8) !   1.8e-09   40.5   0.0  w100001   99950 100001 +  cm    3' 0.50  one window and one residue
+  (9) !   2.1e-09   40.4   0.0  win4     199898 200000 +  cm    no 0.59  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ (10) !   1.5e-08   37.7   0.0  w100000      64      1 -  cm    3' 0.56  exactly one window, tRNAs cut at both ends
+ (11) !   4.7e-07   32.9   0.0  win4     310000 309940 -  cm    5' 0.49  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ (12) !   7.8e-07   32.2   0.0  w100000   99943 100000 +  cm    3' 0.41  exactly one window, tRNAs cut at both ends
+ (13) !   1.5e-06   31.3   0.0  w100001       1     45 +  cm    5' 0.64  one window and one residue
+
+
+Hit alignments:
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !     2e-18   68.7   0.0  cm        1       72 []       50073       50001 - .. 1.00    no 0.67
+
+                                                                                        NC
+              (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5     1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+              G::::C UAGC:CAGU GG AG:GCGC:::CCU+ CAAG:::GAGG CC:GGGUUC A UCCC:G G::::CA
+   win4 50073 GGGCCCGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUCCCGGUGGGUCCA 50001
+              ************************************************************************* PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   3.4e-17   64.9   0.0  cm        1       72 []       99931      100004 + .. 1.00    no 0.60
+
+                                                                                          NC
+               (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+               G::::CAUAGC::AG   GGUA::GCGC :G:CU + AA:C: GA GUC::GGGUUCGA UCCC::UG::::CA
+   win4  99931 GGGCCCAUAGCUUAGCcaGGUAGAGCGCUCGGCUCAUAACCGGGAUGUCAUGGGUUCGANUCCCAUUGGGCCCA 100004
+               ************************************************************************** PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !     2e-16   62.5   0.0  cm        1       72 []       99914       99840 - .. 1.00    no 0.61
+
+                         v            v                                                   NC
+              (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5     1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+              :::::::U+GC CAG   GGU AG GCGC::G:CUG+ AA:C::GAGGUCC:GGGUUCGA UCCC:G:::::::A
+   win4 99914 AGGCUAGUGGCACAGCcuGGUcAGCGCGCACGGCUGAUAACCGUGAGGUCCUGGGUUCGAAUCCCAGCUAGCCUA 99840
+              ***************999********************************************************* PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   3.6e-16   61.7   0.0  cm        1       72 []      299988      299915 - .. 1.00    no 0.53
+
+                                                                                          NC
+               (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+               :CCG:C:UAGC:CA+U  GG AG:GCG:::G:CUGU++A:C:::A GU :::GGUUC A UCC::::G:CGG:A
+   win4 299988 CCCGACUUAGCUCAAUuuGGCAGAGCGUUGGACUGUAGAUCCAAAUGUUGCUGGUUCAAGUCCGGCAGUCGGGA 299915
+               ************************************************************************** PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   2.1e-15   59.2   0.0  cm        1       72 []       40001       40073 + .. 1.00    no 0.51
+
+                                                                                           NC
+                (((((((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5     1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+                GC::::AU+G G:A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU::::GCA
+  w100000 40001 GCUUCUAUGGGGUAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 40073
+                ***********************************************.9************************* PP
+
+>> short1  1,500 nt, a tRNA inside
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   2.2e-15   59.2   0.0  cm        1       72 []         700         774 + .. 0.99    no 0.60
+
+                                                                                          NC
+             (((((((,,<<<<___..___.._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+   tRNA5   1 gCcggcAUAGcgcAgU..GGu..AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+             GC::::AU+::G:AGU  GG   A:C:: :C:GCCU+UC+AGC:G:AG+ C :GGGUUCGA UCCC: U::::GCA
+  short1 700 GCUCCGAUGGUGUAGUccGGCcaAUCAUUUCGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 774
+             ********************9999*************************.************************** PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !   8.7e-11   44.7   0.0  cm       16       72 ~]           1          57 + ~. 1.00    5' 0.51
+
+                      ????                        v             v ???????  NC
+           ~~~~~~_____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5  1 <[15]*UGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 UGG AG GCG:::G:CUG+CA :C:::AGGU : GGGUUCGAUUCCC :U  C  CA
+   win4  1 <[ 0]*UGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUUUAGCCCCA 57
+           ......********************************************************* PP
+
+>> w100001  one window and one residue
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) !   1.8e-09   40.5   0.0  cm        1       52 [~       99950      100001 + .~ 1.00    3' 0.50
+
+                 ???????                                        ?????       NC
+                 (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<~~~~~~ CS
+    tRNA5      1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggG*[20]> 72    
+                 G  G  AUAGC:CA+UGG AG:GCG:::G:CUG+CA :C:::AGGU   GGG      
+  w100001  99950 GGAGCUAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGG*[ 0]> 100001
+                 ****************************************************...... PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) !   2.1e-09   40.4   0.0  cm        4       68 ..      199898      200000 + .. 0.98    no 0.59
+
+                                                                                     NC
+               ((((,,<<<<___.___._>>>>,<<<<<___~~~~~~>>>>>,,,,,<<<<<_______>>>>>)))) CS
+  tRNA5      4 ggcAUAGcgcAgU.GGu.AgcgCgccagccUg*[ 4]*gcuggAGgUCCgggGUUCGAUUCcccGUgcc 68    
+               GG::U+GC:CAG  GGU AG:GCGC::G:CU       :C::GAG+UC::GGGUUCGA UCCC::::CC
+   win4 199898 GGGGUGGCUCAGCuGGUuAGAGCGCACGGCUC*[40]*CCGUGAGAUCGCGGGUUCGAAUCCCGCCCCC 200000
+               *****************************995...*..******************************9 PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) !   1.5e-08   37.7   0.0  cm        1       62 [~          64           1 - .~ 0.99    3' 0.56
+
+             ???????     v          v                          ??                    NC
+             (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>~~~~~~ CS
+    tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcc*[10]> 72
+             GC G   UAG:: AG   GGU A ::C C:A:CCUG CA+G:U:GAG+ CC GGGUUC A UCCC      
+  w100000 64 GCGGUGUUAGUCCAGCcuGGUuAAGACUCUAGCCUGCCACGUUAGAGA-CCCGGGUUCAAAUCCC*[ 0]> 1 
+             ***************999******************************.****************...... PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) !   4.7e-07   32.9   0.0  cm       13       72 ~]      310000      309940 - ~. 0.99    5' 0.49
+
+                                ???                                        ???????  NC
+               ~~~~~~<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 <[12]*cAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+                     :A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU    GCA
+   win4 310000 <[ 0]*UAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 309940
+               ......***********************************.9************************* PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (12) !   7.8e-07   32.2   0.0  cm        1       58 [~       99943      100000 + .~ 1.00    3' 0.41
+
+                 ???????                   v               v     ?????             NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<______~~~~~~ CS
+    tRNA5      1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAU*[14]> 72    
+                 G     AUAG:::A+  GGUA:::C+ C G:CUGU AA:C G AG+   GG GUUCGA       
+  w100000  99943 GGUUCUAUAGUUUAACaGGUAAAACAACUGGCUGUUAACCGGCAGA-UAGGAGUUCGAA*[ 0]> 100000
+                 **********************************************.9***********...... PP
+
+>> w100001  one window and one residue
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (13) !   1.5e-06   31.3   0.0  cm       27       72 ~]           1          45 + ~. 1.00    5' 0.64
+
+                                  ?                      ???????  NC
+             ~~~~~~<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5  1 <[26]*cagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                   C:GCCU+UC+AGC:G AG+ C :GGGUUCGA UCCC: U    GCA
+  w100001  1 <[ 0]*CGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 45
+             ......*******************.************************** PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                                8  (1263462 residues searched)
+Target sequences re-searched for truncated hits:                 8  (2340 residues re-searched)
+Windows   passing  local HMM SSV           filter:            3775  (0.3261); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:             346  (0.03154); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:             346  (0.03154); expected (0.02)
+Windows   passing glocal HMM Forward       filter:             278  (0.02595); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:             278  (0.02595); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:             278  (0.01853); expected (0.02)
+Envelopes passing  local CM  CYK           filter:              23  (0.001185); expected (0.0001)
+Total CM hits reported:                                         13  (0.0009646); includes 6 truncated hit(s)
+
+//
+[ok]
+@@ tblout
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+win4                 -         tRNA5                -          cm        1       72    50073    50001      -    no    1 0.67   0.0   68.7     2e-18 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72    99931   100004      +    no    1 0.60   0.0   64.9   3.4e-17 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72    99914    99840      -    no    1 0.61   0.0   62.5     2e-16 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72   299988   299915      -    no    1 0.53   0.0   61.7   3.6e-16 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100000              -         tRNA5                -          cm        1       72    40001    40073      +    no    1 0.51   0.0   59.2   2.1e-15 !   exactly one window, tRNAs cut at both ends
+short1               -         tRNA5                -          cm        1       72      700      774      +    no    1 0.60   0.0   59.2   2.2e-15 !   1,500 nt, a tRNA inside
+win4                 -         tRNA5                -          cm       16       72        1       57      +    5'    2 0.51   0.0   44.7   8.7e-11 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100001              -         tRNA5                -          cm        1       52    99950   100001      +    3'    3 0.50   0.0   40.5   1.8e-09 !   one window and one residue
+win4                 -         tRNA5                -          cm        4       68   199898   200000      +    no    1 0.59   0.0   40.4   2.1e-09 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100000              -         tRNA5                -          cm        1       62       64        1      -    3'    3 0.56   0.0   37.7   1.5e-08 !   exactly one window, tRNAs cut at both ends
+win4                 -         tRNA5                -          cm       13       72   310000   309940      -    5'    2 0.49   0.0   32.9   4.7e-07 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100000              -         tRNA5                -          cm        1       58    99943   100000      +    3'    3 0.41   0.0   32.2   7.8e-07 !   exactly one window, tRNAs cut at both ends
+w100001              -         tRNA5                -          cm       27       72        1       45      +    5'    2 0.64   0.0   31.3   1.5e-06 !   one window and one residue
+== glocal tRNA5.c.cm -g -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              windows.fa.gz
+# CM configuration:                      glocal
+# sequence reporting threshold:          E-value <= 1000
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+  (1) !   1.6e-11   68.8   0.0  win4      50073  50001 -  cm    no 0.67  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (2) !   8.8e-11   65.0   0.0  win4      99931 100004 +  cm    no 0.60  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (3) !   2.5e-10   62.5   0.0  win4      99914  99840 -  cm    no 0.61  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (4) !   3.6e-10   61.7   0.0  win4     299988 299915 -  cm    no 0.53  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (5) !   1.1e-09   59.3   0.0  w100000   40001  40073 +  cm    no 0.51  exactly one window, tRNAs cut at both ends
+  (6) !   1.1e-09   59.2   0.0  short1      700    774 +  cm    no 0.60  1,500 nt, a tRNA inside
+  (7) !   6.1e-07   44.8   0.0  win4          1     57 +  cm    5' 0.51  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (8) !   3.8e-06   40.6   0.0  w100001   99950 100001 +  cm    3' 0.50  one window and one residue
+  (9) !   1.3e-05   37.8   0.0  w100000      64      1 -  cm    3' 0.56  exactly one window, tRNAs cut at both ends
+ (10) !   0.00011   33.1   0.0  win4     310000 309940 -  cm    5' 0.49  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ (11) !   0.00015   32.4   0.0  w100000   99943 100000 +  cm    3' 0.41  exactly one window, tRNAs cut at both ends
+ (12) !   0.00022   31.4   0.0  w100001       1     45 +  cm    5' 0.64  one window and one residue
+
+
+Hit alignments:
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   1.6e-11   68.8   0.0  cm        1       72 []       50073       50001 - .. 1.00    no 0.67
+
+                                                                                        NC
+              (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5     1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+              G::::C UAGC:CAGU GG AG:GCGC:::CCU+ CAAG:::GAGG CC:GGGUUC A UCCC:G G::::CA
+   win4 50073 GGGCCCGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUCCCGGUGGGUCCA 50001
+              ************************************************************************* PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   8.8e-11   65.0   0.0  cm        1       72 []       99931      100004 + .. 1.00    no 0.60
+
+                                                                                          NC
+               (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+               G::::CAUAGC::AG   GGUA::GCGC :G:CU + AA:C: GA GUC::GGGUUCGA UCCC::UG::::CA
+   win4  99931 GGGCCCAUAGCUUAGCcaGGUAGAGCGCUCGGCUCAUAACCGGGAUGUCAUGGGUUCGANUCCCAUUGGGCCCA 100004
+               ************************************************************************** PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !   2.5e-10   62.5   0.0  cm        1       72 []       99914       99840 - .. 1.00    no 0.61
+
+                         v            v                                                   NC
+              (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5     1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+              :::::::U+GC CAG   GGU AG GCGC::G:CUG+ AA:C::GAGGUCC:GGGUUCGA UCCC:G:::::::A
+   win4 99914 AGGCUAGUGGCACAGCcuGGUcAGCGCGCACGGCUGAUAACCGUGAGGUCCUGGGUUCGAAUCCCAGCUAGCCUA 99840
+              ***************999********************************************************* PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   3.6e-10   61.7   0.0  cm        1       72 []      299988      299915 - .. 1.00    no 0.53
+
+                                                                                          NC
+               (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+               :CCG:C:UAGC:CA+U  GG AG:GCG:::G:CUGU++A:C:::A GU :::GGUUC A UCC::::G:CGG:A
+   win4 299988 CCCGACUUAGCUCAAUuuGGCAGAGCGUUGGACUGUAGAUCCAAAUGUUGCUGGUUCAAGUCCGGCAGUCGGGA 299915
+               ************************************************************************** PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   1.1e-09   59.3   0.0  cm        1       72 []       40001       40073 + .. 1.00    no 0.51
+
+                                                                                           NC
+                (((((((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5     1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+                GC::::AU+G G:A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU::::GCA
+  w100000 40001 GCUUCUAUGGGGUAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 40073
+                ***********************************************.9************************* PP
+
+>> short1  1,500 nt, a tRNA inside
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   1.1e-09   59.2   0.0  cm        1       72 []         700         774 + .. 1.00    no 0.60
+
+                                                                                          NC
+             (((((((,,<<<<___..___.._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+   tRNA5   1 gCcggcAUAGcgcAgU..GGu..AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+             GC::::AU+::G:AGU  GG   A:C:: :C:GCCU+UC+AGC:G:AG+ C :GGGUUCGA UCCC: U::::GCA
+  short1 700 GCUCCGAUGGUGUAGUccGGCcaAUCAUUUCGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 774
+             *************************************************.************************** PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !   6.1e-07   44.8   0.0  cm       16       72 ~]           1          57 + ~. 1.00    5' 0.51
+
+                      ????                        v             v ???????  NC
+           ~~~~~~_____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5  1 <[15]*UGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 UGG AG GCG:::G:CUG+CA :C:::AGGU : GGGUUCGAUUCCC :U  C  CA
+   win4  1 <[ 0]*UGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUUUAGCCCCA 57
+           ......********************************************************* PP
+
+>> w100001  one window and one residue
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) !   3.8e-06   40.6   0.0  cm        1       52 [~       99950      100001 + .~ 1.00    3' 0.50
+
+                 ???????                                        ?????       NC
+                 (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<~~~~~~ CS
+    tRNA5      1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggG*[20]> 72    
+                 G  G  AUAGC:CA+UGG AG:GCG:::G:CUG+CA :C:::AGGU   GGG      
+  w100001  99950 GGAGCUAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGG*[ 0]> 100001
+                 ****************************************************...... PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) !   1.3e-05   37.8   0.0  cm        1       62 [~          64           1 - .~ 1.00    3' 0.56
+
+             ???????     v          v                          ??                    NC
+             (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>~~~~~~ CS
+    tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcc*[10]> 72
+             GC G   UAG:: AG   GGU A ::C C:A:CCUG CA+G:U:GAG+ CC GGGUUC A UCCC      
+  w100000 64 GCGGUGUUAGUCCAGCcuGGUuAAGACUCUAGCCUGCCACGUUAGAGA-CCCGGGUUCAAAUCCC*[ 0]> 1 
+             ***************999******************************.****************...... PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) !   0.00011   33.1   0.0  cm       13       72 ~]      310000      309940 - ~. 1.00    5' 0.49
+
+                                ???                                        ???????  NC
+               ~~~~~~<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 <[12]*cAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+                     :A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU    GCA
+   win4 310000 <[ 0]*UAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 309940
+               ......***********************************.9************************* PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) !   0.00015   32.4   0.0  cm        1       58 [~       99943      100000 + .~ 1.00    3' 0.41
+
+                 ???????                   v               v     ?????             NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<______~~~~~~ CS
+    tRNA5      1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAU*[14]> 72    
+                 G     AUAG:::A+  GGUA:::C+ C G:CUGU AA:C G AG+   GG GUUCGA       
+  w100000  99943 GGUUCUAUAGUUUAACaGGUAAAACAACUGGCUGUUAACCGGCAGA-UAGGAGUUCGAA*[ 0]> 100000
+                 **********************************************.9***********...... PP
+
+>> w100001  one window and one residue
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (12) !   0.00022   31.4   0.0  cm       27       72 ~]           1          45 + ~. 1.00    5' 0.64
+
+                                  ?                      ???????  NC
+             ~~~~~~<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5  1 <[26]*cagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                   C:GCCU+UC+AGC:G AG+ C :GGGUUCGA UCCC: U    GCA
+  w100001  1 <[ 0]*CGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 45
+             ......*******************.************************** PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                                8  (1263462 residues searched)
+Target sequences re-searched for truncated hits:                 8  (2340 residues re-searched)
+Windows   passing  local HMM SSV           filter:            3775  (0.3261); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:             346  (0.03154); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:             346  (0.03154); expected (0.02)
+Windows   passing glocal HMM Forward       filter:             278  (0.02595); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:             278  (0.02595); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:             278  (0.01853); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:              20  (0.001014); expected (0.0001)
+Total CM hits reported:                                         12  (0.0008832); includes 6 truncated hit(s)
+
+//
+[ok]
+@@ tblout
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+win4                 -         tRNA5                -          cm        1       72    50073    50001      -    no    1 0.67   0.0   68.8   1.6e-11 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72    99931   100004      +    no    1 0.60   0.0   65.0   8.8e-11 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72    99914    99840      -    no    1 0.61   0.0   62.5   2.5e-10 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72   299988   299915      -    no    1 0.53   0.0   61.7   3.6e-10 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100000              -         tRNA5                -          cm        1       72    40001    40073      +    no    1 0.51   0.0   59.3   1.1e-09 !   exactly one window, tRNAs cut at both ends
+short1               -         tRNA5                -          cm        1       72      700      774      +    no    1 0.60   0.0   59.2   1.1e-09 !   1,500 nt, a tRNA inside
+win4                 -         tRNA5                -          cm       16       72        1       57      +    5'    2 0.51   0.0   44.8   6.1e-07 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100001              -         tRNA5                -          cm        1       52    99950   100001      +    3'    3 0.50   0.0   40.6   3.8e-06 !   one window and one residue
+w100000              -         tRNA5                -          cm        1       62       64        1      -    3'    3 0.56   0.0   37.8   1.3e-05 !   exactly one window, tRNAs cut at both ends
+win4                 -         tRNA5                -          cm       13       72   310000   309940      -    5'    2 0.49   0.0   33.1   0.00011 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100000              -         tRNA5                -          cm        1       58    99943   100000      +    3'    3 0.41   0.0   32.4   0.00015 !   exactly one window, tRNAs cut at both ends
+w100001              -         tRNA5                -          cm       27       72        1       45      +    5'    2 0.64   0.0   31.4   0.00022 !   one window and one residue
+== glocal_notrunc_top tRNA5.c.cm -g --notrunc --toponly
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              windows.fa.gz
+# CM configuration:                      glocal
+# truncated sequence detection:          off
+# search top-strand only:                on
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+  (1) !   4.4e-11   65.0   0.0  win4      99931 100004 +  cm    no 0.60  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (2) !   5.3e-10   59.3   0.0  w100000   40001  40073 +  cm    no 0.51  exactly one window, tRNAs cut at both ends
+  (3) !   5.5e-10   59.2   0.0  short1      700    774 +  cm    no 0.60  1,500 nt, a tRNA inside
+  (4) !    0.0016   25.3   0.0  win4          1     49 +  cm    no 0.49  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (5) !    0.0029   24.0   0.0  w100001   99954 100001 +  cm    no 0.48  one window and one residue
+ ------ inclusion threshold ------
+  (6) ?     0.021   19.5   0.0  w100000   99943  99996 +  cm    no 0.41  exactly one window, tRNAs cut at both ends
+
+
+Hit alignments:
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   4.4e-11   65.0   0.0  cm        1       72 []       99931      100004 + .. 1.00    no 0.60
+
+                                                                                          NC
+               (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+               G::::CAUAGC::AG   GGUA::GCGC :G:CU + AA:C: GA GUC::GGGUUCGA UCCC::UG::::CA
+   win4  99931 GGGCCCAUAGCUUAGCcaGGUAGAGCGCUCGGCUCAUAACCGGGAUGUCAUGGGUUCGANUCCCAUUGGGCCCA 100004
+               ************************************************************************** PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   5.3e-10   59.3   0.0  cm        1       72 []       40001       40073 + .. 1.00    no 0.51
+
+                                                                                           NC
+                (((((((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5     1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+                GC::::AU+G G:A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU::::GCA
+  w100000 40001 GCUUCUAUGGGGUAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 40073
+                ***********************************************.9************************* PP
+
+>> short1  1,500 nt, a tRNA inside
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !   5.5e-10   59.2   0.0  cm        1       72 []         700         774 + .. 1.00    no 0.60
+
+                                                                                          NC
+             (((((((,,<<<<___..___.._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+   tRNA5   1 gCcggcAUAGcgcAgU..GGu..AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+             GC::::AU+::G:AGU  GG   A:C:: :C:GCCU+UC+AGC:G:AG+ C :GGGUUCGA UCCC: U::::GCA
+  short1 700 GCUCCGAUGGUGUAGUccGGCcaAUCAUUUCGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 774
+             *************************************************.************************** PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !    0.0016   25.3   0.0  cm        1       72 []           1          49 + [. 0.95    no 0.49
+
+                      vv       vv                          v             v          NC
+           (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5  1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                  U+GC        AG+GCG:::G:CUG+CA :C:::AGGU : GGGUUCGAUUCCC :        
+   win4  1 -------UGGC--------AGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUU-------- 49
+           .......8888........5569*****************************************........ PP
+
+>> w100001  one window and one residue
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !    0.0029   24.0   0.0  cm        1       72 []       99954      100001 + .] 0.90    no 0.48
+
+                                                                v               v         NC
+                 (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5      1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+                 :    :AUAGC:CA+UGG AG:GCG:::G:CUG+CA :C:::AGGU            U    +U:    :+
+  w100001  99954 C----UAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGU------------U----AUG----GG 100001
+                 6....7899************************************4............3....265....69 PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) ?     0.021   19.5   0.0  cm        1       72 []       99943       99996 + .. 1.00    no 0.41
+
+                 v                        v               v                           v   NC
+                (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5     1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+                  : ::AUAG:::A+  GGUA:::C+ C G:CUGU AA:C G AG+                   U:: :   
+  w100000 99943 GGUUCUAUAGUUUAACaGGUAAAACAACUGGCUGUUAACCGGCAGA-------------------UAGGAGUU 99996
+                **********************************************...................******** PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                                8  (631731 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:            2102  (0.364); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:             138  (0.0266); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:             138  (0.0266); expected (0.02)
+Windows   passing glocal HMM Forward       filter:             137  (0.0266); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:             137  (0.0266); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:             137  (0.01854); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:               8  (0.0008073); expected (0.0001)
+Total CM hits reported:                                          6  (0.0005904); includes 0 truncated hit(s)
+
+//
+[ok]
+@@ tblout
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+win4                 -         tRNA5                -          cm        1       72    99931   100004      +    no    1 0.60   0.0   65.0   4.4e-11 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100000              -         tRNA5                -          cm        1       72    40001    40073      +    no    1 0.51   0.0   59.3   5.3e-10 !   exactly one window, tRNAs cut at both ends
+short1               -         tRNA5                -          cm        1       72      700      774      +    no    1 0.60   0.0   59.2   5.5e-10 !   1,500 nt, a tRNA inside
+win4                 -         tRNA5                -          cm        1       72        1       49      +    no    1 0.49   0.0   25.3    0.0016 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100001              -         tRNA5                -          cm        1       72    99954   100001      +    no    1 0.48   0.0   24.0    0.0029 !   one window and one residue
+w100000              -         tRNA5                -          cm        1       72    99943    99996      +    no    1 0.41   0.0   19.5     0.021 ?   exactly one window, tRNAs cut at both ends
+== trnascan_mid tRNA5.c.cm -g --mid --notrunc -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              windows.fa.gz
+# CM configuration:                      glocal
+# sequence reporting threshold:          E-value <= 1000
+# HMM MSV and Viterbi filters:           off
+# truncated sequence detection:          off
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+  (1) !   1.6e-11   68.8   0.0  win4      50073  50001 -  cm    no 0.67  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (2) !   8.8e-11   65.0   0.0  win4      99931 100004 +  cm    no 0.60  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (3) !   2.5e-10   62.5   0.0  win4      99914  99840 -  cm    no 0.61  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (4) !   3.6e-10   61.7   0.0  win4     299988 299915 -  cm    no 0.53  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (5) !   1.1e-09   59.3   0.0  w100000   40001  40073 +  cm    no 0.51  exactly one window, tRNAs cut at both ends
+  (6) !   1.1e-09   59.2   0.0  short1      700    774 +  cm    no 0.60  1,500 nt, a tRNA inside
+  (7) !    0.0033   25.3   0.0  win4          1     49 +  cm    no 0.49  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (8) !    0.0058   24.0   0.0  w100001   99954 100001 +  cm    no 0.48  one window and one residue
+ ------ inclusion threshold ------
+  (9) ?     0.042   19.5   0.0  w100000   99943  99996 +  cm    no 0.41  exactly one window, tRNAs cut at both ends
+ (10) ?     0.053   18.9   0.0  w100000      57      1 -  cm    no 0.54  exactly one window, tRNAs cut at both ends
+ (11) ?      0.15   16.5   0.0  win4     310000 309945 -  cm    no 0.50  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+
+
+Hit alignments:
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   1.6e-11   68.8   0.0  cm        1       72 []       50073       50001 - .. 1.00    no 0.67
+
+                                                                                        NC
+              (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5     1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+              G::::C UAGC:CAGU GG AG:GCGC:::CCU+ CAAG:::GAGG CC:GGGUUC A UCCC:G G::::CA
+   win4 50073 GGGCCCGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUCCCGGUGGGUCCA 50001
+              ************************************************************************* PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   8.8e-11   65.0   0.0  cm        1       72 []       99931      100004 + .. 1.00    no 0.60
+
+                                                                                          NC
+               (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+               G::::CAUAGC::AG   GGUA::GCGC :G:CU + AA:C: GA GUC::GGGUUCGA UCCC::UG::::CA
+   win4  99931 GGGCCCAUAGCUUAGCcaGGUAGAGCGCUCGGCUCAUAACCGGGAUGUCAUGGGUUCGANUCCCAUUGGGCCCA 100004
+               ************************************************************************** PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !   2.5e-10   62.5   0.0  cm        1       72 []       99914       99840 - .. 1.00    no 0.61
+
+                         v            v                                                   NC
+              (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5     1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+              :::::::U+GC CAG   GGU AG GCGC::G:CUG+ AA:C::GAGGUCC:GGGUUCGA UCCC:G:::::::A
+   win4 99914 AGGCUAGUGGCACAGCcuGGUcAGCGCGCACGGCUGAUAACCGUGAGGUCCUGGGUUCGAAUCCCAGCUAGCCUA 99840
+              ***************999********************************************************* PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   3.6e-10   61.7   0.0  cm        1       72 []      299988      299915 - .. 1.00    no 0.53
+
+                                                                                          NC
+               (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+               :CCG:C:UAGC:CA+U  GG AG:GCG:::G:CUGU++A:C:::A GU :::GGUUC A UCC::::G:CGG:A
+   win4 299988 CCCGACUUAGCUCAAUuuGGCAGAGCGUUGGACUGUAGAUCCAAAUGUUGCUGGUUCAAGUCCGGCAGUCGGGA 299915
+               ************************************************************************** PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   1.1e-09   59.3   0.0  cm        1       72 []       40001       40073 + .. 1.00    no 0.51
+
+                                                                                           NC
+                (((((((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5     1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+                GC::::AU+G G:A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU::::GCA
+  w100000 40001 GCUUCUAUGGGGUAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 40073
+                ***********************************************.9************************* PP
+
+>> short1  1,500 nt, a tRNA inside
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   1.1e-09   59.2   0.0  cm        1       72 []         700         774 + .. 1.00    no 0.60
+
+                                                                                          NC
+             (((((((,,<<<<___..___.._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+   tRNA5   1 gCcggcAUAGcgcAgU..GGu..AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+             GC::::AU+::G:AGU  GG   A:C:: :C:GCCU+UC+AGC:G:AG+ C :GGGUUCGA UCCC: U::::GCA
+  short1 700 GCUCCGAUGGUGUAGUccGGCcaAUCAUUUCGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 774
+             *************************************************.************************** PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !    0.0033   25.3   0.0  cm        1       72 []           1          49 + [. 0.95    no 0.49
+
+                      vv       vv                          v             v          NC
+           (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5  1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                  U+GC        AG+GCG:::G:CUG+CA :C:::AGGU : GGGUUCGAUUCCC :        
+   win4  1 -------UGGC--------AGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUU-------- 49
+           .......8888........5569*****************************************........ PP
+
+>> w100001  one window and one residue
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) !    0.0058   24.0   0.0  cm        1       72 []       99954      100001 + .] 0.90    no 0.48
+
+                                                                v               v         NC
+                 (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5      1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+                 :    :AUAGC:CA+UGG AG:GCG:::G:CUG+CA :C:::AGGU            U    +U:    :+
+  w100001  99954 C----UAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGU------------U----AUG----GG 100001
+                 6....7899************************************4............3....265....69 PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) ?     0.042   19.5   0.0  cm        1       72 []       99943       99996 + .. 1.00    no 0.41
+
+                 v                        v               v                           v   NC
+                (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5     1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+                  : ::AUAG:::A+  GGUA:::C+ C G:CUGU AA:C G AG+                   U:: :   
+  w100000 99943 GGUUCUAUAGUUUAACaGGUAAAACAACUGGCUGUUAACCGGCAGA-------------------UAGGAGUU 99996
+                **********************************************...................******** PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) ?     0.053   18.9   0.0  cm        1       72 []          57           1 - .] 0.99    no 0.54
+
+                         v          v                          vv             vv         NC
+             (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                    UAG:: AG   GGU A ::C C:A:CCUG CA+G:U:GAG+ CC GGGUUC A UCCC          
+  w100000 57 -------UAGUCCAGCcuGGUuAAGACUCUAGCCUGCCACGUUAGAGA-CCCGGGUUCAAAUCCC---------- 1 
+             .......9*******999******************************.899*************.......... PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) ?      0.15   16.5   0.0  cm        1       72 []      310000      309945 - [. 0.91    no 0.50
+
+                        vvvv         vvvv                                                 NC
+               (((((((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+               ::            +U GG  A+C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:G     ::+
+   win4 310000 UA------------AUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGG-----UAG 309945
+               74............34478977899**********************.9*****************.....589 PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                                8  (1263462 residues searched)
+Target sequences re-searched for truncated hits:                 0  (0 residues re-searched)
+Windows   passing  local HMM SSV           filter:                  (off)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:             342  (0.04002); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:             335  (0.03951); expected (0.02)
+Windows   passing glocal HMM Forward       filter:              78  (0.01136); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:              78  (0.01136); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:              47  (0.002981); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:              14  (0.0007472); expected (0.0001)
+Total CM hits reported:                                         11  (0.0005604); includes 0 truncated hit(s)
+
+//
+[ok]
+@@ tblout
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+win4                 -         tRNA5                -          cm        1       72    50073    50001      -    no    1 0.67   0.0   68.8   1.6e-11 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72    99931   100004      +    no    1 0.60   0.0   65.0   8.8e-11 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72    99914    99840      -    no    1 0.61   0.0   62.5   2.5e-10 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72   299988   299915      -    no    1 0.53   0.0   61.7   3.6e-10 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100000              -         tRNA5                -          cm        1       72    40001    40073      +    no    1 0.51   0.0   59.3   1.1e-09 !   exactly one window, tRNAs cut at both ends
+short1               -         tRNA5                -          cm        1       72      700      774      +    no    1 0.60   0.0   59.2   1.1e-09 !   1,500 nt, a tRNA inside
+win4                 -         tRNA5                -          cm        1       72        1       49      +    no    1 0.49   0.0   25.3    0.0033 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100001              -         tRNA5                -          cm        1       72    99954   100001      +    no    1 0.48   0.0   24.0    0.0058 !   one window and one residue
+w100000              -         tRNA5                -          cm        1       72    99943    99996      +    no    1 0.41   0.0   19.5     0.042 ?   exactly one window, tRNAs cut at both ends
+w100000              -         tRNA5                -          cm        1       72       57        1      -    no    1 0.54   0.0   18.9     0.053 ?   exactly one window, tRNAs cut at both ends
+win4                 -         tRNA5                -          cm        1       72   310000   309945      -    no    1 0.50   0.0   16.5      0.15 ?   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+== anytrunc_bottom tRNA5.c.cm --anytrunc --bottomonly -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              windows.fa.gz
+# sequence reporting threshold:          E-value <= 1000
+# allowing truncated sequences anywhere: on
+# search bottom-strand only:             on
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+  (1) !     1e-18   68.7   0.0  win4      50073  50001 -  cm    no 0.67  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (2) !     1e-16   62.5   0.0  win4      99914  99840 -  cm    no 0.61  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (3) !   1.8e-16   61.7   0.0  win4     299988 299915 -  cm    no 0.53  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (4) !   7.3e-09   37.7   0.0  w100000      64      1 -  cm    3' 0.56  exactly one window, tRNAs cut at both ends
+  (5) !   2.3e-07   32.9   0.0  win4     310000 309940 -  cm    5' 0.49  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+
+
+Hit alignments:
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !     1e-18   68.7   0.0  cm        1       72 []       50073       50001 - .. 1.00    no 0.67
+
+                                                                                        NC
+              (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5     1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+              G::::C UAGC:CAGU GG AG:GCGC:::CCU+ CAAG:::GAGG CC:GGGUUC A UCCC:G G::::CA
+   win4 50073 GGGCCCGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUCCCGGUGGGUCCA 50001
+              ************************************************************************* PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !     1e-16   62.5   0.0  cm        1       72 []       99914       99840 - .. 1.00    no 0.61
+
+                         v            v                                                   NC
+              (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5     1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+              :::::::U+GC CAG   GGU AG GCGC::G:CUG+ AA:C::GAGGUCC:GGGUUCGA UCCC:G:::::::A
+   win4 99914 AGGCUAGUGGCACAGCcuGGUcAGCGCGCACGGCUGAUAACCGUGAGGUCCUGGGUUCGAAUCCCAGCUAGCCUA 99840
+              ***************999********************************************************* PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !   1.8e-16   61.7   0.0  cm        1       72 []      299988      299915 - .. 1.00    no 0.53
+
+                                                                                          NC
+               (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+               :CCG:C:UAGC:CA+U  GG AG:GCG:::G:CUGU++A:C:::A GU :::GGUUC A UCC::::G:CGG:A
+   win4 299988 CCCGACUUAGCUCAAUuuGGCAGAGCGUUGGACUGUAGAUCCAAAUGUUGCUGGUUCAAGUCCGGCAGUCGGGA 299915
+               ************************************************************************** PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   7.3e-09   37.7   0.0  cm        1       62 [~          64           1 - .~ 0.99    3' 0.56
+
+             ???????     v          v                          ??                    NC
+             (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>~~~~~~ CS
+    tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcc*[10]> 72
+             GC G   UAG:: AG   GGU A ::C C:A:CCUG CA+G:U:GAG+ CC GGGUUC A UCCC      
+  w100000 64 GCGGUGUUAGUCCAGCcuGGUuAAGACUCUAGCCUGCCACGUUAGAGA-CCCGGGUUCAAAUCCC*[ 0]> 1 
+             ***************999******************************.****************...... PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   2.3e-07   32.9   0.0  cm       13       72 ~]      310000      309940 - ~. 0.99    5' 0.49
+
+                                ???                                        ???????  NC
+               ~~~~~~<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 <[12]*cAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+                     :A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU    GCA
+   win4 310000 <[ 0]*UAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 309940
+               ......***********************************.9************************* PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                                8  (631731 residues searched)
+Target sequences re-searched for truncated hits:                 8  (632901 residues re-searched)
+Windows   passing  local HMM SSV           filter:            3325  (0.2878); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:             404  (0.03583); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:             404  (0.03583); expected (0.02)
+Windows   passing glocal HMM Forward       filter:             137  (0.01244); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:             137  (0.01244); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:             335  (0.01797); expected (0.02)
+Envelopes passing  local CM  CYK           filter:              14  (0.0007797); expected (0.0001)
+Total CM hits reported:                                          5  (0.0003732); includes 2 truncated hit(s)
+
+//
+[ok]
+@@ tblout
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+win4                 -         tRNA5                -          cm        1       72    50073    50001      -    no    1 0.67   0.0   68.7     1e-18 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72    99914    99840      -    no    1 0.61   0.0   62.5     1e-16 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72   299988   299915      -    no    1 0.53   0.0   61.7   1.8e-16 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100000              -         tRNA5                -          cm        1       62       64        1      -    3'    3 0.56   0.0   37.7   7.3e-09 !   exactly one window, tRNAs cut at both ends
+win4                 -         tRNA5                -          cm       13       72   310000   309940      -    5'    2 0.49   0.0   32.9   2.3e-07 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+== hmmonly tRNA5.c.cm --hmmonly -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              windows.fa.gz
+# sequence reporting threshold:          E-value <= 1000
+# HMM-only mode (for all models):        on [CM will not be used]
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+  (1) !   4.6e-08   32.7   0.0  win4      50068  50004 - hmm     - 0.65  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (2) !   4.2e-07   29.7   0.0  win4      99907  99848 - hmm     - 0.63  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (3) !     5e-07   29.4   0.0  win4      99935 100000 + hmm     - 0.57  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (4) !   3.2e-06   26.9   0.0  win4          1     53 + hmm     - 0.49  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (5) !   0.00016   21.5   0.0  w100001   99953 100001 + hmm     - 0.49  one window and one residue
+  (6) !   0.00018   21.3   0.0  short1      703    773 + hmm     - 0.61  1,500 nt, a tRNA inside
+  (7) !   0.00025   20.9   0.0  w100000   99948  99999 + hmm     - 0.40  exactly one window, tRNAs cut at both ends
+  (8) !   0.00064   19.6   0.0  w100000      63      2 - hmm     - 0.55  exactly one window, tRNAs cut at both ends
+  (9) !   0.00079   19.3   0.0  win4     299986 299919 - hmm     - 0.50  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ (10) !    0.0024   17.8   0.0  w100000   40005  40070 + hmm     - 0.50  exactly one window, tRNAs cut at both ends
+ ------ inclusion threshold ------
+ (11) ?     0.017   15.1   0.0  w100001       3     44 + hmm     - 0.64  one window and one residue
+ (12) ?      0.16   12.0   0.0  win4     309999 309943 - hmm     - 0.49  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+
+
+Hit alignments:
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   4.6e-08   32.7   0.0 hmm        6       69 ..       50068       50004 - .. 0.93     - 0.65
+
+              ((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))) CS
+  tRNA5     6 uAUAGCGcAgU.GGuAGcGCGccagccUgucAAgcuggAGgUCCugGGUUCGAUUCCccGUgccg 69   
+              + UAGC+cAgU GG AG GCGc+ +ccU+ cAAg+  gAGg CC gGGUUC A UCCc+GUg + 
+   win4 50068 CGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUCCCGGUGGGU 50004
+              5799********************************************************98765 PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   4.2e-07   29.7   0.0 hmm        8       64 ..       99907       99848 - .. 0.90     - 0.63
+
+              ,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>> CS
+  tRNA5     8 UAGCGcAgU..GGu.AGcGCGccagccUgucAAgcuggAGgUCCugGGUUCGAUUCCccG 64   
+              U+GC cAg   GGu AGcGCGc +g+cUg+ AA c+ gAGgUCCugGGUUCGA UCCc+G
+   win4 99907 UGGCACAGCcuGGUcAGCGCGCACGGCUGAUAACCGUGAGGUCCUGGGUUCGAAUCCCAG 99848
+              67777887666********************************************99876 PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !     5e-07   29.4   0.0 hmm        5       68 ..       99935      100000 + .. 0.92     - 0.57
+
+               (((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>)))) CS
+  tRNA5      5 auAUAGCGcAgU..GGuAGcGCGccagccUgucAAgcuggAGgUCCugGGUUCGAUUCCccGUgcc 68    
+                +AUAGC++Ag   GGuAG GCGc++g+cU + AA c+ggA gUC ugGGUUCGA UCCc+ Ug +
+   win4  99935 CCAUAGCUUAGCcaGGUAGAGCGCUCGGCUCAUAACCGGGAUGUCAUGGGUUCGANUCCCAUUGGG 100000
+               579********999**********************************************998865 PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   3.2e-06   26.9   0.0 hmm       16       68 ..           1          53 + [. 0.93     - 0.49
+
+           _____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>)))) CS
+  tRNA5 16 UGGuAGcGCGccagccUgucAAgcuggAGgUCCugGGUUCGAUUCCccGUgcc 68
+           UGG AG GCG+++g+cUg+cA  c   AGgU  ugGGUUCGAUUCCc  U+ c
+   win4  1 UGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUUUAGC 53
+           5899******************************************9888766 PP
+
+>> w100001  one window and one residue
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   0.00016   21.5   0.0 hmm        4       52 ..       99953      100001 + .] 0.93     - 0.49
+
+                 ((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<< CS
+    tRNA5      4 gauAUAGCGcAgUGGuAGcGCGccagccUgucAAgcuggAGgUCCugGG 52    
+                 g uAUAGC+cA+UGG AG GCG+++g+cUg+cA  c   AGgU  ugGG
+  w100001  99953 GCUAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGG 100001
+                 5689**************************************9998876 PP
+
+>> short1  1,500 nt, a tRNA inside
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   0.00018   21.3   0.0 hmm        4       71 ..         703         773 + .. 0.91     - 0.61
+
+             ((((,,<<<<___..___.._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))) CS
+   tRNA5   4 gauAUAGCGcAgU..GGu..AGcGCGccagccUgucAAgcuggAGgUCCugGGUUCGAUUCCccGUgccgGc 71 
+             +  AU+G+G+AgU  GG   A c+  +c gccU+uc+Agc g AG+ C  gGGUUCGA UCCc+GU  + Gc
+  short1 703 CCGAUGGUGUAGUccGGCcaAUCAUUUCGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGC 773
+             567999******9999999899************************.******************9887765 PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !   0.00025   20.9   0.0 hmm        6       57 ..       99948       99999 + .. 0.95     - 0.40
+
+                ((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_____ CS
+    tRNA5     6 uAUAGCGcAgU.GGuAGcGCGccagccUgucAAgcuggAGgUCCugGGUUCGA 57   
+                uAUAG+++A+  GGuA  +C+ c+g+cUgu AA c+g AG+   +g GUUCGA
+  w100000 99948 UAUAGUUUAACaGGUAAAACAACUGGCUGUUAACCGGCAGA-UAGGAGUUCGA 99999
+                79***************************************.9********98 PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) !   0.00064   19.6   0.0 hmm        2       61 ..          63           2 - .. 0.92     - 0.55
+
+             ((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>> CS
+    tRNA5  2 CcgauAUAGCGcAgU..GGu.AGcGCGccagccUgucAAgcuggAGgUCCugGGUUCGAUUCC 61
+             C+g   UAG+ cAg   GGu A  +C c+agccUg cA+g u gAG+ CC gGGUUC A UCC
+  w100000 63 CGGUGUUAGUCCAGCcuGGUuAAGACUCUAGCCUGCCACGUUAGAGA-CCCGGGUUCAAAUCC 2 
+             66778899999999777******************************.**********99987 PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) !   0.00079   19.3   0.0 hmm        3       68 ..      299986      299919 - .. 0.91     - 0.50
+
+               (((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>)))) CS
+  tRNA5      3 cgauAUAGCGcAgU..GGuAGcGCGccagccUgucAAgcuggAGgUCCugGGUUCGAUUCCccGUgcc 68    
+               cga+ UAGC+cA+U  GG AG GCG++ g+cUgu++A+c   A gU    GGUUC A UCC++  g+c
+   win4 299986 CGACUUAGCUCAAUuuGGCAGAGCGUUGGACUGUAGAUCCAAAUGUUGCUGGUUCAAGUCCGGCAGUC 299919
+               68899********999999**************************************99998766655 PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) !    0.0024   17.8   0.0 hmm        5       69 ..       40005       40070 + .. 0.90     - 0.50
+
+                (((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))) CS
+    tRNA5     5 auAUAGCGcAgU.GGu.AGcGCGccagccUgucAAgcuggAGgUCCugGGUUCGAUUCCccGUgccg 69   
+                 uAU+G G+A+U GG  A c C++c g+cU+uc+A+c g   +  C gGGUUC A UCCc+GU+   
+  w100000 40005 CUAUGGGGUAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAA 40070
+                6899***********************************9999.77789************998765 PP
+
+>> w100001  one window and one residue
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) ?     0.017   15.1   0.0 hmm       29       71 ..           3          44 + .. 0.91     - 0.64
+
+             <<_______>>>>>,,,,,<<<<<_______>>>>>))))))) CS
+    tRNA5 29 gccUgucAAgcuggAGgUCCugGGUUCGAUUCCccGUgccgGc 71
+             gccU+uc+Agc g AG+ C  gGGUUCGA UCCc+GU  + Gc
+  w100001  3 GCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGC 44
+             6899*************.******************9887765 PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (12) ?      0.16   12.0   0.0 hmm       14       69 ..      309999      309943 - .. 0.88     - 0.49
+
+               ___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))) CS
+  tRNA5     14 AgU.GGu.AGcGCGccagccUgucAAgcuggAGgUCCugGGUUCGAUUCCccGUgccg 69    
+               A+U GG  A c C++c g+cU+uc+A+c g   +  C gGGUUC A UCCc+GU+   
+   win4 309999 AAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAA 309943
+               6777999899999*****************9999.77789************998765 PP
+
+
+
+Internal HMM-only pipeline statistics summary: (--hmmonly used)
+---------------------------------------------------------------
+Query model(s):                                          1  (72 consensus positions)
+Target sequences:                                        8  (1263462 residues searched)
+Windows passing local HMM SSV      filter:             271  (0.02253); expected (0.02)
+Windows passing local HMM MSV bias filter:             271  (0.02253); expected (0.02)
+Windows passing local HMM Viterbi  filter:              17  (0.001168); expected (0.001)
+Windows passing local HMM Forward  filter:              15  (0.001017); expected (1e-05)
+Total HMM hits reported:                                12  (0.0005627)
+
+//
+[ok]
+@@ tblout
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+win4                 -         tRNA5                -         hmm        6       69    50068    50004      -     -    6 0.65   0.0   32.7   4.6e-08 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -         hmm        8       64    99907    99848      -     -    6 0.63   0.0   29.7   4.2e-07 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -         hmm        5       68    99935   100000      +     -    6 0.57   0.0   29.4     5e-07 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -         hmm       16       68        1       53      +     -    6 0.49   0.0   26.9   3.2e-06 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100001              -         tRNA5                -         hmm        4       52    99953   100001      +     -    6 0.49   0.0   21.5   0.00016 !   one window and one residue
+short1               -         tRNA5                -         hmm        4       71      703      773      +     -    6 0.61   0.0   21.3   0.00018 !   1,500 nt, a tRNA inside
+w100000              -         tRNA5                -         hmm        6       57    99948    99999      +     -    6 0.40   0.0   20.9   0.00025 !   exactly one window, tRNAs cut at both ends
+w100000              -         tRNA5                -         hmm        2       61       63        2      -     -    6 0.55   0.0   19.6   0.00064 !   exactly one window, tRNAs cut at both ends
+win4                 -         tRNA5                -         hmm        3       68   299986   299919      -     -    6 0.50   0.0   19.3   0.00079 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100000              -         tRNA5                -         hmm        5       69    40005    40070      +     -    6 0.50   0.0   17.8    0.0024 !   exactly one window, tRNAs cut at both ends
+w100001              -         tRNA5                -         hmm       29       71        3       44      +     -    6 0.64   0.0   15.1     0.017 ?   one window and one residue
+win4                 -         tRNA5                -         hmm       14       69   309999   309943      -     -    6 0.49   0.0   12.0      0.16 ?   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+== snr75_hmm_anytrunc snR75.c.cm --anytrunc --toponly -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         snR75.c.cm
+# target sequence database:              windows.fa.gz
+# sequence reporting threshold:          E-value <= 1000
+# allowing truncated sequences anywhere: on
+# search top-strand only:                on
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       snR75  [CLEN=88]
+Accession:   RF01185
+Description: Small nucleolar RNA snR75
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+  (1) !   4.8e-09   34.5   0.0  snr2w     99962 100033 + hmm     - 0.43  two windows of snR75 (its windows overlap by 177)
+  (2) !    0.0016   16.8   0.0  win4     150006 150101 + hmm     - 0.48  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ ------ inclusion threshold ------
+  (3) ?   7.7e+02   -1.4   0.0  snr2w     99951  99960 + hmm     - 0.60  two windows of snR75 (its windows overlap by 177)
+
+
+Hit alignments:
+>> snr2w  two windows of snR75 (its windows overlap by 177)
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   4.8e-09   34.5   0.0 hmm       11       84 ..       99962      100033 + .. 0.74     - 0.43
+
+               :::::::::::::::::::::::::..::::::::::::::::::::::::::::::::::::::::::::::::: CS
+  snR75     11 uuuuuuuaGAuGAcGAGucugAuuc..gaguuuuccauGauGacaaaacuuuuuuuauuaccAuucAuGcauuucu 84    
+                uu+uuuaGAuGAcGAGucugAuu   g+   u c + Ga Gacaa     u u +au  ccAuu AuGc+uu cu
+  snr2w  99962 CUUCUUUAGAUGACGAGUCUGAUUAccGUCAGUGCUGCGAGGACAAU---GUAUCAAU-UCCAUUUAUGCCUUGCU 100033
+               467889*****************983333344444444777777654...44455555.5************9887 PP
+               auuuuuUAGAUGACGAGUCUgAUuc..GaGuUUuccauGAaGAcAaaAcUuUUUUuAuUACCAUUCAUGCaUUUCU RF
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !    0.0016   16.8   0.0 hmm        6       86 ..      150006      150101 + .. 0.68     - 0.48
+
+               ::::::::::::::::::::::::::::::...........:::::::::::......::::::::::::::.::::::::::::::::::::::::: CS
+  snR75      6 auGaguuuuuuuaGAuGAcGAGucugAuuc...........gaguuuuccau......GauGacaaaacuuu.uuuuauuaccAuucAuGcauuucuG 85    
+               auGa   u  u  GAuGA GAGuc gA              g g uuuc         G+uGa  aaac u  uuu a u ccA ucAuGc+ u c G
+   win4 150006 AUGA--CUAGUCCGAUGAUGAGUCAGAAAUgcccccaacccGCGAUUUCUUGcugucaGCUGAGUAAACAUAcUUUCAAUCCCA-UCAUGCCCUACCG 150100
+               6777..34444559************9876556666666665555555544344778899999965555444266666667777.6*****9998877 PP
+               AUGAgauuuuuUAGAUGACGAGUCUgAUuc...........GaGuUUuccau......GAaGAcAaaAcUuU.UUUuAuUACCAUUCAUGCaUUUCUG RF
+
+               : CS
+  snR75     86 A 86    
+               A
+   win4 150101 A 150101
+               6 PP
+               A RF
+
+>> snr2w  two windows of snR75 (its windows overlap by 177)
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) ?   7.7e+02   -1.4   0.0 hmm       19       28 ..       99951       99960 + .. 0.79     - 0.60
+
+              :::::::::: CS
+  snR75    19 GAuGAcGAGu 28   
+              GA GAcGAGu
+  snr2w 99951 GACGACGAGU 99960
+              7889999987 PP
+              GAUGACGAGU RF
+
+
+
+Internal HMM-only pipeline statistics summary: (run for model(s) with zero basepairs)
+--------------------------------------------------------------------------------------
+Query model(s):                                          1  (88 consensus positions)
+Target sequences:                                        8  (631731 residues searched)
+Windows passing local HMM SSV      filter:              66  (0.02038); expected (0.02)
+Windows passing local HMM MSV bias filter:              66  (0.02038); expected (0.02)
+Windows passing local HMM Viterbi  filter:               3  (0.0008358); expected (0.001)
+Windows passing local HMM Forward  filter:               3  (0.0008358); expected (1e-05)
+Total HMM hits reported:                                 3  (0.0002818)
+
+//
+[ok]
+@@ tblout
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+snr2w                -         snR75                RF01185   hmm       11       84    99962   100033      +     -    6 0.43   0.0   34.5   4.8e-09 !   two windows of snR75 (its windows overlap by 177)
+win4                 -         snR75                RF01185   hmm        6       86   150006   150101      +     -    6 0.48   0.0   16.8    0.0016 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+snr2w                -         snR75                RF01185   hmm       19       28    99951    99960      +     -    6 0.60   0.0   -1.4   7.7e+02 ?   two windows of snR75 (its windows overlap by 177)
+== search_space tRNA5.c.cm -g -Z 10 --incE 1e-5 --acc -E 100
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         tRNA5.c.cm
+# target sequence database:              windows.fa.gz
+# CM configuration:                      glocal
+# database size is set to:               10.0 Mb
+# prefer accessions over names:          yes
+# sequence reporting threshold:          E-value <= 100
+# sequence inclusion threshold:          E-value <= 1e-05
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       tRNA5  [CLEN=72]
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+  (1) !   1.3e-10   68.8   0.0  win4      50073  50001 -  cm    no 0.67  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (2) !     7e-10   65.0   0.0  win4      99931 100004 +  cm    no 0.60  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (3) !     2e-09   62.5   0.0  win4      99914  99840 -  cm    no 0.61  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (4) !   2.9e-09   61.7   0.0  win4     299988 299915 -  cm    no 0.53  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (5) !   8.4e-09   59.3   0.0  w100000   40001  40073 +  cm    no 0.51  exactly one window, tRNAs cut at both ends
+  (6) !   8.7e-09   59.2   0.0  short1      700    774 +  cm    no 0.60  1,500 nt, a tRNA inside
+  (7) !   4.8e-06   44.8   0.0  win4          1     57 +  cm    5' 0.51  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ ------ inclusion threshold ------
+  (8) ?     3e-05   40.6   0.0  w100001   99950 100001 +  cm    3' 0.50  one window and one residue
+  (9) ?   0.00011   37.8   0.0  w100000      64      1 -  cm    3' 0.56  exactly one window, tRNAs cut at both ends
+ (10) ?   0.00084   33.1   0.0  win4     310000 309940 -  cm    5' 0.49  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ (11) ?    0.0011   32.4   0.0  w100000   99943 100000 +  cm    3' 0.41  exactly one window, tRNAs cut at both ends
+ (12) ?    0.0017   31.4   0.0  w100001       1     45 +  cm    5' 0.64  one window and one residue
+
+
+Hit alignments:
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   1.3e-10   68.8   0.0  cm        1       72 []       50073       50001 - .. 1.00    no 0.67
+
+                                                                                        NC
+              (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5     1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+              G::::C UAGC:CAGU GG AG:GCGC:::CCU+ CAAG:::GAGG CC:GGGUUC A UCCC:G G::::CA
+   win4 50073 GGGCCCGUAGCUCAGUuGGGAGAGCGCUGCCCUUGCAAGGCAGAGGCCCCGGGUUCAAAUCCCGGUGGGUCCA 50001
+              ************************************************************************* PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !     7e-10   65.0   0.0  cm        1       72 []       99931      100004 + .. 1.00    no 0.60
+
+                                                                                          NC
+               (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+               G::::CAUAGC::AG   GGUA::GCGC :G:CU + AA:C: GA GUC::GGGUUCGA UCCC::UG::::CA
+   win4  99931 GGGCCCAUAGCUUAGCcaGGUAGAGCGCUCGGCUCAUAACCGGGAUGUCAUGGGUUCGANUCCCAUUGGGCCCA 100004
+               ************************************************************************** PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !     2e-09   62.5   0.0  cm        1       72 []       99914       99840 - .. 1.00    no 0.61
+
+                         v            v                                                   NC
+              (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5     1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+              :::::::U+GC CAG   GGU AG GCGC::G:CUG+ AA:C::GAGGUCC:GGGUUCGA UCCC:G:::::::A
+   win4 99914 AGGCUAGUGGCACAGCcuGGUcAGCGCGCACGGCUGAUAACCGUGAGGUCCUGGGUUCGAAUCCCAGCUAGCCUA 99840
+              ***************999********************************************************* PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !   2.9e-09   61.7   0.0  cm        1       72 []      299988      299915 - .. 1.00    no 0.53
+
+                                                                                          NC
+               (((((((,,<<<<___..____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 gCcggcAUAGcgcAgU..GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+               :CCG:C:UAGC:CA+U  GG AG:GCG:::G:CUGU++A:C:::A GU :::GGUUC A UCC::::G:CGG:A
+   win4 299988 CCCGACUUAGCUCAAUuuGGCAGAGCGUUGGACUGUAGAUCCAAAUGUUGCUGGUUCAAGUCCGGCAGUCGGGA 299915
+               ************************************************************************** PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (5) !   8.4e-09   59.3   0.0  cm        1       72 []       40001       40073 + .. 1.00    no 0.51
+
+                                                                                           NC
+                (((((((,,<<<<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5     1 gCcggcAUAGcgcAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72   
+                GC::::AU+G G:A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU::::GCA
+  w100000 40001 GCUUCUAUGGGGUAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 40073
+                ***********************************************.9************************* PP
+
+>> short1  1,500 nt, a tRNA inside
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (6) !   8.7e-09   59.2   0.0  cm        1       72 []         700         774 + .. 1.00    no 0.60
+
+                                                                                          NC
+             (((((((,,<<<<___..___.._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+   tRNA5   1 gCcggcAUAGcgcAgU..GGu..AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72 
+             GC::::AU+::G:AGU  GG   A:C:: :C:GCCU+UC+AGC:G:AG+ C :GGGUUCGA UCCC: U::::GCA
+  short1 700 GCUCCGAUGGUGUAGUccGGCcaAUCAUUUCGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 774
+             *************************************************.************************** PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (7) !   4.8e-06   44.8   0.0  cm       16       72 ~]           1          57 + ~. 1.00    5' 0.51
+
+                      ????                        v             v ???????  NC
+           ~~~~~~_____>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5  1 <[15]*UGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                 UGG AG GCG:::G:CUG+CA :C:::AGGU : GGGUUCGAUUCCC :U  C  CA
+   win4  1 <[ 0]*UGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGGUUCGAUUCCCUUUAGCCCCA 57
+           ......********************************************************* PP
+
+>> w100001  one window and one residue
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (8) ?     3e-05   40.6   0.0  cm        1       52 [~       99950      100001 + .~ 1.00    3' 0.50
+
+                 ???????                                        ?????       NC
+                 (((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<~~~~~~ CS
+    tRNA5      1 gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggG*[20]> 72    
+                 G  G  AUAGC:CA+UGG AG:GCG:::G:CUG+CA :C:::AGGU   GGG      
+  w100001  99950 GGAGCUAUAGCUCAAUGGCAGAGCGUUUGGCUGACAUCCAAAAGGUUAUGGG*[ 0]> 100001
+                 ****************************************************...... PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (9) ?   0.00011   37.8   0.0  cm        1       62 [~          64           1 - .~ 1.00    3' 0.56
+
+             ???????     v          v                          ??                    NC
+             (((((((,,<<<<___..___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>~~~~~~ CS
+    tRNA5  1 gCcggcAUAGcgcAgU..GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcc*[10]> 72
+             GC G   UAG:: AG   GGU A ::C C:A:CCUG CA+G:U:GAG+ CC GGGUUC A UCCC      
+  w100000 64 GCGGUGUUAGUCCAGCcuGGUuAAGACUCUAGCCUGCCACGUUAGAGA-CCCGGGUUCAAAUCCC*[ 0]> 1 
+             ***************999******************************.****************...... PP
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (10) ?   0.00084   33.1   0.0  cm       13       72 ~]      310000      309940 - ~. 1.00    5' 0.49
+
+                                ???                                        ???????  NC
+               ~~~~~~<___.___._>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+  tRNA5      1 <[12]*cAgU.GGu.AgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72    
+                     :A+U GG  A:C C+:C:G:CU+UC+A:C:G:  +  C:GGGUUC A UCCC:GU    GCA
+   win4 310000 <[ 0]*UAAUcGGCaAACCCAUCGGACUUUCGAUCCGAUAA-UCCGGGUUCAAAUCCCGGUAGAAGCA 309940
+               ......***********************************.9************************* PP
+
+>> w100000  exactly one window, tRNAs cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (11) ?    0.0011   32.4   0.0  cm        1       58 [~       99943      100000 + .~ 1.00    3' 0.41
+
+                 ???????                   v               v     ?????             NC
+                 (((((((,,<<<<___.____>>>>,<<<<<_______>>>>>,,,,,<<<<<______~~~~~~ CS
+    tRNA5      1 gCcggcAUAGcgcAgU.GGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAU*[14]> 72    
+                 G     AUAG:::A+  GGUA:::C+ C G:CUGU AA:C G AG+   GG GUUCGA       
+  w100000  99943 GGUUCUAUAGUUUAACaGGUAAAACAACUGGCUGUUAACCGGCAGA-UAGGAGUUCGAA*[ 0]> 100000
+                 **********************************************.9***********...... PP
+
+>> w100001  one window and one residue
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+ (12) ?    0.0017   31.4   0.0  cm       27       72 ~]           1          45 + ~. 1.00    5' 0.64
+
+                                  ?                      ???????  NC
+             ~~~~~~<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))): CS
+    tRNA5  1 <[26]*cagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca 72
+                   C:GCCU+UC+AGC:G AG+ C :GGGUUCGA UCCC: U    GCA
+  w100001  1 <[ 0]*CGGCCUUUCGAGCCGAAGA-CUCGGGUUCGAAUCCCGGUCGGAGCA 45
+             ......*******************.************************** PP
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (72 consensus positions)
+Target sequences:                                                8  (1263462 residues searched)
+Target sequences re-searched for truncated hits:                 8  (2340 residues re-searched)
+Windows   passing  local HMM SSV           filter:            3774  (0.326); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:              92  (0.007921); expected (0.005)
+Windows   passing  local HMM Forward  bias filter:              92  (0.007921); expected (0.005)
+Windows   passing glocal HMM Forward       filter:              24  (0.001882); expected (0.005)
+Windows   passing glocal HMM Forward  bias filter:              24  (0.001882); expected (0.005)
+Envelopes passing glocal HMM envelope defn filter:              24  (0.001274); expected (0.005)
+Envelopes passing glocal CM  CYK           filter:              20  (0.001014); expected (0.0001)
+Total CM hits reported:                                         12  (0.0008832); includes 6 truncated hit(s)
+
+//
+[ok]
+@@ tblout
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+win4                 -         tRNA5                -          cm        1       72    50073    50001      -    no    1 0.67   0.0   68.8   1.3e-10 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72    99931   100004      +    no    1 0.60   0.0   65.0     7e-10 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72    99914    99840      -    no    1 0.61   0.0   62.5     2e-09 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+win4                 -         tRNA5                -          cm        1       72   299988   299915      -    no    1 0.53   0.0   61.7   2.9e-09 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100000              -         tRNA5                -          cm        1       72    40001    40073      +    no    1 0.51   0.0   59.3   8.4e-09 !   exactly one window, tRNAs cut at both ends
+short1               -         tRNA5                -          cm        1       72      700      774      +    no    1 0.60   0.0   59.2   8.7e-09 !   1,500 nt, a tRNA inside
+win4                 -         tRNA5                -          cm       16       72        1       57      +    5'    2 0.51   0.0   44.8   4.8e-06 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100001              -         tRNA5                -          cm        1       52    99950   100001      +    3'    3 0.50   0.0   40.6     3e-05 ?   one window and one residue
+w100000              -         tRNA5                -          cm        1       62       64        1      -    3'    3 0.56   0.0   37.8   0.00011 ?   exactly one window, tRNAs cut at both ends
+win4                 -         tRNA5                -          cm       13       72   310000   309940      -    5'    2 0.49   0.0   33.1   0.00084 ?   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+w100000              -         tRNA5                -          cm        1       58    99943   100000      +    3'    3 0.41   0.0   32.4    0.0011 ?   exactly one window, tRNAs cut at both ends
+w100001              -         tRNA5                -          cm       27       72        1       45      +    5'    2 0.64   0.0   31.4    0.0017 ?   one window and one residue
+== snr75_hmm snR75.c.cm -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         snR75.c.cm
+# target sequence database:              windows.fa.gz
+# sequence reporting threshold:          E-value <= 1000
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       snR75  [CLEN=88]
+Accession:   RF01185
+Description: Small nucleolar RNA snR75
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+  (1) !   9.3e-09   34.5   0.0  win4     260076 260005 - hmm     - 0.43  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (2) !   9.6e-09   34.5   0.0  snr2w     99962 100033 + hmm     - 0.43  two windows of snR75 (its windows overlap by 177)
+  (3) !    0.0033   16.8   0.0  win4     150006 150101 + hmm     - 0.48  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (4) !    0.0034   16.7   0.0  snr2w    119995 119900 - hmm     - 0.48  two windows of snR75 (its windows overlap by 177)
+
+
+Hit alignments:
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   9.3e-09   34.5   0.0 hmm       11       84 ..      260076      260005 - .. 0.74     - 0.43
+
+               :::::::::::::::::::::::::..::::::::::::::::::::::::::::::::::::::::::::::::: CS
+  snR75     11 uuuuuuuaGAuGAcGAGucugAuuc..gaguuuuccauGauGacaaaacuuuuuuuauuaccAuucAuGcauuucu 84    
+                uu+uuuaGAuGAcGAGucugAuu   g+   u c + Ga Gacaa     u u +au  ccAuu AuGc+uu cu
+   win4 260076 CUUCUUUAGAUGACGAGUCUGAUUAccGUCAGUGCUGCGAGGACAAU---GUAUCAAU-UCCAUUUAUGCCUUGCU 260005
+               467889*****************983333344444444777777654...44455555.5************9887 PP
+               auuuuuUAGAUGACGAGUCUgAUuc..GaGuUUuccauGAaGAcAaaAcUuUUUUuAuUACCAUUCAUGCaUUUCU RF
+
+>> snr2w  two windows of snR75 (its windows overlap by 177)
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   9.6e-09   34.5   0.0 hmm       11       84 ..       99962      100033 + .. 0.74     - 0.43
+
+               :::::::::::::::::::::::::..::::::::::::::::::::::::::::::::::::::::::::::::: CS
+  snR75     11 uuuuuuuaGAuGAcGAGucugAuuc..gaguuuuccauGauGacaaaacuuuuuuuauuaccAuucAuGcauuucu 84    
+                uu+uuuaGAuGAcGAGucugAuu   g+   u c + Ga Gacaa     u u +au  ccAuu AuGc+uu cu
+  snr2w  99962 CUUCUUUAGAUGACGAGUCUGAUUAccGUCAGUGCUGCGAGGACAAU---GUAUCAAU-UCCAUUUAUGCCUUGCU 100033
+               467889*****************983333344444444777777654...44455555.5************9887 PP
+               auuuuuUAGAUGACGAGUCUgAUuc..GaGuUUuccauGAaGAcAaaAcUuUUUUuAuUACCAUUCAUGCaUUUCU RF
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !    0.0033   16.8   0.0 hmm        6       86 ..      150006      150101 + .. 0.68     - 0.48
+
+               ::::::::::::::::::::::::::::::...........:::::::::::......::::::::::::::.::::::::::::::::::::::::: CS
+  snR75      6 auGaguuuuuuuaGAuGAcGAGucugAuuc...........gaguuuuccau......GauGacaaaacuuu.uuuuauuaccAuucAuGcauuucuG 85    
+               auGa   u  u  GAuGA GAGuc gA              g g uuuc         G+uGa  aaac u  uuu a u ccA ucAuGc+ u c G
+   win4 150006 AUGA--CUAGUCCGAUGAUGAGUCAGAAAUgcccccaacccGCGAUUUCUUGcugucaGCUGAGUAAACAUAcUUUCAAUCCCA-UCAUGCCCUACCG 150100
+               6777..34444559************9876556666666665555555544344778899999965555444266666667777.6*****9998877 PP
+               AUGAgauuuuuUAGAUGACGAGUCUgAUuc...........GaGuUUuccau......GAaGAcAaaAcUuU.UUUuAuUACCAUUCAUGCaUUUCUG RF
+
+               : CS
+  snR75     86 A 86    
+               A
+   win4 150101 A 150101
+               6 PP
+               A RF
+
+>> snr2w  two windows of snR75 (its windows overlap by 177)
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !    0.0034   16.7   0.0 hmm        6       86 ..      119995      119900 - .. 0.68     - 0.48
+
+               ::::::::::::::::::::::::::::::...........:::::::::::......::::::::::::::.::::::::::::::::::::::::: CS
+  snR75      6 auGaguuuuuuuaGAuGAcGAGucugAuuc...........gaguuuuccau......GauGacaaaacuuu.uuuuauuaccAuucAuGcauuucuG 85    
+               auGa   u  u  GAuGA GAGuc gA              g g uuuc         G+uGa  aaac u  uuu a u ccA ucAuGc+ u c G
+  snr2w 119995 AUGA--CUAGUCCGAUGAUGAGUCAGAAAUgcccccaacccGCGAUUUCUUGcugucaGCUGAGUAAACAUAcUUUCAAUCCCA-UCAUGCCCUACCG 119901
+               6777..34444559************9876556666666665555555544344778899999965555444266666667777.6*****9998877 PP
+               AUGAgauuuuuUAGAUGACGAGUCUgAUuc...........GaGuUUuccau......GAaGAcAaaAcUuU.UUUuAuUACCAUUCAUGCaUUUCUG RF
+
+               : CS
+  snR75     86 A 86    
+               A
+  snr2w 119900 A 119900
+               6 PP
+               A RF
+
+
+
+Internal HMM-only pipeline statistics summary: (run for model(s) with zero basepairs)
+--------------------------------------------------------------------------------------
+Query model(s):                                          1  (88 consensus positions)
+Target sequences:                                        8  (1263462 residues searched)
+Windows passing local HMM SSV      filter:             131  (0.02043); expected (0.02)
+Windows passing local HMM MSV bias filter:             131  (0.02043); expected (0.02)
+Windows passing local HMM Viterbi  filter:               5  (0.0007321); expected (0.001)
+Windows passing local HMM Forward  filter:               5  (0.0007321); expected (1e-05)
+Total HMM hits reported:                                 4  (0.0002659)
+
+//
+[ok]
+@@ tblout
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+win4                 -         snR75                RF01185   hmm       11       84   260076   260005      -     -    6 0.43   0.0   34.5   9.3e-09 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+snr2w                -         snR75                RF01185   hmm       11       84    99962   100033      +     -    6 0.43   0.0   34.5   9.6e-09 !   two windows of snR75 (its windows overlap by 177)
+win4                 -         snR75                RF01185   hmm        6       86   150006   150101      +     -    6 0.48   0.0   16.8    0.0033 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+snr2w                -         snR75                RF01185   hmm        6       86   119995   119900      -     -    6 0.48   0.0   16.7    0.0034 !   two windows of snR75 (its windows overlap by 177)
+== snr75_cm snR75.c.cm -g -E 1000
+# cmsearch :: search CM(s) against a sequence database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query CM file:                         snR75.c.cm
+# target sequence database:              windows.fa.gz
+# CM configuration:                      glocal
+# sequence reporting threshold:          E-value <= 1000
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       snR75  [CLEN=88]
+Accession:   RF01185
+Description: Small nucleolar RNA snR75
+Hit scores:
+ rank     E-value  score  bias  sequence  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  -------- ------ ------   --- ----- ----  -----------
+  (1) !   8.1e-06   42.6   0.0  win4     260088 260001 -  cm    no 0.45  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+  (2) !   8.1e-06   42.6   0.0  snr2w     99950 100037 +  cm    no 0.45  two windows of snR75 (its windows overlap by 177)
+  (3) !    0.0056   27.4   0.0  snr2w    120000 119898 -  cm    no 0.48  two windows of snR75 (its windows overlap by 177)
+  (4) !    0.0065   27.0   0.0  win4     150001 150103 +  cm    no 0.48  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+
+
+Hit alignments:
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (1) !   8.1e-06   42.6   0.0  cm        1       88 []      260088      260001 - .. 0.76    no 0.45
+
+                                                                                                            NC
+               :::::::::::..::::::::::::::::::::::::..::::::::::::::::::::::::::::::::::::::::::::::::::::: CS
+  snR75      1 uuauGAUGAgu..uuuuuUAGAUGACGAGUCugAuuc..GaGuUuuCcauGauGAcAaaacuuUUUUuaUUACCAUUCAUGCaUUUCUGAaa 88    
+                 A GA GAGU  UU+UUUAGAUGACGAGUCUGAUU   G+   U C + GA GACAA     U U +AU  CCAUU AUGC+UU CU AAA
+   win4 260088 CGACGACGAGUgcUUCUUUAGAUGACGAGUCUGAUUAccGUCAGUGCUGCGAGGACAAU---GUAUCAAU-UCCAUUUAUGCCUUGCUCAAA 260001
+               ********96522567889****************983333344444444777777654...44455555.5******************** PP
+               uuauGAUGAga..uuuuuUAGAUGACGAGUCUgAUuc..GaGuUUuccauGAaGAcAaaAcUuUUUUuAuUACCAUUCAUGCaUUUCUGAaa RF
+
+>> snr2w  two windows of snR75 (its windows overlap by 177)
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (2) !   8.1e-06   42.6   0.0  cm        1       88 []       99950      100037 + .. 0.76    no 0.45
+
+                                                                                                            NC
+               :::::::::::..::::::::::::::::::::::::..::::::::::::::::::::::::::::::::::::::::::::::::::::: CS
+  snR75      1 uuauGAUGAgu..uuuuuUAGAUGACGAGUCugAuuc..GaGuUuuCcauGauGAcAaaacuuUUUUuaUUACCAUUCAUGCaUUUCUGAaa 88    
+                 A GA GAGU  UU+UUUAGAUGACGAGUCUGAUU   G+   U C + GA GACAA     U U +AU  CCAUU AUGC+UU CU AAA
+  snr2w  99950 CGACGACGAGUgcUUCUUUAGAUGACGAGUCUGAUUAccGUCAGUGCUGCGAGGACAAU---GUAUCAAU-UCCAUUUAUGCCUUGCUCAAA 100037
+               ********96522567889****************983333344444444777777654...44455555.5******************** PP
+               uuauGAUGAga..uuuuuUAGAUGACGAGUCUgAUuc..GaGuUUuccauGAaGAcAaaAcUuUUUUuAuUACCAUUCAUGCaUUUCUGAaa RF
+
+>> snr2w  two windows of snR75 (its windows overlap by 177)
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (3) !    0.0056   27.4   0.0  cm        1       88 []      120000      119898 - [. 0.74    no 0.48
+
+                                                                                                                  NC
+               :::::::::::::::::::::::::::::::::::...........:::::::::::......::::::::::::::.:::::::::::::::::::: CS
+  snR75      1 uuauGAUGAguuuuuuUAGAUGACGAGUCugAuuc...........GaGuUuuCcau......GauGAcAaaacuuU.UUUuaUUACCAUUCAUGCaU 80    
+               + A  AUGA   U  U  GAUGA GAGUC GA              G G UUUC         G+UGA  AAAC U  UUU A U CCA UCAUGC+ 
+  snr2w 120000 AGAACAUGA--CUAGUCCGAUGAUGAGUCAGAAAUgcccccaacccGCGAUUUCUUGcugucaGCUGAGUAAACAUAcUUUCAAUCCCA-UCAUGCCC 119906
+               *********..4555556*************9877566666666665555555544344778899999965555444266666667777.6******* PP
+               uuauGAUGAgauuuuuUAGAUGACGAGUCUgAUuc...........GaGuUUuccau......GAaGAcAaaAcUuU.UUUuAuUACCAUUCAUGCaU RF
+
+                        NC
+               :::::::: CS
+  snR75     81 UUCUGAaa 88    
+               U C GAA 
+  snr2w 119905 UACCGAAC 119898
+               ******** PP
+               UUCUGAaa RF
+
+>> win4  four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+ rank     E-value  score  bias mdl mdl from   mdl to       seq from      seq to       acc trunc   gc
+ ----   --------- ------ ----- --- -------- --------    ----------- -----------      ---- ----- ----
+  (4) !    0.0065   27.0   0.0  cm        1       88 []      150001      150103 + .. 0.74    no 0.48
+
+                                                                                                                  NC
+               :::::::::::::::::::::::::::::::::::...........:::::::::::......::::::::::::::.:::::::::::::::::::: CS
+  snR75      1 uuauGAUGAguuuuuuUAGAUGACGAGUCugAuuc...........GaGuUuuCcau......GauGAcAaaacuuU.UUUuaUUACCAUUCAUGCaU 80    
+               + A  AUGA   U  U  GAUGA GAGUC GA              G G UUUC         G+UGA  AAAC U  UUU A U CCA UCAUGC+ 
+   win4 150001 AGAACAUGA--CUAGUCCGAUGAUGAGUCAGAAAUgcccccaacccGCGAUUUCUUGcugucaGCUGAGUAAACAUAcUUUCAAUCCCA-UCAUGCCC 150095
+               *********..4555556*************9877566666666665555555544344778899999965555444266666667777.6******* PP
+               uuauGAUGAgauuuuuUAGAUGACGAGUCUgAUuc...........GaGuUUuccau......GAaGAcAaaAcUuU.UUUuAuUACCAUUCAUGCaU RF
+
+                        NC
+               :::::::: CS
+  snR75     81 UUCUGAaa 88    
+               U C GAA 
+   win4 150096 UACCGAAG 150103
+               ******** PP
+               UUCUGAaa RF
+
+
+
+Internal CM pipeline statistics summary:
+----------------------------------------
+Query model(s):                                                  1  (88 consensus positions)
+Target sequences:                                                8  (1263462 residues searched)
+Target sequences re-searched for truncated hits:                 8  (4428 residues re-searched)
+Windows   passing  local HMM SSV           filter:            1916  (0.345); expected (0.35)
+Windows   passing  local HMM Viterbi       filter:                  (off)
+Windows   passing  local HMM Viterbi  bias filter:                  (off)
+Windows   passing  local HMM Forward       filter:             136  (0.02593); expected (0.02)
+Windows   passing  local HMM Forward  bias filter:             136  (0.02593); expected (0.02)
+Windows   passing glocal HMM Forward       filter:              70  (0.01611); expected (0.02)
+Windows   passing glocal HMM Forward  bias filter:              70  (0.01611); expected (0.02)
+Envelopes passing glocal HMM envelope defn filter:              70  (0.005121); expected (0.02)
+Envelopes passing glocal CM  CYK           filter:               5  (0.0003896); expected (0.0001)
+Total CM hits reported:                                          4  (0.0003013); includes 0 truncated hit(s)
+
+//
+[ok]
+@@ tblout
+#target name         accession query name           accession mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc description of target
+#------------------- --------- -------------------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- ---------------------
+win4                 -         snR75                RF01185    cm        1       88   260088   260001      -    no    1 0.45   0.0   42.6   8.1e-06 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends
+snr2w                -         snR75                RF01185    cm        1       88    99950   100037      +    no    1 0.45   0.0   42.6   8.1e-06 !   two windows of snR75 (its windows overlap by 177)
+snr2w                -         snR75                RF01185    cm        1       88   120000   119898      -    no    1 0.48   0.0   27.4    0.0056 !   two windows of snR75 (its windows overlap by 177)
+win4                 -         snR75                RF01185    cm        1       88   150001   150103      +    no    1 0.48   0.0   27.0    0.0065 !   four windows of tRNA5: tRNAs across the boundaries, cut at both ends

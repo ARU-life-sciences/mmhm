@@ -34,8 +34,17 @@
 //! by window, top strand then bottom), which decides ties when the hits are sorted. Then, as
 //! cmsearch: E-values, greedy removal of overlapping hits (from overlapping windows too),
 //! sorting by E-value and the reporting and inclusion thresholds.
+//!
+//! cmsearch reads its target file a window at a time, after a first pass that counts its
+//! residues (the search space sets the filters' thresholds). [`cmsearch_stream`] does the
+//! same, a segment of a few windows at a time read while the segments before it are searched
+//! (window by window and strand by strand, with no wait between segments), so that the target
+//! is never held whole; [`cmsearch`] searches sequences held in memory (cmscan's query, or a
+//! target read from stdin). Both give the same results.
 
-use std::sync::{Arc, Mutex, OnceLock};
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 
 use rayon::prelude::*;
 
@@ -58,7 +67,9 @@ use super::trunc::{TrPenalties, cp9_for_pass, enforces_final_res, enforces_first
 use crate::alphabet::Alphabet;
 use crate::error::{Error, Result};
 use crate::evd::exp_surv;
-use crate::seqfile::Seq;
+use crate::pipeline::longtarget::Strands;
+use crate::pipeline::ltstream::{Piece, Segment, SegmentReader};
+use crate::seqfile::{FastaStream, Seq};
 
 /// New residues per window (`CM_MAX_RESIDUE_COUNT`).
 pub const WINDOW: usize = 100_000;
@@ -302,6 +313,12 @@ struct Plan<'a> {
     hb: Option<HbStages>,
     /// The model is searched with its filter HMM alone.
     hmmonly: bool,
+    /// `maxW`, the context kept between windows.
+    max_w: usize,
+    /// The search space, residues, and the effective one of the E-values.
+    z: i64,
+    eff: f64,
+    th: Thresholds,
 }
 
 /// The HMM filters and the HMM banded CM stages of one model.
@@ -859,6 +876,413 @@ impl Plan<'_> {
     }
 }
 
+/// What one strand of one window found, in the target's coordinates.
+struct Found {
+    sh: StrandHits,
+    /// The alignment of each hit made at once (the HMM banded path's).
+    ads: Vec<Option<AliDisplay>>,
+    /// The residues of each hit on its strand, for the alignments of `--nohmm` and `--max`,
+    /// made for the reported hits at the end ([`align_reported`]); empty on the HMM banded
+    /// path.
+    res: Vec<Vec<u8>>,
+    /// Residues of the window, its context included.
+    wlen: u64,
+}
+
+/// What the windows found, added up in Infernal's order.
+#[derive(Default)]
+struct Tally {
+    hits: Vec<CmHit>,
+    alis: Vec<Option<AliDisplay>>,
+    res: Vec<Vec<u8>>,
+    past_cyk: u64,
+    past_cyk_res: u64,
+    nres_researched: u64,
+    counts: Counts,
+    /// Residues of the windows searched, context included, once per strand.
+    searched: u64,
+}
+
+impl Tally {
+    /// A window's counts (sums, so in any order).
+    fn count(&mut self, f: &Found) {
+        self.past_cyk += f.sh.past_cyk;
+        self.past_cyk_res += f.sh.past_cyk_res;
+        self.nres_researched += f.sh.nres_re;
+        self.counts.add(&f.sh.counts);
+        self.searched += f.wlen;
+    }
+
+    /// A window's hits, after those of the windows before it.
+    fn extend(&mut self, f: Found) {
+        self.hits.extend(f.sh.hits);
+        self.alis.extend(f.ads);
+        self.res.extend(f.res);
+    }
+}
+
+/// The search space: `-Z`, or the target's `nres` residues on each strand searched.
+fn search_space(o: &SearchOpts, nres: u64) -> i64 {
+    o.z.unwrap_or_else(|| {
+        let both = o.top && o.bottom;
+        nres as i64 * if both { 2 } else { 1 }
+    })
+}
+
+impl<'a> Plan<'a> {
+    /// `cm_pli_NewModel()` for a search space of `z` residues.
+    fn new(
+        cache: &SearchCache,
+        raw: &Cm,
+        c: &'a Configured,
+        z: i64,
+        o: &'a SearchOpts,
+    ) -> Result<Plan<'a>> {
+        let cm = &c.cm;
+        // HMM-only or not; cmsearch needs the CM's E-value parameters unless it is
+        let hmmonly = o.hmmonly_for(c.mode, cm.nbp());
+        let ecm = match &cm.exp {
+            _ if hmmonly => None,
+            Some(exp) => Some(exp),
+            None => {
+                return Err(Error::Input(format!(
+                    "model {} has no E-value parameters (ECM lines): run cmcalibrate on it first",
+                    cm.name
+                )));
+            }
+        };
+        let (fmode, final_mode) = match c.mode {
+            Mode::Glocal => (exp_mode::GC, exp_mode::GI),
+            Mode::Local => (exp_mode::LC, exp_mode::LI),
+        };
+        let ecm = ecm.map(|exp| (&exp[fmode], &exp[final_mode]));
+        let h = &o.hmmonly;
+        let ov = Overrides {
+            f6: o.f6,
+            hmm_f1: h.f1,
+            hmm_f2: h.f2,
+            hmm_f3: h.f3,
+            hmm_max: h.max,
+            hmm_nobias: h.nobias,
+            hmm_nonull2: h.nonull2,
+            ..Overrides::default()
+        };
+        let th = Thresholds::new(o.strategy.pipeline(), z, o.fz, &ov);
+        let max_w = (1.0f32 * c.w as f32).max(1.25f32 * cm.clen as f32) as usize;
+        let p7 = match o.strategy.hmm() {
+            true => Some(cache.filter(raw, c.w, th)?),
+            false => None,
+        };
+        // the final threshold (pli->T), the effective search space of the E-values, the CYK
+        // filter's cutoff and the final stage's E-value parameters
+        let (t, eff, fcyk_cutoff, final_mu, final_lambda) = match (ecm, &p7) {
+            (Some((fe, fe_final)), _) => {
+                let eff = fe_final.eff_dbsize(z as f64);
+                // E2ScoreGivenExpInfo(), in float
+                let t = if o.by_e {
+                    (fe_final.mu_extrap + (o.e / eff).ln() / (-fe_final.lambda)) as f32 as f64
+                } else {
+                    o.t
+                };
+                let fcyk_cutoff = (fe.mu_extrap + th.f6.ln() / (-fe.lambda)) as f32;
+                (t, eff, fcyk_cutoff, fe_final.mu_extrap, fe_final.lambda)
+            }
+            // HMM-only: cm_p7_E2Score(), and E-values over the hits of the filter HMM's MAXL
+            (None, Some(f)) => {
+                let maxl = hmmonly::max_length(f)?;
+                let t = if o.by_e {
+                    hmmonly::e2score(o.e, z as f64, maxl, f.ev.lftau, f.ev.lflambda)
+                } else {
+                    o.t
+                };
+                (t, hmmonly::eff_dbsize(z as f64, maxl), 0.0, 0.0, 0.0)
+            }
+            (None, None) => unreachable!("an HMM-only search has its filter HMM"),
+        };
+        let hb = p7.map(|p7| {
+            // F6env = ESL_MIN(1.0, F6 * (float) cykenvx), and the score of that P-value
+            let f6env = (th.f6 * CYKENVX).min(1.0);
+            let (cyk_env_cutoff, fcyk_mu, fcyk_lambda) = match ecm {
+                Some((fe, _)) => (
+                    (fe.mu_extrap + f6env.ln() / (-fe.lambda)) as f32,
+                    fe.mu_extrap,
+                    fe.lambda,
+                ),
+                None => (0.0, 0.0, 0.0),
+            };
+            HbStages {
+                p7,
+                cp9: cache
+                    .cp9
+                    .get_or_init(|| Arc::new(Cp9::for_model(raw, c)))
+                    .clone(),
+                md: cache
+                    .md
+                    .get_or_init(|| Arc::new(ModelDisplay::new(c)))
+                    .clone(),
+                f6: th.f6,
+                cyk_env_cutoff,
+                fcyk_mu,
+                fcyk_lambda,
+                mxsize: mxsize_limit_from_w(c.w),
+                tr: ((o.trunc || o.anytrunc) && !hmmonly).then(|| TrStages {
+                    trp: TrPenalties::new(raw),
+                    cp9s: Cp9::truncated(raw, c),
+                }),
+            }
+        });
+        Ok(Plan {
+            c,
+            sm: (!o.strategy.hmm()).then(|| ScanModel::new(c)),
+            o,
+            fcyk_cutoff,
+            t,
+            final_mu,
+            final_lambda,
+            hb,
+            hmmonly,
+            max_w,
+            z,
+            eff,
+            th,
+        })
+    }
+
+    /// A work space for the HMM banded path (none for `--nohmm` and `--max`).
+    fn work(&self) -> Option<HbWork> {
+        self.hb.as_ref().map(|hb| HbWork {
+            fw: hb.p7.work(),
+            b: hmmband::Bands::new(hb.cp9.m, self.c.cm.m),
+            bw: BandWork::default(),
+            aw: AlignWork::default(),
+            trmx: TrHbMx::default(),
+            traw: TrAlignWork::default(),
+        })
+    }
+
+    /// `cm_Pipeline()` on one strand of one window, whose residues on the top strand are `res`
+    /// and whose sequence is called `name`. `ends`: the window holds the first and the last
+    /// residue of its sequence (`sq->start == 1`, `sq->end == sq->L`).
+    fn window(
+        &self,
+        wk: &mut Option<HbWork>,
+        res: &[u8],
+        w: &Window,
+        in_rc: bool,
+        ends: (bool, bool),
+        name: &str,
+    ) -> Result<Found> {
+        let rc: Vec<u8>;
+        let strand = if in_rc {
+            rc = res
+                .iter()
+                .rev()
+                .map(|&x| Alphabet::Rna.complement(x).unwrap_or(x))
+                .collect();
+            &rc[..]
+        } else {
+            res
+        };
+        // the ends of the target the window holds, on the strand searched (swapped on the
+        // reverse strand)
+        let (first, last) = ends;
+        let (have5term, have3term) = if in_rc { (last, first) } else { (first, last) };
+        let mut sh = match (&self.hb, wk.as_mut()) {
+            (Some(hb), Some(wk)) if self.hmmonly => {
+                self.strand_hmmonly(hb, wk, strand, w.seq, in_rc)?
+            }
+            (Some(hb), Some(wk)) => {
+                self.strand_hb(hb, wk, strand, w.seq, in_rc, have5term, have3term)?
+            }
+            _ => self.strand(strand, w.seq, in_rc),
+        };
+        let keep_res = self.hb.is_none();
+        let mut ads = Vec::with_capacity(sh.hits.len());
+        let mut hres = Vec::new();
+        for (h, a) in sh.hits.iter_mut().zip(sh.ali.iter_mut()) {
+            let (ws, we) = (h.start, h.stop);
+            if keep_res {
+                hres.push(strand[(ws - 1) as usize..we as usize].to_vec());
+            }
+            if !in_rc {
+                h.start += w.start as i64 - 1;
+                h.stop += w.start as i64 - 1;
+            } else {
+                // cm_tophits_UpdateHitPositions(): the reverse complement starts at `end`
+                h.start = w.end as i64 - h.start + 1;
+                h.stop = w.end as i64 - h.stop + 1;
+            }
+            let ad = a.take().map(|a| {
+                let ad = match a {
+                    Ali::Hmm(mut ad) => {
+                        (ad.sqfrom, ad.sqto) = (h.start, h.stop);
+                        ad.sqname = name.to_string();
+                        ad
+                    }
+                    Ali::Cm(a) => {
+                        let hb = self.hb.as_ref().expect("HMM banded alignments");
+                        alidisplay_tr(
+                            self.c,
+                            &hb.md,
+                            &a.tr,
+                            a.ppstr.as_deref(),
+                            a.sc,
+                            a.avgpp,
+                            &strand[(ws - 1) as usize..we as usize],
+                            name,
+                            h.start,
+                            h.stop,
+                            a.tri,
+                        )
+                    }
+                };
+                h.cfrom = ad.cfrom_emit;
+                h.cto = ad.cto_emit;
+                ad
+            });
+            ads.push(ad);
+        }
+        sh.ali = Vec::new();
+        Ok(Found {
+            sh,
+            ads,
+            res: hres,
+            wlen: res.len() as u64,
+        })
+    }
+
+    /// cmsearch once every window is searched: E-values, overlapping hits removed, the hits
+    /// sorted by E-value, the thresholds, and the alignments of the reported hits of `--nohmm`
+    /// and `--max`. `nres` and `nseqs` are the target's residues and sequences; `seqs` holds
+    /// the sequences of the hits (`hits[i].seq`), for the alignments' names.
+    fn finish(self, t: Tally, nres: u64, nseqs: usize, seqs: &[Seq]) -> CmResult {
+        let o = self.o;
+        let Tally {
+            mut hits,
+            alis,
+            res: hres,
+            past_cyk,
+            past_cyk_res,
+            mut nres_researched,
+            counts,
+            searched,
+        } = t;
+        // every residue once per strand searched: Infernal counts each window and then takes
+        // its context back off (cm_pli_AdjustNresForOverlaps())
+        let nres_std = nres * (o.top as u64 + o.bottom as u64);
+        // pass 5 searches every residue again on each strand, as the standard pass does
+        if o.anytrunc && self.hb.as_ref().is_some_and(|hb| hb.tr.is_some()) {
+            nres_researched += nres_std;
+        }
+
+        // cm_tophits_ComputeEvalues()
+        for h in &mut hits {
+            h.evalue = h.pvalue * self.eff;
+        }
+        // cm_tophits_SortForOverlapRemoval() and cm_tophits_RemoveOrMarkOverlaps(): stable
+        // sorts from the order of discovery, as glibc's qsort (a merge sort) is
+        let mut idx: Vec<usize> = (0..hits.len()).collect();
+        idx.sort_by(|&a, &b| {
+            let (x, y) = (&hits[a], &hits[b]);
+            x.seq
+                .cmp(&y.seq)
+                .then(x.in_rc.cmp(&y.in_rc))
+                .then(
+                    y.score
+                        .partial_cmp(&x.score)
+                        .unwrap_or(std::cmp::Ordering::Equal),
+                )
+                .then(x.start.cmp(&y.start))
+        });
+        let mut i = 0;
+        while i < idx.len() {
+            let mut j = i + 1;
+            while j < idx.len()
+                && hits[idx[j]].seq == hits[idx[i]].seq
+                && hits[idx[j]].in_rc == hits[idx[i]].in_rc
+            {
+                j += 1;
+            }
+            let mut kept: std::collections::BTreeMap<i64, i64> = Default::default();
+            for &k in &idx[i..j] {
+                let h = &hits[k];
+                let (lo, hi) = (h.start.min(h.stop), h.start.max(h.stop));
+                if kept.range(..=hi).next_back().is_some_and(|(_, &e)| e >= lo) {
+                    hits[k].removed = true;
+                } else {
+                    kept.insert(lo, hi);
+                }
+            }
+            i = j;
+        }
+        // cm_tophits_SortByEvalue()
+        let mut order: Vec<usize> = (0..hits.len()).collect();
+        order.sort_by(|&a, &b| {
+            let (x, y) = (&hits[a], &hits[b]);
+            x.evalue
+                .partial_cmp(&y.evalue)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(
+                    y.score
+                        .partial_cmp(&x.score)
+                        .unwrap_or(std::cmp::Ordering::Equal),
+                )
+                .then(x.seq.cmp(&y.seq))
+                .then(x.start.cmp(&y.start))
+                .then(y.pass.cmp(&x.pass))
+        });
+        // cm_tophits_Threshold()
+        let (mut nreported, mut nincluded) = (0, 0);
+        for h in &mut hits {
+            if h.removed {
+                continue;
+            }
+            h.reported = if o.by_e {
+                h.evalue <= o.e
+            } else {
+                h.score as f64 >= o.t
+            };
+            if h.reported {
+                h.included = if o.by_e {
+                    h.evalue <= o.inc_e
+                } else {
+                    h.score as f64 >= o.inc_t
+                };
+            }
+            nreported += h.reported as usize;
+            nincluded += h.included as usize;
+        }
+        let mut res = CmResult {
+            hits,
+            order,
+            nreported,
+            nincluded,
+            max_w: self.max_w,
+            t: self.t,
+            z: self.z,
+            nseqs,
+            nres,
+            past_cyk,
+            past_cyk_res,
+            th: self.th,
+            counts,
+            nres_searched: nres_std + nres_researched,
+            nres_researched,
+            ali: alis,
+            hmmonly: self.hmmonly,
+            pass5_overlap: if o.anytrunc && self.hmmonly {
+                searched - nres_std
+            } else {
+                0
+            },
+        };
+        if !o.strategy.hmm() {
+            align_reported(self.c, seqs, o, &mut res, &hres);
+        }
+        res
+    }
+}
+
 /// Searches `seqs` (digital RNA) with one model, `raw` as read and `c` configured, as
 /// cmsearch does.
 pub fn cmsearch(raw: &Cm, c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult> {
@@ -874,118 +1298,9 @@ pub fn cmsearch_cached(
     seqs: &[Seq],
     o: &SearchOpts,
 ) -> Result<CmResult> {
-    let cm = &c.cm;
-    // cm_pli_NewModel(): HMM-only or not; cmsearch needs the CM's E-value parameters unless
-    // it is
-    let hmmonly = o.hmmonly_for(c.mode, cm.nbp());
-    let ecm = match &cm.exp {
-        _ if hmmonly => None,
-        Some(exp) => Some(exp),
-        None => {
-            return Err(Error::Input(format!(
-                "model {} has no E-value parameters (ECM lines): run cmcalibrate on it first",
-                cm.name
-            )));
-        }
-    };
     let nres: u64 = seqs.iter().map(|s| s.dsq.len() as u64).sum();
-    let z = o.z.unwrap_or_else(|| {
-        let both = o.top && o.bottom;
-        nres as i64 * if both { 2 } else { 1 }
-    });
-    let (fmode, final_mode) = match c.mode {
-        Mode::Glocal => (exp_mode::GC, exp_mode::GI),
-        Mode::Local => (exp_mode::LC, exp_mode::LI),
-    };
-    let ecm = ecm.map(|exp| (&exp[fmode], &exp[final_mode]));
-    let h = &o.hmmonly;
-    let ov = Overrides {
-        f6: o.f6,
-        hmm_f1: h.f1,
-        hmm_f2: h.f2,
-        hmm_f3: h.f3,
-        hmm_max: h.max,
-        hmm_nobias: h.nobias,
-        hmm_nonull2: h.nonull2,
-        ..Overrides::default()
-    };
-    let th = Thresholds::new(o.strategy.pipeline(), z, o.fz, &ov);
-    let max_w = (1.0f32 * c.w as f32).max(1.25f32 * cm.clen as f32) as usize;
-    let p7 = match o.strategy.hmm() {
-        true => Some(cache.filter(raw, c.w, th)?),
-        false => None,
-    };
-    // the final threshold (pli->T), the effective search space of the E-values, the CYK
-    // filter's cutoff and the final stage's E-value parameters
-    let (t, eff, fcyk_cutoff, final_mu, final_lambda) = match (ecm, &p7) {
-        (Some((fe, fe_final)), _) => {
-            let eff = fe_final.eff_dbsize(z as f64);
-            // E2ScoreGivenExpInfo(), in float
-            let t = if o.by_e {
-                (fe_final.mu_extrap + (o.e / eff).ln() / (-fe_final.lambda)) as f32 as f64
-            } else {
-                o.t
-            };
-            let fcyk_cutoff = (fe.mu_extrap + th.f6.ln() / (-fe.lambda)) as f32;
-            (t, eff, fcyk_cutoff, fe_final.mu_extrap, fe_final.lambda)
-        }
-        // HMM-only: cm_p7_E2Score(), and E-values over the hits of the filter HMM's MAXL
-        (None, Some(f)) => {
-            let maxl = hmmonly::max_length(f)?;
-            let t = if o.by_e {
-                hmmonly::e2score(o.e, z as f64, maxl, f.ev.lftau, f.ev.lflambda)
-            } else {
-                o.t
-            };
-            (t, hmmonly::eff_dbsize(z as f64, maxl), 0.0, 0.0, 0.0)
-        }
-        (None, None) => unreachable!("an HMM-only search has its filter HMM"),
-    };
-    let hb = p7.map(|p7| {
-        // F6env = ESL_MIN(1.0, F6 * (float) cykenvx), and the score of that P-value
-        let f6env = (th.f6 * CYKENVX).min(1.0);
-        let (cyk_env_cutoff, fcyk_mu, fcyk_lambda) = match ecm {
-            Some((fe, _)) => (
-                (fe.mu_extrap + f6env.ln() / (-fe.lambda)) as f32,
-                fe.mu_extrap,
-                fe.lambda,
-            ),
-            None => (0.0, 0.0, 0.0),
-        };
-        HbStages {
-            p7,
-            cp9: cache
-                .cp9
-                .get_or_init(|| Arc::new(Cp9::for_model(raw, c)))
-                .clone(),
-            md: cache
-                .md
-                .get_or_init(|| Arc::new(ModelDisplay::new(c)))
-                .clone(),
-            f6: th.f6,
-            cyk_env_cutoff,
-            fcyk_mu,
-            fcyk_lambda,
-            mxsize: mxsize_limit_from_w(c.w),
-            tr: ((o.trunc || o.anytrunc) && !hmmonly).then(|| TrStages {
-                trp: TrPenalties::new(raw),
-                cp9s: Cp9::truncated(raw, c),
-            }),
-        }
-    });
-    let plan = Plan {
-        c,
-        sm: (!o.strategy.hmm()).then(|| ScanModel::new(c)),
-        o,
-        fcyk_cutoff,
-        t,
-        final_mu,
-        final_lambda,
-        hb,
-        hmmonly,
-    };
-
-    let wins = windows(seqs, max_w);
+    let plan = Plan::new(cache, raw, c, search_space(o, nres), o)?;
+    let wins = windows(seqs, plan.max_w);
     // one task per window and strand, collected in Infernal's order: each window's top
     // strand, then its bottom strand
     let tasks: Vec<(&Window, bool)> = wins
@@ -993,243 +1308,357 @@ pub fn cmsearch_cached(
         .flat_map(|w| [(w, false), (w, true)])
         .filter(|&(_, rc)| if rc { o.bottom } else { o.top })
         .collect();
-    // every residue once per strand searched: Infernal counts each window and then takes its
-    // context back off (cm_pli_AdjustNresForOverlaps())
-    let nres_std = nres * (o.top as u64 + o.bottom as u64);
-    let found: Vec<(StrandHits, Vec<Option<AliDisplay>>)> = tasks
+    let found: Vec<Found> = tasks
         .par_iter()
         .map_init(
-            || {
-                plan.hb.as_ref().map(|hb| HbWork {
-                    fw: hb.p7.work(),
-                    b: hmmband::Bands::new(hb.cp9.m, cm.m),
-                    bw: BandWork::default(),
-                    aw: AlignWork::default(),
-                    trmx: TrHbMx::default(),
-                    traw: TrAlignWork::default(),
-                })
-            },
-            |wk, &(w, in_rc)| -> Result<_> {
-                let res = &seqs[w.seq].dsq[w.start - 1..w.end];
-                let rc: Vec<u8>;
-                let strand = if in_rc {
-                    rc = res
-                        .iter()
-                        .rev()
-                        .map(|&x| Alphabet::Rna.complement(x).unwrap_or(x))
-                        .collect();
-                    &rc[..]
-                } else {
-                    res
-                };
-                // the ends of the target the window holds, on the strand searched
-                // (sq->start == 1, sq->end == sq->L, swapped on the reverse strand)
-                let srcl = seqs[w.seq].dsq.len();
-                let (first, last) = (w.start == 1, w.end == srcl);
-                let (have5term, have3term) = if in_rc { (last, first) } else { (first, last) };
-                let mut sh = match (&plan.hb, wk.as_mut()) {
-                    (Some(hb), Some(wk)) if plan.hmmonly => {
-                        plan.strand_hmmonly(hb, wk, strand, w.seq, in_rc)?
-                    }
-                    (Some(hb), Some(wk)) => {
-                        plan.strand_hb(hb, wk, strand, w.seq, in_rc, have5term, have3term)?
-                    }
-                    _ => plan.strand(strand, w.seq, in_rc),
-                };
-                let mut ads = Vec::with_capacity(sh.hits.len());
-                for (h, a) in sh.hits.iter_mut().zip(sh.ali.iter_mut()) {
-                    let (ws, we) = (h.start, h.stop);
-                    if !in_rc {
-                        h.start += w.start as i64 - 1;
-                        h.stop += w.start as i64 - 1;
-                    } else {
-                        // cm_tophits_UpdateHitPositions(): the reverse complement starts at
-                        // `end`
-                        h.start = w.end as i64 - h.start + 1;
-                        h.stop = w.end as i64 - h.stop + 1;
-                    }
-                    let ad = a.take().map(|a| {
-                        let ad = match a {
-                            Ali::Hmm(mut ad) => {
-                                (ad.sqfrom, ad.sqto) = (h.start, h.stop);
-                                ad.sqname = seqs[h.seq].name.clone();
-                                ad
-                            }
-                            Ali::Cm(a) => {
-                                let hb = plan.hb.as_ref().expect("HMM banded alignments");
-                                alidisplay_tr(
-                                    c,
-                                    &hb.md,
-                                    &a.tr,
-                                    a.ppstr.as_deref(),
-                                    a.sc,
-                                    a.avgpp,
-                                    &strand[(ws - 1) as usize..we as usize],
-                                    &seqs[h.seq].name,
-                                    h.start,
-                                    h.stop,
-                                    a.tri,
-                                )
-                            }
-                        };
-                        h.cfrom = ad.cfrom_emit;
-                        h.cto = ad.cto_emit;
-                        ad
-                    });
-                    ads.push(ad);
-                }
-                Ok((sh, ads))
+            || plan.work(),
+            |wk, &(w, in_rc)| {
+                let sq = &seqs[w.seq];
+                let ends = (w.start == 1, w.end == sq.dsq.len());
+                plan.window(wk, &sq.dsq[w.start - 1..w.end], w, in_rc, ends, &sq.name)
             },
         )
         .collect::<Result<_>>()?;
-    let mut hits = Vec::new();
-    let mut alis = Vec::new();
-    let (mut past_cyk, mut past_cyk_res) = (0, 0);
-    let mut nres_researched = 0;
-    let mut counts = Counts::default();
-    for (s, ads) in found {
-        past_cyk += s.past_cyk;
-        past_cyk_res += s.past_cyk_res;
-        nres_researched += s.nres_re;
-        counts.add(&s.counts);
-        hits.extend(s.hits);
-        alis.extend(ads);
+    let mut tally = Tally::default();
+    for f in found {
+        tally.count(&f);
+        tally.extend(f);
     }
-    // pass 5 searches every residue again on each strand, as the standard pass does
-    if o.anytrunc && plan.hb.as_ref().is_some_and(|hb| hb.tr.is_some()) {
-        nres_researched += nres_std;
-    }
-
-    // cm_tophits_ComputeEvalues()
-    for h in &mut hits {
-        h.evalue = h.pvalue * eff;
-    }
-    // cm_tophits_SortForOverlapRemoval() and cm_tophits_RemoveOrMarkOverlaps(): stable sorts
-    // from the order of discovery, as glibc's qsort (a merge sort) is
-    let mut idx: Vec<usize> = (0..hits.len()).collect();
-    idx.sort_by(|&a, &b| {
-        let (x, y) = (&hits[a], &hits[b]);
-        x.seq
-            .cmp(&y.seq)
-            .then(x.in_rc.cmp(&y.in_rc))
-            .then(
-                y.score
-                    .partial_cmp(&x.score)
-                    .unwrap_or(std::cmp::Ordering::Equal),
-            )
-            .then(x.start.cmp(&y.start))
-    });
-    let mut i = 0;
-    while i < idx.len() {
-        let mut j = i + 1;
-        while j < idx.len()
-            && hits[idx[j]].seq == hits[idx[i]].seq
-            && hits[idx[j]].in_rc == hits[idx[i]].in_rc
-        {
-            j += 1;
-        }
-        let mut kept: std::collections::BTreeMap<i64, i64> = Default::default();
-        for &k in &idx[i..j] {
-            let h = &hits[k];
-            let (lo, hi) = (h.start.min(h.stop), h.start.max(h.stop));
-            if kept.range(..=hi).next_back().is_some_and(|(_, &e)| e >= lo) {
-                hits[k].removed = true;
-            } else {
-                kept.insert(lo, hi);
-            }
-        }
-        i = j;
-    }
-    // cm_tophits_SortByEvalue()
-    let mut order: Vec<usize> = (0..hits.len()).collect();
-    order.sort_by(|&a, &b| {
-        let (x, y) = (&hits[a], &hits[b]);
-        x.evalue
-            .partial_cmp(&y.evalue)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then(
-                y.score
-                    .partial_cmp(&x.score)
-                    .unwrap_or(std::cmp::Ordering::Equal),
-            )
-            .then(x.seq.cmp(&y.seq))
-            .then(x.start.cmp(&y.start))
-            .then(y.pass.cmp(&x.pass))
-    });
-    // cm_tophits_Threshold()
-    let (mut nreported, mut nincluded) = (0, 0);
-    for h in &mut hits {
-        if h.removed {
-            continue;
-        }
-        h.reported = if o.by_e {
-            h.evalue <= o.e
-        } else {
-            h.score as f64 >= o.t
-        };
-        if h.reported {
-            h.included = if o.by_e {
-                h.evalue <= o.inc_e
-            } else {
-                h.score as f64 >= o.inc_t
-            };
-        }
-        nreported += h.reported as usize;
-        nincluded += h.included as usize;
-    }
-    let mut res = CmResult {
-        hits,
-        order,
-        nreported,
-        nincluded,
-        max_w,
-        t,
-        z,
-        nseqs: seqs.len(),
-        nres,
-        past_cyk,
-        past_cyk_res,
-        th,
-        counts,
-        nres_searched: nres_std + nres_researched,
-        nres_researched,
-        ali: alis,
-        hmmonly,
-        pass5_overlap: if o.anytrunc && hmmonly {
-            let searched: u64 = tasks
-                .iter()
-                .map(|(w, _)| (w.end - w.start + 1) as u64)
-                .sum();
-            searched - nres_std
-        } else {
-            0
-        },
-    };
-    if !o.strategy.hmm() {
-        align_reported(c, seqs, o, &mut res);
-    }
-    Ok(res)
+    Ok(plan.finish(tally, nres, seqs.len(), seqs))
 }
 
-/// The residues of a hit on its strand, digital.
-pub fn hit_residues(h: &CmHit, seqs: &[Seq]) -> Vec<u8> {
-    let dsq = &seqs[h.seq].dsq;
-    if !h.in_rc {
-        dsq[(h.start - 1) as usize..h.stop as usize].to_vec()
-    } else {
-        dsq[(h.stop - 1) as usize..h.start as usize]
-            .iter()
-            .rev()
-            .map(|&x| Alphabet::Rna.complement(x).unwrap_or(x))
-            .collect()
+/// How [`cmsearch_stream`] reads its target: segments of `seg_windows` windows (of
+/// [`WINDOW`] new residues; a segment may hold many short sequences), up to `in_flight` of
+/// them searched at once while the next is read.
+#[derive(Clone, Copy, Debug)]
+pub struct StreamOpts {
+    pub seg_windows: usize,
+    pub in_flight: usize,
+}
+
+impl StreamOpts {
+    /// For a search on `threads` threads: half a window a thread to a segment, and four
+    /// segments searched at once, i.e. about two windows a thread (cmsearch's work queue holds
+    /// two blocks of up to 100,000 residues a thread).
+    pub fn for_threads(threads: usize) -> StreamOpts {
+        StreamOpts {
+            seg_windows: threads.div_ceil(2).max(1),
+            in_flight: 4,
+        }
     }
+}
+
+/// The residues a work space of [`cmsearch_stream`] searches before it is dropped. Its
+/// HMM-banded matrices grow to the largest envelope it has met; kept for the whole run (as
+/// Infernal keeps one a thread) they took `-g --mid` on 8 Mb at 4 threads to 307-334 MB, against
+/// 237-251 MB with this (main 233-298 MB, which dropped them with each split of its task list).
+/// Making one again costs nothing measurable at three windows (a sequence of 2 kb makes one
+/// for every 150; one for every window took snR75 x 166 Mb in 2 kb pieces from 3.6 to 7.8 s).
+const WORK_RESIDUES: usize = 3 * WINDOW;
+
+/// What [`cmsearch_stream`] found.
+pub struct Streamed {
+    pub res: CmResult,
+    /// The target sequences that have hits, which `res.hits[i].seq` indexes: names and
+    /// descriptions, without their residues, and their lengths in `lens`.
+    pub seqs: Vec<Seq>,
+    pub lens: Vec<usize>,
+}
+
+/// A target sequence's name and description, and its length once its last residue is read.
+struct Meta {
+    name: String,
+    desc: String,
+    len: AtomicUsize,
+}
+
+/// A window of a segment: the piece that holds it, and whether it holds the sequence's last
+/// residue.
+struct Win {
+    piece: usize,
+    w: Window,
+    last: bool,
+    meta: Arc<Meta>,
+}
+
+/// A segment's pieces and windows, shared by its tasks (and freed when the last one ends).
+struct Job {
+    pieces: Vec<Piece>,
+    wins: Vec<Win>,
+}
+
+/// What the tasks of [`cmsearch_stream`] share.
+struct Shared {
+    /// Every window's counts, and the windows with hits: (task, what it found, its sequence).
+    tally: Mutex<Tally>,
+    found: Mutex<Vec<(usize, Found, Arc<Meta>)>>,
+    /// The first task (in order) that failed, and why.
+    err: Mutex<Option<(usize, Error)>>,
+    failed: AtomicBool,
+    /// Segments being searched, and a signal when one is done.
+    busy: Mutex<usize>,
+    room: Condvar,
+    /// Work spaces not in use, with the residues each has searched.
+    works: Mutex<Vec<(HbWork, usize)>>,
+}
+
+/// A lock that a panicked holder doesn't poison (a panic is reported anyway).
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// A task's end, even by a panic: the last one of a segment makes room for the next.
+struct Done<'s> {
+    left: Arc<AtomicUsize>,
+    sh: &'s Shared,
+}
+
+impl Drop for Done<'_> {
+    fn drop(&mut self) {
+        if self.left.fetch_sub(1, Ordering::AcqRel) == 1 {
+            *lock(&self.sh.busy) -= 1;
+            self.sh.room.notify_one();
+        }
+    }
+}
+
+/// [`cmsearch_cached`] on a target read from `stream` a segment at a time, as cmsearch reads
+/// its target in windows (`esl_sqio_ReadWindow()`), so that it is never held whole: the same
+/// results, with the sequences of the hits ([`Streamed::seqs`]). `nres` is the target's size
+/// in residues from a first pass over it ([`FastaStream::count`]), which the search space
+/// needs before any search (`dbsize_and_seq_lengths()`); a target that then reads differently
+/// is an error. Each window and strand is a task on the current rayon pool, started as soon
+/// as its segment is read; the calling thread reads, and waits while `so.in_flight` segments
+/// are searched (best not one of the pool's threads, which then runs the pool's tasks while
+/// it waits). `progress` is called with [`FastaStream::text_read`] as segments are read.
+#[allow(clippy::too_many_arguments)]
+pub fn cmsearch_stream(
+    cache: &SearchCache,
+    raw: &Cm,
+    c: &Configured,
+    stream: FastaStream,
+    nres: u64,
+    o: &SearchOpts,
+    so: StreamOpts,
+    progress: &mut dyn FnMut(u64),
+) -> Result<Streamed> {
+    let plan = Plan::new(cache, raw, c, search_space(o, nres), o)?;
+    let seg_windows = so.seg_windows.max(1);
+    let mut reader = SegmentReader::new(
+        stream,
+        Alphabet::Rna,
+        WINDOW,
+        seg_windows,
+        plan.max_w,
+        Strands::Top,
+    )
+    .text_chunk(seg_windows * WINDOW);
+    let strands: Vec<bool> = [false, true]
+        .into_iter()
+        .filter(|&rc| if rc { o.bottom } else { o.top })
+        .collect();
+    let shared = Shared {
+        tally: Mutex::new(Tally::default()),
+        found: Mutex::new(Vec::new()),
+        err: Mutex::new(None),
+        failed: AtomicBool::new(false),
+        busy: Mutex::new(0),
+        room: Condvar::new(),
+        works: Mutex::new(Vec::new()),
+    };
+    let (plan_ref, sh, strands) = (&plan, &shared, &strands[..]);
+    let mut read_err = None;
+    let (mut nseqs, mut seen) = (0usize, 0u64);
+    rayon::in_place_scope(|sc| {
+        // sequences started and not yet ended, by index
+        let mut open: VecDeque<(usize, Arc<Meta>)> = VecDeque::new();
+        // window reading of the current sequence: (sequence, residues read, residues of the
+        // last window with its context), as windows() keeps them
+        let mut rd = (usize::MAX, 0usize, 0usize);
+        let mut ntask = 0usize;
+        while !sh.failed.load(Ordering::Relaxed) {
+            let Segment {
+                pieces,
+                new_seqs,
+                text_end,
+            } = match reader.next_segment() {
+                Ok(Some(s)) => s,
+                Ok(None) => break,
+                Err(e) => {
+                    read_err = Some(e);
+                    break;
+                }
+            };
+            for (name, desc) in new_seqs {
+                let len = AtomicUsize::new(0);
+                open.push_back((nseqs, Arc::new(Meta { name, desc, len })));
+                nseqs += 1;
+            }
+            let mut wins = Vec::new();
+            for (pi, p) in pieces.iter().enumerate() {
+                let l = p.top_off + p.top.len();
+                seen += (l + 1 - p.new_start) as u64;
+                while open.front().is_some_and(|(i, _)| *i < p.seq) {
+                    open.pop_front();
+                }
+                let meta = match open.front() {
+                    Some((i, m)) if *i == p.seq => m.clone(),
+                    _ => unreachable!("a piece of a sequence that has not started"),
+                };
+                if rd.0 != p.seq {
+                    rd = (p.seq, 0, 0);
+                }
+                // as windows() cuts a whole sequence: a piece is whole windows of new
+                // residues, with the context the first of them needs
+                let (mut end, mut prev_n) = (rd.1, rd.2);
+                debug_assert_eq!(end + 1, p.new_start);
+                while end < l {
+                    let ctx = if end == 0 {
+                        0
+                    } else {
+                        plan_ref.max_w.min(prev_n)
+                    };
+                    let read = WINDOW.min(l - end);
+                    let start = end - ctx + 1;
+                    end += read;
+                    prev_n = ctx + read;
+                    debug_assert!(start > p.top_off);
+                    wins.push(Win {
+                        piece: pi,
+                        w: Window {
+                            seq: p.seq,
+                            start,
+                            end,
+                        },
+                        last: p.last && end == l,
+                        meta: meta.clone(),
+                    });
+                }
+                if p.last {
+                    // read by the tasks' owner after they all end (the scope's join)
+                    meta.len.store(l, Ordering::Relaxed);
+                }
+                rd = (p.seq, end, prev_n);
+            }
+            progress(text_end);
+            if wins.is_empty() || strands.is_empty() {
+                continue;
+            }
+            let job = Arc::new(Job { pieces, wins });
+            {
+                let in_flight = so.in_flight.max(1);
+                let mut busy = lock(&sh.busy);
+                while *busy >= in_flight {
+                    // a caller on one of the pool's threads runs its tasks meanwhile
+                    drop(busy);
+                    let ran = rayon::yield_now() == Some(rayon::Yield::Executed);
+                    busy = lock(&sh.busy);
+                    if !ran && *busy >= in_flight {
+                        // the tasks run on other threads; the last of a segment's signals
+                        busy = sh.room.wait(busy).unwrap_or_else(|e| e.into_inner());
+                    }
+                }
+                *busy += 1;
+            }
+            let left = Arc::new(AtomicUsize::new(job.wins.len() * strands.len()));
+            for wi in 0..job.wins.len() {
+                for &in_rc in strands {
+                    let (job, left) = (job.clone(), left.clone());
+                    let task = ntask;
+                    ntask += 1;
+                    sc.spawn(move |_| {
+                        let _done = Done { left, sh };
+                        if sh.failed.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        let win = &job.wins[wi];
+                        let p = &job.pieces[win.piece];
+                        let res = &p.top[win.w.start - 1 - p.top_off..win.w.end - p.top_off];
+                        let (mut wk, used) = match lock(&sh.works).pop() {
+                            Some((wk, used)) => (Some(wk), used),
+                            None => (plan_ref.work(), 0),
+                        };
+                        let ends = (win.w.start == 1, win.last);
+                        let r = plan_ref.window(&mut wk, res, &win.w, in_rc, ends, &win.meta.name);
+                        if let Some(wk) = wk {
+                            let used = used + res.len();
+                            if used < WORK_RESIDUES {
+                                lock(&sh.works).push((wk, used));
+                            }
+                        }
+                        match r {
+                            Ok(f) => {
+                                lock(&sh.tally).count(&f);
+                                if !f.sh.hits.is_empty() {
+                                    lock(&sh.found).push((task, f, win.meta.clone()));
+                                }
+                            }
+                            Err(e) => {
+                                let mut err = lock(&sh.err);
+                                if err.as_ref().is_none_or(|(t, _)| task < *t) {
+                                    *err = Some((task, e));
+                                }
+                                sh.failed.store(true, Ordering::Relaxed);
+                            }
+                        }
+                    });
+                }
+            }
+        }
+    });
+    // a target that can't be read is reported before a search that failed on what was read
+    if let Some(e) = read_err {
+        return Err(e);
+    }
+    let Shared {
+        tally, found, err, ..
+    } = shared;
+    if let Some((_, e)) = err.into_inner().unwrap_or_else(|e| e.into_inner()) {
+        return Err(e);
+    }
+    if seen != nres {
+        return Err(Error::Input(format!(
+            "the target sequence file changed while it was searched: {nres} residues, then {seen}"
+        )));
+    }
+    let mut tally = tally.into_inner().unwrap_or_else(|e| e.into_inner());
+    let mut found = found.into_inner().unwrap_or_else(|e| e.into_inner());
+    found.sort_unstable_by_key(|(t, _, _)| *t);
+    // the sequences with hits, in order, numbered from 0: the order of the hits' sequences,
+    // which the sorts compare, is kept
+    let (mut seqs, mut lens): (Vec<Seq>, Vec<usize>) = (Vec::new(), Vec::new());
+    let mut last = usize::MAX;
+    for (_, mut f, m) in found {
+        if f.sh.hits[0].seq != last {
+            last = f.sh.hits[0].seq;
+            seqs.push(Seq {
+                name: m.name.clone(),
+                desc: m.desc.clone(),
+                dsq: Vec::new(),
+            });
+            lens.push(m.len.load(Ordering::Relaxed));
+        }
+        for h in &mut f.sh.hits {
+            h.seq = seqs.len() - 1;
+        }
+        tally.extend(f);
+    }
+    let res = plan.finish(tally, nres, nseqs, &seqs);
+    Ok(Streamed { res, seqs, lens })
 }
 
 /// `pli_align_hit()` for the reported hits: the CYK parse of each hit in small memory (within
 /// the final stage's bands for `--nohmm`, unbanded for `--max`), its display, and the model
 /// coordinates it spans. Infernal aligns every hit; only reported ones are shown, and the
-/// alignment depends on nothing but the hit's residues.
-fn align_reported(c: &Configured, seqs: &[Seq], o: &SearchOpts, res: &mut CmResult) {
+/// alignment depends on nothing but the hit's residues (`hres[i]`, on its strand).
+fn align_reported(
+    c: &Configured,
+    seqs: &[Seq],
+    o: &SearchOpts,
+    res: &mut CmResult,
+    hres: &[Vec<u8>],
+) {
+    debug_assert_eq!(hres.len(), res.hits.len());
     let md = ModelDisplay::new(c);
     let bands = match o.strategy {
         Strategy::NoHmm => Some((&c.cm.dmin2[..], &c.cm.dmax2[..])),
@@ -1242,8 +1671,8 @@ fn align_reported(c: &Configured, seqs: &[Seq], o: &SearchOpts, res: &mut CmResu
         .par_iter()
         .map(|&i| {
             let h = &res.hits[i];
-            let hs = hit_residues(h, seqs);
-            let (sc, tr) = cyk_align(c, &hs, bands);
+            let hs = &hres[i];
+            let (sc, tr) = cyk_align(c, hs, bands);
             let sc = if o.null3 { sc - h.bias } else { sc };
             let ad = alidisplay(
                 c,
@@ -1252,7 +1681,7 @@ fn align_reported(c: &Configured, seqs: &[Seq], o: &SearchOpts, res: &mut CmResu
                 None,
                 sc,
                 0.0,
-                &hs,
+                hs,
                 &seqs[h.seq].name,
                 h.start,
                 h.stop,
@@ -1265,5 +1694,238 @@ fn align_reported(c: &Configured, seqs: &[Seq], o: &SearchOpts, res: &mut CmResu
         res.hits[i].cfrom = ad.cfrom_emit;
         res.hits[i].cto = ad.cto_emit;
         res.ali[i] = Some(ad);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fmt::Write;
+    use std::io::Read;
+
+    use super::*;
+    use crate::cm::CmReader;
+    use crate::cm::config::configure;
+    use crate::seqfile::{open_input, parse_fasta, read_fasta};
+
+    fn data(f: &str) -> String {
+        format!("{}/tests/data/cm/{f}", env!("CARGO_MANIFEST_DIR"))
+    }
+
+    fn model(f: &str) -> Cm {
+        CmReader::open(data(f)).unwrap().read().unwrap().unwrap()
+    }
+
+    fn text(path: &str) -> Vec<u8> {
+        let mut t = Vec::new();
+        open_input(path, 1).unwrap().read_to_end(&mut t).unwrap();
+        t
+    }
+
+    fn stream(text: &[u8]) -> FastaStream {
+        let r = Box::new(std::io::Cursor::new(text.to_vec()));
+        // a small buffer, so that records and lines are cut between reads
+        FastaStream::with_buffer(r, "t", Alphabet::Rna, 4099)
+    }
+
+    /// What a search found, each hit with its sequence's name and length (a streamed search
+    /// numbers only the sequences with hits).
+    fn summary(r: &CmResult, seqs: &[Seq], lens: &[usize]) -> String {
+        let mut s = String::new();
+        for (h, a) in r.hits.iter().zip(&r.ali) {
+            let mut h = h.clone();
+            let (name, len) = (&seqs[h.seq].name, lens[h.seq]);
+            h.seq = 0;
+            let _ = writeln!(s, "{name} {len} {h:?} {a:?}");
+        }
+        let _ = writeln!(
+            s,
+            "{:?} {} {} {} {} {} {} {} {} {} {:?} {:?} {} {} {} {}",
+            r.order,
+            r.nreported,
+            r.nincluded,
+            r.max_w,
+            r.t,
+            r.z,
+            r.nseqs,
+            r.nres,
+            r.past_cyk,
+            r.past_cyk_res,
+            r.th,
+            r.counts,
+            r.nres_searched,
+            r.nres_researched,
+            r.hmmonly,
+            r.pass5_overlap
+        );
+        s
+    }
+
+    /// [`cmsearch_stream`] on `text` in each of `runs` (threads, windows a segment, segments
+    /// searched at once), called on a thread of the pool (which runs tasks while it waits),
+    /// against [`cmsearch`] on the whole target.
+    fn check(cm: &Cm, o: &SearchOpts, text: &[u8], runs: &[(usize, usize, usize)]) -> usize {
+        let betas = match o.strategy {
+            Strategy::NoHmm => Some((1e-7, 1e-15)),
+            _ => None,
+        };
+        let c = configure(cm, o.mode, betas).unwrap();
+        let seqs = parse_fasta(text, Alphabet::Rna).unwrap();
+        let lens: Vec<usize> = seqs.iter().map(|s| s.dsq.len()).collect();
+        let (_, nres) = stream(text).count(|_| ()).unwrap();
+        let pool = |nt| {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(nt)
+                .build()
+                .unwrap()
+        };
+        let held = pool(4).install(|| cmsearch(cm, &c, &seqs, o).unwrap());
+        let want = summary(&held, &seqs, &lens);
+        for &(nt, seg_windows, in_flight) in runs {
+            let so = StreamOpts {
+                seg_windows,
+                in_flight,
+            };
+            let mut at = Vec::new();
+            let got = pool(nt).install(|| {
+                let cache = SearchCache::default();
+                let mut p = |t| at.push(t);
+                cmsearch_stream(&cache, cm, &c, stream(text), nres, o, so, &mut p).unwrap()
+            });
+            assert!(at.windows(2).all(|w| w[0] <= w[1]), "progress went back");
+            assert_eq!(at.last().copied(), Some(text.len() as u64));
+            assert_eq!(
+                summary(&got.res, &got.seqs, &got.lens),
+                want,
+                "{} {o:?}, {nt} threads, {seg_windows} windows a segment, {in_flight} at once",
+                cm.name
+            );
+        }
+        held.nreported
+    }
+
+    /// The streamed search finds what the search of the whole target finds, whatever the
+    /// segments (from one window), threads and segments searched at once, on the target of
+    /// the window-boundary goldens: sequences of up to four windows, hits across and beside
+    /// their boundaries and cut by both ends of the sequences, short and empty sequences.
+    #[test]
+    fn streamed_matches_held() {
+        let text = text(&data("windows.fa.gz"));
+        let (trna, snr) = (model("tRNA5.c.cm"), model("snR75.c.cm"));
+        let o = SearchOpts {
+            strategy: Strategy::Default,
+            mode: Mode::Local,
+            e: 1000.0,
+            trunc: true,
+            ..SearchOpts::default()
+        };
+        let all = [
+            (1, 1, 1),
+            (1, 3, 4),
+            (4, 1, 4),
+            (4, 2, 1),
+            (3, 1, 2),
+            (4, 64, 4),
+        ];
+        let few = [(1, 1, 2), (4, 1, 4), (4, 3, 4)];
+        let cases = [
+            (&trna, o.clone(), &all[..]),
+            (
+                &trna,
+                SearchOpts {
+                    mode: Mode::Glocal,
+                    ..o.clone()
+                },
+                &few[..],
+            ),
+            // tRNAscan-SE's second pass (-g --mid --notrunc), one strand
+            (
+                &trna,
+                SearchOpts {
+                    mode: Mode::Glocal,
+                    strategy: Strategy::Mid(0.02),
+                    trunc: false,
+                    top: false,
+                    ..o.clone()
+                },
+                &few[..],
+            ),
+            // snR75 has no base pairs: searched with its filter HMM alone
+            (&snr, o.clone(), &all[..]),
+            // and with --anytrunc, whose statistics take the windows' context off
+            (
+                &snr,
+                SearchOpts {
+                    anytrunc: true,
+                    bottom: false,
+                    ..o.clone()
+                },
+                &few[..],
+            ),
+            // --hmmonly, one strand
+            (
+                &trna,
+                SearchOpts {
+                    hmmonly: HmmOnlyOpts {
+                        always: true,
+                        ..HmmOnlyOpts::default()
+                    },
+                    top: false,
+                    ..o.clone()
+                },
+                &few[..],
+            ),
+        ];
+        let mut nhits = 0;
+        for (cm, o, runs) in cases {
+            nhits += check(cm, &o, &text, runs);
+        }
+        assert!(nhits > 30, "{nhits} hits reported");
+    }
+
+    /// The same with `--nohmm`, whose hits are aligned after the search from the residues
+    /// the windows keep: on a target of two windows, hits on both strands at and across the
+    /// boundary (the first 100,150 residues of the long sequence of windows.fa.gz).
+    #[test]
+    fn streamed_matches_held_nohmm() {
+        let seqs = read_fasta(&data("windows.fa.gz"), Alphabet::Rna).unwrap();
+        let mut text = b">cut part of win4\n".to_vec();
+        for chunk in seqs[0].dsq[..100_150].chunks(70) {
+            text.extend(chunk.iter().map(|&x| Alphabet::Rna.symbols()[x as usize]));
+            text.push(b'\n');
+        }
+        let o = SearchOpts {
+            e: 1000.0,
+            ..SearchOpts::default()
+        };
+        let n = check(&model("tRNA5.c.cm"), &o, &text, &[(4, 1, 1), (3, 2, 4)]);
+        assert!(n >= 3, "{n} hits reported");
+    }
+
+    /// A target that reads differently the second time is an error, as is one that can't be
+    /// read; a reading error is reported as the whole target's reading reports it.
+    #[test]
+    fn streamed_target_errors() {
+        let cm = model("snR75.c.cm");
+        let o = SearchOpts {
+            strategy: Strategy::Default,
+            mode: Mode::Local,
+            ..SearchOpts::default()
+        };
+        let c = configure(&cm, o.mode, None).unwrap();
+        let text = text(&data("windows.fa.gz"));
+        let (_, nres) = stream(&text).count(|_| ()).unwrap();
+        let so = StreamOpts::for_threads(2);
+        let cache = SearchCache::default();
+        let run = |t: &[u8], n| {
+            cmsearch_stream(&cache, &cm, &c, stream(t), n, &o, so, &mut |_| ()).map(|_| ())
+        };
+        assert!(run(&text, nres).is_ok());
+        let e = run(&text, nres + 1).unwrap_err().to_string();
+        assert!(e.contains("changed while it was searched"), "{e}");
+        let mut bad = text.clone();
+        bad.extend_from_slice(b">bad\nACGU\nAC!GU\n");
+        let want = parse_fasta(&bad, Alphabet::Rna).unwrap_err();
+        let got = run(&bad, nres + 4).unwrap_err().to_string();
+        assert_eq!(got, format!("t: {want}"));
     }
 }
