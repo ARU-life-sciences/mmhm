@@ -684,6 +684,7 @@ fn dec_om(d: &mut Dec, s: &mut Scratch) -> Result<OProfile> {
         xf,
         rf4,
         tf4,
+        fb: Default::default(),
     })
 }
 

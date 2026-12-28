@@ -17,6 +17,10 @@ pub mod f4;
 #[cfg(x86simd)]
 pub(crate) mod f8;
 pub mod fwdback;
+#[cfg(test)]
+pub(crate) mod fwdback_ref;
+#[cfg(test)]
+mod fwdback_tests;
 #[cfg(x86simd)]
 pub(crate) mod fwdpair;
 pub mod longtarget;

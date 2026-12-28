@@ -6,7 +6,7 @@
 use super::model::mean_match_relative_entropy;
 use super::vec::{exp, log};
 use crate::bg::Bg;
-use crate::dp::fwdback::{FMatrix, forward};
+use crate::dp::fwdback::{FMatrix, FwdJob, forward_batch};
 use crate::dp::{FilterScore, Filters};
 use crate::hmm::{EvParams, Hmm};
 use crate::oprofile::OProfile;
@@ -201,6 +201,9 @@ impl CalRng {
     }
 }
 
+/// How many of p7_Tau's samples go through Forward together.
+const TAU_BATCH: usize = 32;
+
 /// `p7_Calibrate`: the model's E-value parameters. `bg` is the worker's null model (its
 /// length is changed).
 pub fn calibrate(hmm: &Hmm, bg: &mut Bg, cr: &mut CalRng, o: &CalOpts) -> Result<EvParams, String> {
@@ -258,16 +261,39 @@ pub fn calibrate(hmm: &Hmm, bg: &mut Bg, cr: &mut CalRng, o: &CalOpts) -> Result
     }
     let vmu = gumbel_fit_loc(&xv, lambda);
 
-    // p7_Tau
+    // p7_Tau: the samples drawn in HMMER's order, then scored TAU_BATCH at a time
+    // (`forward_batch` gives each the bits `forward` does)
     om.reconfig_length(o.efl);
     bg.set_length(o.efl);
     xv.clear();
-    let mut mx = FMatrix::default();
-    for _ in 0..o.efn {
-        chooser.iid(r, o.efl, &mut dsq);
-        let fsc = forward(&om, &dsq, &mut mx, false).map_err(|_| "failed to determine fwd tau")?;
-        let nullsc = bg.null_one(o.efl);
-        xv.push((fsc - nullsc) as f64 / LOG2);
+    let mut mxs: Vec<FMatrix> = (0..TAU_BATCH.min(o.efn))
+        .map(|_| FMatrix::default())
+        .collect();
+    let mut seqs: Vec<Vec<u8>> = vec![Vec::with_capacity(o.efl); mxs.len()];
+    let mut left = o.efn;
+    while left > 0 {
+        let n = left.min(TAU_BATCH);
+        left -= n;
+        for s in &mut seqs[..n] {
+            chooser.iid(r, o.efl, s);
+        }
+        let mut jobs: Vec<FwdJob> = seqs[..n]
+            .iter()
+            .zip(mxs.iter_mut())
+            .map(|(s, mx)| FwdJob {
+                dsq: s,
+                xf: om.xf,
+                rf: None,
+                mx,
+                sc: Ok(0.0),
+            })
+            .collect();
+        forward_batch(&om, &mut jobs, false);
+        for j in &jobs {
+            let fsc = j.sc.map_err(|_| "failed to determine fwd tau")?;
+            let nullsc = bg.null_one(o.efl);
+            xv.push((fsc - nullsc) as f64 / LOG2);
+        }
     }
     let (gmu, glam) = gumbel_fit(&xv).ok_or("failed to determine fwd tau")?;
     let tailp = o.eft;

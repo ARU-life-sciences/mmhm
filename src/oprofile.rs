@@ -95,6 +95,10 @@ pub struct OProfile {
     pub rf4: Vec<F4>,
     /// `tfv` as vectors: 7 per segment (`ots` order), then the Q DD vectors.
     pub tf4: Vec<F4>,
+    /// What lets Forward and Backward skip the flush (`crate::dp::fwdback::FbBounds`: the
+    /// smallest transitions and odds, and where the zeros are), worked out from `tf4` and `rf4`
+    /// when first needed. Only [`OProfile::set_rfv`] changes them after that, and it clears this.
+    pub(crate) fb: std::sync::OnceLock<crate::dp::fwdback::FbBounds>,
 }
 
 fn to_f4(v: &[f32]) -> Vec<F4> {
@@ -567,6 +571,7 @@ impl OProfile {
             ncj_roundoff: 0.0,
             rf4: to_f4(&rfv),
             tf4: to_f4(&tfv),
+            fb: Default::default(),
             rfv,
             tfv,
             xf,
@@ -580,6 +585,7 @@ impl OProfile {
         for (v, c) in self.rf4.iter_mut().zip(rfv.as_chunks::<4>().0) {
             *v = F4::from_array(*c);
         }
+        self.fb = Default::default();
     }
 
     /// MSV match cost of code `x` at node `k` (1..=M), read from the striped layout.
