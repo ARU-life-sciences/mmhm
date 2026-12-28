@@ -76,7 +76,9 @@ CASES
 # trunc_emit_tRNA5.fa and trunc_emit_snR75.fa are the targets `CASES=trunc
 # dev/ref/cm_report_diff.sh` makes for its models 1 and 7 (emissions cut at either end or both,
 # then targets.fa), kept because they catch mutants of the truncated passes that trunc.fa
-# doesn't (dev/README.md)
+# doesn't (dev/README.md); inner_tRNA.fa is three of the targets `CASES=anytrunc` makes for
+# tRNA.c (two pieces of emissions cut at both ends between random flanks, one emission cut by
+# both ends of its sequence), where pass 5's envelope scores sit near the F5 threshold
 
 # cmsearch_report.txt: cmsearch's text report on stdout (`== TARGET OPTS`), run in tests/data/cm
 # as `cmsearch --cpu 1 OPTS tRNA5.c.cm TARGET`, without lines 2-4 (Infernal's version, copyright
@@ -132,4 +134,5 @@ snR75.c.cm trunc.fa --nohmmonly -E 1000
 trunc.fa --hmmonly --acc -E 1000
 trunc.fa --anytrunc -E 1000
 trunc_emit_tRNA5.fa --anytrunc --noali --bottomonly -E 1000
+tRNA.c.cm inner_tRNA.fa --anytrunc -E 1000
 CASES

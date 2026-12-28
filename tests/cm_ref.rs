@@ -16,7 +16,8 @@
 //! the last window of a long one; `trunc_emit_tRNA5.fa` and `trunc_emit_snR75.fa` are the
 //! farm differential's truncation targets for those two models (`CASES=trunc
 //! dev/ref/cm_report_diff.sh`), which catch mutants of the truncated passes that `trunc.fa`
-//! doesn't. The `--anytrunc` cases add pass 5 (hits truncated anywhere).
+//! doesn't. The `--anytrunc` cases add pass 5 (hits truncated anywhere); `inner_tRNA.fa` is
+//! three of `CASES=anytrunc`'s targets for tRNA.c, pieces of emissions inside random flanks.
 //!
 //! Local searches of `snR75.c.cm` (no base pairs) use its filter HMM alone, Infernal's HMM-only
 //! pipeline, as `--hmmonly` does for any model (`--nohmmonly` turns it off).
@@ -216,7 +217,7 @@ fn cmsearch_reports_match_infernal() {
         }
         n += 1;
     }
-    assert_eq!(n, 38);
+    assert_eq!(n, 39);
 }
 
 #[test]
