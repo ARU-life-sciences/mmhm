@@ -44,10 +44,20 @@ the same summaries. Both tools in the same farm job, one thread: 1,613 s against
 5,149 s (3.2 times as fast). One sixtieth of them (888 alignments) at `--cpu 1`, 4 and 8:
 18.5, 5.2 and 3.6 s against 57.1, 17.8 and 12.0 s; at most 36 MB of memory (HMMER 27 MB).
 
-The prior (`esl_mixdchlet_MPParameters`), half of HMMER's time, computes each LogGamma as
-Easel does, so that every model is bit-identical, but skips those of zero counts and does the
-rest four at a time. Most of mmhm's time is now calibration's Forward (about 40%), the search
-kernel in `src/dp/fwdback.rs`, which emulates flush-to-zero where HMMER sets it in the CPU.
+As rep builds its TE profiles (TE reference proteins clustered with MMseqs2, split by label,
+aligned with `mafft --auto --anysymbol`, then one `hmmbuild --amino --cpu 1 -o /dev/null -n
+NAME` per alignment): 840 of 840 models identical (every second one of 1,675 groups), 159 s
+against HMMER's 531 s. DNA sets (up to 12 TE sequences per label, `mafft --auto`, `hmmbuild
+--dna -n NAME`): 138 of 138 identical, 26.2 s against 24.6 s. tr_tert's two alignments
+(`all_tr_seqs.aln`, 596 sequences by 1,208 columns, and `all_tr_seqs_viscum.aln`; DNA, the
+alphabet guessed, the summary on stdout): identical.
+
+The prior (`esl_mixdchlet_MPParameters`), half of HMMER's time on protein, computes each
+LogGamma as Easel does, so that every model is bit-identical, but skips those of zero counts
+and does the rest four at a time; nhmmer's window length (MAXL) fills its table a column at a
+time. Most of mmhm's time is now calibration's Forward (about 40% for protein, 60% for long
+DNA models), the search kernel in `src/dp/fwdback.rs`, which emulates flush-to-zero where
+HMMER sets it in the CPU: on DNA, mmhm is about as fast as HMMER.
 
 ## hmmfetch
 
