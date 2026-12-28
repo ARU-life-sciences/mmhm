@@ -196,11 +196,22 @@ impl FastaStream {
     }
 
     pub fn new(r: Box<dyn Read + Send>, path: &str, abc: Alphabet) -> FastaStream {
+        FastaStream::with_buffer(r, path, abc, STREAM_BUF)
+    }
+
+    /// [`FastaStream::new`] reading `bytes` of text at a time (the buffer grows only for a
+    /// header line longer than that).
+    pub fn with_buffer(
+        r: Box<dyn Read + Send>,
+        path: &str,
+        abc: Alphabet,
+        bytes: usize,
+    ) -> FastaStream {
         FastaStream {
             r,
             path: path.to_string(),
             abc,
-            buf: vec![0; STREAM_BUF],
+            buf: vec![0; bytes.max(1)],
             pos: 0,
             end: 0,
             eof: false,
@@ -210,6 +221,25 @@ impl FastaStream {
             at_line_start: true,
             name: String::new(),
             started: false,
+        }
+    }
+
+    /// Reads the rest of the file keeping nothing: the number of records and of residues,
+    /// stopping at the errors [`parse_fasta`] gives (cmsearch's first pass over its target,
+    /// `dbsize_and_seq_lengths()`). `progress` is called with [`FastaStream::text_read`] as it
+    /// goes.
+    pub fn count(&mut self, mut progress: impl FnMut(u64)) -> Result<(u64, u64)> {
+        const CHUNK: usize = 1 << 20;
+        let mut buf = Vec::with_capacity(CHUNK);
+        let (mut nseq, mut nres) = (0u64, 0u64);
+        loop {
+            buf.clear();
+            match self.next(&mut buf, CHUNK)? {
+                Event::Seq { .. } => nseq += 1,
+                Event::Residues { .. } => nres += buf.len() as u64,
+                Event::Eof => return Ok((nseq, nres)),
+            }
+            progress(self.text_read());
         }
     }
 

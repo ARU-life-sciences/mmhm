@@ -88,6 +88,8 @@ pub struct SegmentReader {
     cur_ctx: usize,
     ended: bool,
     eof: bool,
+    /// Bytes of FASTA text digitised at a time.
+    text: usize,
 }
 
 impl SegmentReader {
@@ -119,7 +121,15 @@ impl SegmentReader {
             cur_ctx: 0,
             ended: false,
             eof: false,
+            text: TEXT,
         }
+    }
+
+    /// Digitises at most `bytes` of FASTA text at a time (default 4 MiB): no more than a few
+    /// segments' worth, when they are small, or each segment moves what is left over.
+    pub fn text_chunk(mut self, bytes: usize) -> Self {
+        self.text = bytes.max(1);
+        self
     }
 
     /// The next segment, or `None` at the end of the target.
@@ -130,7 +140,7 @@ impl SegmentReader {
         while new_res < budget && !self.eof {
             if self.seq.is_none() {
                 self.cur.clear();
-                match self.s.next(&mut self.cur, TEXT)? {
+                match self.s.next(&mut self.cur, self.text)? {
                     Event::Seq { name, desc } => {
                         seg.new_seqs.push((name, desc));
                         self.seq = Some(self.nseq);
@@ -146,7 +156,7 @@ impl SegmentReader {
             }
             let want = budget - new_res;
             while !self.ended && self.cur.len() - self.cur_ctx < want {
-                match self.s.next(&mut self.cur, TEXT)? {
+                match self.s.next(&mut self.cur, self.text)? {
                     Event::Residues { last } => self.ended = last,
                     e => unreachable!("{e:?} inside a record"),
                 }
