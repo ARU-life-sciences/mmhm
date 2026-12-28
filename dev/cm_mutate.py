@@ -150,7 +150,7 @@ MUTANTS = [
      "(maxl - ali_len) as f64 * ll"),
     ("hmmonly overlapping domains kept", "src/cm/hmmonly.rs",
      "if d > 0 && sqfrom <= prv_sqto {",
-     "if d > 0 && sqfrom < prv_sqto {"),
+     "if d > 0 && sqfrom < prv_sqto {", "cmscan_ref"),
     ("hmmonly avgpp over envelope length", "src/cm/hmmonly.rs",
      "to_f32(dom.oasc as f64 / (1.0 + ((dom.jenv - dom.ienv) as f32).abs() as f64));",
      "to_f32(dom.oasc as f64 / (1.0 + ((dom.jali - dom.iali) as f32).abs() as f64));"),

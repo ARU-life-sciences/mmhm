@@ -48,6 +48,7 @@ fn workdir(name: &str) -> (PathBuf, bool) {
         "trunc_long.fa.gz",
         "trunc_emit_snR75.fa",
         "snr_q3.fa",
+        "met_q1.fa",
     ] {
         std::fs::copy(data.join(f), w.join(f)).unwrap();
     }
@@ -169,7 +170,7 @@ fn cmscan_matches_infernal() {
     if skipped > 0 {
         eprintln!("skipped {skipped} cases on tRNAscan-SE's models (not found)");
     }
-    assert_eq!(n + skipped, 31);
+    assert_eq!(n + skipped, 32);
 }
 
 /// The same results on several threads: the cases with the most hits and overlaps, and those

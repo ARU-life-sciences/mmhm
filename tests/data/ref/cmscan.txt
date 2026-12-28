@@ -5465,3 +5465,76 @@ Total CM and HMM hits reported:                                  2
 snR75                RF01185   c0_5p_snR75-sample1  -         hmm        7       87        3       89      +     -    6 0.45   0.0   19.4   2.2e-07 !   Small nucleolar RNA snR75
 snR75                RF01185   c7_ends_snR75-sample8 -         hmm       16       87        7       81      +     -    6 0.48   0.0   19.9   3.6e-07 !   Small nucleolar RNA snR75
 snR75                RF01185   c7_ends_snR75-sample8 -         hmm        6       66      142      203      +     -    6 0.47   0.0   12.5   6.9e-05 !   Small nucleolar RNA snR75
+== TRNAinf-euk-iso met_q1.fa --hmmonly --notrunc --hmmF2 0.01 --hmmF3 1e-3 --fmt 2 --oskip --noali
+# cmscan :: search sequence(s) against a CM database
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# query sequence file:                   met_q1.fa
+# target CM database:                    TRNAinf-euk-iso
+# tabular output of hits:                tbl
+# tabular output format:                 2
+# show alignments in output:             no
+# HMM-only mode (for all models):        on [CM will not be used]
+# truncated sequence detection:          off
+# skipping overlaps in tbl output:       yes
+# HMM Vit filter P threshold (HMM-only)  <= 0.01
+# HMM Fwd filter P threshold (HMM-only)  <= 0.001
+# number of worker threads:              1 [--cpu]
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+Query:       q26_euk-Met-sample1  [L=72]
+Description: emitted seq 26 of euk-Met-sample1
+Hit scores:
+ rank     E-value  score  bias  modelname  start    end   mdl trunc   gc  description
+ ----   --------- ------ -----  --------- ------ ------   --- ----- ----  -----------
+  (1) !   3.4e-16   48.3   0.0  euk-Met       70      3 - hmm     - 0.62  -
+  (2) !   5.7e-12   34.4   0.0  euk-Thr       70      3 - hmm     - 0.62  -
+  (3) !   6.1e-11   31.2   0.0  euk-Arg       70      2 - hmm     - 0.62  -
+  (4) !   6.2e-11   30.9   0.0  euk-Trp       69      1 - hmm     - 0.61  -
+  (5) !   1.2e-08   24.1   0.0  euk-Ile       68      4 - hmm     - 0.63  -
+  (6) !   1.8e-08   23.7   0.0  euk-Lys       70      5 - hmm     - 0.62  -
+  (7) !     4e-08   22.2   0.0  euk-Ala       67      5 - hmm     - 0.62  -
+  (8) !   4.3e-08   22.4   0.0  euk-Cys       68      9 - hmm     - 0.65  -
+  (9) !   1.5e-07   22.4   0.0  euk-iMet      68     12 - hmm     - 0.63  -
+ (10) !   1.6e-07   20.4   0.0  euk-Gln       64      9 - hmm     - 0.68  -
+ (11) !   1.6e-07   20.5   0.0  euk-Val       65      7 - hmm     - 0.64  -
+ (12) !   2.1e-07   20.5   0.0  euk-Asn       70     11 - hmm     - 0.63  -
+ (13) !   2.8e-07   19.7   0.0  euk-Phe       65      3 - hmm     - 0.63  -
+ (14) !   9.1e-07   18.6   0.0  euk-Asp       52      7 - hmm     - 0.61  -
+ (15) !   9.1e-06   15.3   0.0  euk-His       52      7 - hmm     - 0.61  -
+ (16) !   1.2e-05   15.2   0.0  euk-Tyr       65     11 - hmm     - 0.65  -
+ (17) !   1.6e-05   13.9   0.0  euk-Pro       31      4 - hmm     - 0.64  -
+ (18) !   7.3e-05   12.3   0.0  euk-Gly       43      9 - hmm     - 0.60  -
+ (19) !   0.00013   11.4   0.0  euk-Glu       42      5 - hmm     - 0.55  -
+ (20) !   0.00049    9.2   0.0  euk-Ser       65     10 - hmm     - 0.66  -
+ (21) !    0.0018    7.5   0.0  euk-Val        8     26 + hmm     - 0.74  -
+ (22) !    0.0025    7.3   0.0  euk-Leu       45     10 - hmm     - 0.61  -
+ (23) !    0.0081    5.0   0.0  euk-Thr        8     27 + hmm     - 0.70  -
+ ------ inclusion threshold ------
+ (24) ?     0.015    4.5   0.0  euk-Pro        8     28 + hmm     - 0.71  -
+ (25) ?     0.018    4.4   0.0  euk-Cys        8     26 + hmm     - 0.74  -
+ (26) ?     0.018    4.1   0.0  euk-Ala        8     26 + hmm     - 0.74  -
+ (27) ?     0.019    4.1   0.0  euk-Phe        8     30 + hmm     - 0.65  -
+ (28) ?     0.042    3.6   0.0  euk-His        9     28 + hmm     - 0.75  -
+ (29) ?     0.051    3.4   0.0  euk-Asp        9     28 + hmm     - 0.75  -
+ (30) ?     0.071    2.3   0.0  euk-Gln       10     26 + hmm     - 0.76  -
+ (31) ?       5.4   -4.1   0.0  euk-Gln       27     40 + hmm     - 0.36  -
+
+
+Internal HMM-only pipeline statistics summary: (--hmmonly used)
+---------------------------------------------------------------
+Query sequence(s):                                       1  (144 residues searched)
+Target model(s):                                        22  (1647 consensus positions)
+Windows passing local HMM SSV      filter:              37  (0.8409); expected (0.02)
+Windows passing local HMM MSV bias filter:              37  (0.8409); expected (0.02)
+Windows passing local HMM Viterbi  filter:              37  (0.8409); expected (0.01)
+Windows passing local HMM Forward  filter:              30  (0.6818); expected (0.001)
+Total HMM hits reported:                                31  (0.4277)
+
+//
+[ok]
+=- tblout
+#idx target name          accession          query name           accession clan name mdl mdl from   mdl to seq from   seq to strand trunc pass   gc  bias  score   E-value inc olp anyidx afrct1 afrct2 winidx wfrct1 wfrct2 mdl len seq len description of target
+#--- -------------------- ------------------ -------------------- --------- --------- --- -------- -------- -------- -------- ------ ----- ---- ---- ----- ------ --------- --- --- ------ ------ ------ ------ ------ ------ ------- ------- ---------------------
+1    euk-Met              euk-Met-r2-031616  q26_euk-Met-sample1  -         -         hmm        3       71       70        3      -     -    6 0.62   0.0   48.3   3.4e-16  !   ^       -      -      -      -      -      -      73      72 -
+2    euk-Val              euk-Val-r2-031616  q26_euk-Met-sample1  -         -         hmm       47       65        8       26      +     -    6 0.74   0.0    7.5    0.0018  !   ^       -      -      -      -      -      -      73      72 -
+3    euk-Gln              euk-Gln-r2-031616  q26_euk-Met-sample1  -         -         hmm       24       37       27       40      +     -    6 0.36   0.0   -4.1       5.4  ?   $      -1  0.071  0.050      -      -      -      72      72 -
