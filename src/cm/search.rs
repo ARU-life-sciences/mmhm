@@ -1348,6 +1348,14 @@ impl StreamOpts {
     }
 }
 
+/// The residues a work space of [`cmsearch_stream`] searches before it is dropped. Its
+/// HMM-banded matrices grow to the largest envelope it has met; kept for the whole run (as
+/// Infernal keeps one a thread) they took `-g --mid` on 8 Mb at 4 threads to 307-334 MB, against
+/// 237-251 MB with this (main 233-298 MB, which dropped them with each split of its task list).
+/// Making one again costs nothing measurable at three windows (a sequence of 2 kb makes one
+/// for every 150; one for every window took snR75 x 166 Mb in 2 kb pieces from 3.6 to 7.8 s).
+const WORK_RESIDUES: usize = 3 * WINDOW;
+
 /// What [`cmsearch_stream`] found.
 pub struct Streamed {
     pub res: CmResult,
@@ -1390,8 +1398,8 @@ struct Shared {
     /// Segments being searched, and a signal when one is done.
     busy: Mutex<usize>,
     room: Condvar,
-    /// Work spaces not in use.
-    works: Mutex<Vec<HbWork>>,
+    /// Work spaces not in use, with the residues each has searched.
+    works: Mutex<Vec<(HbWork, usize)>>,
 }
 
 /// A lock that a panicked holder doesn't poison (a panic is reported anyway).
@@ -1566,11 +1574,17 @@ pub fn cmsearch_stream(
                         let win = &job.wins[wi];
                         let p = &job.pieces[win.piece];
                         let res = &p.top[win.w.start - 1 - p.top_off..win.w.end - p.top_off];
-                        let mut wk = lock(&sh.works).pop().or_else(|| plan_ref.work());
+                        let (mut wk, used) = match lock(&sh.works).pop() {
+                            Some((wk, used)) => (Some(wk), used),
+                            None => (plan_ref.work(), 0),
+                        };
                         let ends = (win.w.start == 1, win.last);
                         let r = plan_ref.window(&mut wk, res, &win.w, in_rc, ends, &win.meta.name);
                         if let Some(wk) = wk {
-                            lock(&sh.works).push(wk);
+                            let used = used + res.len();
+                            if used < WORK_RESIDUES {
+                                lock(&sh.works).push((wk, used));
+                            }
                         }
                         match r {
                             Ok(f) => {
