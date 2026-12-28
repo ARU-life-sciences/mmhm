@@ -174,8 +174,9 @@ pub(crate) fn row_mut(dp: &mut [F4], nq: usize, r: usize) -> &mut [[F4; 3]] {
 
 const INF: f32 = f32::INFINITY;
 
-/// Steps of the D->D passes 2-4 between the checks of the carried values.
-const BLK: usize = 4;
+/// Steps of the D->D passes 2-4 between the checks of the carried values (the paired kernels'
+/// too): a plan's plain steps are those up to the next check.
+pub(crate) const BLK: usize = 4;
 
 /// DD's index in [`TBounds`]'s smallest transitions (after the 7 kinds in `ots` order).
 const DD: usize = 7;

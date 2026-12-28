@@ -32,8 +32,8 @@ pub(crate) const PAIRS: usize = 3;
 const SLOTS: usize = 2 * PAIRS;
 
 /// Steps of a D->D pass between checks for chains that have died out (or dropped below what
-/// can change a D cell).
-const BLK: usize = 4;
+/// can change a D cell): the 4-lane kernels' count, which their plans for plain steps assume.
+const BLK: usize = crate::dp::fwdback::BLK;
 
 /// A product, flushed unless `FAST` (where every half's bounds show it normal or 0, so the
 /// same; see [`crate::dp::fwdback::fwd_plan`]).
