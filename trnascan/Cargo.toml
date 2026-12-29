@@ -10,7 +10,10 @@ repository = "https://github.com/ARU-life-sciences/mmhm"
 publish = false
 
 [dependencies]
-mmhm = { path = "..", version = "0.1.4" }
+mmhm = { path = "..", version = "0.1.4", default-features = false }
+memchr = "2"
+rayon = "1"
+regex = { version = "1", default-features = false, features = ["std", "perf"] }
 
 [[bin]]
 name = "mmhm-trnascan"
