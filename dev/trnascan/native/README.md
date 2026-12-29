@@ -97,17 +97,17 @@ N4 process ids in temp file names, and N5 the `User:` line of the `-l` log.
 
 ## Results (2026-12-29)
 
-- Reference: 303 of 304 cases were stored when this was written. `mrum.B_max.t1`
-  (`-B --max` on a 3 Mb genome) was still running after 70 minutes.
-- Exit codes in run 1: 0 in 257 cases, 1 in 3, 2 in 6, 25 in 34, 255 in 3. Run 2 gave the same exit code in every case.
-- Wall time: 6,634 s for run 1 and 6,498 s for run 2. Peak RSS was 325 MB at most (`chunk.E_mid`).
-- Nondeterminism (`selfcheck`): of 2,542 files compared, 252 differ raw and 0 after N1 to N5.
-- Links check (stock tRNAscan-SE with mmhm's `cmsearch`/`cmscan` against Infernal 1.1.5): 294
-  cases and 2,488 files compared, 3 differ. All three are stderr, in `gaps.E`, `gaps.O_mid` and
-  `emptyname.E`, where a sequence holds `-`. Infernal prints `Error: Parse failed (sequence file
-  F):` / `Line 4: illegal character -`. mmhm prints `mmhm: error: F: line 4: illegal character '-'
-  in sequence NAME`, preceded by an `mmhm failed after ...` summary even with `MM_LOG=quiet`. The
-  output files are identical.
+- Reference: all 304 cases stored, each run twice.
+- Exit codes in run 1: 0 in 258 cases, 1 in 3, 2 in 6, 25 in 34, 255 in 3. Run 2 gave the same exit code in every case.
+- Wall time: 9,863 s for run 1 and 9,778 s for run 2. `mrum.B_max.t1` (`-B --max` on a 3 Mb
+  genome) alone took 3,229 s and 3,280 s. Peak RSS was 325 MB at most (`chunk.E_mid`).
+- Nondeterminism (`selfcheck`): of 2,552 files compared, 253 differ raw and 0 after N1 to N5.
+- Links check (stock tRNAscan-SE with mmhm's `cmsearch`/`cmscan` against Infernal 1.1.5,
+  `--kind all`): 304 cases and 2,552 files compared, 3 differ. All three are stderr, in `gaps.E`,
+  `gaps.O_mid` and `emptyname.E`, where a sequence holds `-`. Infernal prints `Error: Parse
+  failed (sequence file F):` / `Line 4: illegal character -`. mmhm prints `mmhm: error: F: line 4:
+  illegal character '-' in sequence NAME`, preceded by an `mmhm failed after ...` summary even with
+  `MM_LOG=quiet`. The output files are identical.
 
 ## Not covered
 
@@ -117,6 +117,6 @@ N4 process ids in temp file names, and N5 the `User:` line of the `-l` log.
   now run on `syn_multi_nz`, which is `syn_multi` without its 4 empty records.
 - `-a #` (and any `#` output) on an input named `X.fa` names the output `X.fa`, the input itself:
   tRNAscan-SE strips `.fa` from `$ARGV[0]`. Without `-Q` it prompts, and on EOF stdin it prompts
-  again forever. With `-Q` it would overwrite the input. `feat.E_defaults` no longer has `-a #`.
+  again forever. With `-Q` it truncates the input to 0 bytes (seen on a copy). `feat.E_defaults` no longer has `-a #`.
 - The legacy `-L`/`-C` searches (tRNAscan 1.4, EufindtRNA, COVE) are out of scope. Only their
   refusals are covered.
