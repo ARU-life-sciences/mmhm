@@ -9,7 +9,7 @@ the cases.tsv text with @NAME turned into the input's file name), exit, stdout, 
 every output file of run 1. Two paths are replaced by placeholders, which the test puts back
 for its own run: the installation directory by {INSTALL} and the run's temporary directory
 by {TMP}. Everything else is kept as tRNAscan-SE wrote it; the test normalises host names,
-dates, CPU times and process ids (N1-N5 of native/compare_native.py) on both sides.
+dates, CPU times and process ids (N1-N5 of dev/trnascan/native/compare_native.py) on both sides.
 """
 import csv
 import os
@@ -17,7 +17,7 @@ import sys
 import tarfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CASES = os.path.join(HERE, "native", "cases.tsv")
+CASES = os.path.join(HERE, "..", "..", "dev", "trnascan", "native", "cases.tsv")
 OUT = os.path.join(HERE, "..", "tests", "data", "golden")
 INSTALL = b"/software/team301/tRNAscan-SE"
 
