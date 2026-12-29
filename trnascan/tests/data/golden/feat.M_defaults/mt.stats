@@ -1,0 +1,97 @@
+
+tRNAscan-SE v.2.0.12 (Nov 2022) scan results (on host node-13-17)
+Started: Tue Dec 29 21:09:43 GMT 2026
+
+------------------------------------------------------------
+Sequence file(s) to search:        syn_feat.fa
+Search Mode:                       Mitochondrial in vertebrates
+Results written to:                mt.out
+Output format:                     Tabular
+Searching with:                    Infernal single-pass scan
+                                   Fast mode
+Covariance model:                  {INSTALL}/lib/models/TRNAinf-mito-vert-Ala.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Arg.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Asn.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Asp.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Cys.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Cys-no-darm.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Gln.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Glu.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Gly.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-His.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Ile.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-LeuTAA.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-LeuTAG.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Lys.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Met.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Phe.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Pro.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-SerGCT.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-SerTGA.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Thr.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Trp.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Tyr.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-vert-Val.cm
+Alternate transl code used:        from file {INSTALL}/lib/gcode/gcode.vertmito
+
+Temporary directory:               {TMP}
+tRNA secondary structure
+    predictions saved to:          mt.ss
+tRNA predictions saved to:         mt.bed
+tRNA predictions saved to:         mt.gff
+Predicted tRNA sequences
+    saved to:                      mt.fa
+Search statistics saved in:        mt.stats
+------------------------------------------------------------
+
+Infernal Stats:
+-----------
+Sequences read:           30
+Infernal-confirmed tRNAs:     12
+Bases scanned by Infernal:  11108
+% seq scanned by Infernal:  100.0 %
+Script CPU time:          0.33 s
+Infernal CPU time:            7.09 s
+Scan speed:               1566.7 bp/sec
+
+Infernal analysis of tRNAs ended: Tue Dec 29 21:09:56 GMT 2026
+
+Overall scan speed: 1497.0 bp/sec
+
+tRNAs decoding Standard 20 AA:              12
+Selenocysteine tRNAs (TCA):                 0
+Possible suppressor tRNAs (CTA,TTA,TCA):    0
+tRNAs with undetermined/unknown isotypes:   0
+Predicted pseudogenes:                      0
+                                            -------
+Total tRNAs:                                12
+
+tRNAs with introns:     	0
+
+|
+
+Isotype / Anticodon Counts:
+
+Ala     : 0	  AGC:         GGC:         CGC:         TGC:       
+Gly     : 0	  ACC:         GCC:         CCC:         TCC:       
+Pro     : 1	  AGG:         GGG:         CGG: 1       TGG:       
+Thr     : 6	  AGT:         GGT:         CGT:         TGT: 3     
+Val     : 0	  AAC:         GAC:         CAC:         TAC:       
+Ser     : 0	  AGA:         GGA:         CGA:         TGA:         ACT:         GCT:       
+Arg     : 0	  ACG:         GCG:         CCG:         TCG:         CCT:         TCT:       
+Leu     : 0	  AAG:         GAG:         CAG:         TAG:         CAA:         TAA:       
+Phe     : 2	  AAA:         GAA: 2                               
+Asn     : 1	  ATT:         GTT:                                 
+Lys     : 0	                            CTT:         TTT:       
+Asp     : 0	  ATC:         GTC:                                 
+Glu     : 0	                            CTC:         TTC:       
+His     : 0	  ATG:         GTG:                                 
+Gln     : 0	                            CTG:         TTG:       
+Ile     : 0	  AAT:         GAT:         CAT:         TAT:       
+Met     : 0	                            CAT:                    
+Tyr     : 2	  ATA:         GTA: 1                               
+Supres  : 0	               CTA:         TTA:         TCA:       
+Cys     : 0	  ACA:         GCA:                                 
+Trp     : 0	                            CCA:                    
+SelCys  : 0	                                         TCA:       
+

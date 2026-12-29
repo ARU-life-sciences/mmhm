@@ -1,0 +1,12 @@
+before_empty.trna1 (163-235)	Length: 73 bp
+Type: Thr	Anticodon: TGT at 34-36 (196-198)	Score: 78.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTTGTAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+after_empty.trna1 (156-229)	Length: 74 bp
+Type: Arg	Anticodon: TCT at 35-37 (190-192)	Score: 75.1
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: GTCTCTGTGGCGCAATGGAcgAGCGCGCTGGACTTCTAATCCAGAGGtTCTGGGTTCGAGTCCCGGCAGAGATG
+Str: >>>>>>>..>>>>.........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+

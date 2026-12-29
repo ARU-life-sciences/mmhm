@@ -1,0 +1,282 @@
+Application: tRNAscan-SE
+User: 
+Host: node-14-15
+
+Start Time: Tue Dec 29 21:08:41 2026
+
+Status: Phase I: Searching for tRNAs with HMM-enabled Infernal
+Scanned seqs: 0 (at feat_thr_plus)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 1 (at feat_phe_minus)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 2 (at feat_leu_intron)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 3 (at feat_leu_intron_minus)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 4 (at feat_ser_intron_minus)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 5 (at feat_leu_long_intron)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 6 (at feat_sec)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 7 (at feat_lys_ism)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 8 (at feat_sup_cta)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 9 (at feat_sup_tta)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 10 (at feat_undet_nna)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 11 (at feat_two_close)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 12 (at feat_abut_strands)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 13 (at feat_same_twice)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 14 (at feat_phe_mut5)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 15 (at feat_phe_mut8)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 16 (at feat_phe_mut12)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 17 (at feat_phe_mut16)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 18 (at feat_phe_mut20)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 19 (at feat_phe_mut25)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 20 (at feat_trunc5_d3)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 21 (at feat_trunc5_d8)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 22 (at feat_trunc3_d3)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 23 (at feat_trunc3_d10)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 24 (at feat_trunc53)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 25 (at feat_trunc_minus5)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 26 (at feat_exact)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 27 (at feat_mrum_mix)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 28 (at feat_rna)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+Scanned seqs: 29 (at feat_rna_lower)
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.fa > {TMP}/tscan239399_fp_cm_SeC.out
+
+30 seqs scanned, 29 seqs had at least one hit.
+34 total tRNAs predicted in first pass scans
+Status: Phase II: Infernal verification of candidate tRNAs detected with first-pass scan
+Scanning feat_thr_plus
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_thr_plus.tRNA1-ThrTGT:  Infernal type= Thr	 Score= 78.0
+Scanning feat_phe_minus
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_phe_minus.tRNA1-PheGAA:  Infernal type= Phe	 Score= 82.5
+Scanning feat_leu_intron
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_leu_intron.tRNA1-LeuCAA:  Infernal type= Leu	 Score= 74.2
+Scanning feat_leu_intron_minus
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_leu_intron_minus.tRNA1-LeuCAA:  Infernal type= Leu	 Score= 74.2
+Scanning feat_ser_intron_minus
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_ser_intron_minus.tRNA1-SerCGA:  Infernal type= Ser	 Score= 71.8
+Scanning feat_leu_long_intron
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_leu_long_intron.tRNA1-LeuCAA:  Infernal type= Leu	 Score= 71.9
+Scanning feat_sec
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_sec.tRNA1-SeCTCA:  Infernal type= SeC	 Score= 146.9
+Scanning feat_lys_ism
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_lys_ism.tRNA1-LysCTT:  Infernal type= Lys	 Score= 72.1
+Scanning feat_sup_cta
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_sup_cta.tRNA1-SupCTA:  Infernal type= Sup	 Score= 78.0
+Scanning feat_sup_tta
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_sup_tta.tRNA1-SupTTA:  Infernal type= Sup	 Score= 78.0
+Scanning feat_undet_nna
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_undet_nna.tRNA1-UndetTCN:  Infernal type= Undet	 Score= 78.0
+Scanning feat_two_close
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_two_close.tRNA1-ThrTGT:  Infernal type= Thr	 Score= 78.0
+feat_two_close.tRNA2-ArgTCT:  Infernal type= Arg	 Score= 75.1
+Scanning feat_abut_strands
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_abut_strands.tRNA1-PheGAA:  Infernal type= Phe	 Score= 82.5
+feat_abut_strands.tRNA2-ProCGG:  Infernal type= Pro	 Score= 71.5
+Scanning feat_same_twice
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_same_twice.tRNA1-SerAGA:  Infernal type= Ser	 Score= 81.6
+feat_same_twice.tRNA2-SerAGA:  Infernal type= Ser	 Score= 81.6
+Scanning feat_phe_mut5
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_phe_mut5.tRNA1-PheGAA:  Infernal type= Phe	 Score= 73.2
+Scanning feat_phe_mut8
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_phe_mut8.tRNA1-PheGAA:  Infernal type= Phe	 Score= 66.4
+Scanning feat_phe_mut12
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+Low cmsearch score for feat_phe_mut12.t1.1: 10.8
+Scanning feat_phe_mut16
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc -T 0 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-ns.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_hmm.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_phe_mut16.tRNA1-PheGAA:  Infernal type= Phe	 Score= 28.3
+Scanning feat_phe_mut20
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+Low cmsearch score for feat_phe_mut20.t1.1: 17.3
+Scanning feat_trunc5_d3
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_trunc5_d3.tRNA1-SerAGA:  Infernal type= Ser	 Score= 61.6
+Scanning feat_trunc5_d8
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc -T 0 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-ns.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_hmm.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_trunc5_d8.tRNA1-SerAGA:  Infernal type= Ser	 Score= 46.6
+Scanning feat_trunc3_d3
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_trunc3_d3.tRNA1-SerAGA:  Infernal type= Ser	 Score= 59.2
+Scanning feat_trunc3_d10
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc -T 0 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-ns.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_hmm.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_trunc3_d10.tRNA1-SerAGA:  Infernal type= Ser	 Score= 29.8
+Scanning feat_trunc53
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_trunc53.tRNA1-PheGAA:  Infernal type= Phe	 Score= 60.7
+Scanning feat_trunc_minus5
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc -T 0 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-ns.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_hmm.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_trunc_minus5.tRNA1-PheGAA:  Infernal type= Phe	 Score= 52.8
+Scanning feat_exact
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_exact.tRNA1-ThrTGT:  Infernal type= Thr	 Score= 78.0
+Scanning feat_mrum_mix
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_mrum_mix.tRNA1-ValGAC:  Infernal type= Val	 Score= 64.9
+feat_mrum_mix.tRNA2-MetCAT:  Infernal type= Met	 Score= 82.4
+feat_mrum_mix.tRNA3-IleGAT:  Infernal type= Ile	 Score= 72.4
+Scanning feat_rna
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_rna.tRNA1-ArgTCT:  Infernal type= Arg	 Score= 75.1
+Scanning feat_rna_lower
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --toponly --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-euk-SeC.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_cm_SeC.out
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --toponly --notextw --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan239399.trna > {TMP}/tscan239399_trunc_cm_Domain.out
+{INSTALL}/infernal-1.1.5/src/cmscan -g --mid --toponly --notrunc --cpu 1 --fmt 2 --tblout {TMP}/tscan239399_iso_cm.tab -o {TMP}/tscan239399_iso_cm.out {INSTALL}/lib/models/TRNAinf-euk-iso {TMP}/tscan239399.trna
+feat_rna_lower.tRNA1-LeuAAG:  Infernal type= Leu	 Score= 65.0
+
+End Time: Tue Dec 29 21:08:56 2026

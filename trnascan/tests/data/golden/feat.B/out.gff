@@ -1,0 +1,92 @@
+##gff-version 3
+feat_thr_plus	tRNAscan-SE	tRNA	163	235	78.3	+	.	ID=feat_thr_plus.trna1;Name=feat_thr_plus.tRNA1-ThrTGT;isotype=Thr;anticodon=TGT;gene_biotype=tRNA;
+feat_thr_plus	tRNAscan-SE	exon	163	235	.	+	.	ID=feat_thr_plus.trna1.exon1;Parent=feat_thr_plus.trna1;
+##gff-version 3
+feat_phe_minus	tRNAscan-SE	tRNA	161	233	67.2	-	.	ID=feat_phe_minus.trna1;Name=feat_phe_minus.tRNA1-PheGAA;isotype=Phe;anticodon=GAA;gene_biotype=tRNA;
+feat_phe_minus	tRNAscan-SE	exon	161	233	.	-	.	ID=feat_phe_minus.trna1.exon1;Parent=feat_phe_minus.trna1;
+##gff-version 3
+feat_leu_intron	tRNAscan-SE	tRNA	161	280	61.3	+	.	ID=feat_leu_intron.trna1;Name=feat_leu_intron.tRNA1-UndetNNN;isotype=Undet;anticodon=NNN;gene_biotype=tRNA;
+feat_leu_intron	tRNAscan-SE	exon	161	280	.	+	.	ID=feat_leu_intron.trna1.exon1;Parent=feat_leu_intron.trna1;
+##gff-version 3
+feat_leu_intron_minus	tRNAscan-SE	tRNA	161	280	61.3	-	.	ID=feat_leu_intron_minus.trna1;Name=feat_leu_intron_minus.tRNA1-UndetNNN;isotype=Undet;anticodon=NNN;gene_biotype=tRNA;
+feat_leu_intron_minus	tRNAscan-SE	exon	161	280	.	-	.	ID=feat_leu_intron_minus.trna1.exon1;Parent=feat_leu_intron_minus.trna1;
+##gff-version 3
+feat_ser_intron_minus	tRNAscan-SE	tRNA	171	271	47.8	-	.	ID=feat_ser_intron_minus.trna1;Name=feat_ser_intron_minus.tRNA1-SerCGA;isotype=Ser;anticodon=CGA;gene_biotype=tRNA;
+feat_ser_intron_minus	tRNAscan-SE	exon	235	271	.	-	.	ID=feat_ser_intron_minus.trna1.exon1;Parent=feat_ser_intron_minus.trna1;
+feat_ser_intron_minus	tRNAscan-SE	exon	171	215	.	-	.	ID=feat_ser_intron_minus.trna1.exon2;Parent=feat_ser_intron_minus.trna1;
+##gff-version 3
+feat_leu_long_intron	tRNAscan-SE	tRNA	161	340	55.8	+	.	ID=feat_leu_long_intron.trna1;Name=feat_leu_long_intron.tRNA1-UndetNNN;isotype=Undet;anticodon=NNN;gene_biotype=tRNA;
+feat_leu_long_intron	tRNAscan-SE	exon	161	340	.	+	.	ID=feat_leu_long_intron.trna1.exon1;Parent=feat_leu_long_intron.trna1;
+##gff-version 3
+feat_sec	tRNAscan-SE	tRNA	153	239	32.2	+	.	ID=feat_sec.trna1;Name=feat_sec.tRNA1-SupTCA;isotype=Sup;anticodon=TCA;gene_biotype=tRNA;
+feat_sec	tRNAscan-SE	exon	153	239	.	+	.	ID=feat_sec.trna1.exon1;Parent=feat_sec.trna1;
+##gff-version 3
+feat_lys_ism	tRNAscan-SE	tRNA	157	242	65.6	+	.	ID=feat_lys_ism.trna1;Name=feat_lys_ism.tRNA1-LysCTT;isotype=Lys;anticodon=CTT;gene_biotype=tRNA;
+feat_lys_ism	tRNAscan-SE	exon	157	242	.	+	.	ID=feat_lys_ism.trna1.exon1;Parent=feat_lys_ism.trna1;
+##gff-version 3
+feat_sup_cta	tRNAscan-SE	tRNA	163	235	78.6	+	.	ID=feat_sup_cta.trna1;Name=feat_sup_cta.tRNA1-SupCTA;isotype=Sup;anticodon=CTA;gene_biotype=tRNA;
+feat_sup_cta	tRNAscan-SE	exon	163	235	.	+	.	ID=feat_sup_cta.trna1.exon1;Parent=feat_sup_cta.trna1;
+##gff-version 3
+feat_sup_tta	tRNAscan-SE	tRNA	163	235	78.8	+	.	ID=feat_sup_tta.trna1;Name=feat_sup_tta.tRNA1-SupTTA;isotype=Sup;anticodon=TTA;gene_biotype=tRNA;
+feat_sup_tta	tRNAscan-SE	exon	163	235	.	+	.	ID=feat_sup_tta.trna1.exon1;Parent=feat_sup_tta.trna1;
+##gff-version 3
+feat_undet_nna	tRNAscan-SE	tRNA	163	235	78.3	+	.	ID=feat_undet_nna.trna1;Name=feat_undet_nna.tRNA1-UndetTCN;isotype=Undet;anticodon=TCN;gene_biotype=tRNA;
+feat_undet_nna	tRNAscan-SE	exon	163	235	.	+	.	ID=feat_undet_nna.trna1.exon1;Parent=feat_undet_nna.trna1;
+##gff-version 3
+feat_two_close	tRNAscan-SE	tRNA	163	235	78.3	+	.	ID=feat_two_close.trna1;Name=feat_two_close.tRNA1-ThrTGT;isotype=Thr;anticodon=TGT;gene_biotype=tRNA;
+feat_two_close	tRNAscan-SE	exon	163	235	.	+	.	ID=feat_two_close.trna1.exon1;Parent=feat_two_close.trna1;
+feat_two_close	tRNAscan-SE	tRNA	261	334	63.1	+	.	ID=feat_two_close.trna2;Name=feat_two_close.tRNA2-ArgTCT;isotype=Arg;anticodon=TCT;gene_biotype=tRNA;
+feat_two_close	tRNAscan-SE	exon	261	334	.	+	.	ID=feat_two_close.trna2.exon1;Parent=feat_two_close.trna2;
+##gff-version 3
+feat_abut_strands	tRNAscan-SE	tRNA	161	233	67.2	+	.	ID=feat_abut_strands.trna1;Name=feat_abut_strands.tRNA1-PheGAA;isotype=Phe;anticodon=GAA;gene_biotype=tRNA;
+feat_abut_strands	tRNAscan-SE	exon	161	233	.	+	.	ID=feat_abut_strands.trna1.exon1;Parent=feat_abut_strands.trna1;
+feat_abut_strands	tRNAscan-SE	tRNA	254	325	50.0	+	.	ID=feat_abut_strands.trna2;Name=feat_abut_strands.tRNA2-ProCGG;isotype=Pro;anticodon=CGG;gene_biotype=tRNA;
+feat_abut_strands	tRNAscan-SE	exon	254	325	.	+	.	ID=feat_abut_strands.trna2.exon1;Parent=feat_abut_strands.trna2;
+##gff-version 3
+feat_same_twice	tRNAscan-SE	tRNA	161	242	68.3	+	.	ID=feat_same_twice.trna1;Name=feat_same_twice.tRNA1-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=tRNA;
+feat_same_twice	tRNAscan-SE	exon	161	242	.	+	.	ID=feat_same_twice.trna1.exon1;Parent=feat_same_twice.trna1;
+feat_same_twice	tRNAscan-SE	tRNA	303	384	68.3	+	.	ID=feat_same_twice.trna2;Name=feat_same_twice.tRNA2-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=tRNA;
+feat_same_twice	tRNAscan-SE	exon	303	384	.	+	.	ID=feat_same_twice.trna2.exon1;Parent=feat_same_twice.trna2;
+##gff-version 3
+feat_phe_mut5	tRNAscan-SE	tRNA	151	223	60.4	+	.	ID=feat_phe_mut5.trna1;Name=feat_phe_mut5.tRNA1-PheGAA;isotype=Phe;anticodon=GAA;gene_biotype=tRNA;
+feat_phe_mut5	tRNAscan-SE	exon	151	223	.	+	.	ID=feat_phe_mut5.trna1.exon1;Parent=feat_phe_mut5.trna1;
+##gff-version 3
+feat_phe_mut8	tRNAscan-SE	tRNA	151	223	50.3	+	.	ID=feat_phe_mut8.trna1;Name=feat_phe_mut8.tRNA1-PheGAA;isotype=Phe;anticodon=GAA;gene_biotype=tRNA;
+feat_phe_mut8	tRNAscan-SE	exon	151	223	.	+	.	ID=feat_phe_mut8.trna1.exon1;Parent=feat_phe_mut8.trna1;
+##gff-version 3
+feat_phe_mut16	tRNAscan-SE	pseudogene	149	225	20.8	+	.	ID=feat_phe_mut16.trna1;Name=feat_phe_mut16.tRNA1-PheGAA;isotype=Phe;anticodon=GAA;gene_biotype=pseudogene;
+feat_phe_mut16	tRNAscan-SE	exon	149	225	.	+	.	ID=feat_phe_mut16.trna1.exon1;Parent=feat_phe_mut16.trna1;
+##gff-version 3
+feat_trunc5_d3	tRNAscan-SE	tRNA	1	76	47.1	+	.	ID=feat_trunc5_d3.trna1;Name=feat_trunc5_d3.tRNA1-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=tRNA;
+feat_trunc5_d3	tRNAscan-SE	exon	1	76	.	+	.	ID=feat_trunc5_d3.trna1.exon1;Parent=feat_trunc5_d3.trna1;
+##gff-version 3
+feat_trunc5_d8	tRNAscan-SE	tRNA	1	71	40.6	+	.	ID=feat_trunc5_d8.trna1;Name=feat_trunc5_d8.tRNA1-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=tRNA;
+feat_trunc5_d8	tRNAscan-SE	exon	1	71	.	+	.	ID=feat_trunc5_d8.trna1.exon1;Parent=feat_trunc5_d8.trna1;
+##gff-version 3
+feat_trunc3_d3	tRNAscan-SE	tRNA	153	229	49.0	+	.	ID=feat_trunc3_d3.trna1;Name=feat_trunc3_d3.tRNA1-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=tRNA;
+feat_trunc3_d3	tRNAscan-SE	exon	153	229	.	+	.	ID=feat_trunc3_d3.trna1.exon1;Parent=feat_trunc3_d3.trna1;
+##gff-version 3
+feat_trunc3_d10	tRNAscan-SE	pseudogene	159	222	20.9	+	.	ID=feat_trunc3_d10.trna1;Name=feat_trunc3_d10.tRNA1-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=pseudogene;
+feat_trunc3_d10	tRNAscan-SE	exon	159	222	.	+	.	ID=feat_trunc3_d10.trna1.exon1;Parent=feat_trunc3_d10.trna1;
+##gff-version 3
+feat_trunc53	tRNAscan-SE	tRNA	1	68	47.2	+	.	ID=feat_trunc53.trna1;Name=feat_trunc53.tRNA1-PheGAA;isotype=Phe;anticodon=GAA;gene_biotype=tRNA;
+feat_trunc53	tRNAscan-SE	exon	1	68	.	+	.	ID=feat_trunc53.trna1.exon1;Parent=feat_trunc53.trna1;
+##gff-version 3
+feat_trunc_minus5	tRNAscan-SE	tRNA	2	65	46.9	-	.	ID=feat_trunc_minus5.trna1;Name=feat_trunc_minus5.tRNA1-PheGAA;isotype=Phe;anticodon=GAA;gene_biotype=tRNA;
+feat_trunc_minus5	tRNAscan-SE	exon	2	65	.	-	.	ID=feat_trunc_minus5.trna1.exon1;Parent=feat_trunc_minus5.trna1;
+##gff-version 3
+feat_exact	tRNAscan-SE	tRNA	1	73	78.3	+	.	ID=feat_exact.trna1;Name=feat_exact.tRNA1-ThrTGT;isotype=Thr;anticodon=TGT;gene_biotype=tRNA;
+feat_exact	tRNAscan-SE	exon	1	73	.	+	.	ID=feat_exact.trna1.exon1;Parent=feat_exact.trna1;
+##gff-version 3
+feat_mrum_mix	tRNAscan-SE	tRNA	150	222	62.4	+	.	ID=feat_mrum_mix.trna1;Name=feat_mrum_mix.tRNA1-ValGAC;isotype=Val;anticodon=GAC;gene_biotype=tRNA;
+feat_mrum_mix	tRNAscan-SE	exon	150	222	.	+	.	ID=feat_mrum_mix.trna1.exon1;Parent=feat_mrum_mix.trna1;
+feat_mrum_mix	tRNAscan-SE	tRNA	303	377	63.0	-	.	ID=feat_mrum_mix.trna3;Name=feat_mrum_mix.tRNA3-IleGAT;isotype=Ile;anticodon=GAT;gene_biotype=tRNA;
+feat_mrum_mix	tRNAscan-SE	exon	303	377	.	-	.	ID=feat_mrum_mix.trna3.exon1;Parent=feat_mrum_mix.trna3;
+feat_mrum_mix	tRNAscan-SE	tRNA	458	567	68.7	+	.	ID=feat_mrum_mix.trna2;Name=feat_mrum_mix.tRNA2-UndetNNN;isotype=Undet;anticodon=NNN;gene_biotype=tRNA;
+feat_mrum_mix	tRNAscan-SE	exon	458	567	.	+	.	ID=feat_mrum_mix.trna2.exon1;Parent=feat_mrum_mix.trna2;
+##gff-version 3
+feat_rna	tRNAscan-SE	tRNA	156	229	63.1	+	.	ID=feat_rna.trna1;Name=feat_rna.tRNA1-ArgTCT;isotype=Arg;anticodon=TCT;gene_biotype=tRNA;
+feat_rna	tRNAscan-SE	exon	156	229	.	+	.	ID=feat_rna.trna1.exon1;Parent=feat_rna.trna1;
+##gff-version 3
+feat_rna_lower	tRNAscan-SE	tRNA	156	238	62.1	+	.	ID=feat_rna_lower.trna1;Name=feat_rna_lower.tRNA1-LeuAAG;isotype=Leu;anticodon=AAG;gene_biotype=tRNA;
+feat_rna_lower	tRNAscan-SE	exon	156	238	.	+	.	ID=feat_rna_lower.trna1.exon1;Parent=feat_rna_lower.trna1;

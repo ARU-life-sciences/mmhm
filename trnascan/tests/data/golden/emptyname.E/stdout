@@ -1,0 +1,4 @@
+Status: Phase I: Searching for tRNAs with HMM-enabled Infernal
+Error: Infernal cmsearch cannot be completed successfully for . {INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc -T 10 --cpu 1 {INSTALL}/lib/models/TRNAinf-euk.cm {TMP}/tscan2154549.fa > {TMP}/tscan2154549_fp_cm_Domain.out (Exit Code: 256 Inappropriate ioctl for device)
+Error: Fail to run infernal for first pass scan
+Status: Phase II: Infernal verification of candidate tRNAs detected with first-pass scan

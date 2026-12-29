@@ -1,0 +1,32 @@
+Sequence      		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	HMM	2'Str	Isotype	Isotype	      
+Name          	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Score	Score	CM	Score	Note
+--------      	------	-----	------	----	-----	-----	----	------	-----	-----	-------	-------	------
+feat_thr_plus 	1	163	235	Thr	TGT	0	0	69.5	42.30	27.20	Thr	76.9	
+feat_phe_minus	1	233	161	Phe	GAA	0	0	56.3	24.40	31.90	Phe	70.1	
+feat_leu_intron	1	161	280	Leu	CAA	199	234	54.6	34.80	19.80	Leu	79.0	CI
+feat_leu_intron_minus	1	280	161	Leu	CAA	242	207	54.6	34.80	19.80	Leu	79.0	CI
+feat_ser_intron_minus	1	271	171	Ser	CGA	234	216	42.4	20.10	22.30	Ser	47.2	CI
+feat_leu_long_intron	1	161	340	Leu	CAA	199	294	52.3	32.50	19.80	Leu	79.0	CI
+feat_sec      	1	153	239	SeC	TCA	0	0	34.9	0.00	0.00	SeC	34.9	
+feat_lys_ism  	1	157	242	Lys	CTT	0	0	56.0	15.40	40.60	Cys	60.3	IPD:-75.70
+feat_sup_cta  	1	163	235	Sup	CTA	0	0	69.8	42.60	27.20	Thr	76.9	IPD:-76.90
+feat_sup_tta  	1	163	235	Sup	TTA	0	0	69.1	41.90	27.20	Thr	76.9	IPD:-76.90
+feat_undet_nna	1	163	235	Undet	TCN	0	0	69.3	42.10	27.20	Thr	76.9	
+feat_two_close	1	163	235	Thr	TGT	0	0	69.5	42.30	27.20	Thr	76.9	
+feat_two_close	2	261	334	Arg	TCT	0	0	49.8	32.30	17.50	Arg	52.6	
+feat_abut_strands	1	161	233	Phe	GAA	0	0	56.3	24.40	31.90	Phe	70.1	
+feat_abut_strands	2	254	325	Pro	CGG	0	0	60.7	41.90	18.80	His	63.6	IPD:-20.80
+feat_same_twice	1	161	242	Ser	AGA	0	0	51.6	9.30	42.30	Ser	64.5	pseudo
+feat_same_twice	2	303	384	Ser	AGA	0	0	51.6	9.30	42.30	Ser	64.5	pseudo
+feat_phe_mut5 	1	151	223	Phe	GAA	0	0	42.5	20.50	22.00	Phe	37.0	
+feat_phe_mut8 	1	151	223	Phe	GAA	0	0	42.9	13.20	29.70	Phe	47.3	
+feat_trunc5_d3	1	1  	79 	Ser	AGA	0	0	33.8	1.50	32.30	Ser	41.9	pseudo,trunc_start:3
+feat_trunc3_d3	1	154	229	Ser	AGA	0	0	27.5	0.00	27.50	Ser	39.6	pseudo,trunc_start:3,trunc_end:6
+feat_trunc53  	1	3  	69 	Phe	GAA	0	0	31.4	0.00	31.40	Phe	44.4	pseudo,trunc_start:4,trunc_end:5
+feat_trunc_minus5	1	69 	2  	Phe	GAA	0	0	30.9	9.80	21.10	Phe	44.4	pseudo,trunc_end:8
+feat_exact    	1	1  	73 	Thr	TGT	0	0	69.5	42.30	27.20	Thr	76.9	
+feat_mrum_mix 	1	150	222	Val	GAC	0	0	45.0	22.00	23.00	Trp	45.1	IPD:-2.00
+feat_mrum_mix 	2	458	567	Met	CAT	496	531	85.9	65.60	20.30	Met	115.0	CI
+feat_mrum_mix 	3	377	303	Ile	GAT	0	0	84.5	55.00	29.50	Ile	103.1	
+feat_rna      	1	156	229	Arg	TCT	0	0	49.8	32.30	17.50	Arg	52.6	
+feat_rna_lower	1	156	238	Leu	AAG	0	0	55.5	29.90	25.60	Ser	60.7	IPD:-6.30

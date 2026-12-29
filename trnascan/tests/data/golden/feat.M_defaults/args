@@ -1,0 +1,1 @@
+-c {INSTALL}/tRNAscan-SE.conf --thread 1 -M vert -p mt -o # -f # -m # -b # -j # -a # syn_feat.fa

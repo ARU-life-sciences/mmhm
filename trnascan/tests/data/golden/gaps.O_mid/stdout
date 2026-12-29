@@ -1,0 +1,5 @@
+Status: Running Infernal analysis
+Error: Infernal cmsearch cannot be completed successfully for gaps_flank. {INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2154426.trna > {TMP}/tscan2154426_cm_general.out (Exit Code: 256 Inappropriate ioctl for device)
+Error: Fail to run infernal for gaps_flank
+Error: Infernal cmsearch cannot be completed successfully for gaps_in_trna. {INSTALL}/infernal-1.1.5/src/cmsearch -g --mid --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2154426.trna > {TMP}/tscan2154426_cm_general.out (Exit Code: 256 )
+Error: Fail to run infernal for gaps_in_trna

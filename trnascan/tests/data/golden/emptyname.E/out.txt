@@ -1,0 +1,5 @@
+Sequence     		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	      
+Name         	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Note
+--------     	------	-----	------	----	-----	-----	----	------	------
+before_empty 	1	163	235	Thr	TGT	0	0	78.0	
+after_empty  	1	156	229	Arg	TCT	0	0	75.1	

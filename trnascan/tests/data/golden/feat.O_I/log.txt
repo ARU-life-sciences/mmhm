@@ -1,0 +1,116 @@
+Application: tRNAscan-SE
+User: 
+Host: node-13-17
+
+Start Time: Tue Dec 29 21:08:47 2026
+
+Status: Running Infernal analysis
+Scanning feat_thr_plus
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_thr_plus.tRNA1-ThrTGT:  Infernal type= Thr	 Score= 74.6
+Scanning feat_phe_minus
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_phe_minus.tRNA1-PheGAA:  Infernal type= Phe	 Score= 70.8
+Scanning feat_leu_intron
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_leu_intron.tRNA1-LeuCAA:  Infernal type= Leu	 Score= 72.9
+Scanning feat_leu_intron_minus
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_leu_intron_minus.t1.1: -13.4
+feat_leu_intron_minus.tRNA1-LeuCAA:  Infernal type= Leu	 Score= 72.9
+Scanning feat_ser_intron_minus
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_ser_intron_minus.tRNA1-SerCGA:  Infernal type= Ser	 Score= 64.4
+Scanning feat_leu_long_intron
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_leu_long_intron.t1.2: -13.9
+feat_leu_long_intron.tRNA1-LeuCAA:  Infernal type= Leu	 Score= 70.1
+Scanning feat_sec
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_sec.tRNA1-SupTCA:  Infernal type= Sup	 Score= 43.3
+Scanning feat_lys_ism
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_lys_ism.t1.1: -12.6
+Low cmsearch score for feat_lys_ism.t1.3: -7.2
+feat_lys_ism.tRNA1-LysCTT:  Infernal type= Lys	 Score= 64.5
+Scanning feat_sup_cta
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_sup_cta.tRNA1-SupCTA:  Infernal type= Sup	 Score= 73.9
+Scanning feat_sup_tta
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_sup_tta.tRNA1-SupTTA:  Infernal type= Sup	 Score= 75.0
+Scanning feat_undet_nna
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_undet_nna.tRNA1-UndetTCN:  Infernal type= Undet	 Score= 74.1
+Scanning feat_two_close
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_two_close.tRNA1-ThrTGT:  Infernal type= Thr	 Score= 74.6
+feat_two_close.tRNA2-ArgTCT:  Infernal type= Arg	 Score= 65.9
+Scanning feat_abut_strands
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_abut_strands.t1.1: -16.1
+feat_abut_strands.tRNA1-PheGAA:  Infernal type= Phe	 Score= 70.8
+feat_abut_strands.tRNA2-ProCGG:  Infernal type= Pro	 Score= 59.1
+Scanning feat_same_twice
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_same_twice.t1.3: -14.4
+feat_same_twice.tRNA1-SerAGA:  Infernal type= Ser	 Score= 72.3
+feat_same_twice.tRNA2-SerAGA:  Infernal type= Ser	 Score= 72.3
+Scanning feat_phe_mut5
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_phe_mut5.tRNA1-PheGAA:  Infernal type= Phe	 Score= 61.3
+Scanning feat_phe_mut8
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_phe_mut8.t1.1: -14.9
+feat_phe_mut8.tRNA1-PheGAA:  Infernal type= Phe	 Score= 53.3
+Scanning feat_phe_mut12
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_phe_mut12.t1.1: 13.2
+Scanning feat_phe_mut16
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_phe_mut16.tRNA1-PheGAA:  Infernal type= Phe	 Score= 29.4
+Scanning feat_phe_mut20
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Scanning feat_phe_mut25
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Scanning feat_trunc5_d3
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_trunc5_d3.t1.2: -18.5
+feat_trunc5_d3.tRNA1-SerAGA:  Infernal type= Ser	 Score= 50.1
+Scanning feat_trunc5_d8
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_trunc5_d8.t1.2: -17.6
+feat_trunc5_d8.tRNA1-SerAGA:  Infernal type= Ser	 Score= 40.7
+Scanning feat_trunc3_d3
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_trunc3_d3.t1.1: -17.4
+feat_trunc3_d3.tRNA1-SerAGA:  Infernal type= Ser	 Score= 50.2
+Scanning feat_trunc3_d10
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_trunc3_d10.t1.1: -14.4
+feat_trunc3_d10.tRNA1-SerAGA:  Infernal type= Ser	 Score= 23.3
+Scanning feat_trunc53
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_trunc53.tRNA1-PheGAA:  Infernal type= Phe	 Score= 47.0
+Scanning feat_trunc_minus5
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_trunc_minus5.tRNA1-PheGAA:  Infernal type= Phe	 Score= 44.7
+Scanning feat_exact
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_exact.tRNA1-ThrTGT:  Infernal type= Thr	 Score= 74.6
+Scanning feat_mrum_mix
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_mrum_mix.t1.2: -12.4
+Low cmsearch score for feat_mrum_mix.t1.5: -14.1
+feat_mrum_mix.tRNA1-ValGAC:  Infernal type= Val	 Score= 65.2
+feat_mrum_mix.tRNA2-MetCAT:  Infernal type= Met	 Score= 74.6
+feat_mrum_mix.tRNA3-IleGAT:  Infernal type= Ile	 Score= 68.3
+Scanning feat_rna
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+feat_rna.tRNA1-ArgTCT:  Infernal type= Arg	 Score= 65.9
+Scanning feat_rna_lower
+{INSTALL}/infernal-1.1.5/src/cmsearch -g --nohmm --notrunc --cpu 1 {INSTALL}/lib/models/TRNAinf-1415.cm {TMP}/tscan2253816.trna > {TMP}/tscan2253816_cm_general.out
+Low cmsearch score for feat_rna_lower.t1.2: -16.0
+feat_rna_lower.tRNA1-LeuAAG:  Infernal type= Leu	 Score= 62.2
+
+End Time: Tue Dec 29 21:09:01 2026

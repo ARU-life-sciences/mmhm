@@ -1,0 +1,1 @@
+-c {INSTALL}/tRNAscan-SE.conf --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa syn_emptyname.fa

@@ -1,0 +1,35 @@
+Sequence      		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	HMM	2'Str	Isotype	Isotype	      
+Name          	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Score	Score	CM	Score	Note
+--------      	------	-----	------	----	-----	-----	----	------	-----	-----	-------	-------	------
+feat_thr_plus 	1	163	235	Thr	TGT	0	0	78.3	55.30	23.00	Ile2	82.0	IPD:-6.00
+feat_phe_minus	1	233	161	Phe	GAA	0	0	67.2	38.00	29.20	Phe	83.5	
+feat_leu_intron	1	161	280	Undet	NNN	0	0	61.3	37.30	24.00	Ser	61.1	
+feat_leu_intron_minus	1	280	161	Undet	NNN	0	0	61.3	37.30	24.00	Ser	61.1	
+feat_ser_intron_minus	1	271	171	Ser	CGA	234	216	47.8	31.90	15.90	Ser	57.1	
+feat_leu_long_intron	1	161	340	Undet	NNN	0	0	55.8	31.60	24.20	Ser	60.1	
+feat_sec      	1	153	239	Sup	TCA	0	0	32.2	12.70	19.50	Cys	28.9	IPD:-28.90
+feat_lys_ism  	1	157	242	Lys	CTT	0	0	65.6	32.90	32.70	Tyr	54.3	IPD:-15.80
+feat_sup_cta  	1	163	235	Sup	CTA	0	0	78.6	55.70	22.90	Ile2	82.0	IPD:-82.00
+feat_sup_tta  	1	163	235	Sup	TTA	0	0	78.8	55.80	23.00	Ile2	82.0	IPD:-82.00
+feat_undet_nna	1	163	235	Undet	TCN	0	0	78.3	55.40	22.90	Ile2	82.0	
+feat_two_close	1	163	235	Thr	TGT	0	0	78.3	55.30	23.00	Ile2	82.0	IPD:-6.00
+feat_two_close	2	261	334	Arg	TCT	0	0	63.1	35.30	27.80	Arg	72.5	
+feat_abut_strands	1	161	233	Phe	GAA	0	0	67.2	38.00	29.20	Phe	83.5	
+feat_abut_strands	2	254	325	Pro	CGG	0	0	50.0	26.60	23.40	His	48.0	IPD:-9.40
+feat_same_twice	1	161	242	Ser	AGA	0	0	68.3	39.20	29.10	Ser	73.7	
+feat_same_twice	2	303	384	Ser	AGA	0	0	68.3	39.20	29.10	Ser	73.7	
+feat_phe_mut5 	1	151	223	Phe	GAA	0	0	60.4	34.80	25.60	Phe	63.9	
+feat_phe_mut8 	1	151	223	Phe	GAA	0	0	50.3	29.20	21.10	Phe	66.4	
+feat_phe_mut16	1	149	225	Phe	GAA	0	0	20.8	20.80	0.00	Phe	33.5	pseudo
+feat_trunc5_d3	1	1  	76 	Ser	AGA	0	0	47.1	20.60	26.50	Ser	53.5	trunc_start:3,trunc_end:6
+feat_trunc5_d8	1	1  	71 	Ser	AGA	0	0	40.6	19.60	21.00	Ser	50.3	trunc_start:8,trunc_end:6
+feat_trunc3_d3	1	153	229	Ser	AGA	0	0	49.0	20.60	28.40	Ser	53.5	trunc_start:2,trunc_end:6
+feat_trunc3_d10	1	159	222	Ser	AGA	0	0	20.9	1.30	19.60	Ser	28.2	pseudo,trunc_start:8,trunc_end:13
+feat_trunc53  	1	1  	68 	Phe	GAA	0	0	47.2	18.90	28.30	Phe	65.3	trunc_start:2,trunc_end:6
+feat_trunc_minus5	1	65 	2  	Phe	GAA	0	0	46.9	15.20	31.70	Phe	63.2	trunc_start:4,trunc_end:8
+feat_exact    	1	1  	73 	Thr	TGT	0	0	78.3	55.30	23.00	Ile2	82.0	IPD:-6.00
+feat_mrum_mix 	1	150	222	Val	GAC	0	0	62.4	50.50	11.90	Ala	72.2	IPD:-12.90
+feat_mrum_mix 	2	458	567	Undet	NNN	0	0	68.7	47.50	21.20	Met	73.3	
+feat_mrum_mix 	3	377	303	Ile	GAT	0	0	63.0	34.30	28.70	Ile	74.7	
+feat_rna      	1	156	229	Arg	TCT	0	0	63.1	35.30	27.80	Arg	72.5	
+feat_rna_lower	1	156	238	Leu	AAG	0	0	62.1	45.30	16.80	Ser	66.4	IPD:-29.10

@@ -1,0 +1,35 @@
+
+tRNAscan-SE v.2.0.12 (Nov 2022) - scan sequences for transfer RNAs
+Copyright (C) 2022 Patricia Chan and Todd Lowe
+                   University of California Santa Cruz
+Freely distributed under the GNU General Public License (GPLv3)
+
+------------------------------------------------------------
+Sequence file(s) to search:        syn_emptyname.fa
+Search Mode:                       Eukaryotic
+Results written to:                out.txt
+Output format:                     Tabular
+Searching with:                    Infernal First Pass->Infernal
+Isotype-specific model scan:       Yes
+Covariance model:                  {INSTALL}/lib/models/TRNAinf-euk.cm
+                                   {INSTALL}/lib/models/TRNAinf-euk-SeC.cm
+Infernal first pass cutoff score:  10
+
+Temporary directory:               {TMP}
+tRNA secondary structure
+    predictions saved to:          ss.txt
+tRNA predictions saved to:         out.bed
+tRNA predictions saved to:         out.gff
+Predicted tRNA sequences
+    saved to:                      out.fa
+Isotype specific
+    predictions saved to:          iso.txt
+First-pass results saved in:      fpass.txt
+Search statistics saved in:        stats.txt
+Seqs with 0 hits saved in:         missed.fa
+------------------------------------------------------------
+
+
+Error: Parse failed (sequence file {TMP}/tscan2154549.fa):
+Line 1: no FASTA name found
+

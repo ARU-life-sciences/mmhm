@@ -1,0 +1,15 @@
+Sequence      		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	      
+Name          	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Note
+--------      	------	-----	------	----	-----	-----	----	------	------
+feat_thr_plus 	1	163	235	Thr	TGT	0	0	49.1	
+feat_phe_minus	1	233	161	Phe	GAA	0	0	24.3	
+feat_lys_ism  	1	157	242	Tyr	NNN	0	0	21.2	
+feat_sup_cta  	1	163	235	Thr	NNN	0	0	19.1	
+feat_sup_tta  	1	163	235	Thr	NNN	0	0	24.6	
+feat_undet_nna	1	163	235	Thr	NNN	0	0	23.8	
+feat_two_close	1	163	235	Thr	TGT	0	0	49.1	
+feat_abut_strands	1	161	233	Phe	GAA	0	0	24.3	
+feat_abut_strands	2	257	322	Pro	CGG	0	0	19.8	
+feat_exact    	1	1  	73 	Thr	TGT	0	0	49.1	
+feat_mrum_mix 	1	151	222	Asn	NNN	0	0	21.2	
+feat_rna_lower	1	156	238	Tyr	GTA	0	0	15.3	

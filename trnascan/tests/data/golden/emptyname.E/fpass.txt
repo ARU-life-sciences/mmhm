@@ -1,0 +1,5 @@
+Sequence		tRNA Bounds	tRNA	Anti	
+Name     	tRNA #	Begin	End	Type	Codon	SeqID	SeqLen	Score
+--------	------	-----	---	----	-----	-----	------	-----
+before_empty	1	164	236	???	???	1	400	78.00	Domain
+after_empty	1	157	230	???	???	3	386	75.10	Domain

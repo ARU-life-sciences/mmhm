@@ -1,0 +1,225 @@
+feat_thr_plus.trna1 (163-235)	Length: 73 bp
+Type: Thr	Anticodon: TGT at 34-36 (196-198)	Score: 78.3
+HMM Sc=55.30	Sec struct Sc=23.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTTGTAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_phe_minus.trna1 (233-161)	Length: 73 bp
+Type: Phe	Anticodon: GAA at 34-36 (200-198)	Score: 67.2
+HMM Sc=38.00	Sec struct Sc=29.20
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GCCTCGATAGCTCAGTTGGGAGAGCGTACGACTGAAGATCGTAAGGtCACCAGTTCGATCCTGGTTCGGGGCA
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_leu_intron.trna1 (161-280)	Length: 120 bp
+Type: Undet	Anticodon: NNN at 0-0 (0-0)	Score: 61.3
+HMM Sc=37.30	Sec struct Sc=24.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GCACGGATGGCCGAGTGGTctAAGGCGCCAGACTcaagcgaaatgcttgcctcatgctcgaggtcgactgGGTGTTCTGGTACTCGTATGGGTGCGTGGGTTCGAATCCCACTTCGTGCA
+Str: >>>>>>>..>>>...........<<<.>>>>>...........................................<<<<<.>>>>>><<<<<<..>>>>>.......<<<<<<<<<<<<.
+
+feat_leu_intron_minus.trna1 (280-161)	Length: 120 bp
+Type: Undet	Anticodon: NNN at 0-0 (0-0)	Score: 61.3
+HMM Sc=37.30	Sec struct Sc=24.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GCACGGATGGCCGAGTGGTctAAGGCGCCAGACTcaagcgaaatgcttgcctcatgctcgaggtcgactgGGTGTTCTGGTACTCGTATGGGTGCGTGGGTTCGAATCCCACTTCGTGCA
+Str: >>>>>>>..>>>...........<<<.>>>>>...........................................<<<<<.>>>>>><<<<<<..>>>>>.......<<<<<<<<<<<<.
+
+feat_ser_intron_minus.trna1 (271-171)	Length: 101 bp
+Type: Ser	Anticodon: CGA at 34-36 (238-236)	Score: 47.8
+Possible intron: 38-56 (234-216)
+HMM Sc=31.90	Sec struct Sc=15.90
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: GGCACTATGGCCGAGTGGTtAAGGCGAGAGACTCGAAtggaataaaaagttcggctATCTCTTGGGCTCTGCCCGCGCTGGTTCAAATCCTGCTGGTGTCG
+Str: >>>>>>>..>>>..........<<<.>>>>>..........................<<<<<.>>>>...<<<<..>>.>>.......<<.<<<<<<<<<.
+
+feat_leu_long_intron.trna1 (161-340)	Length: 180 bp
+Type: Undet	Anticodon: NNN at 0-0 (0-0)	Score: 55.8
+HMM Sc=31.60	Sec struct Sc=24.20
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GCACGGATGGCCGAGTGGTctAAGGCGCCAGACTcaagcgaaatgcttgcgagttggggatcctgggttatcttgcgaggggccctaatacgtgataggagatagaggtgctcatgctcgaggtcgactgGGTGTTCTGGTACTCGTATGGGTGCGTGGGTTCGAATCCCACTTCGTGCA
+Str: >>>>>>>..>>>...........<<<.>>>>>.......................................................................................................<<<<<.>>>>>><<<<<<..>>>>>.......<<<<<<<<<<<<.
+
+feat_sec.trna1 (153-239)	Length: 87 bp
+Type: Sup	Anticodon: TCA at 36-38 (188-190)	Score: 32.2
+HMM Sc=12.70	Sec struct Sc=19.50
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    * 
+Seq: GCCCGGATGatCCTCAGTGGTcTGGGGTGCAGGCTTCAAACCTGTAGCTGTCtaGCGACAGAGTGGTTCAATTCCAcCTTTCGGGCG
+Str: >>>>>>>....>>>>........<<<<.>>>>>.......<<<<<..>>>>>..><<<<<<..>>>.......<<<...<<<<<<<.
+
+feat_lys_ism.trna1 (157-242)	Length: 86 bp
+Type: Lys	Anticodon: CTT at 35-37 (191-193)	Score: 65.6
+HMM Sc=32.90	Sec struct Sc=32.70
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: GACACGGTGGCCGAGTGGTttAAGGCATGAGACACTTGATCTCAAACGGTTCTAACCGAaCGCAGGTTCGAATCCTGCCCGTGTCA
+Str: >>>>>>>..>>>...........<<<.>>>>>.......<<<<<..>>>>....<<<<...>>>>>.......<<<<<<<<<<<<.
+
+feat_sup_cta.trna1 (163-235)	Length: 73 bp
+Type: Sup	Anticodon: CTA at 34-36 (196-198)	Score: 78.6
+HMM Sc=55.70	Sec struct Sc=22.90
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTCTAAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_sup_tta.trna1 (163-235)	Length: 73 bp
+Type: Sup	Anticodon: TTA at 34-36 (196-198)	Score: 78.8
+HMM Sc=55.80	Sec struct Sc=23.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTTTAAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_undet_nna.trna1 (163-235)	Length: 73 bp
+Type: Undet	Anticodon: TCN at 34-36 (196-198)	Score: 78.3
+HMM Sc=55.40	Sec struct Sc=22.90
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTTCNAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_two_close.trna1 (163-235)	Length: 73 bp
+Type: Thr	Anticodon: TGT at 34-36 (196-198)	Score: 78.3
+HMM Sc=55.30	Sec struct Sc=23.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTTGTAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_two_close.trna2 (261-334)	Length: 74 bp
+Type: Arg	Anticodon: TCT at 35-37 (295-297)	Score: 63.1
+HMM Sc=35.30	Sec struct Sc=27.80
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: GTCTCTGTGGCGCAATGGAcgAGCGCGCTGGACTTCTAATCCAGAGGtTCTGGGTTCGAGTCCCGGCAGAGATG
+Str: >>>>>>>..>>>>.........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_abut_strands.trna1 (161-233)	Length: 73 bp
+Type: Phe	Anticodon: GAA at 34-36 (194-196)	Score: 67.2
+HMM Sc=38.00	Sec struct Sc=29.20
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GCCTCGATAGCTCAGTTGGGAGAGCGTACGACTGAAGATCGTAAGGtCACCAGTTCGATCCTGGTTCGGGGCA
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_abut_strands.trna2 (254-325)	Length: 72 bp
+Type: Pro	Anticodon: CGG at 33-35 (286-288)	Score: 50.0
+HMM Sc=26.60	Sec struct Sc=23.40
+         *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: GGCCGGATGGTCTAGAGGTATGATTCTCGCTTCGGGTGCGAGAGGtCCCGGGTTCGATTCCCGGTTCGGCCC
+Str: >>>>>>>..>>>.........<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_same_twice.trna1 (161-242)	Length: 82 bp
+Type: Ser	Anticodon: AGA at 34-36 (194-196)	Score: 68.3
+HMM Sc=39.20	Sec struct Sc=29.10
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: GCAGTCATGTCCGAGTGGTtAAGGAGATTGACTAGAAATCAATTGGGCTCTGCCCGCGTAGGTTCGAATCCTGCTGACTGCG
+Str: >>>>>>>..>>>..........<<<.>>>>>.......<<<<<.>>>>...<<<<..>>>>>.......<<<<<<<<<<<<.
+
+feat_same_twice.trna2 (303-384)	Length: 82 bp
+Type: Ser	Anticodon: AGA at 34-36 (336-338)	Score: 68.3
+HMM Sc=39.20	Sec struct Sc=29.10
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: GCAGTCATGTCCGAGTGGTtAAGGAGATTGACTAGAAATCAATTGGGCTCTGCCCGCGTAGGTTCGAATCCTGCTGACTGCG
+Str: >>>>>>>..>>>..........<<<.>>>>>.......<<<<<.>>>>...<<<<..>>>>>.......<<<<<<<<<<<<.
+
+feat_phe_mut5.trna1 (151-223)	Length: 73 bp
+Type: Phe	Anticodon: GAA at 34-36 (184-186)	Score: 60.4
+HMM Sc=34.80	Sec struct Sc=25.60
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GCCTCGATAGCTCAGTTGGGAGGGCGTACGACTGAAGTTCGTAAGGaCGCCAGTTCGATCCTGGTTCGGGGCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_phe_mut8.trna1 (151-223)	Length: 73 bp
+Type: Phe	Anticodon: GAA at 34-36 (184-186)	Score: 50.3
+HMM Sc=29.20	Sec struct Sc=21.10
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GCCTCGATAGCTCAGTTGGGAGAGCATACGACTGAAGGTCGTAAGGtCACCAGTTCGATCCTGGTgCGGGGCA
+Str: >>>>>>...>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<.<<<<<<.
+
+feat_phe_mut16.trna1 (149-225)	Length: 77 bp
+Type: Phe	Anticodon: GAA at 36-38 (184-186)	Score: 20.8
+Possible pseudogene: HMM Sc=20.80	Sec struct Sc=0.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    * 
+Seq: GTGCCTcaTTAGCTCAGTTGTgAAAGCAAACGACTGAAGATCGTAAGGaCACCAGGTCGATCCTGGTtcAGGGCATA
+Str: >>>>>>..>..>>>..........<<<..>>>>.......<<<<......>>>>>.......<<<<<..<<<<<<<.
+
+feat_trunc5_d3.trna1 (1-76)	Length: 76 bp
+Type: Ser	Anticodon: AGA at 31-33 (31-33)	Score: 47.1
+Possible truncation: HMM Sc=20.60	Sec struct Sc=26.50
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: GTCATGTCCGAGTGGTtAAGGAGATTGACTAGAAATCAATTGGGCTCTGCCCGCGTAGGTTCGAATCCTGCTGACT
+Str: >>>>..>>>..........<<<.>>>>>.......<<<<<.>>>>...<<<<..>>>>>.......<<<<<<<<<.
+
+feat_trunc5_d8.trna1 (1-71)	Length: 71 bp
+Type: Ser	Anticodon: AGA at 26-28 (26-28)	Score: 40.6
+Possible truncation: HMM Sc=19.60	Sec struct Sc=21.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: GTCCGAGTGGTtAAGGAGATTGACTAGAAATCAATTGGGCTCTGCCCGCGTAGGTTCGAATCCTGCTGACT
+Str: .>>>..........<<<.>>>>>.......<<<<<.>>>>...<<<<..>>>>>.......<<<<<.....
+
+feat_trunc3_d3.trna1 (153-229)	Length: 77 bp
+Type: Ser	Anticodon: AGA at 32-34 (184-186)	Score: 49.0
+Possible truncation: HMM Sc=20.60	Sec struct Sc=28.40
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    * 
+Seq: AGTCATGTCCGAGTGGTtAAGGAGATTGACTAGAAATCAATTGGGCTCTGCCCGCGTAGGTTCGAATCCTGCTGACT
+Str: >>>>>..>>>..........<<<.>>>>>.......<<<<<.>>>>...<<<<..>>>>>.......<<<<<<<<<<
+
+feat_trunc3_d10.trna1 (159-222)	Length: 64 bp
+Type: Ser	Anticodon: AGA at 26-28 (184-186)	Score: 20.9
+Possible truncation, pseudogene: HMM Sc=1.30	Sec struct Sc=19.60
+         *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: GTCCGAGTGGTtAAGGAGATTGACTAGAAATCAATTGGGCTCTGCCCGCGTAGGTTCGAATCCT
+Str: .>>>..........<<<.>>>>>.......<<<<<.>>>>...<<<<....>>>.......<<<
+
+feat_trunc53.trna1 (1-68)	Length: 68 bp
+Type: Phe	Anticodon: GAA at 32-34 (32-34)	Score: 47.2
+Possible truncation: HMM Sc=18.90	Sec struct Sc=28.30
+         *    |    *    |    *    |    *    |    *    |    *    |    *  
+Seq: CTCGATAGCTCAGTTGGGAGAGCGTACGACTGAAGATCGTAAGGtCACCAGTTCGATCCTGGTTCGGG
+Str: >>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<
+
+feat_trunc_minus5.trna1 (65-2)	Length: 64 bp
+Type: Phe	Anticodon: GAA at 30-32 (36-34)	Score: 46.9
+Possible truncation: HMM Sc=15.20	Sec struct Sc=31.70
+         *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: CGATAGCTCAGTTGGGAGAGCGTACGACTGAAGATCGTAAGGtCACCAGTTCGATCCTGGTTCG
+Str: >>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<
+
+feat_exact.trna1 (1-73)	Length: 73 bp
+Type: Thr	Anticodon: TGT at 34-36 (34-36)	Score: 78.3
+HMM Sc=55.30	Sec struct Sc=23.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTTGTAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_mrum_mix.trna1 (150-222)	Length: 73 bp
+Type: Val	Anticodon: GAC at 34-36 (183-185)	Score: 62.4
+HMM Sc=50.50	Sec struct Sc=11.90
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGGaGCTATAGCTCAATGGCAGAGCGTTTGGCTGACATCCAAAAGGtTATGGGTTCGATTCCCTTTAGCCCCA
+Str: >>>.>>>>..>>>>.......<<<<.>>>>>.......<<<<<.....>.>>>.......<<<.<<<<<<<<.
+
+feat_mrum_mix.trna2 (458-567)	Length: 110 bp
+Type: Undet	Anticodon: NNN at 0-0 (0-0)	Score: 68.7
+HMM Sc=47.50	Sec struct Sc=21.20
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GCCGGGGTGGCTCAGCTGGTtAGAGCGCACGGCTcatagggtaactaagcgtgctctgacttttttcctgGGATACCGTGAGAtCGCGGGTTCGAATCCCGCCCCCGGCA
+Str: >>>>>>>..>>>>.........<<<<.>>>>>...........................................<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_mrum_mix.trna3 (377-303)	Length: 75 bp
+Type: Ile	Anticodon: GAT at 36-38 (342-340)	Score: 63.0
+HMM Sc=34.30	Sec struct Sc=28.70
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: AGGCTAGTGGCACAGCCtGGTcAGCGCGCACGGCTGATAACCGTGAGGtCCTGGGTTCGAATCCCAGCTAGCCTA
+Str: >>>>>>>..>>.>..........<.<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_rna.trna1 (156-229)	Length: 74 bp
+Type: Arg	Anticodon: TCT at 35-37 (190-192)	Score: 63.1
+HMM Sc=35.30	Sec struct Sc=27.80
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: GTCTCTGTGGCGCAATGGAcgAGCGCGCTGGACTTCTAATCCAGAGGtTCTGGGTTCGAGTCCCGGCAGAGATG
+Str: >>>>>>>..>>>>.........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+feat_rna_lower.trna1 (156-238)	Length: 83 bp
+Type: Leu	Anticodon: AAG at 35-37 (190-192)	Score: 62.1
+HMM Sc=45.30	Sec struct Sc=16.80
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGAGAGATGGCCGAGCGGTccAAGGCGCTGGTTTAAGGcAACCAGTAGCTTCGGGGGCGTGGGTTCGAATCCCACTCTCTTCA
+Str: >>>>>>>..>>>...........<<<.>>>>>........<<<<<...>>>><<<<..>>>>>.......<<<<<<<<<<<<.
+

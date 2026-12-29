@@ -1,0 +1,3 @@
+tRNAscanID	Anticodon_predicted_isotype	Ala	Arg	Asn	Asp	Cys	Gln	Glu	Gly	His	Ile	Leu	Lys	Met	Phe	Pro	SeC	Ser	Thr	Trp	Tyr	Val	iMet
+before_empty.trna1	Thr	62.6	63.2	48.1	34.4	77.1	62.4	21.9	36.3	60.9	66.0	28.5	46.4	65.2	39.8	47.1	-999	32.5	93.1	59.9	58.6	61.3	-7.1
+after_empty.trna1	Arg	42.5	89.3	67.8	29.2	48.4	45.1	30.0	38.1	47.4	54.0	11.1	51.0	62.4	24.8	22.6	-999	26.2	65.8	61.6	44.4	49.2	25.7

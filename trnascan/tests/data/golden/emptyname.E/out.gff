@@ -1,0 +1,6 @@
+##gff-version 3
+before_empty	tRNAscan-SE	tRNA	163	235	78.0	+	.	ID=before_empty.trna1;Name=before_empty.tRNA1-ThrTGT;isotype=Thr;anticodon=TGT;gene_biotype=tRNA;
+before_empty	tRNAscan-SE	exon	163	235	.	+	.	ID=before_empty.trna1.exon1;Parent=before_empty.trna1;
+##gff-version 3
+after_empty	tRNAscan-SE	tRNA	156	229	75.1	+	.	ID=after_empty.trna1;Name=after_empty.tRNA1-ArgTCT;isotype=Arg;anticodon=TCT;gene_biotype=tRNA;
+after_empty	tRNAscan-SE	exon	156	229	.	+	.	ID=after_empty.trna1.exon1;Parent=after_empty.trna1;
