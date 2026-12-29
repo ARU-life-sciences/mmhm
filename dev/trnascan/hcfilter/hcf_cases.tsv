@@ -1,0 +1,838 @@
+id	filter	source	args
+ex2.E.t1.euk	euk	ref:ex2.E.t1:out.txt:ss.txt	{STD}
+ex2.E.t1.mito	mito	ref:ex2.E.t1:out.txt:ss.txt	{STD}
+mme_mt.M_mammal.t1.euk	euk	ref:mme_mt.M_mammal.t1:out.txt:ss.txt	{STD}
+mme_mt.M_mammal.t1.mito	mito	ref:mme_mt.M_mammal.t1:out.txt:ss.txt	{STD}
+mme_mt.M_mammal.t1.mito.v1	mito	ref:mme_mt.M_mammal.t1:out.txt:ss.txt	{STD} -r
+mme_mt.M_mammal.t1.mito.v2	mito	ref:mme_mt.M_mammal.t1:out.txt:ss.txt	{STD} -c 50
+mme_mt.M_mammal.t1.mito.v3	mito	ref:mme_mt.M_mammal.t1:out.txt:ss.txt	{STD} -c 0
+ex2.O_full.all.t1.euk	euk	ref:ex2.O_full.all.t1:out.txt:ss.txt	{STD}
+ex2.O_full.all.t1.mito	mito	ref:ex2.O_full.all.t1:out.txt:ss.txt	{STD}
+ex1.E.t1.euk	euk	ref:ex1.E.t1:out.txt:ss.txt	{STD}
+ex1.E.t1.mito	mito	ref:ex1.E.t1:out.txt:ss.txt	{STD}
+ex1.E_mid.t1.euk	euk	ref:ex1.E_mid.t1:out.txt:ss.txt	{STD}
+ex1.E_mid.t1.mito	mito	ref:ex1.E_mid.t1:out.txt:ss.txt	{STD}
+ex1.E_max.t1.euk	euk	ref:ex1.E_max.t1:out.txt:ss.txt	{STD}
+ex1.E_max.t1.mito	mito	ref:ex1.E_max.t1:out.txt:ss.txt	{STD}
+ex2.E_mid.t1.euk	euk	ref:ex2.E_mid.t1:out.txt:ss.txt	{STD}
+ex2.E_mid.t1.mito	mito	ref:ex2.E_mid.t1:out.txt:ss.txt	{STD}
+ex2.E_max.t1.euk	euk	ref:ex2.E_max.t1:out.txt:ss.txt	{STD}
+ex2.E_max.t1.mito	mito	ref:ex2.E_max.t1:out.txt:ss.txt	{STD}
+ath_pltd.O_mid.t1.euk	euk	ref:ath_pltd.O_mid.t1:out.txt:ss.txt	{STD}
+ath_pltd.O_mid.t1.mito	mito	ref:ath_pltd.O_mid.t1:out.txt:ss.txt	{STD}
+ath_pltd.O_full.t1.euk	euk	ref:ath_pltd.O_full.t1:out.txt:ss.txt	{STD}
+ath_pltd.O_full.t1.mito	mito	ref:ath_pltd.O_full.t1:out.txt:ss.txt	{STD}
+mpo_pltd.O_mid.t1.euk	euk	ref:mpo_pltd.O_mid.t1:out.txt:ss.txt	{STD}
+mpo_pltd.O_mid.t1.mito	mito	ref:mpo_pltd.O_mid.t1:out.txt:ss.txt	{STD}
+mpo_pltd.O_full.t1.euk	euk	ref:mpo_pltd.O_full.t1:out.txt:ss.txt	{STD}
+mpo_pltd.O_full.t1.mito	mito	ref:mpo_pltd.O_full.t1:out.txt:ss.txt	{STD}
+ath_mito.O_mid.t1.euk	euk	ref:ath_mito.O_mid.t1:out.txt:ss.txt	{STD}
+ath_mito.O_mid.t1.mito	mito	ref:ath_mito.O_mid.t1:out.txt:ss.txt	{STD}
+ath_mito.O_full.t1.euk	euk	ref:ath_mito.O_full.t1:out.txt:ss.txt	{STD}
+ath_mito.O_full.t1.mito	mito	ref:ath_mito.O_full.t1:out.txt:ss.txt	{STD}
+bvu_mito.O_mid.t1.euk	euk	ref:bvu_mito.O_mid.t1:out.txt:ss.txt	{STD}
+bvu_mito.O_mid.t1.mito	mito	ref:bvu_mito.O_mid.t1:out.txt:ss.txt	{STD}
+bvu_mito.O_full.t1.euk	euk	ref:bvu_mito.O_full.t1:out.txt:ss.txt	{STD}
+bvu_mito.O_full.t1.mito	mito	ref:bvu_mito.O_full.t1:out.txt:ss.txt	{STD}
+vvi_mito.O_mid.t1.euk	euk	ref:vvi_mito.O_mid.t1:out.txt:ss.txt	{STD}
+vvi_mito.O_mid.t1.mito	mito	ref:vvi_mito.O_mid.t1:out.txt:ss.txt	{STD}
+vvi_mito.O_full.t1.euk	euk	ref:vvi_mito.O_full.t1:out.txt:ss.txt	{STD}
+vvi_mito.O_full.t1.mito	mito	ref:vvi_mito.O_full.t1:out.txt:ss.txt	{STD}
+oatk_a50.O_mid.t1.euk	euk	ref:oatk_a50.O_mid.t1:out.txt:ss.txt	{STD}
+oatk_a50.O_mid.t1.mito	mito	ref:oatk_a50.O_mid.t1:out.txt:ss.txt	{STD}
+oatk_a50.O_full.t1.euk	euk	ref:oatk_a50.O_full.t1:out.txt:ss.txt	{STD}
+oatk_a50.O_full.t1.mito	mito	ref:oatk_a50.O_full.t1:out.txt:ss.txt	{STD}
+mme_mt.M_vert.t1.euk	euk	ref:mme_mt.M_vert.t1:out.txt:ss.txt	{STD}
+mme_mt.M_vert.t1.mito	mito	ref:mme_mt.M_vert.t1:out.txt:ss.txt	{STD}
+mme_mt.M_vert.t1.mito.v1	mito	ref:mme_mt.M_vert.t1:out.txt:ss.txt	{STD} -r
+mme_mt.M_vert.t1.mito.v2	mito	ref:mme_mt.M_vert.t1:out.txt:ss.txt	{STD} -c 50
+mme_mt.M_vert.t1.mito.v3	mito	ref:mme_mt.M_vert.t1:out.txt:ss.txt	{STD} -c 0
+mme_mt.M_mammal_max.t1.euk	euk	ref:mme_mt.M_mammal_max.t1:out.txt:ss.txt	{STD}
+mme_mt.M_mammal_max.t1.mito	mito	ref:mme_mt.M_mammal_max.t1:out.txt:ss.txt	{STD}
+mme_mt.M_mammal_max.t1.mito.v1	mito	ref:mme_mt.M_mammal_max.t1:out.txt:ss.txt	{STD} -r
+mme_mt.M_mammal_max.t1.mito.v2	mito	ref:mme_mt.M_mammal_max.t1:out.txt:ss.txt	{STD} -c 50
+mme_mt.M_mammal_max.t1.mito.v3	mito	ref:mme_mt.M_mammal_max.t1:out.txt:ss.txt	{STD} -c 0
+mme_mt.O_full.t1.euk	euk	ref:mme_mt.O_full.t1:out.txt:ss.txt	{STD}
+mme_mt.O_full.t1.mito	mito	ref:mme_mt.O_full.t1:out.txt:ss.txt	{STD}
+mrum.B.t1.euk	euk	ref:mrum.B.t1:out.txt:ss.txt	{STD}
+mrum.B.t1.mito	mito	ref:mrum.B.t1:out.txt:ss.txt	{STD}
+mrum.B_mid.t1.euk	euk	ref:mrum.B_mid.t1:out.txt:ss.txt	{STD}
+mrum.B_mid.t1.mito	mito	ref:mrum.B_mid.t1:out.txt:ss.txt	{STD}
+mrum.A.t1.euk	euk	ref:mrum.A.t1:out.txt:ss.txt	{STD}
+mrum.A.t1.mito	mito	ref:mrum.A.t1:out.txt:ss.txt	{STD}
+mrum.B_max.t1.euk	euk	ref:mrum.B_max.t1:out.txt:ss.txt	{STD}
+mrum.B_max.t1.mito	mito	ref:mrum.B_max.t1:out.txt:ss.txt	{STD}
+ado8.E.t1.euk	euk	ref:ado8.E.t1:out.txt:ss.txt	{STD}
+ado8.E.t1.mito	mito	ref:ado8.E.t1:out.txt:ss.txt	{STD}
+ado8.E_mid.t1.euk	euk	ref:ado8.E_mid.t1:out.txt:ss.txt	{STD}
+ado8.E_mid.t1.mito	mito	ref:ado8.E_mid.t1:out.txt:ss.txt	{STD}
+vvi_mito.O_full.t4.euk	euk	ref:vvi_mito.O_full.t4:out.txt:ss.txt	{STD}
+vvi_mito.O_full.t4.mito	mito	ref:vvi_mito.O_full.t4:out.txt:ss.txt	{STD}
+oatk_a50.O_full.t4.euk	euk	ref:oatk_a50.O_full.t4:out.txt:ss.txt	{STD}
+oatk_a50.O_full.t4.mito	mito	ref:oatk_a50.O_full.t4:out.txt:ss.txt	{STD}
+mrum.B.t4.euk	euk	ref:mrum.B.t4:out.txt:ss.txt	{STD}
+mrum.B.t4.mito	mito	ref:mrum.B.t4:out.txt:ss.txt	{STD}
+ado8.E.t4.euk	euk	ref:ado8.E.t4:out.txt:ss.txt	{STD}
+ado8.E.t4.mito	mito	ref:ado8.E.t4:out.txt:ss.txt	{STD}
+sqv8.E.t1.euk	euk	ref:sqv8.E.t1:out.txt:ss.txt	{STD}
+sqv8.E.t1.mito	mito	ref:sqv8.E.t1:out.txt:ss.txt	{STD}
+sqv8.E_mid.t1.euk	euk	ref:sqv8.E_mid.t1:out.txt:ss.txt	{STD}
+sqv8.E_mid.t1.mito	mito	ref:sqv8.E_mid.t1:out.txt:ss.txt	{STD}
+sqv_unpl35.E.t1.euk	euk	ref:sqv_unpl35.E.t1:out.txt:ss.txt	{STD}
+sqv_unpl35.E.t1.mito	mito	ref:sqv_unpl35.E.t1:out.txt:ss.txt	{STD}
+sqv_mt.M_mammal.t1.euk	euk	ref:sqv_mt.M_mammal.t1:out.txt:ss.txt	{STD}
+sqv_mt.M_mammal.t1.mito	mito	ref:sqv_mt.M_mammal.t1:out.txt:ss.txt	{STD}
+sqv_mt.M_mammal.t1.mito.v1	mito	ref:sqv_mt.M_mammal.t1:out.txt:ss.txt	{STD} -r
+sqv_mt.M_mammal.t1.mito.v2	mito	ref:sqv_mt.M_mammal.t1:out.txt:ss.txt	{STD} -c 50
+sqv_mt.M_mammal.t1.mito.v3	mito	ref:sqv_mt.M_mammal.t1:out.txt:ss.txt	{STD} -c 0
+sqv_mt.M_vert.t1.euk	euk	ref:sqv_mt.M_vert.t1:out.txt:ss.txt	{STD}
+sqv_mt.M_vert.t1.mito	mito	ref:sqv_mt.M_vert.t1:out.txt:ss.txt	{STD}
+sqv_mt.M_vert.t1.mito.v1	mito	ref:sqv_mt.M_vert.t1:out.txt:ss.txt	{STD} -r
+sqv_mt.M_vert.t1.mito.v2	mito	ref:sqv_mt.M_vert.t1:out.txt:ss.txt	{STD} -c 50
+sqv_mt.M_vert.t1.mito.v3	mito	ref:sqv_mt.M_vert.t1:out.txt:ss.txt	{STD} -c 0
+NC_001320.1.pltd.O_mid.t1.euk	euk	ref:NC_001320.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_001320.1.pltd.O_mid.t1.mito	mito	ref:NC_001320.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_001631.1.pltd.O_mid.t1.euk	euk	ref:NC_001631.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_001631.1.pltd.O_mid.t1.mito	mito	ref:NC_001631.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_001666.2.pltd.O_mid.t1.euk	euk	ref:NC_001666.2.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_001666.2.pltd.O_mid.t1.mito	mito	ref:NC_001666.2.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_001879.2.pltd.O_mid.t1.euk	euk	ref:NC_001879.2.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_001879.2.pltd.O_mid.t1.mito	mito	ref:NC_001879.2.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_002202.1.pltd.O_mid.t1.euk	euk	ref:NC_002202.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_002202.1.pltd.O_mid.t1.mito	mito	ref:NC_002202.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_004766.1.pltd.O_mid.t1.euk	euk	ref:NC_004766.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_004766.1.pltd.O_mid.t1.mito	mito	ref:NC_004766.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_005086.1.pltd.O_mid.t1.euk	euk	ref:NC_005086.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_005086.1.pltd.O_mid.t1.mito	mito	ref:NC_005086.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_005087.2.pltd.O_mid.t1.euk	euk	ref:NC_005087.2.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_005087.2.pltd.O_mid.t1.mito	mito	ref:NC_005087.2.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_006581.1.mito.O_mid.t1.euk	euk	ref:NC_006581.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_006581.1.mito.O_mid.t1.mito	mito	ref:NC_006581.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_007942.1.pltd.O_mid.t1.euk	euk	ref:NC_007942.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_007942.1.pltd.O_mid.t1.mito	mito	ref:NC_007942.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_007957.1.pltd.O_mid.t1.euk	euk	ref:NC_007957.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_007957.1.pltd.O_mid.t1.mito	mito	ref:NC_007957.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_007982.1.mito.O_mid.t1.euk	euk	ref:NC_007982.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_007982.1.mito.O_mid.t1.mito	mito	ref:NC_007982.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_008326.1.pltd.O_mid.t1.euk	euk	ref:NC_008326.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_008326.1.pltd.O_mid.t1.mito	mito	ref:NC_008326.1.pltd.O_mid.t1:out.txt:ss.txt	{STD}
+NC_011033.1.mito.O_mid.t1.euk	euk	ref:NC_011033.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_011033.1.mito.O_mid.t1.mito	mito	ref:NC_011033.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_014487.1.mito.O_mid.t1.euk	euk	ref:NC_014487.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_014487.1.mito.O_mid.t1.mito	mito	ref:NC_014487.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_016740.1.mito.O_mid.t1.euk	euk	ref:NC_016740.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_016740.1.mito.O_mid.t1.mito	mito	ref:NC_016740.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_017855.1.mito.O_mid.t1.euk	euk	ref:NC_017855.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_017855.1.mito.O_mid.t1.mito	mito	ref:NC_017855.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_020455.1.mito.O_mid.t1.euk	euk	ref:NC_020455.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_020455.1.mito.O_mid.t1.mito	mito	ref:NC_020455.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_021152.1.mito.O_mid.t1.euk	euk	ref:NC_021152.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+NC_021152.1.mito.O_mid.t1.mito	mito	ref:NC_021152.1.mito.O_mid.t1:out.txt:ss.txt	{STD}
+oatk_a33.O_mid.t1.euk	euk	ref:oatk_a33.O_mid.t1:out.txt:ss.txt	{STD}
+oatk_a33.O_mid.t1.mito	mito	ref:oatk_a33.O_mid.t1:out.txt:ss.txt	{STD}
+oatk_a62.O_mid.t1.euk	euk	ref:oatk_a62.O_mid.t1:out.txt:ss.txt	{STD}
+oatk_a62.O_mid.t1.mito	mito	ref:oatk_a62.O_mid.t1:out.txt:ss.txt	{STD}
+oatk_a145.O_mid.t1.euk	euk	ref:oatk_a145.O_mid.t1:out.txt:ss.txt	{STD}
+oatk_a145.O_mid.t1.mito	mito	ref:oatk_a145.O_mid.t1:out.txt:ss.txt	{STD}
+oatk_a193.O_mid.t1.euk	euk	ref:oatk_a193.O_mid.t1:out.txt:ss.txt	{STD}
+oatk_a193.O_mid.t1.mito	mito	ref:oatk_a193.O_mid.t1:out.txt:ss.txt	{STD}
+feat.E.euk	euk	ref:feat.E:out.txt:ss.txt	{STD}
+feat.E.mito	mito	ref:feat.E:out.txt:ss.txt	{STD}
+feat.E_H_y_detail.euk	euk	ref:feat.E_H_y_detail:out.txt:ss.txt	{STD}
+feat.E_H_y_detail.mito	mito	ref:feat.E_H_y_detail:out.txt:ss.txt	{STD}
+feat.E_H_y_detail.euk.v1	euk	ref:feat.E_H_y_detail:out.txt:ss.txt	{STD} -r
+feat.E_H_y_detail.euk.v2	euk	ref:feat.E_H_y_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+feat.E_H_y_detail.euk.v3	euk	ref:feat.E_H_y_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+feat.E_H_y_detail.euk.v4	euk	ref:feat.E_H_y_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+feat.E_H_y_detail.euk.v5	euk	ref:feat.E_H_y_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+feat.E_brief.euk	euk	ref:feat.E_brief:out.txt:ss.txt	{STD}
+feat.E_brief.mito	mito	ref:feat.E_brief:out.txt:ss.txt	{STD}
+feat.E_D.euk	euk	ref:feat.E_D:out.txt:ss.txt	{STD}
+feat.E_D.mito	mito	ref:feat.E_D:out.txt:ss.txt	{STD}
+feat.E_mid.euk	euk	ref:feat.E_mid:out.txt:ss.txt	{STD}
+feat.E_mid.mito	mito	ref:feat.E_mid:out.txt:ss.txt	{STD}
+feat.E_max.euk	euk	ref:feat.E_max:out.txt:ss.txt	{STD}
+feat.E_max.mito	mito	ref:feat.E_max:out.txt:ss.txt	{STD}
+feat.E_I.euk	euk	ref:feat.E_I:out.txt:ss.txt	{STD}
+feat.E_I.mito	mito	ref:feat.E_I:out.txt:ss.txt	{STD}
+feat.B.euk	euk	ref:feat.B:out.txt:ss.txt	{STD}
+feat.B.mito	mito	ref:feat.B:out.txt:ss.txt	{STD}
+feat.B.euk.v1	euk	ref:feat.B:out.txt:ss.txt	{STD} -r
+feat.B.euk.v2	euk	ref:feat.B:out.txt:ss.txt	{STD} -c1 60 -m1 20
+feat.B.euk.v3	euk	ref:feat.B:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+feat.B.euk.v4	euk	ref:feat.B:out.txt:ss.txt	{STD} -e2 75 -x 80
+feat.B.euk.v5	euk	ref:feat.B:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+feat.B_mid.euk	euk	ref:feat.B_mid:out.txt:ss.txt	{STD}
+feat.B_mid.mito	mito	ref:feat.B_mid:out.txt:ss.txt	{STD}
+feat.A.euk	euk	ref:feat.A:out.txt:ss.txt	{STD}
+feat.A.mito	mito	ref:feat.A:out.txt:ss.txt	{STD}
+feat.A.euk.v1	euk	ref:feat.A:out.txt:ss.txt	{STD} -r
+feat.A.euk.v2	euk	ref:feat.A:out.txt:ss.txt	{STD} -c1 60 -m1 20
+feat.A.euk.v3	euk	ref:feat.A:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+feat.A.euk.v4	euk	ref:feat.A:out.txt:ss.txt	{STD} -e2 75 -x 80
+feat.A.euk.v5	euk	ref:feat.A:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+feat.A_max.euk	euk	ref:feat.A_max:out.txt:ss.txt	{STD}
+feat.A_max.mito	mito	ref:feat.A_max:out.txt:ss.txt	{STD}
+feat.G.euk	euk	ref:feat.G:out.txt:ss.txt	{STD}
+feat.G.mito	mito	ref:feat.G:out.txt:ss.txt	{STD}
+feat.G.euk.v1	euk	ref:feat.G:out.txt:ss.txt	{STD} -r
+feat.G.euk.v2	euk	ref:feat.G:out.txt:ss.txt	{STD} -c1 60 -m1 20
+feat.G.euk.v3	euk	ref:feat.G:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+feat.G.euk.v4	euk	ref:feat.G:out.txt:ss.txt	{STD} -e2 75 -x 80
+feat.G.euk.v5	euk	ref:feat.G:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+feat.G_mid.euk	euk	ref:feat.G_mid:out.txt:ss.txt	{STD}
+feat.G_mid.mito	mito	ref:feat.G_mid:out.txt:ss.txt	{STD}
+feat.O_I.euk	euk	ref:feat.O_I:out.txt:ss.txt	{STD}
+feat.O_I.mito	mito	ref:feat.O_I:out.txt:ss.txt	{STD}
+feat.O_I.euk.v1	euk	ref:feat.O_I:out.txt:ss.txt	{STD} -r
+feat.O_I.euk.v2	euk	ref:feat.O_I:out.txt:ss.txt	{STD} -c1 60 -m1 20
+feat.O_I.euk.v3	euk	ref:feat.O_I:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+feat.O_I.euk.v4	euk	ref:feat.O_I:out.txt:ss.txt	{STD} -e2 75 -x 80
+feat.O_I.euk.v5	euk	ref:feat.O_I:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+feat.O_I_mid.euk	euk	ref:feat.O_I_mid:out.txt:ss.txt	{STD}
+feat.O_I_mid.mito	mito	ref:feat.O_I_mid:out.txt:ss.txt	{STD}
+feat.O_I_max.euk	euk	ref:feat.O_I_max:out.txt:ss.txt	{STD}
+feat.O_I_max.mito	mito	ref:feat.O_I_max:out.txt:ss.txt	{STD}
+feat.O_alone.euk	euk	ref:feat.O_alone:out.txt:ss.txt	{STD}
+feat.O_alone.mito	mito	ref:feat.O_alone:out.txt:ss.txt	{STD}
+feat.M_mammal.euk	euk	ref:feat.M_mammal:out.txt:ss.txt	{STD}
+feat.M_mammal.mito	mito	ref:feat.M_mammal:out.txt:ss.txt	{STD}
+feat.M_mammal.mito.v1	mito	ref:feat.M_mammal:out.txt:ss.txt	{STD} -r
+feat.M_mammal.mito.v2	mito	ref:feat.M_mammal:out.txt:ss.txt	{STD} -c 50
+feat.M_mammal.mito.v3	mito	ref:feat.M_mammal:out.txt:ss.txt	{STD} -c 0
+feat.M_vert.euk	euk	ref:feat.M_vert:out.txt:ss.txt	{STD}
+feat.M_vert.mito	mito	ref:feat.M_vert:out.txt:ss.txt	{STD}
+feat.M_vert.mito.v1	mito	ref:feat.M_vert:out.txt:ss.txt	{STD} -r
+feat.M_vert.mito.v2	mito	ref:feat.M_vert:out.txt:ss.txt	{STD} -c 50
+feat.M_vert.mito.v3	mito	ref:feat.M_vert:out.txt:ss.txt	{STD} -c 0
+feat.M_vert_max.euk	euk	ref:feat.M_vert_max:out.txt:ss.txt	{STD}
+feat.M_vert_max.mito	mito	ref:feat.M_vert_max:out.txt:ss.txt	{STD}
+feat.M_vert_max.mito.v1	mito	ref:feat.M_vert_max:out.txt:ss.txt	{STD} -r
+feat.M_vert_max.mito.v2	mito	ref:feat.M_vert_max:out.txt:ss.txt	{STD} -c 50
+feat.M_vert_max.mito.v3	mito	ref:feat.M_vert_max:out.txt:ss.txt	{STD} -c 0
+feat.M_mammal_upper.euk	euk	ref:feat.M_mammal_upper:out.txt:ss.txt	{STD}
+feat.M_mammal_upper.mito	mito	ref:feat.M_mammal_upper:out.txt:ss.txt	{STD}
+feat.M_mammal_upper.mito.v1	mito	ref:feat.M_mammal_upper:out.txt:ss.txt	{STD} -r
+feat.M_mammal_upper.mito.v2	mito	ref:feat.M_mammal_upper:out.txt:ss.txt	{STD} -c 50
+feat.M_mammal_upper.mito.v3	mito	ref:feat.M_mammal_upper:out.txt:ss.txt	{STD} -c 0
+feat.E_mt_mammal.euk	euk	ref:feat.E_mt_mammal:out.txt:ss.txt	{STD}
+feat.E_mt_mammal.mito	mito	ref:feat.E_mt_mammal:out.txt:ss.txt	{STD}
+feat.E_mt_mammal.euk.v1	euk	ref:feat.E_mt_mammal:out.txt:ss.txt	{STD} -r
+feat.E_mt_mammal.euk.v2	euk	ref:feat.E_mt_mammal:out.txt:ss.txt	{STD} -c1 60 -m1 20
+feat.E_mt_mammal.euk.v3	euk	ref:feat.E_mt_mammal:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+feat.E_mt_mammal.euk.v4	euk	ref:feat.E_mt_mammal:out.txt:ss.txt	{STD} -e2 75 -x 80
+feat.E_mt_mammal.euk.v5	euk	ref:feat.E_mt_mammal:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+feat.E_mt_vert.euk	euk	ref:feat.E_mt_vert:out.txt:ss.txt	{STD}
+feat.E_mt_vert.mito	mito	ref:feat.E_mt_vert:out.txt:ss.txt	{STD}
+feat.U.euk	euk	ref:feat.U:out.txt:ss.txt	{STD}
+feat.U.mito	mito	ref:feat.U:out.txt:ss.txt	{STD}
+feat.U.euk.v1	euk	ref:feat.U:out.txt:ss.txt	{STD} -r
+feat.U.euk.v2	euk	ref:feat.U:out.txt:ss.txt	{STD} -c1 60 -m1 20
+feat.U.euk.v3	euk	ref:feat.U:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+feat.U.euk.v4	euk	ref:feat.U:out.txt:ss.txt	{STD} -e2 75 -x 80
+feat.U.euk.v5	euk	ref:feat.U:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+feat.E_X10.euk	euk	ref:feat.E_X10:out.txt:ss.txt	{STD}
+feat.E_X10.mito	mito	ref:feat.E_X10:out.txt:ss.txt	{STD}
+feat.E_X50.euk	euk	ref:feat.E_X50:out.txt:ss.txt	{STD}
+feat.E_X50.mito	mito	ref:feat.E_X50:out.txt:ss.txt	{STD}
+feat.E_X1000.euk	euk	ref:feat.E_X1000:out.txt:ss.txt	{STD}
+feat.E_X1000.mito	mito	ref:feat.E_X1000:out.txt:ss.txt	{STD}
+feat.O_X10.euk	euk	ref:feat.O_X10:out.txt:ss.txt	{STD}
+feat.O_X10.mito	mito	ref:feat.O_X10:out.txt:ss.txt	{STD}
+feat.M_X50.euk	euk	ref:feat.M_X50:out.txt:ss.txt	{STD}
+feat.M_X50.mito	mito	ref:feat.M_X50:out.txt:ss.txt	{STD}
+feat.M_X50.mito.v1	mito	ref:feat.M_X50:out.txt:ss.txt	{STD} -r
+feat.M_X50.mito.v2	mito	ref:feat.M_X50:out.txt:ss.txt	{STD} -c 50
+feat.M_X50.mito.v3	mito	ref:feat.M_X50:out.txt:ss.txt	{STD} -c 0
+feat.E_z20.euk	euk	ref:feat.E_z20:out.txt:ss.txt	{STD}
+feat.E_z20.mito	mito	ref:feat.E_z20:out.txt:ss.txt	{STD}
+feat.E_z0.euk	euk	ref:feat.E_z0:out.txt:ss.txt	{STD}
+feat.E_z0.mito	mito	ref:feat.E_z0:out.txt:ss.txt	{STD}
+feat.E_z1000.euk	euk	ref:feat.E_z1000:out.txt:ss.txt	{STD}
+feat.E_z1000.mito	mito	ref:feat.E_z1000:out.txt:ss.txt	{STD}
+feat.E_q.euk	euk	ref:feat.E_q:out.txt:ss.txt	{STD}
+feat.E_q.mito	mito	ref:feat.E_q:out.txt:ss.txt	{STD}
+feat.E_d.euk	euk	ref:feat.E_d:out.txt:ss.txt	{STD}
+feat.E_d.mito	mito	ref:feat.E_d:out.txt:ss.txt	{STD}
+feat.E_d_l.euk	euk	ref:feat.E_d_l:out.txt:ss.txt	{STD}
+feat.E_d_l.mito	mito	ref:feat.E_d_l:out.txt:ss.txt	{STD}
+feat.E_defaults.euk	euk	ref:feat.E_defaults:syn_feat.out:syn_feat.ss	{STD}
+feat.E_defaults.mito	mito	ref:feat.E_defaults:syn_feat.out:syn_feat.ss	{STD}
+feat.E_prefix.euk	euk	ref:feat.E_prefix:myrun.out:myrun.ss	{STD}
+feat.E_prefix.mito	mito	ref:feat.E_prefix:myrun.out:myrun.ss	{STD}
+feat.M_defaults.euk	euk	ref:feat.M_defaults:mt.out:mt.ss	{STD}
+feat.M_defaults.mito	mito	ref:feat.M_defaults:mt.out:mt.ss	{STD}
+feat.M_defaults.mito.v1	mito	ref:feat.M_defaults:mt.out:mt.ss	{STD} -r
+feat.M_defaults.mito.v2	mito	ref:feat.M_defaults:mt.out:mt.ss	{STD} -c 50
+feat.M_defaults.mito.v3	mito	ref:feat.M_defaults:mt.out:mt.ss	{STD} -c 0
+feat.E_match.euk	euk	ref:feat.E_match:out.txt:ss.txt	{STD}
+feat.E_match.mito	mito	ref:feat.E_match:out.txt:ss.txt	{STD}
+feat.E_match_q.euk	euk	ref:feat.E_match_q:out.txt:ss.txt	{STD}
+feat.E_match_q.mito	mito	ref:feat.E_match_q:out.txt:ss.txt	{STD}
+feat.E_match_none.euk	euk	ref:feat.E_match_none:out.txt:ss.txt	{STD}
+feat.E_match_none.mito	mito	ref:feat.E_match_none:out.txt:ss.txt	{STD}
+feat.O_match.euk	euk	ref:feat.O_match:out.txt:ss.txt	{STD}
+feat.O_match.mito	mito	ref:feat.O_match:out.txt:ss.txt	{STD}
+feat.O_match_none.euk	euk	ref:feat.O_match_none:out.txt:ss.txt	{STD}
+feat.O_match_none.mito	mito	ref:feat.O_match_none:out.txt:ss.txt	{STD}
+feat.E_search.euk	euk	ref:feat.E_search:out.txt:ss.txt	{STD}
+feat.E_search.mito	mito	ref:feat.E_search:out.txt:ss.txt	{STD}
+feat.M_search.euk	euk	ref:feat.M_search:out.txt:ss.txt	{STD}
+feat.M_search.mito	mito	ref:feat.M_search:out.txt:ss.txt	{STD}
+feat.M_search.mito.v1	mito	ref:feat.M_search:out.txt:ss.txt	{STD} -r
+feat.M_search.mito.v2	mito	ref:feat.M_search:out.txt:ss.txt	{STD} -c 50
+feat.M_search.mito.v3	mito	ref:feat.M_search:out.txt:ss.txt	{STD} -c 0
+feat.E_codons.euk	euk	ref:feat.E_codons:out.txt:ss.txt	{STD}
+feat.E_codons.mito	mito	ref:feat.E_codons:out.txt:ss.txt	{STD}
+feat.E_codons.euk.v1	euk	ref:feat.E_codons:out.txt:ss.txt	{STD} -r
+feat.E_codons.euk.v2	euk	ref:feat.E_codons:out.txt:ss.txt	{STD} -c1 60 -m1 20
+feat.E_codons.euk.v3	euk	ref:feat.E_codons:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+feat.E_codons.euk.v4	euk	ref:feat.E_codons:out.txt:ss.txt	{STD} -e2 75 -x 80
+feat.E_codons.euk.v5	euk	ref:feat.E_codons:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+feat.M_codons.euk	euk	ref:feat.M_codons:out.txt:ss.txt	{STD}
+feat.M_codons.mito	mito	ref:feat.M_codons:out.txt:ss.txt	{STD}
+feat.M_codons.mito.v1	mito	ref:feat.M_codons:out.txt:ss.txt	{STD} -r
+feat.M_codons.mito.v2	mito	ref:feat.M_codons:out.txt:ss.txt	{STD} -c 50
+feat.M_codons.mito.v3	mito	ref:feat.M_codons:out.txt:ss.txt	{STD} -c 0
+feat.E_acedb.euk	euk	ref:feat.E_acedb:out.txt:ss.txt	{STD}
+feat.E_acedb.mito	mito	ref:feat.E_acedb:out.txt:ss.txt	{STD}
+feat.O_acedb.euk	euk	ref:feat.O_acedb:out.txt:ss.txt	{STD}
+feat.O_acedb.mito	mito	ref:feat.O_acedb:out.txt:ss.txt	{STD}
+feat.E_isocm_off.euk	euk	ref:feat.E_isocm_off:out.txt:ss.txt	{STD}
+feat.E_isocm_off.mito	mito	ref:feat.E_isocm_off:out.txt:ss.txt	{STD}
+feat.B_isocm_off.euk	euk	ref:feat.B_isocm_off:out.txt:ss.txt	{STD}
+feat.B_isocm_off.mito	mito	ref:feat.B_isocm_off:out.txt:ss.txt	{STD}
+feat.E_isocm_on.euk	euk	ref:feat.E_isocm_on:out.txt:ss.txt	{STD}
+feat.E_isocm_on.mito	mito	ref:feat.E_isocm_on:out.txt:ss.txt	{STD}
+feat.E_w.euk	euk	ref:feat.E_w:out.txt:ss.txt	{STD}
+feat.E_w.mito	mito	ref:feat.E_w:out.txt:ss.txt	{STD}
+feat.E_Y.euk	euk	ref:feat.E_Y:out.txt:ss.txt	{STD}
+feat.E_Y.mito	mito	ref:feat.E_Y:out.txt:ss.txt	{STD}
+feat.E_len.euk	euk	ref:feat.E_len:out.txt:ss.txt	{STD}
+feat.E_len.mito	mito	ref:feat.E_len:out.txt:ss.txt	{STD}
+feat.E_v.euk	euk	ref:feat.E_v:out.txt:ss.txt	{STD}
+feat.E_v.mito	mito	ref:feat.E_v:out.txt:ss.txt	{STD}
+feat.E_nomerge.euk	euk	ref:feat.E_nomerge:out.txt:ss.txt	{STD}
+feat.E_nomerge.mito	mito	ref:feat.E_nomerge:out.txt:ss.txt	{STD}
+feat.E_tweaked.euk	euk	ref:feat.E_tweaked:out.txt:ss.txt	{STD}
+feat.E_tweaked.mito	mito	ref:feat.E_tweaked:out.txt:ss.txt	{STD}
+feat.O_tweaked.euk	euk	ref:feat.O_tweaked:out.txt:ss.txt	{STD}
+feat.O_tweaked.mito	mito	ref:feat.O_tweaked:out.txt:ss.txt	{STD}
+feat.M_tweaked.euk	euk	ref:feat.M_tweaked:out.txt:ss.txt	{STD}
+feat.M_tweaked.mito	mito	ref:feat.M_tweaked:out.txt:ss.txt	{STD}
+feat.M_tweaked.mito.v1	mito	ref:feat.M_tweaked:out.txt:ss.txt	{STD} -r
+feat.M_tweaked.mito.v2	mito	ref:feat.M_tweaked:out.txt:ss.txt	{STD} -c 50
+feat.M_tweaked.mito.v3	mito	ref:feat.M_tweaked:out.txt:ss.txt	{STD} -c 0
+feat.E_cilnuc.euk	euk	ref:feat.E_cilnuc:out.txt:ss.txt	{STD}
+feat.E_cilnuc.mito	mito	ref:feat.E_cilnuc:out.txt:ss.txt	{STD}
+feat.E_t4.euk	euk	ref:feat.E_t4:out.txt:ss.txt	{STD}
+feat.E_t4.mito	mito	ref:feat.E_t4:out.txt:ss.txt	{STD}
+feat.E_nothread.euk	euk	ref:feat.E_nothread:out.txt:ss.txt	{STD}
+feat.E_nothread.mito	mito	ref:feat.E_nothread:out.txt:ss.txt	{STD}
+feat.E_thread0.euk	euk	ref:feat.E_thread0:out.txt:ss.txt	{STD}
+feat.E_thread0.mito	mito	ref:feat.E_thread0:out.txt:ss.txt	{STD}
+feat.E_thread999.euk	euk	ref:feat.E_thread999:out.txt:ss.txt	{STD}
+feat.E_thread999.mito	mito	ref:feat.E_thread999:out.txt:ss.txt	{STD}
+feat.E_Q.euk	euk	ref:feat.E_Q:out.txt:ss.txt	{STD}
+feat.E_Q.mito	mito	ref:feat.E_Q:out.txt:ss.txt	{STD}
+feat.E_unknown_opt.euk	euk	ref:feat.E_unknown_opt:out.txt:ss.txt	{STD}
+feat.E_unknown_opt.mito	mito	ref:feat.E_unknown_opt:out.txt:ss.txt	{STD}
+feat.E_T_unknown.euk	euk	ref:feat.E_T_unknown:out.txt:ss.txt	{STD}
+feat.E_T_unknown.mito	mito	ref:feat.E_T_unknown:out.txt:ss.txt	{STD}
+feat.E_bundled.euk	euk	ref:feat.E_bundled:out.txt:ss.txt	{STD}
+feat.E_bundled.mito	mito	ref:feat.E_bundled:out.txt:ss.txt	{STD}
+soft.E.euk	euk	ref:soft.E:out.txt:ss.txt	{STD}
+soft.E.mito	mito	ref:soft.E:out.txt:ss.txt	{STD}
+soft.O_mid.euk	euk	ref:soft.O_mid:out.txt:ss.txt	{STD}
+soft.O_mid.mito	mito	ref:soft.O_mid:out.txt:ss.txt	{STD}
+iupac.E.euk	euk	ref:iupac.E:out.txt:ss.txt	{STD}
+iupac.E.mito	mito	ref:iupac.E:out.txt:ss.txt	{STD}
+iupac.O_mid.euk	euk	ref:iupac.O_mid:out.txt:ss.txt	{STD}
+iupac.O_mid.mito	mito	ref:iupac.O_mid:out.txt:ss.txt	{STD}
+gaps.E.euk	euk	ref:gaps.E:out.txt:ss.txt	{STD}
+gaps.E.mito	mito	ref:gaps.E:out.txt:ss.txt	{STD}
+gaps.O_mid.euk	euk	ref:gaps.O_mid:out.txt:ss.txt	{STD}
+gaps.O_mid.mito	mito	ref:gaps.O_mid:out.txt:ss.txt	{STD}
+names.E.euk	euk	ref:names.E:out.txt:ss.txt	{STD}
+names.E.mito	mito	ref:names.E:out.txt:ss.txt	{STD}
+names.O_mid.euk	euk	ref:names.O_mid:out.txt:ss.txt	{STD}
+names.O_mid.mito	mito	ref:names.O_mid:out.txt:ss.txt	{STD}
+emptyname.E.euk	euk	ref:emptyname.E:out.txt:ss.txt	{STD}
+emptyname.E.mito	mito	ref:emptyname.E:out.txt:ss.txt	{STD}
+emptyname.O_mid.euk	euk	ref:emptyname.O_mid:out.txt:ss.txt	{STD}
+emptyname.O_mid.mito	mito	ref:emptyname.O_mid:out.txt:ss.txt	{STD}
+multi.E.euk	euk	ref:multi.E:out.txt:ss.txt	{STD}
+multi.E.mito	mito	ref:multi.E:out.txt:ss.txt	{STD}
+multi_nz.O_mid.euk	euk	ref:multi_nz.O_mid:out.txt:ss.txt	{STD}
+multi_nz.O_mid.mito	mito	ref:multi_nz.O_mid:out.txt:ss.txt	{STD}
+crlf.E.euk	euk	ref:crlf.E:out.txt:ss.txt	{STD}
+crlf.E.mito	mito	ref:crlf.E:out.txt:ss.txt	{STD}
+crlf.O_mid.euk	euk	ref:crlf.O_mid:out.txt:ss.txt	{STD}
+crlf.O_mid.mito	mito	ref:crlf.O_mid:out.txt:ss.txt	{STD}
+nonl.E.euk	euk	ref:nonl.E:out.txt:ss.txt	{STD}
+nonl.E.mito	mito	ref:nonl.E:out.txt:ss.txt	{STD}
+nonl.O_mid.euk	euk	ref:nonl.O_mid:out.txt:ss.txt	{STD}
+nonl.O_mid.mito	mito	ref:nonl.O_mid:out.txt:ss.txt	{STD}
+nonl2.E.euk	euk	ref:nonl2.E:out.txt:ss.txt	{STD}
+nonl2.E.mito	mito	ref:nonl2.E:out.txt:ss.txt	{STD}
+nonl2.O_mid.euk	euk	ref:nonl2.O_mid:out.txt:ss.txt	{STD}
+nonl2.O_mid.mito	mito	ref:nonl2.O_mid:out.txt:ss.txt	{STD}
+notrna.E.euk	euk	ref:notrna.E:out.txt:ss.txt	{STD}
+notrna.E.mito	mito	ref:notrna.E:out.txt:ss.txt	{STD}
+notrna.O_mid.euk	euk	ref:notrna.O_mid:out.txt:ss.txt	{STD}
+notrna.O_mid.mito	mito	ref:notrna.O_mid:out.txt:ss.txt	{STD}
+empty.E.euk	euk	ref:empty.E:out.txt:ss.txt	{STD}
+empty.E.mito	mito	ref:empty.E:out.txt:ss.txt	{STD}
+empty.O_mid.euk	euk	ref:empty.O_mid:out.txt:ss.txt	{STD}
+empty.O_mid.mito	mito	ref:empty.O_mid:out.txt:ss.txt	{STD}
+noheader.E.euk	euk	ref:noheader.E:out.txt:ss.txt	{STD}
+noheader.E.mito	mito	ref:noheader.E:out.txt:ss.txt	{STD}
+noheader.O_mid.euk	euk	ref:noheader.O_mid:out.txt:ss.txt	{STD}
+noheader.O_mid.mito	mito	ref:noheader.O_mid:out.txt:ss.txt	{STD}
+headeronly.E.euk	euk	ref:headeronly.E:out.txt:ss.txt	{STD}
+headeronly.E.mito	mito	ref:headeronly.E:out.txt:ss.txt	{STD}
+blank.E.euk	euk	ref:blank.E:out.txt:ss.txt	{STD}
+blank.E.mito	mito	ref:blank.E:out.txt:ss.txt	{STD}
+blank.O_mid.euk	euk	ref:blank.O_mid:out.txt:ss.txt	{STD}
+blank.O_mid.mito	mito	ref:blank.O_mid:out.txt:ss.txt	{STD}
+wide.E.euk	euk	ref:wide.E:out.txt:ss.txt	{STD}
+wide.E.mito	mito	ref:wide.E:out.txt:ss.txt	{STD}
+wide.O_mid.euk	euk	ref:wide.O_mid:out.txt:ss.txt	{STD}
+wide.O_mid.mito	mito	ref:wide.O_mid:out.txt:ss.txt	{STD}
+tertiary.E.euk	euk	ref:tertiary.E:out.txt:ss.txt	{STD}
+tertiary.E.mito	mito	ref:tertiary.E:out.txt:ss.txt	{STD}
+tertiary.O_mid.euk	euk	ref:tertiary.O_mid:out.txt:ss.txt	{STD}
+tertiary.O_mid.mito	mito	ref:tertiary.O_mid:out.txt:ss.txt	{STD}
+soft.M_mammal.euk	euk	ref:soft.M_mammal:out.txt:ss.txt	{STD}
+soft.M_mammal.mito	mito	ref:soft.M_mammal:out.txt:ss.txt	{STD}
+soft.M_mammal.mito.v1	mito	ref:soft.M_mammal:out.txt:ss.txt	{STD} -r
+soft.M_mammal.mito.v2	mito	ref:soft.M_mammal:out.txt:ss.txt	{STD} -c 50
+soft.M_mammal.mito.v3	mito	ref:soft.M_mammal:out.txt:ss.txt	{STD} -c 0
+iupac.M_mammal.euk	euk	ref:iupac.M_mammal:out.txt:ss.txt	{STD}
+iupac.M_mammal.mito	mito	ref:iupac.M_mammal:out.txt:ss.txt	{STD}
+iupac.M_mammal.mito.v1	mito	ref:iupac.M_mammal:out.txt:ss.txt	{STD} -r
+iupac.M_mammal.mito.v2	mito	ref:iupac.M_mammal:out.txt:ss.txt	{STD} -c 50
+iupac.M_mammal.mito.v3	mito	ref:iupac.M_mammal:out.txt:ss.txt	{STD} -c 0
+names.M_mammal.euk	euk	ref:names.M_mammal:out.txt:ss.txt	{STD}
+names.M_mammal.mito	mito	ref:names.M_mammal:out.txt:ss.txt	{STD}
+names.M_mammal.mito.v1	mito	ref:names.M_mammal:out.txt:ss.txt	{STD} -r
+names.M_mammal.mito.v2	mito	ref:names.M_mammal:out.txt:ss.txt	{STD} -c 50
+names.M_mammal.mito.v3	mito	ref:names.M_mammal:out.txt:ss.txt	{STD} -c 0
+multi_nz.M_mammal.euk	euk	ref:multi_nz.M_mammal:out.txt:ss.txt	{STD}
+multi_nz.M_mammal.mito	mito	ref:multi_nz.M_mammal:out.txt:ss.txt	{STD}
+multi_nz.M_mammal.mito.v1	mito	ref:multi_nz.M_mammal:out.txt:ss.txt	{STD} -r
+multi_nz.M_mammal.mito.v2	mito	ref:multi_nz.M_mammal:out.txt:ss.txt	{STD} -c 50
+multi_nz.M_mammal.mito.v3	mito	ref:multi_nz.M_mammal:out.txt:ss.txt	{STD} -c 0
+crlf.M_mammal.euk	euk	ref:crlf.M_mammal:out.txt:ss.txt	{STD}
+crlf.M_mammal.mito	mito	ref:crlf.M_mammal:out.txt:ss.txt	{STD}
+crlf.M_mammal.mito.v1	mito	ref:crlf.M_mammal:out.txt:ss.txt	{STD} -r
+crlf.M_mammal.mito.v2	mito	ref:crlf.M_mammal:out.txt:ss.txt	{STD} -c 50
+crlf.M_mammal.mito.v3	mito	ref:crlf.M_mammal:out.txt:ss.txt	{STD} -c 0
+wide.M_mammal.euk	euk	ref:wide.M_mammal:out.txt:ss.txt	{STD}
+wide.M_mammal.mito	mito	ref:wide.M_mammal:out.txt:ss.txt	{STD}
+wide.M_mammal.mito.v1	mito	ref:wide.M_mammal:out.txt:ss.txt	{STD} -r
+wide.M_mammal.mito.v2	mito	ref:wide.M_mammal:out.txt:ss.txt	{STD} -c 50
+wide.M_mammal.mito.v3	mito	ref:wide.M_mammal:out.txt:ss.txt	{STD} -c 0
+tertiary.M_mammal.euk	euk	ref:tertiary.M_mammal:out.txt:ss.txt	{STD}
+tertiary.M_mammal.mito	mito	ref:tertiary.M_mammal:out.txt:ss.txt	{STD}
+tertiary.M_mammal.mito.v1	mito	ref:tertiary.M_mammal:out.txt:ss.txt	{STD} -r
+tertiary.M_mammal.mito.v2	mito	ref:tertiary.M_mammal:out.txt:ss.txt	{STD} -c 50
+tertiary.M_mammal.mito.v3	mito	ref:tertiary.M_mammal:out.txt:ss.txt	{STD} -c 0
+empty.M_mammal.euk	euk	ref:empty.M_mammal:out.txt:ss.txt	{STD}
+empty.M_mammal.mito	mito	ref:empty.M_mammal:out.txt:ss.txt	{STD}
+empty.M_mammal.mito.v1	mito	ref:empty.M_mammal:out.txt:ss.txt	{STD} -r
+empty.M_mammal.mito.v2	mito	ref:empty.M_mammal:out.txt:ss.txt	{STD} -c 50
+empty.M_mammal.mito.v3	mito	ref:empty.M_mammal:out.txt:ss.txt	{STD} -c 0
+names.B.euk	euk	ref:names.B:out.txt:ss.txt	{STD}
+names.B.mito	mito	ref:names.B:out.txt:ss.txt	{STD}
+names.A.euk	euk	ref:names.A:out.txt:ss.txt	{STD}
+names.A.mito	mito	ref:names.A:out.txt:ss.txt	{STD}
+crlf.B.euk	euk	ref:crlf.B:out.txt:ss.txt	{STD}
+crlf.B.mito	mito	ref:crlf.B:out.txt:ss.txt	{STD}
+crlf.A.euk	euk	ref:crlf.A:out.txt:ss.txt	{STD}
+crlf.A.mito	mito	ref:crlf.A:out.txt:ss.txt	{STD}
+multi.B.euk	euk	ref:multi.B:out.txt:ss.txt	{STD}
+multi.B.mito	mito	ref:multi.B:out.txt:ss.txt	{STD}
+multi.A.euk	euk	ref:multi.A:out.txt:ss.txt	{STD}
+multi.A.mito	mito	ref:multi.A:out.txt:ss.txt	{STD}
+iupac.B.euk	euk	ref:iupac.B:out.txt:ss.txt	{STD}
+iupac.B.mito	mito	ref:iupac.B:out.txt:ss.txt	{STD}
+iupac.A.euk	euk	ref:iupac.A:out.txt:ss.txt	{STD}
+iupac.A.mito	mito	ref:iupac.A:out.txt:ss.txt	{STD}
+names.E_match_pipes.euk	euk	ref:names.E_match_pipes:out.txt:ss.txt	{STD}
+names.E_match_pipes.mito	mito	ref:names.E_match_pipes:out.txt:ss.txt	{STD}
+names.E_match_punct.euk	euk	ref:names.E_match_punct:out.txt:ss.txt	{STD}
+names.E_match_punct.mito	mito	ref:names.E_match_punct:out.txt:ss.txt	{STD}
+names.E_match_dup.euk	euk	ref:names.E_match_dup:out.txt:ss.txt	{STD}
+names.E_match_dup.mito	mito	ref:names.E_match_dup:out.txt:ss.txt	{STD}
+names.E_match_utf8.euk	euk	ref:names.E_match_utf8:out.txt:ss.txt	{STD}
+names.E_match_utf8.mito	mito	ref:names.E_match_utf8:out.txt:ss.txt	{STD}
+names.E_search_dots.euk	euk	ref:names.E_search_dots:out.txt:ss.txt	{STD}
+names.E_search_dots.mito	mito	ref:names.E_search_dots:out.txt:ss.txt	{STD}
+names.E_detail.euk	euk	ref:names.E_detail:out.txt:ss.txt	{STD}
+names.E_detail.mito	mito	ref:names.E_detail:out.txt:ss.txt	{STD}
+names.E_detail.euk.v1	euk	ref:names.E_detail:out.txt:ss.txt	{STD} -r
+names.E_detail.euk.v2	euk	ref:names.E_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+names.E_detail.euk.v3	euk	ref:names.E_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+names.E_detail.euk.v4	euk	ref:names.E_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+names.E_detail.euk.v5	euk	ref:names.E_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+tertiary.E_mt.euk	euk	ref:tertiary.E_mt:out.txt:ss.txt	{STD}
+tertiary.E_mt.mito	mito	ref:tertiary.E_mt:out.txt:ss.txt	{STD}
+tertiary.E_detail.euk	euk	ref:tertiary.E_detail:out.txt:ss.txt	{STD}
+tertiary.E_detail.mito	mito	ref:tertiary.E_detail:out.txt:ss.txt	{STD}
+tertiary.E_detail.euk.v1	euk	ref:tertiary.E_detail:out.txt:ss.txt	{STD} -r
+tertiary.E_detail.euk.v2	euk	ref:tertiary.E_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+tertiary.E_detail.euk.v3	euk	ref:tertiary.E_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+tertiary.E_detail.euk.v4	euk	ref:tertiary.E_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+tertiary.E_detail.euk.v5	euk	ref:tertiary.E_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+chunk.E.euk	euk	ref:chunk.E:out.txt:ss.txt	{STD}
+chunk.E.mito	mito	ref:chunk.E:out.txt:ss.txt	{STD}
+chunk.E_mid.euk	euk	ref:chunk.E_mid:out.txt:ss.txt	{STD}
+chunk.E_mid.mito	mito	ref:chunk.E_mid:out.txt:ss.txt	{STD}
+chunk1line.E.euk	euk	ref:chunk1line.E:out.txt:ss.txt	{STD}
+chunk1line.E.mito	mito	ref:chunk1line.E:out.txt:ss.txt	{STD}
+pae.A.euk	euk	ref:pae.A:out.txt:ss.txt	{STD}
+pae.A.mito	mito	ref:pae.A:out.txt:ss.txt	{STD}
+pae.A.euk.v1	euk	ref:pae.A:out.txt:ss.txt	{STD} -r
+pae.A.euk.v2	euk	ref:pae.A:out.txt:ss.txt	{STD} -c1 60 -m1 20
+pae.A.euk.v3	euk	ref:pae.A:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+pae.A.euk.v4	euk	ref:pae.A:out.txt:ss.txt	{STD} -e2 75 -x 80
+pae.A.euk.v5	euk	ref:pae.A:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+pae.A_mid.euk	euk	ref:pae.A_mid:out.txt:ss.txt	{STD}
+pae.A_mid.mito	mito	ref:pae.A_mid:out.txt:ss.txt	{STD}
+nmar.A.euk	euk	ref:nmar.A:out.txt:ss.txt	{STD}
+nmar.A.mito	mito	ref:nmar.A:out.txt:ss.txt	{STD}
+nmar.A.euk.v1	euk	ref:nmar.A:out.txt:ss.txt	{STD} -r
+nmar.A.euk.v2	euk	ref:nmar.A:out.txt:ss.txt	{STD} -c1 60 -m1 20
+nmar.A.euk.v3	euk	ref:nmar.A:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+nmar.A.euk.v4	euk	ref:nmar.A:out.txt:ss.txt	{STD} -e2 75 -x 80
+nmar.A.euk.v5	euk	ref:nmar.A:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+eco.B.euk	euk	ref:eco.B:out.txt:ss.txt	{STD}
+eco.B.mito	mito	ref:eco.B:out.txt:ss.txt	{STD}
+eco.B.euk.v1	euk	ref:eco.B:out.txt:ss.txt	{STD} -r
+eco.B.euk.v2	euk	ref:eco.B:out.txt:ss.txt	{STD} -c1 60 -m1 20
+eco.B.euk.v3	euk	ref:eco.B:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+eco.B.euk.v4	euk	ref:eco.B:out.txt:ss.txt	{STD} -e2 75 -x 80
+eco.B.euk.v5	euk	ref:eco.B:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+eco.G.euk	euk	ref:eco.G:out.txt:ss.txt	{STD}
+eco.G.mito	mito	ref:eco.G:out.txt:ss.txt	{STD}
+eco.G.euk.v1	euk	ref:eco.G:out.txt:ss.txt	{STD} -r
+eco.G.euk.v2	euk	ref:eco.G:out.txt:ss.txt	{STD} -c1 60 -m1 20
+eco.G.euk.v3	euk	ref:eco.G:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+eco.G.euk.v4	euk	ref:eco.G:out.txt:ss.txt	{STD} -e2 75 -x 80
+eco.G.euk.v5	euk	ref:eco.G:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+mrum.G.euk	euk	ref:mrum.G:out.txt:ss.txt	{STD}
+mrum.G.mito	mito	ref:mrum.G:out.txt:ss.txt	{STD}
+mrum.G.euk.v1	euk	ref:mrum.G:out.txt:ss.txt	{STD} -r
+mrum.G.euk.v2	euk	ref:mrum.G:out.txt:ss.txt	{STD} -c1 60 -m1 20
+mrum.G.euk.v3	euk	ref:mrum.G:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+mrum.G.euk.v4	euk	ref:mrum.G:out.txt:ss.txt	{STD} -e2 75 -x 80
+mrum.G.euk.v5	euk	ref:mrum.G:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+mrum.A_detail.euk	euk	ref:mrum.A_detail:out.txt:ss.txt	{STD}
+mrum.A_detail.mito	mito	ref:mrum.A_detail:out.txt:ss.txt	{STD}
+mrum.A_detail.euk.v1	euk	ref:mrum.A_detail:out.txt:ss.txt	{STD} -r
+mrum.A_detail.euk.v2	euk	ref:mrum.A_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+mrum.A_detail.euk.v3	euk	ref:mrum.A_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+mrum.A_detail.euk.v4	euk	ref:mrum.A_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+mrum.A_detail.euk.v5	euk	ref:mrum.A_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+mrum.U.euk	euk	ref:mrum.U:out.txt:ss.txt	{STD}
+mrum.U.mito	mito	ref:mrum.U:out.txt:ss.txt	{STD}
+scer_mt.O_ystmito.euk	euk	ref:scer_mt.O_ystmito:out.txt:ss.txt	{STD}
+scer_mt.O_ystmito.mito	mito	ref:scer_mt.O_ystmito:out.txt:ss.txt	{STD}
+scer_mt.O_ystmito.euk.v1	euk	ref:scer_mt.O_ystmito:out.txt:ss.txt	{STD} -r
+scer_mt.O_ystmito.euk.v2	euk	ref:scer_mt.O_ystmito:out.txt:ss.txt	{STD} -c1 60 -m1 20
+scer_mt.O_ystmito.euk.v3	euk	ref:scer_mt.O_ystmito:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+scer_mt.O_ystmito.euk.v4	euk	ref:scer_mt.O_ystmito:out.txt:ss.txt	{STD} -e2 75 -x 80
+scer_mt.O_ystmito.euk.v5	euk	ref:scer_mt.O_ystmito:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+dmel_mt.O_invmito.euk	euk	ref:dmel_mt.O_invmito:out.txt:ss.txt	{STD}
+dmel_mt.O_invmito.mito	mito	ref:dmel_mt.O_invmito:out.txt:ss.txt	{STD}
+spur_mt.O_echdmito.euk	euk	ref:spur_mt.O_echdmito:out.txt:ss.txt	{STD}
+spur_mt.O_echdmito.mito	mito	ref:spur_mt.O_echdmito:out.txt:ss.txt	{STD}
+dvir_mt.O_marsumito.euk	euk	ref:dvir_mt.O_marsumito:out.txt:ss.txt	{STD}
+dvir_mt.O_marsumito.mito	mito	ref:dvir_mt.O_marsumito:out.txt:ss.txt	{STD}
+ath_mito.O_mid_othmito.euk	euk	ref:ath_mito.O_mid_othmito:out.txt:ss.txt	{STD}
+ath_mito.O_mid_othmito.mito	mito	ref:ath_mito.O_mid_othmito:out.txt:ss.txt	{STD}
+sqv_mt.O_vertmito.euk	euk	ref:sqv_mt.O_vertmito:out.txt:ss.txt	{STD}
+sqv_mt.O_vertmito.mito	mito	ref:sqv_mt.O_vertmito:out.txt:ss.txt	{STD}
+dvir_mt.M_mammal.euk	euk	ref:dvir_mt.M_mammal:out.txt:ss.txt	{STD}
+dvir_mt.M_mammal.mito	mito	ref:dvir_mt.M_mammal:out.txt:ss.txt	{STD}
+dvir_mt.M_mammal.mito.v1	mito	ref:dvir_mt.M_mammal:out.txt:ss.txt	{STD} -r
+dvir_mt.M_mammal.mito.v2	mito	ref:dvir_mt.M_mammal:out.txt:ss.txt	{STD} -c 50
+dvir_mt.M_mammal.mito.v3	mito	ref:dvir_mt.M_mammal:out.txt:ss.txt	{STD} -c 0
+dmel_mt.M_vert.euk	euk	ref:dmel_mt.M_vert:out.txt:ss.txt	{STD}
+dmel_mt.M_vert.mito	mito	ref:dmel_mt.M_vert:out.txt:ss.txt	{STD}
+dmel_mt.M_vert.mito.v1	mito	ref:dmel_mt.M_vert:out.txt:ss.txt	{STD} -r
+dmel_mt.M_vert.mito.v2	mito	ref:dmel_mt.M_vert:out.txt:ss.txt	{STD} -c 50
+dmel_mt.M_vert.mito.v3	mito	ref:dmel_mt.M_vert:out.txt:ss.txt	{STD} -c 0
+sqv_mt.M_mammal_detail.euk	euk	ref:sqv_mt.M_mammal_detail:out.txt:ss.txt	{STD}
+sqv_mt.M_mammal_detail.mito	mito	ref:sqv_mt.M_mammal_detail:out.txt:ss.txt	{STD}
+sqv_mt.M_mammal_detail.mito.v1	mito	ref:sqv_mt.M_mammal_detail:out.txt:ss.txt	{STD} -r
+sqv_mt.M_mammal_detail.mito.v2	mito	ref:sqv_mt.M_mammal_detail:out.txt:ss.txt	{STD} -c 50
+sqv_mt.M_mammal_detail.mito.v3	mito	ref:sqv_mt.M_mammal_detail:out.txt:ss.txt	{STD} -c 0
+sqv_mt.E_mt_mammal.euk	euk	ref:sqv_mt.E_mt_mammal:out.txt:ss.txt	{STD}
+sqv_mt.E_mt_mammal.mito	mito	ref:sqv_mt.E_mt_mammal:out.txt:ss.txt	{STD}
+sqv_mt.E_mt_mammal.euk.v1	euk	ref:sqv_mt.E_mt_mammal:out.txt:ss.txt	{STD} -r
+sqv_mt.E_mt_mammal.euk.v2	euk	ref:sqv_mt.E_mt_mammal:out.txt:ss.txt	{STD} -c1 60 -m1 20
+sqv_mt.E_mt_mammal.euk.v3	euk	ref:sqv_mt.E_mt_mammal:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+sqv_mt.E_mt_mammal.euk.v4	euk	ref:sqv_mt.E_mt_mammal:out.txt:ss.txt	{STD} -e2 75 -x 80
+sqv_mt.E_mt_mammal.euk.v5	euk	ref:sqv_mt.E_mt_mammal:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+mme_mt.O_alone.euk	euk	ref:mme_mt.O_alone:out.txt:ss.txt	{STD}
+mme_mt.O_alone.mito	mito	ref:mme_mt.O_alone:out.txt:ss.txt	{STD}
+ex1.E_mt_vert.euk	euk	ref:ex1.E_mt_vert:out.txt:ss.txt	{STD}
+ex1.E_mt_vert.mito	mito	ref:ex1.E_mt_vert:out.txt:ss.txt	{STD}
+ex2.E_H_y.euk	euk	ref:ex2.E_H_y:out.txt:ss.txt	{STD}
+ex2.E_H_y.mito	mito	ref:ex2.E_H_y:out.txt:ss.txt	{STD}
+ex2.multi_files.euk	euk	ref:ex2.multi_files:out.txt:ss.txt	{STD}
+ex2.multi_files.mito	mito	ref:ex2.multi_files:out.txt:ss.txt	{STD}
+ex2.multi_files_defaults.euk	euk	ref:ex2.multi_files_defaults:ex2.out:ex2.ss	{STD}
+ex2.multi_files_defaults.mito	mito	ref:ex2.multi_files_defaults:ex2.out:ex2.ss	{STD}
+ex2.multi_files_O.euk	euk	ref:ex2.multi_files_O:out.txt:ss.txt	{STD}
+ex2.multi_files_O.mito	mito	ref:ex2.multi_files_O:out.txt:ss.txt	{STD}
+ex2.twice.euk	euk	ref:ex2.twice:out.txt:ss.txt	{STD}
+ex2.twice.mito	mito	ref:ex2.twice:out.txt:ss.txt	{STD}
+ath_pltd.O_defaults.euk	euk	ref:ath_pltd.O_defaults:ath_pltdsta.out:ath_pltdsta.ss	{STD}
+ath_pltd.O_defaults.mito	mito	ref:ath_pltd.O_defaults:ath_pltdsta.out:ath_pltdsta.ss	{STD}
+ex2.X_neg.euk	euk	ref:ex2.X_neg:out.txt:ss.txt	{STD}
+ex2.X_neg.mito	mito	ref:ex2.X_neg:out.txt:ss.txt	{STD}
+ex2.z_neg.euk	euk	ref:ex2.z_neg:out.txt:ss.txt	{STD}
+ex2.z_neg.mito	mito	ref:ex2.z_neg:out.txt:ss.txt	{STD}
+ex2.len0.euk	euk	ref:ex2.len0:out.txt:ss.txt	{STD}
+ex2.len0.mito	mito	ref:ex2.len0:out.txt:ss.txt	{STD}
+ex1.E_detail.euk	euk	ref:ex1.E_detail:out.txt:ss.txt	{STD}
+ex1.E_detail.mito	mito	ref:ex1.E_detail:out.txt:ss.txt	{STD}
+ex1.E_detail.euk.v1	euk	ref:ex1.E_detail:out.txt:ss.txt	{STD} -r
+ex1.E_detail.euk.v2	euk	ref:ex1.E_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+ex1.E_detail.euk.v3	euk	ref:ex1.E_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+ex1.E_detail.euk.v4	euk	ref:ex1.E_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+ex1.E_detail.euk.v5	euk	ref:ex1.E_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+ex2.E_detail.euk	euk	ref:ex2.E_detail:out.txt:ss.txt	{STD}
+ex2.E_detail.mito	mito	ref:ex2.E_detail:out.txt:ss.txt	{STD}
+ex2.E_detail.euk.v1	euk	ref:ex2.E_detail:out.txt:ss.txt	{STD} -r
+ex2.E_detail.euk.v2	euk	ref:ex2.E_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+ex2.E_detail.euk.v3	euk	ref:ex2.E_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+ex2.E_detail.euk.v4	euk	ref:ex2.E_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+ex2.E_detail.euk.v5	euk	ref:ex2.E_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+ado8.E_detail.euk	euk	ref:ado8.E_detail:out.txt:ss.txt	{STD}
+ado8.E_detail.mito	mito	ref:ado8.E_detail:out.txt:ss.txt	{STD}
+ado8.E_detail.euk.v1	euk	ref:ado8.E_detail:out.txt:ss.txt	{STD} -r
+ado8.E_detail.euk.v2	euk	ref:ado8.E_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+ado8.E_detail.euk.v3	euk	ref:ado8.E_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+ado8.E_detail.euk.v4	euk	ref:ado8.E_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+ado8.E_detail.euk.v5	euk	ref:ado8.E_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+sqv8.E_detail.euk	euk	ref:sqv8.E_detail:out.txt:ss.txt	{STD}
+sqv8.E_detail.mito	mito	ref:sqv8.E_detail:out.txt:ss.txt	{STD}
+sqv8.E_detail.euk.v1	euk	ref:sqv8.E_detail:out.txt:ss.txt	{STD} -r
+sqv8.E_detail.euk.v2	euk	ref:sqv8.E_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+sqv8.E_detail.euk.v3	euk	ref:sqv8.E_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+sqv8.E_detail.euk.v4	euk	ref:sqv8.E_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+sqv8.E_detail.euk.v5	euk	ref:sqv8.E_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+sqv8.E_mt_detail.euk	euk	ref:sqv8.E_mt_detail:out.txt:ss.txt	{STD}
+sqv8.E_mt_detail.mito	mito	ref:sqv8.E_mt_detail:out.txt:ss.txt	{STD}
+sqv8.E_mt_detail.euk.v1	euk	ref:sqv8.E_mt_detail:out.txt:ss.txt	{STD} -r
+sqv8.E_mt_detail.euk.v2	euk	ref:sqv8.E_mt_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+sqv8.E_mt_detail.euk.v3	euk	ref:sqv8.E_mt_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+sqv8.E_mt_detail.euk.v4	euk	ref:sqv8.E_mt_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+sqv8.E_mt_detail.euk.v5	euk	ref:sqv8.E_mt_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+sqv_unpl35.E_detail.euk	euk	ref:sqv_unpl35.E_detail:out.txt:ss.txt	{STD}
+sqv_unpl35.E_detail.mito	mito	ref:sqv_unpl35.E_detail:out.txt:ss.txt	{STD}
+sqv_unpl35.E_detail.euk.v1	euk	ref:sqv_unpl35.E_detail:out.txt:ss.txt	{STD} -r
+sqv_unpl35.E_detail.euk.v2	euk	ref:sqv_unpl35.E_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+sqv_unpl35.E_detail.euk.v3	euk	ref:sqv_unpl35.E_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+sqv_unpl35.E_detail.euk.v4	euk	ref:sqv_unpl35.E_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+sqv_unpl35.E_detail.euk.v5	euk	ref:sqv_unpl35.E_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+mme_mt.M_vert_detail.euk	euk	ref:mme_mt.M_vert_detail:out.txt:ss.txt	{STD}
+mme_mt.M_vert_detail.mito	mito	ref:mme_mt.M_vert_detail:out.txt:ss.txt	{STD}
+mme_mt.M_vert_detail.mito.v1	mito	ref:mme_mt.M_vert_detail:out.txt:ss.txt	{STD} -r
+mme_mt.M_vert_detail.mito.v2	mito	ref:mme_mt.M_vert_detail:out.txt:ss.txt	{STD} -c 50
+mme_mt.M_vert_detail.mito.v3	mito	ref:mme_mt.M_vert_detail:out.txt:ss.txt	{STD} -c 0
+sqv_mt.M_vert_detail.euk	euk	ref:sqv_mt.M_vert_detail:out.txt:ss.txt	{STD}
+sqv_mt.M_vert_detail.mito	mito	ref:sqv_mt.M_vert_detail:out.txt:ss.txt	{STD}
+sqv_mt.M_vert_detail.mito.v1	mito	ref:sqv_mt.M_vert_detail:out.txt:ss.txt	{STD} -r
+sqv_mt.M_vert_detail.mito.v2	mito	ref:sqv_mt.M_vert_detail:out.txt:ss.txt	{STD} -c 50
+sqv_mt.M_vert_detail.mito.v3	mito	ref:sqv_mt.M_vert_detail:out.txt:ss.txt	{STD} -c 0
+legacy.L.euk	euk	ref:legacy.L:out.txt:ss.txt	{STD}
+legacy.L.mito	mito	ref:legacy.L:out.txt:ss.txt	{STD}
+legacy.L_B.euk	euk	ref:legacy.L_B:out.txt:ss.txt	{STD}
+legacy.L_B.mito	mito	ref:legacy.L_B:out.txt:ss.txt	{STD}
+legacy.C.euk	euk	ref:legacy.C:out.txt:ss.txt	{STD}
+legacy.C.mito	mito	ref:legacy.C:out.txt:ss.txt	{STD}
+legacy.O_C.euk	euk	ref:legacy.O_C:out.txt:ss.txt	{STD}
+legacy.O_C.mito	mito	ref:legacy.O_C:out.txt:ss.txt	{STD}
+ex1.E_H_detail.euk	euk	ref:ex1.E_H_detail:out.txt:ss.txt	{STD}
+ex1.E_H_detail.mito	mito	ref:ex1.E_H_detail:out.txt:ss.txt	{STD}
+ex1.E_H_detail.euk.v1	euk	ref:ex1.E_H_detail:out.txt:ss.txt	{STD} -r
+ex1.E_H_detail.euk.v2	euk	ref:ex1.E_H_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+ex1.E_H_detail.euk.v3	euk	ref:ex1.E_H_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+ex1.E_H_detail.euk.v4	euk	ref:ex1.E_H_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+ex1.E_H_detail.euk.v5	euk	ref:ex1.E_H_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+ex2.E_H_detail.euk	euk	ref:ex2.E_H_detail:out.txt:ss.txt	{STD}
+ex2.E_H_detail.mito	mito	ref:ex2.E_H_detail:out.txt:ss.txt	{STD}
+ex2.E_H_detail.euk.v1	euk	ref:ex2.E_H_detail:out.txt:ss.txt	{STD} -r
+ex2.E_H_detail.euk.v2	euk	ref:ex2.E_H_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+ex2.E_H_detail.euk.v3	euk	ref:ex2.E_H_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+ex2.E_H_detail.euk.v4	euk	ref:ex2.E_H_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+ex2.E_H_detail.euk.v5	euk	ref:ex2.E_H_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+ado8.E_H_detail.euk	euk	ref:ado8.E_H_detail:out.txt:ss.txt	{STD}
+ado8.E_H_detail.mito	mito	ref:ado8.E_H_detail:out.txt:ss.txt	{STD}
+ado8.E_H_detail.euk.v1	euk	ref:ado8.E_H_detail:out.txt:ss.txt	{STD} -r
+ado8.E_H_detail.euk.v2	euk	ref:ado8.E_H_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+ado8.E_H_detail.euk.v3	euk	ref:ado8.E_H_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+ado8.E_H_detail.euk.v4	euk	ref:ado8.E_H_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+ado8.E_H_detail.euk.v5	euk	ref:ado8.E_H_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+sqv8.E_H_detail.euk	euk	ref:sqv8.E_H_detail:out.txt:ss.txt	{STD}
+sqv8.E_H_detail.mito	mito	ref:sqv8.E_H_detail:out.txt:ss.txt	{STD}
+sqv8.E_H_detail.euk.v1	euk	ref:sqv8.E_H_detail:out.txt:ss.txt	{STD} -r
+sqv8.E_H_detail.euk.v2	euk	ref:sqv8.E_H_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+sqv8.E_H_detail.euk.v3	euk	ref:sqv8.E_H_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+sqv8.E_H_detail.euk.v4	euk	ref:sqv8.E_H_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+sqv8.E_H_detail.euk.v5	euk	ref:sqv8.E_H_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+sqv_unpl35.E_H_detail.euk	euk	ref:sqv_unpl35.E_H_detail:out.txt:ss.txt	{STD}
+sqv_unpl35.E_H_detail.mito	mito	ref:sqv_unpl35.E_H_detail:out.txt:ss.txt	{STD}
+sqv_unpl35.E_H_detail.euk.v1	euk	ref:sqv_unpl35.E_H_detail:out.txt:ss.txt	{STD} -r
+sqv_unpl35.E_H_detail.euk.v2	euk	ref:sqv_unpl35.E_H_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+sqv_unpl35.E_H_detail.euk.v3	euk	ref:sqv_unpl35.E_H_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+sqv_unpl35.E_H_detail.euk.v4	euk	ref:sqv_unpl35.E_H_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+sqv_unpl35.E_H_detail.euk.v5	euk	ref:sqv_unpl35.E_H_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+multi.E_H_detail.euk	euk	ref:multi.E_H_detail:out.txt:ss.txt	{STD}
+multi.E_H_detail.mito	mito	ref:multi.E_H_detail:out.txt:ss.txt	{STD}
+multi.E_H_detail.euk.v1	euk	ref:multi.E_H_detail:out.txt:ss.txt	{STD} -r
+multi.E_H_detail.euk.v2	euk	ref:multi.E_H_detail:out.txt:ss.txt	{STD} -c1 60 -m1 20
+multi.E_H_detail.euk.v3	euk	ref:multi.E_H_detail:out.txt:ss.txt	{STD} -e1 -1 -e2 -1
+multi.E_H_detail.euk.v4	euk	ref:multi.E_H_detail:out.txt:ss.txt	{STD} -e2 75 -x 80
+multi.E_H_detail.euk.v5	euk	ref:multi.E_H_detail:out.txt:ss.txt	{STD} -c1 -1 -m1 -1 -e1 -1
+edge.euk_empty.euk	euk	edge:euk_empty	{STD}
+edge.euk_empty.mito	mito	edge:euk_empty	{STD}
+edge.euk_headers.euk	euk	edge:euk_headers	{STD}
+edge.euk_headers.mito	mito	edge:euk_headers	{STD}
+edge.euk_cutoffs.euk	euk	edge:euk_cutoffs	{STD}
+edge.euk_cutoffs.mito	mito	edge:euk_cutoffs	{STD}
+edge.euk_tertiary.euk	euk	edge:euk_tertiary	{STD}
+edge.euk_tertiary.mito	mito	edge:euk_tertiary	{STD}
+edge.euk_tertiary_nonnum.euk	euk	edge:euk_tertiary_nonnum	{STD}
+edge.euk_tertiary_nonnum.mito	mito	edge:euk_tertiary_nonnum	{STD}
+edge.euk_notype.euk	euk	edge:euk_notype	{STD}
+edge.euk_notype.mito	mito	edge:euk_notype	{STD}
+edge.euk_notype_last.euk	euk	edge:euk_notype_last	{STD}
+edge.euk_notype_last.mito	mito	edge:euk_notype_last	{STD}
+edge.euk_nonnum.euk	euk	edge:euk_nonnum	{STD}
+edge.euk_nonnum.mito	mito	edge:euk_nonnum	{STD}
+edge.euk_crlf.euk	euk	edge:euk_crlf	{STD}
+edge.euk_crlf.mito	mito	edge:euk_crlf	{STD}
+edge.euk_noh.euk	euk	edge:euk_noh	{STD}
+edge.euk_noh.mito	mito	edge:euk_noh	{STD}
+edge.euk_mt.euk	euk	edge:euk_mt	{STD}
+edge.euk_mt.mito	mito	edge:euk_mt	{STD}
+edge.euk_mismatch.euk	euk	edge:euk_mismatch	{STD}
+edge.euk_mismatch.mito	mito	edge:euk_mismatch	{STD}
+edge.euk_nocm.euk	euk	edge:euk_nocm	{STD}
+edge.euk_nocm.mito	mito	edge:euk_nocm	{STD}
+edge.euk_nonote.euk	euk	edge:euk_nonote	{STD}
+edge.euk_nonote.mito	mito	edge:euk_nonote	{STD}
+edge.euk_big.euk	euk	edge:euk_big	{STD}
+edge.euk_big.mito	mito	edge:euk_big	{STD}
+edge.euk_tert40.euk	euk	edge:euk_tert40	{STD}
+edge.euk_tert40.mito	mito	edge:euk_tert40	{STD}
+edge.mito_empty.euk	euk	edge:mito_empty	{STD}
+edge.mito_empty.mito	mito	edge:mito_empty	{STD}
+edge.mito_headers.euk	euk	edge:mito_headers	{STD}
+edge.mito_headers.mito	mito	edge:mito_headers	{STD}
+edge.mito_models.euk	euk	edge:mito_models	{STD}
+edge.mito_models.mito	mito	edge:mito_models	{STD}
+edge.mito_nonnum.euk	euk	edge:mito_nonnum	{STD}
+edge.mito_nonnum.mito	mito	edge:mito_nonnum	{STD}
+edge.mito_crlf.euk	euk	edge:mito_crlf	{STD}
+edge.mito_crlf.mito	mito	edge:mito_crlf	{STD}
+edge.mito_nonote.euk	euk	edge:mito_nonote	{STD}
+edge.mito_nonote.mito	mito	edge:mito_nonote	{STD}
+edge.mito_big.euk	euk	edge:mito_big	{STD}
+edge.mito_big.mito	mito	edge:mito_big	{STD}
+edge.euk_cutoffs.euk.v1	euk	edge:euk_cutoffs	{STD} -r
+edge.euk_cutoffs.euk.v2	euk	edge:euk_cutoffs	{STD} -c1 60 -m1 20
+edge.euk_cutoffs.euk.v3	euk	edge:euk_cutoffs	{STD} -e1 -1 -e2 -1
+edge.euk_cutoffs.euk.v4	euk	edge:euk_cutoffs	{STD} -e2 75 -x 80
+edge.euk_cutoffs.euk.v5	euk	edge:euk_cutoffs	{STD} -c1 -1 -m1 -1 -e1 -1
+edge.euk_tertiary.euk.v1	euk	edge:euk_tertiary	{STD} -r
+edge.euk_tertiary.euk.v2	euk	edge:euk_tertiary	{STD} -c1 60 -m1 20
+edge.euk_tertiary.euk.v3	euk	edge:euk_tertiary	{STD} -e1 -1 -e2 -1
+edge.euk_tertiary.euk.v4	euk	edge:euk_tertiary	{STD} -e2 75 -x 80
+edge.euk_tertiary.euk.v5	euk	edge:euk_tertiary	{STD} -c1 -1 -m1 -1 -e1 -1
+edge.euk_mt.euk.v1	euk	edge:euk_mt	{STD} -r
+edge.euk_mt.euk.v2	euk	edge:euk_mt	{STD} -c1 60 -m1 20
+edge.euk_mt.euk.v3	euk	edge:euk_mt	{STD} -e1 -1 -e2 -1
+edge.euk_mt.euk.v4	euk	edge:euk_mt	{STD} -e2 75 -x 80
+edge.euk_mt.euk.v5	euk	edge:euk_mt	{STD} -c1 -1 -m1 -1 -e1 -1
+edge.euk_noh.euk.v1	euk	edge:euk_noh	{STD} -r
+edge.euk_noh.euk.v2	euk	edge:euk_noh	{STD} -c1 60 -m1 20
+edge.euk_noh.euk.v3	euk	edge:euk_noh	{STD} -e1 -1 -e2 -1
+edge.euk_noh.euk.v4	euk	edge:euk_noh	{STD} -e2 75 -x 80
+edge.euk_noh.euk.v5	euk	edge:euk_noh	{STD} -c1 -1 -m1 -1 -e1 -1
+edge.euk_nonnum.euk.v1	euk	edge:euk_nonnum	{STD} -r
+edge.euk_nonnum.euk.v2	euk	edge:euk_nonnum	{STD} -c1 60 -m1 20
+edge.euk_nonnum.euk.v3	euk	edge:euk_nonnum	{STD} -e1 -1 -e2 -1
+edge.euk_nonnum.euk.v4	euk	edge:euk_nonnum	{STD} -e2 75 -x 80
+edge.euk_nonnum.euk.v5	euk	edge:euk_nonnum	{STD} -c1 -1 -m1 -1 -e1 -1
+edge.euk_tert40.euk.v1	euk	edge:euk_tert40	{STD} -r
+edge.euk_tert40.euk.v2	euk	edge:euk_tert40	{STD} -c1 60 -m1 20
+edge.euk_tert40.euk.v3	euk	edge:euk_tert40	{STD} -e1 -1 -e2 -1
+edge.euk_tert40.euk.v4	euk	edge:euk_tert40	{STD} -e2 75 -x 80
+edge.euk_tert40.euk.v5	euk	edge:euk_tert40	{STD} -c1 -1 -m1 -1 -e1 -1
+edge.mito_models.mito.v1	mito	edge:mito_models	{STD} -r
+edge.mito_models.mito.v2	mito	edge:mito_models	{STD} -c 50
+edge.mito_models.mito.v3	mito	edge:mito_models	{STD} -c 0
+edge.mito_nonnum.mito.v1	mito	edge:mito_nonnum	{STD} -r
+edge.mito_nonnum.mito.v2	mito	edge:mito_nonnum	{STD} -c 50
+edge.mito_nonnum.mito.v3	mito	edge:mito_nonnum	{STD} -c 0
+edge.euk_nonnum.euk.frac	euk	edge:euk_nonnum	{STD} -c1 50.5 -m1 10.5 -e1 70.5
+edge.euk_tertiary.euk.frac	euk	edge:euk_tertiary	{STD} -e2 70.5 -x 95.5
+edge.euk_tertiary_nonnum.euk.frac	euk	edge:euk_tertiary_nonnum	{STD} -e2 70.5 -x 95.5
+edge.mito_nonnum.mito.frac	mito	edge:mito_nonnum	{STD} -c 30.5
+opt.euk.noargs	euk	none	
+opt.euk.help	euk	none	-h
+opt.euk.help_full	euk	edge:euk_cutoffs	--help {STD}
+opt.euk.only_i	euk	edge:euk_cutoffs	-i in/t.out
+opt.euk.unknown	euk	edge:euk_cutoffs	--bogus {STD}
+opt.euk.ambiguous_e	euk	edge:euk_cutoffs	-e 5 {STD}
+opt.euk.ambiguous_is	euk	edge:euk_cutoffs	--is 40 {STD}
+opt.euk.alias_c	euk	edge:euk_cutoffs	-c 60 {STD}
+opt.euk.abbrev_cm	euk	edge:euk_cutoffs	--cm 40 {STD}
+opt.euk.upper	euk	edge:euk_cutoffs	--CMSCORE1 60 {STD}
+opt.euk.bad_float	euk	edge:euk_cutoffs	-c1 abc {STD}
+opt.euk.missing_value	euk	edge:euk_cutoffs	{STD} -c1
+opt.euk.flag_value	euk	edge:euk_cutoffs	--remove=1 {STD}
+opt.euk.plus	euk	edge:euk_cutoffs	+ {STD}
+opt.euk.plus_opt	euk	edge:euk_cutoffs	+r {STD}
+opt.euk.equals	euk	edge:euk_cutoffs	-c1=60 {STD}
+opt.euk.below_minus1	euk	edge:euk_cutoffs	-c1 -5 {STD}
+opt.euk.underscores	euk	edge:euk_cutoffs	-x 1_0_0 {STD}
+opt.euk.exp_float	euk	edge:euk_cutoffs	-c1 .5e2 -m1 +1. {STD}
+opt.euk.dashdash	euk	edge:euk_cutoffs	-- {STD}
+opt.euk.repeat	euk	edge:euk_cutoffs	-p other -r -r {STD}
+opt.euk.extra_args	euk	edge:euk_cutoffs	{STD} extra1 extra2
+opt.euk.missing_result	euk	edge:euk_cutoffs	-i in/missing.out -s in/t.ss -o hc -p hc
+opt.euk.missing_ss	euk	edge:euk_cutoffs	-i in/t.out -s in/missing.ss -o hc -p hc
+opt.euk.nested_out	euk	edge:euk_cutoffs	-i in/t.out -s in/t.ss -o hc/deep/er -p hc
+opt.euk.space_out	euk	edge:euk_cutoffs	-i in/t.out -s in/t.ss -o \x20hc -p hc
+opt.euk.space_in	euk	edge:euk_cutoffs	-i \x20in/t.out\x20 -s in/t.ss -o hc -p hc
+opt.euk.lt_in	euk	edge:euk_cutoffs	-i <in/t.out -s in/t.ss -o hc -p hc
+opt.euk.stdin_in	euk	edge:euk_cutoffs	-i - -s in/t.ss -o hc -p hc
+opt.euk.no_mkdir	euk	edge:euk_cutoffs	-i in/t.out -s in/t.ss -o /proc/hcf_nope -p hc
+opt.euk.no_write	euk	edge:euk_cutoffs	-i in/t.out -s in/t.ss -o /dev -p hcf_nope
+opt.euk.tert_low_max	euk	edge:euk_tertiary	{STD} -x 69
+opt.euk.tert_eq_max	euk	edge:euk_tertiary	{STD} -x 70
+opt.euk.tert_wide	euk	edge:euk_tertiary	{STD} -e2 60 -x 100
+opt.euk.tert_off	euk	edge:euk_tertiary	{STD} -e2 -1
+opt.euk.tert_remove	euk	edge:euk_tertiary	{STD} -r
+opt.mito.noargs	mito	none	
+opt.mito.help	mito	none	-h
+opt.mito.only_i	mito	edge:mito_models	-i in/t.out
+opt.mito.negative	mito	edge:mito_models	-c -1 {STD}
+opt.mito.bad_float	mito	edge:mito_models	-c abc {STD}
+opt.mito.abbrev_sc	mito	edge:mito_models	--sc 40 {STD}
+opt.mito.ambiguous_re	mito	edge:mito_models	--re {STD}
+opt.mito.exp_float	mito	edge:mito_models	-c 1e1 {STD}
+opt.mito.unknown	mito	edge:mito_models	--bogus {STD}
+opt.mito.missing_value	mito	edge:mito_models	{STD} -c
+opt.mito.missing_result	mito	edge:mito_models	-i in/missing.out -s in/t.ss -o hc -p hc
+opt.mito.missing_ss	mito	edge:mito_models	-i in/t.out -s in/missing.ss -o hc -p hc
+opt.mito.space_out	mito	edge:mito_models	-i in/t.out -s in/t.ss -o \x20hc -p hc
+opt.mito.no_write	mito	edge:mito_models	-i in/t.out -s in/t.ss -o /dev -p hcf_nope

@@ -1,0 +1,723 @@
+hcfilter-golden 1
+=== filter 4
+mito
+=== args 35
+-i
+in/t.out
+-s
+in/t.ss
+-o
+hc
+-p
+hc
+
+=== in/t.out 2788
+Sequence		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	HMM	2'Str	Isotype	Isotype	      
+Name	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Score	Score	CM	Score	Note
+--------	------	-----	----	----	-----	-----	----	-----	-----	-----	----	-----	----
+chr1 	1	5314541	5314616	Ala	GGC	0	0	49.9	54.61	9.99	Ala	69.9	
+chr1 	2	9395580	9395505	Ala	AGC	0	0	49.9	16.53	9.99	Ala	70.0	
+chr1 	3	2916040	2916123	Ala	AGC	0	0	49.9	51.78	9.99	Ala	70.1	
+chr1 	4	4602475	4602391	Ala	AGC	0	0	49.9	58.23	10.00	Ala	69.9	
+chr1 	5	96687	96606	Ala	AGC	0	0	49.9	30.16	10.00	Ala	70.0	
+chr1 	6	3668243	3668173	Ala	CGC	0	0	49.9	60.05	10.00	Ala	70.1	
+chr1 	7	9419766	9419850	Ala	AGC	0	0	49.9	19.93	10.01	Ala	69.9	
+chr1 	8	7002357	7002428	Ala	TGC	0	0	49.9	49.77	10.01	Ala	70.0	
+chr1 	9	970063	969974	Ala	TGC	0	0	49.9	12.52	10.01	Ala	70.1	
+chr1 	10	232865	232942	Ala	AGC	0	0	50.0	63.06	9.99	Ala	69.9	
+chr1 	11	8862078	8861999	Ala	CGC	0	0	50.0	52.65	9.99	Ala	70.0	
+chr1 	12	5493703	5493786	Ala	AGC	0	0	50.0	61.62	9.99	Ala	70.1	
+chr1 	13	1950687	1950616	Ala	AGC	0	0	50.0	44.68	10.00	Ala	69.9	
+chr1 	14	7489134	7489048	Ala	CGC	0	0	50.0	23.06	10.00	Ala	70.0	
+chr1 	15	1815857	1815940	Ala	CGC	0	0	50.0	30.07	10.00	Ala	70.1	
+chr1 	16	8326337	8326416	Ala	GGC	0	0	50.0	41.08	10.01	Ala	69.9	
+chr1 	17	8848552	8848469	Ala	AGC	0	0	50.0	45.98	10.01	Ala	70.0	
+chr1 	18	6307270	6307353	Ala	TGC	0	0	50.0	37.84	10.01	Ala	70.1	
+chr1 	19	7953703	7953776	Ala	GGC	0	0	50.1	35.75	9.99	Ala	69.9	
+chr1 	20	1097741	1097812	Ala	GGC	0	0	50.1	21.59	9.99	Ala	70.0	
+chr1 	21	2108454	2108376	Ala	CGC	0	0	50.1	13.65	9.99	Ala	70.1	
+chr1 	22	241336	241406	Ala	GGC	0	0	50.1	30.14	10.00	Ala	69.9	
+chr1 	23	5498207	5498133	Ala	CGC	0	0	50.1	30.64	10.00	Ala	70.0	
+chr1 	24	4621739	4621650	Ala	AGC	0	0	50.1	34.73	10.00	Ala	70.1	
+chr1 	25	3932991	3933080	Ala	AGC	0	0	50.1	52.22	10.01	Ala	69.9	
+chr1 	26	8335672	8335756	Ala	GGC	0	0	50.1	29.34	10.01	Ala	70.0	
+chr1 	27	895863	895935	Ala	GGC	0	0	50.1	67.79	10.01	Ala	70.1	
+chr1 	28	5596768	5596692	Ala	GGC	0	0	80.0	67.20	20.00	Gly	100.0	
+chr1 	29	9004628	9004707	Undet	NNN	0	0	80.0	38.83	20.00	Ala	100.0	
+chr1 	30	2060840	2060762	Ala	CCC	0	0	80.0	19.96	20.00	Ala	100.0	
+chr1 	31	1577888	1577961	SeC	TCA	0	0	80.0	39.39	2.00	SeC	100.0	
+chr1 	32	8770296	8770384	Leu	TAG	0	0	80.0	13.66	20.00	Leu	100.0	pseudo
+chr1 	33	3417693	3417773	Leu	CAA	0	0	80.0	12.82	20.00	Leu	100.0	IPD:-3.1
+chr1 	34	51565	51636	Ser	GGA	120	140	80.0	62.22	20.00	Ser	100.0	
+chrM 	1	1343466	1343385	Gly	CCC	0	0	80.0	20.48	20.00	Gly	100.0	
+M 	1	5429583	5429657	Gly	TCC	0	0	80.0	50.52	20.00	Gly	100.0	
+chrMT 	1	1672126	1672042	Gly	GCC	0	0	80.0	10.55	20.00	Gly	100.0	
+MT 	1	7485381	7485293	Gly	ACC	0	0	80.0	58.28	20.00	Gly	100.0	
+chrM2 	1	2330435	2330516	Gly	CCC	0	0	80.0	23.82	20.00	Gly	100.0	
+12 	1	4976222	4976138	Pro	TGG	0	0	80.0	62.79	20.00	Pro	100.0	
+
+=== in/t.ss 16034
+chr1.trna1 (5314541-5314616)	Length: 76 bp
+Type: Ala	Anticodon: GGC at 34-36 (5314574-5314576)	Score: 49.9
+HMM Sc=54.61	Sec struct Sc=9.99
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    * 
+Seq: GGAGAAGGGCCCACCGTATGAGCGGCCGACGTAAATGCCGCCAAGTTGTTGCCAGAACGGGCCATCAATTGATAGC
+Str: <<.<<>.<.><.><.<<<>.<><<>.>.<<.<.<.><>.<<<<<<<<.<>.<>>..><<.><..>..>..>>.<<.
+
+chr1.trna2 (9395580-9395505)	Length: 76 bp
+Type: Ala	Anticodon: AGC at 34-36 (9395538-9395540)	Score: 49.9
+HMM Sc=16.53	Sec struct Sc=9.99
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    * 
+Seq: CGCGCATTCGTTCTGTAGAATGGATCATCTGGTTCCGATCTCGACGCCGTTCCTAGATACCCCGTGCCAACACCAT
+Str: >>...><<.<.><<<<<>>>>.<<....<...<..<<...<>><.>>.<>>><<.>.>.><..>..>><>>>.>><
+
+chr1.trna3 (2916040-2916123)	Length: 84 bp
+Type: Ala	Anticodon: AGC at 34-36 (2916073-2916075)	Score: 49.9
+HMM Sc=51.78	Sec struct Sc=9.99
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: CTCACTTTAAAATAGGGCACTCCCACGAGGAATTTGCACTGCACGTGTCCTATTACGGTTCGAAACGACAAAGGGTCGCGTTTA
+Str: <.<.<..>.<>.<.>>>>...>><><<>>>><>>.>.>.<.<<>.<><>>.<.<<.<>>>><>.<<<<<<.><<..>>.>><<<
+
+chr1.trna4 (4602475-4602391)	Length: 85 bp
+Type: Ala	Anticodon: AGC at 34-36 (4602424-4602426)	Score: 49.9
+HMM Sc=58.23	Sec struct Sc=10.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: GGCATACACAATTCGGAGCATTTGTTATCCATGATAAGTACCGAAAAAAGGGCAATCTCAGACAATCCATAGCATCATCTTAGTC
+Str: .<..<>.>><.><>.<><><>>.><<>><...><.<><<<.<<....><....<>>.>>.><><.<<><<><<<.<..<<>.>><
+
+chr1.trna5 (96687-96606)	Length: 82 bp
+Type: Ala	Anticodon: AGC at 34-36 (96639-96641)	Score: 49.9
+HMM Sc=30.16	Sec struct Sc=10.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GCCAGTGGCAGGAGTAGACGTTCAGGAATCAGCTGTATGGTCTCTTACTCCAGGCATACGTGCTGCTTGGTAACATGCCAAG
+Str: .<<.<..>>.><<<..<>>.>>>..<>.>>><.....>>>.><>.>.<>.<>>.<<>.>.<<<<..<.<>.<..>.>..><.
+
+chr1.trna6 (3668243-3668173)	Length: 71 bp
+Type: Ala	Anticodon: CGC at 34-36 (3668206-3668208)	Score: 49.9
+HMM Sc=60.05	Sec struct Sc=10.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: TCAACAGCTGGACTCCCCGGCCGGGCATAGAACAAGTCTCTTAATAGTCAGTACATATTGAAGCACGCTTA
+Str: .>><..<.><.><><<<...>><.<.<<<.>>>>>.>..<>.>>><.>>>>.>>..<><><>>.>><.>.>
+
+chr1.trna7 (9419766-9419850)	Length: 85 bp
+Type: Ala	Anticodon: AGC at 34-36 (9419799-9419801)	Score: 49.9
+HMM Sc=19.93	Sec struct Sc=10.01
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: CCCCTTACCAGTCGGTCCCAGCATTGAACCGGGAAACGCGGCTGCCTGTTAGGAAAGCCCGCGAGTCAACTGATATGTGATGGGT
+Str: .<<><.<>.><..>>>><>....>>.>>><<>>><>><<<.<<>.><<>><<.>><.<.<<><.>.>><<<.<<<>.><<<<><.
+
+chr1.trna8 (7002357-7002428)	Length: 72 bp
+Type: Ala	Anticodon: TGC at 34-36 (7002390-7002392)	Score: 49.9
+HMM Sc=49.77	Sec struct Sc=10.01
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GAGATTTCCACGATAACTCAACATACCCCGGGGCAAAAGCCTTGGGTGACTATTAGGTGTAGGCACGGACAA
+Str: <..>><><<>>>.<..<<<.>>.><..>.<.>.><..>>.>>.<<<>...>><>><>>..<>..><<<><><
+
+chr1.trna9 (970063-969974)	Length: 90 bp
+Type: Ala	Anticodon: TGC at 34-36 (970007-970009)	Score: 49.9
+HMM Sc=12.52	Sec struct Sc=10.01
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: TTGTAGTCCTATGAGCGCAATTGTACCGTGTTCTTAATCCCCATATATCCTACAGCACGTAAAAAGGACTTGCTCTCACTCGCTGTTAAA
+Str: <><>..>.<.<.<.>.>>>><>>><>>.<><>>><..<<..<>.<..<....>....<...>.<.<.<>>>>..<>..<>..<.><..<>
+
+chr1.trna10 (232865-232942)	Length: 78 bp
+Type: Ala	Anticodon: AGC at 34-36 (232898-232900)	Score: 50.0
+HMM Sc=63.06	Sec struct Sc=9.99
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *   
+Seq: CAGAGAACTGTACGGTAAATGGTCGTCCAGTGCGTTATTGTACGAGAGACTGACATAAGGACTCTTCAGCCACCGGAA
+Str: ><>>.>..><..><.>>>>...<..>.>.<>>>.><<<<.>>><<..<<<<.>..<<>><.<>.<.<>><<<>...<>
+
+chr1.trna11 (8862078-8861999)	Length: 80 bp
+Type: Ala	Anticodon: CGC at 34-36 (8862032-8862034)	Score: 50.0
+HMM Sc=52.65	Sec struct Sc=9.99
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: CCCGTGCACGGGCGGAACCCTCTCTGGATACCCGCTGCACACCGGAGCCTTCGGCGGTCGGCAACTGCTCCTGTATGATG
+Str: >>.<>>.>>><<><..>>>><<>.><>>><..<.<>...>..>><<<.>.><><.>..<>.>><<<<<>>>>>>.><<.<
+
+chr1.trna12 (5493703-5493786)	Length: 84 bp
+Type: Ala	Anticodon: AGC at 34-36 (5493736-5493738)	Score: 50.0
+HMM Sc=61.62	Sec struct Sc=9.99
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: TATAATGATATAGGGGCACGCGGGTAGATATTTCGTCAGTTCATGGTCTTATGAGCAATCGGAACTTTTATCGACCATAACCGT
+Str: .<.>..<.><<<<..<.<><.><<><<.<>>>.>.><.<..><..>>>..>.>.>....><<<<...<>>.>.><<.>.>>..>
+
+chr1.trna13 (1950687-1950616)	Length: 72 bp
+Type: Ala	Anticodon: AGC at 34-36 (1950649-1950651)	Score: 50.0
+HMM Sc=44.68	Sec struct Sc=10.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: ATGCCCTAAGTGCCCAATTTTCCTGTTATCAATCATCGTTTGAAGCTCCGCGACGCGAGGCACTACTTCCCA
+Str: .<<>><<><.>>><<><.><><.<>.>.>..<>...>>.>>><<><><.<>.<><><..>.>>>...<>.>>
+
+chr1.trna14 (7489134-7489048)	Length: 87 bp
+Type: Ala	Anticodon: CGC at 34-36 (7489081-7489083)	Score: 50.0
+HMM Sc=23.06	Sec struct Sc=10.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *  
+Seq: CCTTGAGTCCCGAGGAAGCACTTTTCATTGTATCATTAACCGAGAGACCCGGTCCGTGTAAAAATCGGTCTAATATTAGACGCACCG
+Str: <>>><<<..><>.>><><.<>.<<>.><<><>.>...<.>><.<<>><<>>><>><.<<..><<.>.>><>>..<<<><<..<>>>>
+
+chr1.trna15 (1815857-1815940)	Length: 84 bp
+Type: Ala	Anticodon: CGC at 34-36 (1815890-1815892)	Score: 50.0
+HMM Sc=30.07	Sec struct Sc=10.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: GGCGAATAGCAGCGTCACCTGCCTTGTGCCAGGTGCGCGGTTGGTATTCCTCCCAGTGATCTTTAGTAACCTTAGTACGGATTC
+Str: <<>>>>><<..><>.<>>>>><<<<..<>.<<><<<><>><.>.><><.>><<>.>.<><<>><><.>><>><><<<.>><>..
+
+chr1.trna16 (8326337-8326416)	Length: 80 bp
+Type: Ala	Anticodon: GGC at 34-36 (8326370-8326372)	Score: 50.0
+HMM Sc=41.08	Sec struct Sc=10.01
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: GCAACTGGAGCACTAACTCCTTTTACCAGTTCGCTTCCGTAGTGGGCCAACATGCTAAACTCCAAGTCCGTGGCAGAAAA
+Str: >.<>><><<<>>.>><<><>><..><><.>><>><<.>>><....><<>>>>><.>...><...<<<<>..><.><<<<<
+
+chr1.trna17 (8848552-8848469)	Length: 84 bp
+Type: Ala	Anticodon: AGC at 34-36 (8848502-8848504)	Score: 50.0
+HMM Sc=45.98	Sec struct Sc=10.01
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: GATCATCGTATTCGGATCATTTCGCCGCGGGCTTTAATTTGCCTACCTAGAAAAAGGTTACGGCAGTTCCACGCTCCCGAATTT
+Str: .><><.<>.>.<><>..><..<.><><<...<>...><<<.><<<<<.>>><.><<<><<<>>><><>>.>><<><<..>>...
+
+chr1.trna18 (6307270-6307353)	Length: 84 bp
+Type: Ala	Anticodon: TGC at 34-36 (6307303-6307305)	Score: 50.0
+HMM Sc=37.84	Sec struct Sc=10.01
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: AGCCCCACCCGTCCGAATGGTGTAGAAAGTGGGATACCAACACCAGCCTAACGAACGGTAGTGATCCTTTATCACTGCGAGGTT
+Str: .>>.>><...<<...><.<>.<<..>..>>.<>><<><><><...>>....><<<>.<.<>>..>.>><>><.>>..>><.<<<
+
+chr1.trna19 (7953703-7953776)	Length: 74 bp
+Type: Ala	Anticodon: GGC at 34-36 (7953736-7953738)	Score: 50.1
+HMM Sc=35.75	Sec struct Sc=9.99
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: ATTCCATGTCATTCGTATGCCTAAGAGTAATGACTCCTAACTTTCTCGTGTGCAGACACGACCGTGCCACTATT
+Str: <><><.><>>.><>>.>.<>..<<>..>.>...<>>..<...>>>....<.<.><<>><<.<.<>..<.>.<..
+
+chr1.trna20 (1097741-1097812)	Length: 72 bp
+Type: Ala	Anticodon: GGC at 34-36 (1097774-1097776)	Score: 50.1
+HMM Sc=21.59	Sec struct Sc=9.99
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GTTACGGTGGCGAGTGCCCACGGCAATAAGCTTGTATTTGAGGAGAGCGTGCCATCGTGGTTCAAGAAATGA
+Str: <>.>>>><><<>.>..><>.<><>.<>...<>....<>>.>><.>.<.<<>>>><<.<.><<...<<><...
+
+chr1.trna21 (2108454-2108376)	Length: 79 bp
+Type: Ala	Anticodon: CGC at 34-36 (2108409-2108411)	Score: 50.1
+HMM Sc=13.65	Sec struct Sc=9.99
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: TGAGAGTCCGCTTGTCGAGAAGAACCGTACTCTCGCCCTATCCTTCGAAGGCTAACTATGCAGCTGGCACTTTGTCGTT
+Str: .>><.<..><...><.<....>>..<.><>.>><<>><><<.>.>.<<><<><<..><<.<.<><<.>><<...><..<
+
+chr1.trna22 (241336-241406)	Length: 71 bp
+Type: Ala	Anticodon: GGC at 34-36 (241369-241371)	Score: 50.1
+HMM Sc=30.14	Sec struct Sc=10.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: TGGTCGTGTTTAATATGATTTCACTGCTTAGTCTGGAAGCCGGTTAACGAAAGCACTTAGACTGCAATAAA
+Str: <>>>.><.<><..>>.>>>..<..<><><>>>><><<>.><>.<.><<><.><>.>>>.<.><.>>>.>><
+
+chr1.trna23 (5498207-5498133)	Length: 75 bp
+Type: Ala	Anticodon: CGC at 34-36 (5498166-5498168)	Score: 50.1
+HMM Sc=30.64	Sec struct Sc=10.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: TCCAACTCTCGGAATCTGGGCCCTCCATAGGACTTAAGCCGAATGGCGCAGGATCGAAGCCCTCTAGATAGCCTG
+Str: ..<<>>.>><<.<>>.>>.>>....<>.>>>>><<>>><><<<<.>...<><<<>.>.<>>>>><.><>><<>>.
+
+chr1.trna24 (4621739-4621650)	Length: 90 bp
+Type: Ala	Anticodon: AGC at 34-36 (4621683-4621685)	Score: 50.1
+HMM Sc=34.73	Sec struct Sc=10.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: ACTCGCAACAAGTGGTTAGCTGAAATAGCAAGCGAAAGACTATAGGCTCCTGCTGCAAAACGCCTCATCCGCTATCACACCTGGATCTTG
+Str: ..<<<.>>.<.>.<<><<<<.><<<><..>.<<.<>><.>>>>..>>.>.>><>><.<<>>>..<.<<.<..>..<>.<<>><<.<.<>>
+
+chr1.trna25 (3932991-3933080)	Length: 90 bp
+Type: Ala	Anticodon: AGC at 34-36 (3933024-3933026)	Score: 50.1
+HMM Sc=52.22	Sec struct Sc=10.01
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: TCACTTTCTCTCCTCGTTGTGTGATGACATCAACGGGTTGGAACAGAATAGTTTCGCACTCATATAGGAAGCTGCGGCCTATATATAGCA
+Str: ><<.<<<<>>.<<>><..><><.>>><>..<<<><<<<><.<.<<>><<>.<..>.<>.<<...<..<>.>.><.<.<<.<..<.>...<
+
+chr1.trna26 (8335672-8335756)	Length: 85 bp
+Type: Ala	Anticodon: GGC at 34-36 (8335705-8335707)	Score: 50.1
+HMM Sc=29.34	Sec struct Sc=10.01
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: AGATTACCAGTCTTATACCAGTGTAATTTAGGACGTAATCGTTGATAAAGAGAAACAAACCCTTCAATGATTATGGTCAATAAAT
+Str: >.>..>....>.>..><>>>>....<.<<.><><..<<<><...<>.<>.<<.><>><><<..<><..<.>.<><...>><<.>.
+
+chr1.trna27 (895863-895935)	Length: 73 bp
+Type: Ala	Anticodon: GGC at 34-36 (895896-895898)	Score: 50.1
+HMM Sc=67.79	Sec struct Sc=10.01
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: CGACGGTAGTAAAGCGTGTGTTATAGCGACACATACCCTCGTTGCTGGGGGTACCCAGTCGTTATCGCCGTAC
+Str: >>>...<.><<>>>><.>.<<><<>..><<><>.<<<<><>.<>...<>>.<>>>>.>>>>...>.>><<>.<
+
+chr1.trna28 (5596768-5596692)	Length: 77 bp
+Type: Ala	Anticodon: GGC at 34-36 (5596725-5596727)	Score: 80.0
+HMM Sc=67.20	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *  
+Seq: TCAGCCGTTTTAGGGTAAGTAGAAAGCTTACTTAAATCATGATTTTAAGACTAAAACGCGCCGGTACGGATCCCGTG
+Str: .>..<.>..<<><>>><..<.>>.>><.<<>.<><.><<><.<.<..<>...<>..<>>>><><>..>>><..<<<>
+
+chr1.trna29 (9004628-9004707)	Length: 80 bp
+Type: Undet	Anticodon: NNN at 34-36 (9004661-9004663)	Score: 80.0
+HMM Sc=38.83	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: CACGGCGGTGCACGAGCGAACTTTTGGAGACAGGGTTATCATGTAGAATGCAAAAGTCAAACGCTGCTAAGCGAAGCAAG
+Str: .><><<<<<><.>.<<<<.<<<.<<<.><><>>.><..>..><.<<.>.>.>>>.<>>>>.>>..<<.><.>>..<<><<
+
+chr1.trna30 (2060840-2060762)	Length: 79 bp
+Type: Ala	Anticodon: CCC at 34-36 (2060795-2060797)	Score: 80.0
+HMM Sc=19.96	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GCGACGCGGTCAAGCCGCAGCATATCGATTGCGTGTTCTAAGGGTTCTGCGAGATTCTAGCCACAAAGTACGTTTCGTA
+Str: <><>..<>>.>.<<.<<..>.<.<.>.<<><.<<.<<.><.<<<...><<>>..><..<<<<.<.><<><<.<<<><><
+
+chr1.trna31 (1577888-1577961)	Length: 74 bp
+Type: SeC	Anticodon: TCA at 34-36 (1577921-1577923)	Score: 80.0
+HMM Sc=39.39	Sec struct Sc=2.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: CATTTAGCCCGACACGGACACCAGGGGGTGTTTATTTTGGCGGTGTCTCTCTGCGCCTCCCATAAAGACTATGC
+Str: .......>><>.<>..<<>...>><>>>..<<<.><>>..<<<><><>><<.<<>.<>>>.<..<<.><.><<<
+
+chr1.trna32 (8770296-8770384)	Length: 89 bp
+Type: Leu	Anticodon: TAG at 34-36 (8770329-8770331)	Score: 80.0
+Possible pseudogene:  HMM Sc=13.66	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GGTTAGGATCCCTAAGCACTGGGTACTAAGAACTAATTTAACACCTGACCAAGTACATCGTCCACACCTCTTACCACGGGGAACGCGGT
+Str: >.<<.<>...><<..>>>>><><.>.<><<<><>.>><><>><<><<>><<.><><>>>.<<<>>>><><<.<><..>.<.>><<.>..
+
+chr1.trna33 (3417693-3417773)	Length: 81 bp
+Type: Leu	Anticodon: CAA at 34-36 (3417726-3417728)	Score: 80.0
+HMM Sc=12.82	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: CAGGGGAAAGGTCCCGCTGCCCATATTTCTGCATTTCGCGCGTCTAGAAATAGCTCTAGCGACTTGTCGGGGCCGAGAATG
+Str: ..<.>..<<<<..>><.>><...>.<>.><...>.><<>..<<...>>>..><<.>.<..<<.<>><..>><><.><.>>>
+
+chr1.trna34 (51565-51636)	Length: 72 bp
+Type: Ser	Anticodon: GGA at 34-36 (51598-51600)	Score: 80.0
+Possible intron: 38-58 (120-140)
+HMM Sc=62.22	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: CAAATCTCTCTTTTACGTTTTCCAGGACGGCTAAAACAAAAGTTGACGCAGGTAAACTACATTGAAAGCGAC
+Str: <<..<.>>><>>><.<>>><<..<<....>.>..<<.>><><<><><.>><.><.>...><<<<<>><<.<>
+
+chrM.trna1 (1343466-1343385)	Length: 82 bp
+Type: Gly	Anticodon: CCC at 34-36 (1343418-1343420)	Score: 80.0
+HMM Sc=20.48	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: TCGGTACGTTGTCCCCTATCTCCTTAGCCATCTGATAAGGCTGAACTATAGCGTTCATCTAGACATTAGGCGATTCCAAACT
+Str: .>....<<.><><.<.>.<.<<>><..<>.<<>..<<.>><..>.><<>..><...<<>><<>..>><..<<<<<<...><.
+
+M.trna1 (5429583-5429657)	Length: 75 bp
+Type: Gly	Anticodon: TCC at 34-36 (5429616-5429618)	Score: 80.0
+HMM Sc=50.52	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: ACAGATTCGTGGCTATGTGTCTTATAACGTAGCTGTCTGGGATCGATCCGGACTGCCGCATAGTGCCAGTTTAGA
+Str: <.>.<.>.>.<<..<>.<>.>>.><<>.>..>>.>>><<>>><<<>>>....<<<.>.<..<><.<>.<>>>.<<
+
+chrMT.trna1 (1672126-1672042)	Length: 85 bp
+Type: Gly	Anticodon: GCC at 34-36 (1672075-1672077)	Score: 80.0
+HMM Sc=10.55	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: TAACCACCCACAGCTAATACATGTCGCCCTAACTCGGGATGGTAGGATGTAAACTATTGCATGGACTTGTAGGGTCGGAGCGGAA
+Str: >>.<.<<.><>>.><.><....<<.<>>>>>.<<>>>>.<.<>>.>>..>.<>...>..<><>.><><><>>><<<<>><>.><>
+
+MT.trna1 (7485381-7485293)	Length: 89 bp
+Type: Gly	Anticodon: ACC at 34-36 (7485326-7485328)	Score: 80.0
+HMM Sc=58.28	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GCTCCACCCGGTTACGAAGAATATAGTGGTCCAAATGAAGCCTCTTCCCCCGCATTGCCAGCGAGTCTGGTGTAATCCGCTTATCCATA
+Str: <..><>>.<><.<>><<>.>>..>.<<>.<><>.>..<><<<<.><.>..><<..>>.<>>><<>><<<<.<><<<...>>><>.>.><
+
+chrM2.trna1 (2330435-2330516)	Length: 82 bp
+Type: Gly	Anticodon: CCC at 34-36 (2330468-2330470)	Score: 80.0
+HMM Sc=23.82	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: TGCATGGACACTCCCCGGTGTAACCTGCCTCATCTTTGATTTACCGTCGGATCGGGTAAGCTAGAGGTGTACGAAGGAATAC
+Str: <<<>....<.<<><>.><.<.>>><><.><><..>>...>..<.<>.<><>>.>.<.>>.>>.<<.<<..>...>.><><><
+
+12.trna1 (4976222-4976138)	Length: 85 bp
+Type: Pro	Anticodon: TGG at 34-36 (4976171-4976173)	Score: 80.0
+HMM Sc=62.79	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: GCTGATTACCTTATGGTATACTGTGCGACAATGGAAGGGGGGGGAGACTTGGATCTGATCAGCGACGGACTAGCGCAACGTATAC
+Str: .<.<<><><>>>>.><.<>><.<>.<.><>.<><<...>>><..>>.<>>>><.<..<<<<<.>..><<.<>..><<...<.>>>
+
+
+=== stdout 190
+Status: Reading tRNA preedictions
+Status: Pseudogene filtering
+Status: Writing output file hc/hc.out
+Status: Writing secondary structure file hc/hc.ss
+Status: Writing summary file hc/hc.log
+
+=== stderr 3
+
+
+
+
+=== exit 1
+0
+=== dir/hc 0
+
+=== out/hc/hc.log 2345
+MitoPseudogeneFilter v1.0 Summary
+Completed Time: Tue Dec 29 22:14:28 2026
+
+Inputs
+------------------------------------------------------
+tRNAscan-SE output file: in/t.out
+tRNAscan-SE ss file: in/t.ss
+Pseudogene filtering score cutoff: 30
+Remove filtered hits: No
+
+Outputs
+------------------------------------------------------
+tRNAscan-SE output file: hc/hc.out
+tRNAscan-SE ss file: hc/hc.ss
+Summary file: hc/hc.log
+
+Summary statistics
+------------------------------------------------------
+Total tRNA predictions:                                40
+Possible pseudogenes:                                  0
+Extra tRNA genes with score > cutoff and < highest:    29
+High confidence set:                                   11
+
+Isotype / Anticodon Counts After Filtering
+------------------------------------------------------
+
+Ala     : 1	  AGC: 0       GGC: 1       CGC: 0       TGC: 0     
+Gly     : 6	  ACC: 1       GCC: 1       CCC: 3       TCC: 1     
+Pro     : 1	  AGG: 0       GGG: 0       CGG: 0       TGG: 1     
+Thr     : 0	  AGT: 0       GGT: 0       CGT: 0       TGT: 0     
+Val     : 0	  AAC: 0       GAC: 0       CAC: 0       TAC: 0     
+Ser     : 1	  AGA: 0       GGA: 1       CGA: 0       TGA: 0       ACT: 0       GCT: 0                               
+Arg     : 0	  ACG: 0       GCG: 0       CCG: 0       TCG: 0                                 CCT: 0       TCT: 0     
+Leu     : 2	  AAG: 0       GAG: 0       CAG: 0       TAG: 1                                 CAA: 1       TAA: 0     
+Phe     : 0	  AAA: 0       GAA: 0                               
+Asn     : 0	  ATT: 0       GTT: 0                               
+Lys     : 0	                            CTT: 0       TTT: 0     
+Asp     : 0	  ATC: 0       GTC: 0                               
+Glu     : 0	                            CTC: 0       TTC: 0     
+His     : 0	  ATG: 0       GTG: 0                               
+Gln     : 0	                            CTG: 0       TTG: 0     
+Ile     : 0	  AAT: 0       GAT: 0                    TAT: 0     
+Met     : 0	                            CAT: 0                  
+Tyr     : 0	  ATA: 0       GTA: 0                               
+Supres  : 0	                            CTA: 0       TTA: 0     
+Cys     : 0	  ACA: 0       GCA: 0                               
+Trp     : 0	                            CCA: 0                  
+
+
+=== out/hc/hc.out 3037
+Sequence		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	HMM	2'Str	Isotype	Isotype	      
+Name	tRNA#	Begin	End	Type	Codon	Begin	End	Score	Score	Score	CM	Score	Note
+--------	------	-----	----	----	-----	-----	----	-----	-----	-----	----	-----	----
+chr1	1	5314541	5314616	Ala	GGC	0	0	49.9	54.61	9.99	Ala	69.9	extra gene
+chr1	2	9395580	9395505	Ala	AGC	0	0	49.9	16.53	9.99	Ala	70.0	extra gene
+chr1	3	2916040	2916123	Ala	AGC	0	0	49.9	51.78	9.99	Ala	70.1	extra gene
+chr1	4	4602475	4602391	Ala	AGC	0	0	49.9	58.23	10.00	Ala	69.9	extra gene
+chr1	5	96687	96606	Ala	AGC	0	0	49.9	30.16	10.00	Ala	70.0	extra gene
+chr1	6	3668243	3668173	Ala	CGC	0	0	49.9	60.05	10.00	Ala	70.1	extra gene
+chr1	7	9419766	9419850	Ala	AGC	0	0	49.9	19.93	10.01	Ala	69.9	extra gene
+chr1	8	7002357	7002428	Ala	TGC	0	0	49.9	49.77	10.01	Ala	70.0	extra gene
+chr1	9	970063	969974	Ala	TGC	0	0	49.9	12.52	10.01	Ala	70.1	extra gene
+chr1	10	232865	232942	Ala	AGC	0	0	50.0	63.06	9.99	Ala	69.9	extra gene
+chr1	11	8862078	8861999	Ala	CGC	0	0	50.0	52.65	9.99	Ala	70.0	extra gene
+chr1	12	5493703	5493786	Ala	AGC	0	0	50.0	61.62	9.99	Ala	70.1	extra gene
+chr1	13	1950687	1950616	Ala	AGC	0	0	50.0	44.68	10.00	Ala	69.9	extra gene
+chr1	14	7489134	7489048	Ala	CGC	0	0	50.0	23.06	10.00	Ala	70.0	extra gene
+chr1	15	1815857	1815940	Ala	CGC	0	0	50.0	30.07	10.00	Ala	70.1	extra gene
+chr1	16	8326337	8326416	Ala	GGC	0	0	50.0	41.08	10.01	Ala	69.9	extra gene
+chr1	17	8848552	8848469	Ala	AGC	0	0	50.0	45.98	10.01	Ala	70.0	extra gene
+chr1	18	6307270	6307353	Ala	TGC	0	0	50.0	37.84	10.01	Ala	70.1	extra gene
+chr1	19	7953703	7953776	Ala	GGC	0	0	50.1	35.75	9.99	Ala	69.9	extra gene
+chr1	20	1097741	1097812	Ala	GGC	0	0	50.1	21.59	9.99	Ala	70.0	extra gene
+chr1	21	2108454	2108376	Ala	CGC	0	0	50.1	13.65	9.99	Ala	70.1	extra gene
+chr1	22	241336	241406	Ala	GGC	0	0	50.1	30.14	10.00	Ala	69.9	extra gene
+chr1	23	5498207	5498133	Ala	CGC	0	0	50.1	30.64	10.00	Ala	70.0	extra gene
+chr1	24	4621739	4621650	Ala	AGC	0	0	50.1	34.73	10.00	Ala	70.1	extra gene
+chr1	25	3932991	3933080	Ala	AGC	0	0	50.1	52.22	10.01	Ala	69.9	extra gene
+chr1	26	8335672	8335756	Ala	GGC	0	0	50.1	29.34	10.01	Ala	70.0	extra gene
+chr1	27	895863	895935	Ala	GGC	0	0	50.1	67.79	10.01	Ala	70.1	extra gene
+chr1	28	5596768	5596692	Ala	GGC	0	0	80.0	67.20	20.00	Gly	100.0	
+chr1	29	9004628	9004707	Undet	NNN	0	0	80.0	38.83	20.00	Ala	100.0	extra gene
+chr1	30	2060840	2060762	Ala	CCC	0	0	80.0	19.96	20.00	Ala	100.0	
+chr1	31	1577888	1577961	SeC	TCA	0	0	80.0	39.39	2.00	SeC	100.0	extra gene
+chr1	32	8770296	8770384	Leu	TAG	0	0	80.0	13.66	20.00	Leu	100.0	pseudo
+chr1	33	3417693	3417773	Leu	CAA	0	0	80.0	12.82	20.00	Leu	100.0	IPD:-3.1
+chr1	34	51565	51636	Ser	GGA	120	140	80.0	62.22	20.00	Ser	100.0	
+chrM	1	1343466	1343385	Gly	CCC	0	0	80.0	20.48	20.00	Gly	100.0	
+M	1	5429583	5429657	Gly	TCC	0	0	80.0	50.52	20.00	Gly	100.0	
+chrMT	1	1672126	1672042	Gly	GCC	0	0	80.0	10.55	20.00	Gly	100.0	
+MT	1	7485381	7485293	Gly	ACC	0	0	80.0	58.28	20.00	Gly	100.0	
+chrM2	1	2330435	2330516	Gly	CCC	0	0	80.0	23.82	20.00	Gly	100.0	
+12	1	4976222	4976138	Pro	TGG	0	0	80.0	62.79	20.00	Pro	100.0	
+
+=== out/hc/hc.ss 15423
+chr1.trna1 (5314541-5314616)	Length: 76 bp
+Type: Ala	Anticodon: GGC at 34-36 (5314574-5314576)	Score: 49.9
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    * 
+Seq: GGAGAAGGGCCCACCGTATGAGCGGCCGACGTAAATGCCGCCAAGTTGTTGCCAGAACGGGCCATCAATTGATAGC
+Str: <<.<<>.<.><.><.<<<>.<><<>.>.<<.<.<.><>.<<<<<<<<.<>.<>>..><<.><..>..>..>>.<<.
+
+chr1.trna2 (9395580-9395505)	Length: 76 bp
+Type: Ala	Anticodon: AGC at 34-36 (9395538-9395540)	Score: 49.9
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    * 
+Seq: CGCGCATTCGTTCTGTAGAATGGATCATCTGGTTCCGATCTCGACGCCGTTCCTAGATACCCCGTGCCAACACCAT
+Str: >>...><<.<.><<<<<>>>>.<<....<...<..<<...<>><.>>.<>>><<.>.>.><..>..>><>>>.>><
+
+chr1.trna3 (2916040-2916123)	Length: 84 bp
+Type: Ala	Anticodon: AGC at 34-36 (2916073-2916075)	Score: 49.9
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: CTCACTTTAAAATAGGGCACTCCCACGAGGAATTTGCACTGCACGTGTCCTATTACGGTTCGAAACGACAAAGGGTCGCGTTTA
+Str: <.<.<..>.<>.<.>>>>...>><><<>>>><>>.>.>.<.<<>.<><>>.<.<<.<>>>><>.<<<<<<.><<..>>.>><<<
+
+chr1.trna4 (4602475-4602391)	Length: 85 bp
+Type: Ala	Anticodon: AGC at 34-36 (4602424-4602426)	Score: 49.9
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: GGCATACACAATTCGGAGCATTTGTTATCCATGATAAGTACCGAAAAAAGGGCAATCTCAGACAATCCATAGCATCATCTTAGTC
+Str: .<..<>.>><.><>.<><><>>.><<>><...><.<><<<.<<....><....<>>.>>.><><.<<><<><<<.<..<<>.>><
+
+chr1.trna5 (96687-96606)	Length: 82 bp
+Type: Ala	Anticodon: AGC at 34-36 (96639-96641)	Score: 49.9
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GCCAGTGGCAGGAGTAGACGTTCAGGAATCAGCTGTATGGTCTCTTACTCCAGGCATACGTGCTGCTTGGTAACATGCCAAG
+Str: .<<.<..>>.><<<..<>>.>>>..<>.>>><.....>>>.><>.>.<>.<>>.<<>.>.<<<<..<.<>.<..>.>..><.
+
+chr1.trna6 (3668243-3668173)	Length: 71 bp
+Type: Ala	Anticodon: CGC at 34-36 (3668206-3668208)	Score: 49.9
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: TCAACAGCTGGACTCCCCGGCCGGGCATAGAACAAGTCTCTTAATAGTCAGTACATATTGAAGCACGCTTA
+Str: .>><..<.><.><><<<...>><.<.<<<.>>>>>.>..<>.>>><.>>>>.>>..<><><>>.>><.>.>
+
+chr1.trna7 (9419766-9419850)	Length: 85 bp
+Type: Ala	Anticodon: AGC at 34-36 (9419799-9419801)	Score: 49.9
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: CCCCTTACCAGTCGGTCCCAGCATTGAACCGGGAAACGCGGCTGCCTGTTAGGAAAGCCCGCGAGTCAACTGATATGTGATGGGT
+Str: .<<><.<>.><..>>>><>....>>.>>><<>>><>><<<.<<>.><<>><<.>><.<.<<><.>.>><<<.<<<>.><<<<><.
+
+chr1.trna8 (7002357-7002428)	Length: 72 bp
+Type: Ala	Anticodon: TGC at 34-36 (7002390-7002392)	Score: 49.9
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GAGATTTCCACGATAACTCAACATACCCCGGGGCAAAAGCCTTGGGTGACTATTAGGTGTAGGCACGGACAA
+Str: <..>><><<>>>.<..<<<.>>.><..>.<.>.><..>>.>>.<<<>...>><>><>>..<>..><<<><><
+
+chr1.trna9 (970063-969974)	Length: 90 bp
+Type: Ala	Anticodon: TGC at 34-36 (970007-970009)	Score: 49.9
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: TTGTAGTCCTATGAGCGCAATTGTACCGTGTTCTTAATCCCCATATATCCTACAGCACGTAAAAAGGACTTGCTCTCACTCGCTGTTAAA
+Str: <><>..>.<.<.<.>.>>>><>>><>>.<><>>><..<<..<>.<..<....>....<...>.<.<.<>>>>..<>..<>..<.><..<>
+
+chr1.trna10 (232865-232942)	Length: 78 bp
+Type: Ala	Anticodon: AGC at 34-36 (232898-232900)	Score: 50.0
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *   
+Seq: CAGAGAACTGTACGGTAAATGGTCGTCCAGTGCGTTATTGTACGAGAGACTGACATAAGGACTCTTCAGCCACCGGAA
+Str: ><>>.>..><..><.>>>>...<..>.>.<>>>.><<<<.>>><<..<<<<.>..<<>><.<>.<.<>><<<>...<>
+
+chr1.trna11 (8862078-8861999)	Length: 80 bp
+Type: Ala	Anticodon: CGC at 34-36 (8862032-8862034)	Score: 50.0
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: CCCGTGCACGGGCGGAACCCTCTCTGGATACCCGCTGCACACCGGAGCCTTCGGCGGTCGGCAACTGCTCCTGTATGATG
+Str: >>.<>>.>>><<><..>>>><<>.><>>><..<.<>...>..>><<<.>.><><.>..<>.>><<<<<>>>>>>.><<.<
+
+chr1.trna12 (5493703-5493786)	Length: 84 bp
+Type: Ala	Anticodon: AGC at 34-36 (5493736-5493738)	Score: 50.0
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: TATAATGATATAGGGGCACGCGGGTAGATATTTCGTCAGTTCATGGTCTTATGAGCAATCGGAACTTTTATCGACCATAACCGT
+Str: .<.>..<.><<<<..<.<><.><<><<.<>>>.>.><.<..><..>>>..>.>.>....><<<<...<>>.>.><<.>.>>..>
+
+chr1.trna13 (1950687-1950616)	Length: 72 bp
+Type: Ala	Anticodon: AGC at 34-36 (1950649-1950651)	Score: 50.0
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: ATGCCCTAAGTGCCCAATTTTCCTGTTATCAATCATCGTTTGAAGCTCCGCGACGCGAGGCACTACTTCCCA
+Str: .<<>><<><.>>><<><.><><.<>.>.>..<>...>>.>>><<><><.<>.<><><..>.>>>...<>.>>
+
+chr1.trna14 (7489134-7489048)	Length: 87 bp
+Type: Ala	Anticodon: CGC at 34-36 (7489081-7489083)	Score: 50.0
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *  
+Seq: CCTTGAGTCCCGAGGAAGCACTTTTCATTGTATCATTAACCGAGAGACCCGGTCCGTGTAAAAATCGGTCTAATATTAGACGCACCG
+Str: <>>><<<..><>.>><><.<>.<<>.><<><>.>...<.>><.<<>><<>>><>><.<<..><<.>.>><>>..<<<><<..<>>>>
+
+chr1.trna15 (1815857-1815940)	Length: 84 bp
+Type: Ala	Anticodon: CGC at 34-36 (1815890-1815892)	Score: 50.0
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: GGCGAATAGCAGCGTCACCTGCCTTGTGCCAGGTGCGCGGTTGGTATTCCTCCCAGTGATCTTTAGTAACCTTAGTACGGATTC
+Str: <<>>>>><<..><>.<>>>>><<<<..<>.<<><<<><>><.>.><><.>><<>.>.<><<>><><.>><>><><<<.>><>..
+
+chr1.trna16 (8326337-8326416)	Length: 80 bp
+Type: Ala	Anticodon: GGC at 34-36 (8326370-8326372)	Score: 50.0
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: GCAACTGGAGCACTAACTCCTTTTACCAGTTCGCTTCCGTAGTGGGCCAACATGCTAAACTCCAAGTCCGTGGCAGAAAA
+Str: >.<>><><<<>>.>><<><>><..><><.>><>><<.>>><....><<>>>>><.>...><...<<<<>..><.><<<<<
+
+chr1.trna17 (8848552-8848469)	Length: 84 bp
+Type: Ala	Anticodon: AGC at 34-36 (8848502-8848504)	Score: 50.0
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: GATCATCGTATTCGGATCATTTCGCCGCGGGCTTTAATTTGCCTACCTAGAAAAAGGTTACGGCAGTTCCACGCTCCCGAATTT
+Str: .><><.<>.>.<><>..><..<.><><<...<>...><<<.><<<<<.>>><.><<<><<<>>><><>>.>><<><<..>>...
+
+chr1.trna18 (6307270-6307353)	Length: 84 bp
+Type: Ala	Anticodon: TGC at 34-36 (6307303-6307305)	Score: 50.0
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: AGCCCCACCCGTCCGAATGGTGTAGAAAGTGGGATACCAACACCAGCCTAACGAACGGTAGTGATCCTTTATCACTGCGAGGTT
+Str: .>>.>><...<<...><.<>.<<..>..>>.<>><<><><><...>>....><<<>.<.<>>..>.>><>><.>>..>><.<<<
+
+chr1.trna19 (7953703-7953776)	Length: 74 bp
+Type: Ala	Anticodon: GGC at 34-36 (7953736-7953738)	Score: 50.1
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: ATTCCATGTCATTCGTATGCCTAAGAGTAATGACTCCTAACTTTCTCGTGTGCAGACACGACCGTGCCACTATT
+Str: <><><.><>>.><>>.>.<>..<<>..>.>...<>>..<...>>>....<.<.><<>><<.<.<>..<.>.<..
+
+chr1.trna20 (1097741-1097812)	Length: 72 bp
+Type: Ala	Anticodon: GGC at 34-36 (1097774-1097776)	Score: 50.1
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GTTACGGTGGCGAGTGCCCACGGCAATAAGCTTGTATTTGAGGAGAGCGTGCCATCGTGGTTCAAGAAATGA
+Str: <>.>>>><><<>.>..><>.<><>.<>...<>....<>>.>><.>.<.<<>>>><<.<.><<...<<><...
+
+chr1.trna21 (2108454-2108376)	Length: 79 bp
+Type: Ala	Anticodon: CGC at 34-36 (2108409-2108411)	Score: 50.1
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: TGAGAGTCCGCTTGTCGAGAAGAACCGTACTCTCGCCCTATCCTTCGAAGGCTAACTATGCAGCTGGCACTTTGTCGTT
+Str: .>><.<..><...><.<....>>..<.><>.>><<>><><<.>.>.<<><<><<..><<.<.<><<.>><<...><..<
+
+chr1.trna22 (241336-241406)	Length: 71 bp
+Type: Ala	Anticodon: GGC at 34-36 (241369-241371)	Score: 50.1
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: TGGTCGTGTTTAATATGATTTCACTGCTTAGTCTGGAAGCCGGTTAACGAAAGCACTTAGACTGCAATAAA
+Str: <>>>.><.<><..>>.>>>..<..<><><>>>><><<>.><>.<.><<><.><>.>>>.<.><.>>>.>><
+
+chr1.trna23 (5498207-5498133)	Length: 75 bp
+Type: Ala	Anticodon: CGC at 34-36 (5498166-5498168)	Score: 50.1
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: TCCAACTCTCGGAATCTGGGCCCTCCATAGGACTTAAGCCGAATGGCGCAGGATCGAAGCCCTCTAGATAGCCTG
+Str: ..<<>>.>><<.<>>.>>.>>....<>.>>>>><<>>><><<<<.>...<><<<>.>.<>>>>><.><>><<>>.
+
+chr1.trna24 (4621739-4621650)	Length: 90 bp
+Type: Ala	Anticodon: AGC at 34-36 (4621683-4621685)	Score: 50.1
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: ACTCGCAACAAGTGGTTAGCTGAAATAGCAAGCGAAAGACTATAGGCTCCTGCTGCAAAACGCCTCATCCGCTATCACACCTGGATCTTG
+Str: ..<<<.>>.<.>.<<><<<<.><<<><..>.<<.<>><.>>>>..>>.>.>><>><.<<>>>..<.<<.<..>..<>.<<>><<.<.<>>
+
+chr1.trna25 (3932991-3933080)	Length: 90 bp
+Type: Ala	Anticodon: AGC at 34-36 (3933024-3933026)	Score: 50.1
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: TCACTTTCTCTCCTCGTTGTGTGATGACATCAACGGGTTGGAACAGAATAGTTTCGCACTCATATAGGAAGCTGCGGCCTATATATAGCA
+Str: ><<.<<<<>>.<<>><..><><.>>><>..<<<><<<<><.<.<<>><<>.<..>.<>.<<...<..<>.>.><.<.<<.<..<.>...<
+
+chr1.trna26 (8335672-8335756)	Length: 85 bp
+Type: Ala	Anticodon: GGC at 34-36 (8335705-8335707)	Score: 50.1
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: AGATTACCAGTCTTATACCAGTGTAATTTAGGACGTAATCGTTGATAAAGAGAAACAAACCCTTCAATGATTATGGTCAATAAAT
+Str: >.>..>....>.>..><>>>>....<.<<.><><..<<<><...<>.<>.<<.><>><><<..<><..<.>.<><...>><<.>.
+
+chr1.trna27 (895863-895935)	Length: 73 bp
+Type: Ala	Anticodon: GGC at 34-36 (895896-895898)	Score: 50.1
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: CGACGGTAGTAAAGCGTGTGTTATAGCGACACATACCCTCGTTGCTGGGGGTACCCAGTCGTTATCGCCGTAC
+Str: >>>...<.><<>>>><.>.<<><<>..><<><>.<<<<><>.<>...<>>.<>>>>.>>>>...>.>><<>.<
+
+chr1.trna28 (5596768-5596692)	Length: 77 bp
+Type: Ala	Anticodon: GGC at 34-36 (5596725-5596727)	Score: 80.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *  
+Seq: TCAGCCGTTTTAGGGTAAGTAGAAAGCTTACTTAAATCATGATTTTAAGACTAAAACGCGCCGGTACGGATCCCGTG
+Str: .>..<.>..<<><>>><..<.>>.>><.<<>.<><.><<><.<.<..<>...<>..<>>>><><>..>>><..<<<>
+
+chr1.trna29 (9004628-9004707)	Length: 80 bp
+Type: Undet	Anticodon: NNN at 34-36 (9004661-9004663)	Score: 80.0
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: CACGGCGGTGCACGAGCGAACTTTTGGAGACAGGGTTATCATGTAGAATGCAAAAGTCAAACGCTGCTAAGCGAAGCAAG
+Str: .><><<<<<><.>.<<<<.<<<.<<<.><><>>.><..>..><.<<.>.>.>>>.<>>>>.>>..<<.><.>>..<<><<
+
+chr1.trna30 (2060840-2060762)	Length: 79 bp
+Type: Ala	Anticodon: CCC at 34-36 (2060795-2060797)	Score: 80.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GCGACGCGGTCAAGCCGCAGCATATCGATTGCGTGTTCTAAGGGTTCTGCGAGATTCTAGCCACAAAGTACGTTTCGTA
+Str: <><>..<>>.>.<<.<<..>.<.<.>.<<><.<<.<<.><.<<<...><<>>..><..<<<<.<.><<><<.<<<><><
+
+chr1.trna31 (1577888-1577961)	Length: 74 bp
+Type: SeC	Anticodon: TCA at 34-36 (1577921-1577923)	Score: 80.0
+Note: Possible extra gene
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: CATTTAGCCCGACACGGACACCAGGGGGTGTTTATTTTGGCGGTGTCTCTCTGCGCCTCCCATAAAGACTATGC
+Str: .......>><>.<>..<<>...>><>>>..<<<.><>>..<<<><><>><<.<<>.<>>>.<..<<.><.><<<
+
+chr1.trna32 (8770296-8770384)	Length: 89 bp
+Type: Leu	Anticodon: TAG at 34-36 (8770329-8770331)	Score: 80.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GGTTAGGATCCCTAAGCACTGGGTACTAAGAACTAATTTAACACCTGACCAAGTACATCGTCCACACCTCTTACCACGGGGAACGCGGT
+Str: >.<<.<>...><<..>>>>><><.>.<><<<><>.>><><>><<><<>><<.><><>>>.<<<>>>><><<.<><..>.<.>><<.>..
+
+chr1.trna33 (3417693-3417773)	Length: 81 bp
+Type: Leu	Anticodon: CAA at 34-36 (3417726-3417728)	Score: 80.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: CAGGGGAAAGGTCCCGCTGCCCATATTTCTGCATTTCGCGCGTCTAGAAATAGCTCTAGCGACTTGTCGGGGCCGAGAATG
+Str: ..<.>..<<<<..>><.>><...>.<>.><...>.><<>..<<...>>>..><<.>.<..<<.<>><..>><><.><.>>>
+
+chr1.trna34 (51565-51636)	Length: 72 bp
+Type: Ser	Anticodon: GGA at 34-36 (51598-51600)	Score: 80.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: CAAATCTCTCTTTTACGTTTTCCAGGACGGCTAAAACAAAAGTTGACGCAGGTAAACTACATTGAAAGCGAC
+Str: <<..<.>>><>>><.<>>><<..<<....>.>..<<.>><><<><><.>><.><.>...><<<<<>><<.<>
+
+chrM.trna1 (1343466-1343385)	Length: 82 bp
+Type: Gly	Anticodon: CCC at 34-36 (1343418-1343420)	Score: 80.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: TCGGTACGTTGTCCCCTATCTCCTTAGCCATCTGATAAGGCTGAACTATAGCGTTCATCTAGACATTAGGCGATTCCAAACT
+Str: .>....<<.><><.<.>.<.<<>><..<>.<<>..<<.>><..>.><<>..><...<<>><<>..>><..<<<<<<...><.
+
+M.trna1 (5429583-5429657)	Length: 75 bp
+Type: Gly	Anticodon: TCC at 34-36 (5429616-5429618)	Score: 80.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: ACAGATTCGTGGCTATGTGTCTTATAACGTAGCTGTCTGGGATCGATCCGGACTGCCGCATAGTGCCAGTTTAGA
+Str: <.>.<.>.>.<<..<>.<>.>>.><<>.>..>>.>>><<>>><<<>>>....<<<.>.<..<><.<>.<>>>.<<
+
+chrMT.trna1 (1672126-1672042)	Length: 85 bp
+Type: Gly	Anticodon: GCC at 34-36 (1672075-1672077)	Score: 80.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: TAACCACCCACAGCTAATACATGTCGCCCTAACTCGGGATGGTAGGATGTAAACTATTGCATGGACTTGTAGGGTCGGAGCGGAA
+Str: >>.<.<<.><>>.><.><....<<.<>>>>>.<<>>>>.<.<>>.>>..>.<>...>..<><>.><><><>>><<<<>><>.><>
+
+MT.trna1 (7485381-7485293)	Length: 89 bp
+Type: Gly	Anticodon: ACC at 34-36 (7485326-7485328)	Score: 80.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GCTCCACCCGGTTACGAAGAATATAGTGGTCCAAATGAAGCCTCTTCCCCCGCATTGCCAGCGAGTCTGGTGTAATCCGCTTATCCATA
+Str: <..><>>.<><.<>><<>.>>..>.<<>.<><>.>..<><<<<.><.>..><<..>>.<>>><<>><<<<.<><<<...>>><>.>.><
+
+chrM2.trna1 (2330435-2330516)	Length: 82 bp
+Type: Gly	Anticodon: CCC at 34-36 (2330468-2330470)	Score: 80.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: TGCATGGACACTCCCCGGTGTAACCTGCCTCATCTTTGATTTACCGTCGGATCGGGTAAGCTAGAGGTGTACGAAGGAATAC
+Str: <<<>....<.<<><>.><.<.>>><><.><><..>>...>..<.<>.<><>>.>.<.>>.>>.<<.<<..>...>.><><><
+
+12.trna1 (4976222-4976138)	Length: 85 bp
+Type: Pro	Anticodon: TGG at 34-36 (4976171-4976173)	Score: 80.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: GCTGATTACCTTATGGTATACTGTGCGACAATGGAAGGGGGGGGAGACTTGGATCTGATCAGCGACGGACTAGCGCAACGTATAC
+Str: .<.<<><><>>>>.><.<>><.<>.<.><>.<><<...>>><..>>.<>>>><.<..<<<<<.>..><<.<>..><<...<.>>>
+
+

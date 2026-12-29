@@ -1,0 +1,37 @@
+hcfilter-golden 1
+=== filter 3
+euk
+=== args 35
+-i
+in/t.out
+-s
+in/t.ss
+-o
+hc
+-p
+hc
+
+=== in/t.out 213
+Sequence		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	      
+Name	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Note
+--------	------	-----	----	----	-----	-----	----	-----	----
+chr1 	1	2919037	2919120	Pro	AGG	0	0	70.0	
+
+=== in/t.ss 378
+chr1.trna1 (2919037-2919120)	Length: 84 bp
+Type: Pro	Anticodon: AGG at 34-36 (2919070-2919072)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: AAGCTTACGGAATTACAAAGCGGTATGCCGACCCCGCTTTCGCCAGCTGGCTAGTCCTGAGTTTGTGTAACGACACATGTGATA
+Str: <><.<<<.><<.>>><>><>>>.<.>.>>.<.>.<>><.>><.<><<.>><.><<.>..<.<<....><...>.<...>.><><
+
+
+=== stdout 30
+Status: Filtering pseudogenes
+
+=== stderr 98
+Error: This filter requires isotype-specific model scan result in the tRNAscan-SE v2 output file.
+
+=== exit 2
+25
+=== dir/hc 0
+

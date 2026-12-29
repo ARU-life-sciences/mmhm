@@ -4,3 +4,5 @@
 //! COVE) are refused.
 //!
 //! GPL-3.0-or-later, as a work based on tRNAscan-SE (Chan, Lin and Lowe); see NOTICE.
+
+pub mod hcfilter;
