@@ -22,12 +22,25 @@ pub const CREDITS: &str = "Copyright (C) 2022 Patricia Chan and Todd Lowe\n     
 /// (the terminal check of the last successful open: ENOTTY).
 pub const ENOTTY: i32 = 25;
 
+/// Whether two names are one existing file (same device and inode, so links and other
+/// spellings of the path count).
+fn same_file(a: &[u8], b: &[u8]) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (std::fs::metadata(crate::io::path(a)), std::fs::metadata(crate::io::path(b))) {
+        (Ok(x), Ok(y)) => x.dev() == y.dev() && x.ino() == y.ino(),
+        _ => false,
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Opts {
     pub fafile: B,
     pub fasta_file: B,
     /// the input files as given (Perl's @ARGV after option parsing)
     pub argv: Vec<B>,
+    /// every file the run reads that an output name could name: the sequence files, the
+    /// configuration file and the -g genetic code file (see `refuse_input_as_output`)
+    pub inputs: Vec<B>,
     pub multiple_files: bool,
     pub out_file: B,
     pub results_to_stdout: bool,
@@ -93,6 +106,7 @@ impl Default for Opts {
             fafile: B::new(),
             fasta_file: B::new(),
             argv: Vec::new(),
+            inputs: Vec::new(),
             multiple_files: false,
             out_file: s("-"),
             results_to_stdout: true,
@@ -307,6 +321,7 @@ impl Run {
             d.push(fname.to_vec());
             return Ok(());
         }
+        self.refuse_input_as_output(fname)?;
         let exists = crate::io::path(fname).exists();
         if exists && self.opts.prompt_for_overwrite {
             let mut m = b"\nWARNING: ".to_vec();
@@ -381,6 +396,27 @@ impl Run {
     /// tRNAscan-SE creates the output files as it reads the options. When the options ask for
     /// a legacy search, the files wait until the options are read: a run the port refuses
     /// creates none, and any other outcome (an error included) creates them in the same order.
+    /// An output file that is one of the run's inputs is refused before it is prompted for or
+    /// opened. tRNAscan-SE has no such check: a default name ("#") can be the input itself
+    /// (`-a #` on X.fa names X.fa), and it then asks for ever whether to overwrite it once
+    /// standard input has ended, or with -Q truncates the input to 0 bytes.
+    pub fn refuse_input_as_output(&self, fname: &[u8]) -> Result<(), Die> {
+        if fname == b"-" {
+            return Ok(());
+        }
+        let Some(input) = self.opts.inputs.iter().find(|i| same_file(i, fname)) else { return Ok(()) };
+        let mut m = b"\nFATAL: output file ".to_vec();
+        m.extend_from_slice(fname);
+        if input.as_slice() == fname {
+            m.extend_from_slice(b" is also an input file");
+        } else {
+            m.extend_from_slice(b" is the input file ");
+            m.extend_from_slice(input);
+        }
+        m.extend_from_slice(b"; writing it would destroy the input. Name another output file.\n\n");
+        Err(Die::new(m, 3))
+    }
+
     pub fn set_options(&mut self, args: Vec<B>) -> Result<Option<i32>, Die> {
         let r = self.set_options_inner(args);
         let Some(pending) = self.deferred_outputs.take() else { return r };
@@ -429,6 +465,11 @@ impl Run {
             if !c.is_empty() { c } else { DEFAULT_CONF.as_bytes().to_vec() }
         };
         self.conf.path = conf_path.clone();
+        self.opts.inputs = argv.clone();
+        self.opts.inputs.push(conf_path.clone());
+        if !o.text("gencode").is_empty() {
+            self.opts.inputs.push(o.text("gencode"));
+        }
         match std::fs::read(crate::io::path(&conf_path)) {
             Ok(text) => self.conf.read(&text, self.pid),
             Err(e) => {

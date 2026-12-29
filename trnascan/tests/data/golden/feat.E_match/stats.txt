@@ -1,0 +1,93 @@
+
+tRNAscan-SE v.2.0.12 (Nov 2022) scan results (on host node-13-17)
+Started: Tue Dec 29 21:09:43 GMT 2026
+
+------------------------------------------------------------
+Sequence file(s) to search:        syn_feat.fa
+Search only names matching:        feat_s*
+Search Mode:                       Eukaryotic
+Results written to:                out.txt
+Output format:                     Tabular
+Searching with:                    Infernal First Pass->Infernal
+Isotype-specific model scan:       Yes
+Covariance model:                  {INSTALL}/lib/models/TRNAinf-euk.cm
+                                   {INSTALL}/lib/models/TRNAinf-euk-SeC.cm
+Infernal first pass cutoff score:  10
+
+Temporary directory:               {TMP}
+tRNA secondary structure
+    predictions saved to:          ss.txt
+tRNA predictions saved to:         out.bed
+tRNA predictions saved to:         out.gff
+Predicted tRNA sequences
+    saved to:                      out.fa
+Isotype specific
+    predictions saved to:          iso.txt
+Search statistics saved in:        stats.txt
+------------------------------------------------------------
+
+First-pass Stats:
+---------------
+Sequences read:         5
+Seqs w/at least 1 hit:  5
+Bases read:             2173 (x2 for both strands)
+Bases in tRNAs:         498
+tRNAs predicted:        6
+Av. tRNA length:        83
+Script CPU time:        0.01 s
+Scan CPU time:          0.21 s
+Scan speed:             20.7 Kbp/sec
+
+First pass search(es) ended: Tue Dec 29 21:09:43 GMT 2026
+
+Infernal Stats:
+-----------
+Candidate tRNAs read:     6
+Infernal-confirmed tRNAs:     6
+Bases scanned by Infernal:  618
+% seq scanned by Infernal:  14.2 %
+Script CPU time:          0.10 s
+Infernal CPU time:            2.26 s
+Scan speed:               273.5 bp/sec
+
+Infernal analysis of tRNAs ended: Tue Dec 29 21:09:46 GMT 2026
+
+Overall scan speed: 1684.5 bp/sec
+
+tRNAs decoding Standard 20 AA:              3
+Selenocysteine tRNAs (TCA):                 1
+Possible suppressor tRNAs (CTA,TTA,TCA):    2
+tRNAs with undetermined/unknown isotypes:   0
+Predicted pseudogenes:                      0
+                                            -------
+Total tRNAs:                                6
+
+tRNAs with introns:     	1
+
+| Ser-CGA: 1 |
+
+Isotype / Anticodon Counts:
+
+Ala     : 0	  AGC:         GGC:         CGC:         TGC:       
+Gly     : 0	  ACC:         GCC:         CCC:         TCC:       
+Pro     : 0	  AGG:         GGG:         CGG:         TGG:       
+Thr     : 0	  AGT:         GGT:         CGT:         TGT:       
+Val     : 0	  AAC:         GAC:         CAC:         TAC:       
+Ser     : 3	  AGA: 2       GGA:         CGA: 1       TGA:         ACT:         GCT:       
+Arg     : 0	  ACG:         GCG:         CCG:         TCG:         CCT:         TCT:       
+Leu     : 0	  AAG:         GAG:         CAG:         TAG:         CAA:         TAA:       
+Phe     : 0	  AAA:         GAA:                                 
+Asn     : 0	  ATT:         GTT:                                 
+Lys     : 0	                            CTT:         TTT:       
+Asp     : 0	  ATC:         GTC:                                 
+Glu     : 0	                            CTC:         TTC:       
+His     : 0	  ATG:         GTG:                                 
+Gln     : 0	                            CTG:         TTG:       
+Ile     : 0	  AAT:         GAT:         CAT:         TAT:       
+Met     : 0	                            CAT:                    
+Tyr     : 0	  ATA:         GTA:                                 
+Supres  : 2	               CTA: 1       TTA: 1       TCA:       
+Cys     : 0	  ACA:         GCA:                                 
+Trp     : 0	                            CCA:                    
+SelCys  : 1	                                         TCA: 1     
+

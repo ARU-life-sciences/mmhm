@@ -336,6 +336,14 @@ impl Run {
         self.open_seq_file()?;
         let mut out = B::new();
         while self.seq_file.read_fasta(0) {
+            if self.seq_file.seq_length == 0 {
+                // tRNAscan-SE writes a candidate for an empty record too, and its second pass
+                // then loops for ever looking for its sequence (Sequence.pm:376-378). Left out,
+                // the record is read and counted but not scanned, as when a first pass finds
+                // nothing in it (-E, -B, -A).
+                self.stats.numscanned += 1;
+                continue;
+            }
             out.extend_from_slice(&self.seq_file.seq_name);
             out.extend_from_slice(
                 format!("\t1\t1\t{}\t???\t???\t{}\t{} C none\n", self.seq_file.seq_length, self.seq_file.seq_id, self.seq_file.seq_length)
@@ -506,8 +514,13 @@ impl Run {
         Ok(ret)
     }
 
-    /// `cleanup`: the temporary files (none on disk here) and the -Y file.
+    /// `cleanup`: the temporary files (none on disk here) and the -Y file. tRNAscan-SE runs
+    /// `rm -f PREFIX.pid` whether or not it wrote that file (tRNAscan-SE:607), so it deletes
+    /// any file of that name; the port removes it only when this run wrote it.
     fn cleanup(&mut self) {
+        if !self.wrote_pid_file {
+            return;
+        }
         let mut pidf = self.opts.fafile.clone();
         pidf.extend_from_slice(b".pid");
         let _ = std::fs::remove_file(crate::io::path(&pidf));

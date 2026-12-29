@@ -1,0 +1,22 @@
+Sequence 		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	      
+Name     	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Note
+-------- 	------	-----	------	----	-----	-----	----	------	------
+multi_02 	1	64 	136	Thr	TGT	0	0	74.6	
+multi_06 	1	66 	138	Phe	GAA	0	0	70.8	
+multi_06 	2	270	189	Ser	AGA	0	0	72.3	
+multi_10 	1	151	70 	Ser	AGA	0	0	72.3	
+multi_14 	1	74 	193	Leu	CAA	112	147	72.9	
+multi_14 	2	239	312	Arg	TCT	0	0	65.9	
+multi_18 	1	73 	146	Arg	TCT	0	0	65.9	
+multi_22 	1	76 	158	Sup	TCA	0	0	43.4	
+multi_22 	2	209	281	Thr	TGT	0	0	74.6	
+multi_26 	1	88 	160	Thr	TGT	0	0	74.6	
+multi_30 	1	90 	162	Phe	GAA	0	0	70.8	
+multi_30 	2	294	213	Ser	AGA	0	0	72.3	
+multi_34 	1	175	94 	Ser	AGA	0	0	72.3	
+multi_38 	1	98 	217	Leu	CAA	136	171	72.9	
+multi_38 	2	263	336	Arg	TCT	0	0	65.9	
+multi_42 	1	97 	170	Arg	TCT	0	0	65.9	
+multi_46 	1	100	182	Sup	TCA	0	0	43.4	
+multi_46 	2	233	305	Thr	TGT	0	0	74.6	
+multi_exact_thr	1	1  	73 	Thr	TGT	0	0	74.6	

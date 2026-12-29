@@ -1,0 +1,6 @@
+##gff-version 3
+multi_06	tRNAscan-SE	tRNA	66	138	47.2	+	.	ID=multi_06.trna1;Name=multi_06.tRNA1-PheGAA;isotype=Phe;anticodon=GAA;gene_biotype=tRNA;
+multi_06	tRNAscan-SE	exon	66	138	.	+	.	ID=multi_06.trna1.exon1;Parent=multi_06.trna1;
+##gff-version 3
+multi_30	tRNAscan-SE	tRNA	90	162	47.2	+	.	ID=multi_30.trna1;Name=multi_30.tRNA1-PheGAA;isotype=Phe;anticodon=GAA;gene_biotype=tRNA;
+multi_30	tRNAscan-SE	exon	90	162	.	+	.	ID=multi_30.trna1.exon1;Parent=multi_30.trna1;

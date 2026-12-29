@@ -1,0 +1,51 @@
+
+tRNAscan-SE v.2.0.12 (Nov 2022) - scan sequences for transfer RNAs
+Copyright (C) 2022 Patricia Chan and Todd Lowe
+                   University of California Santa Cruz
+Freely distributed under the GNU General Public License (GPLv3)
+
+------------------------------------------------------------
+Sequence file(s) to search:        syn_multi_nz.fa
+Search Mode:                       Mitochondrial in mammals
+Results written to:                out.txt
+Output format:                     Tabular
+Searching with:                    Infernal single-pass scan
+                                   Fast mode
+Covariance model:                  {INSTALL}/lib/models/TRNAinf-mito-mammal-Ala.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Arg.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Asn.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Asp.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Cys.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Gln.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Glu.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Gly.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-His.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Ile.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-LeuTAA.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-LeuTAG.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Lys.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Met.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Phe.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Pro.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-SerGCT.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-SerTGA.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Thr.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Trp.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Tyr.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Val.cm
+Alternate transl code used:        from file {INSTALL}/lib/gcode/gcode.vertmito
+
+Temporary directory:               {TMP}
+tRNA secondary structure
+    predictions saved to:          ss.txt
+tRNA predictions saved to:         out.bed
+tRNA predictions saved to:         out.gff
+Predicted tRNA sequences
+    saved to:                      out.fa
+Search statistics saved in:        stats.txt
+------------------------------------------------------------
+
+Error reading {TMP}/tscan2780744.fpass: tRNA of length 0
+Error reading {TMP}/tscan2780744.fpass: tRNA of length 0
+Error reading {TMP}/tscan2780744.fpass: tRNA of length 0
+Error reading {TMP}/tscan2780744.fpass: tRNA of length 0

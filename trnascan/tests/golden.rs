@@ -7,7 +7,7 @@
 //! them: set MMHM_TRNASCAN_INSTALL to its directory (the one with tRNAscan-SE.conf). Without
 //! it these tests pass without running (CI has no installation).
 //!
-//! Normalised on both sides, as in trnascan/dev/native/compare_native.py: N1 host names,
+//! Normalised on both sides, as in dev/trnascan/native/compare_native.py: N1 host names,
 //! N2 dates, N3 CPU times and scan speeds, N4 process ids in temporary file names, N5 the
 //! user name of the -l log.
 
@@ -181,6 +181,12 @@ fn golden_organelle_and_mito() {
     check(&["feat.O_I", "feat.M_defaults"], None);
 }
 
+/// --match and --search: which sequences are scanned, and the exit status when none is.
+#[test]
+fn golden_name_keys() {
+    check(&["feat.E_match", "feat.E_match_none", "feat.E_search"], None);
+}
+
 /// Sequences Infernal cannot read: its error messages and Perl's `$!` in tRNAscan-SE's.
 #[test]
 fn golden_infernal_errors() {
@@ -192,4 +198,116 @@ fn golden_infernal_errors() {
 #[test]
 fn golden_threads() {
     check(&["feat.B", "feat.G"], Some("4"));
+}
+
+/// Empty records: -E reads them and finds nothing; -O and -M on records without empty ones.
+#[test]
+fn golden_empty_records() {
+    check(&["headeronly.E", "multi_nz.O_mid", "multi_nz.M_mammal"], None);
+}
+
+/// Runs the port in a fresh dir holding copies of `inputs` (from tests/data), killing it after
+/// `secs` seconds; returns the dir and the exit status (None if it had to be killed).
+fn run_port(name: &str, inputs: &[&str], args: &[&str], secs: u64) -> (PathBuf, Option<i32>) {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("regress-{name}"));
+    let _ = std::fs::remove_dir_all(&base);
+    let (run, tmp) = (base.join("run"), base.join("tmp"));
+    std::fs::create_dir_all(&run).unwrap();
+    std::fs::create_dir_all(&tmp).unwrap();
+    for i in inputs {
+        std::fs::copy(manifest.join("tests/data").join(i), run.join(i)).unwrap();
+    }
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mmhm-trnascan"))
+        .args(args)
+        .current_dir(&run)
+        .env("TMPDIR", &tmp)
+        .env("LC_ALL", "C")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("run mmhm-trnascan");
+    let t0 = std::time::Instant::now();
+    loop {
+        if let Some(s) = child.try_wait().unwrap() {
+            return (run, s.code());
+        }
+        if t0.elapsed().as_secs() > secs {
+            let _ = child.kill();
+            let _ = child.wait();
+            return (run, None);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// Corpus notes TS-01: with no first pass (-O, -M; also --max) tRNAscan-SE loops for ever on
+/// an empty FASTA record (Sequence.pm:376-378). The port leaves the record out of the second
+/// pass, as a first pass that finds nothing does: the outputs are those of the same records
+/// without the empty ones (multi_nz is syn_multi without its 4 empty records).
+#[test]
+fn ts01_empty_record_without_first_pass_finishes() {
+    let Some(inst) = install() else { return };
+    let conf = inst.join("tRNAscan-SE.conf");
+    let conf = conf.to_str().unwrap();
+    let outs = ["out.txt", "ss.txt", "out.bed", "out.gff", "out.fa"];
+    for (case, mode) in [("multi_nz.O_mid", &["-O", "-I", "--mid"][..]), ("multi_nz.M_mammal", &["-M", "mammal"][..])] {
+        let mut args = vec!["-c", conf, "--thread", "1"];
+        args.extend_from_slice(mode);
+        args.extend_from_slice(&["-o", "out.txt", "-f", "ss.txt", "-m", "stats.txt", "-b", "out.bed", "-j", "out.gff", "-a", "out.fa", "syn_multi.fa"]);
+        let (run, code) = run_port(case, &["syn_multi.fa"], &args, 300);
+        assert_eq!(code, Some(0), "{case} on syn_multi.fa");
+        let gold = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/golden").join(case);
+        for f in outs {
+            let (g, w) = (std::fs::read(run.join(f)).unwrap(), std::fs::read(gold.join(f)).unwrap());
+            assert!(g == w, "{case}: {}", first_diff(f, &w, &g));
+        }
+        let stats = String::from_utf8(std::fs::read(run.join("stats.txt")).unwrap()).unwrap();
+        assert!(stats.contains("Sequences read:           49\n"), "{case}: the 4 empty records are read");
+        assert!(stats.contains("Bases scanned by Infernal:  4676\n"), "{case}: and not scanned");
+    }
+    for mode in [&["-O"][..], &["-M", "vert"][..], &["-B", "--max"][..]] {
+        let mut args = vec!["-c", conf, "--thread", "1"];
+        args.extend_from_slice(mode);
+        args.extend_from_slice(&["-o", "out.txt", "syn_headeronly.fa"]);
+        let (run, code) = run_port("headeronly", &["syn_headeronly.fa"], &args, 120);
+        assert_eq!(code, Some(0), "{mode:?} on a header-only FASTA");
+        assert_eq!(std::fs::read(run.join("out.txt")).unwrap(), b"", "{mode:?}");
+    }
+}
+
+/// tRNAscan-SE's cleanup runs `rm -f PREFIX.pid` whether or not -Y wrote it (tRNAscan-SE:607),
+/// deleting any file of that name; the port removes it only when it wrote it.
+#[test]
+fn pid_file_cleanup_leaves_other_files() {
+    let Some(inst) = install() else { return };
+    let conf = inst.join("tRNAscan-SE.conf");
+    let conf = conf.to_str().unwrap();
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join("regress-pidfile");
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(base.join("tmp")).unwrap();
+    std::fs::copy(manifest.join("tests/data/syn_multi_nz.fa"), base.join("syn_multi_nz.fa")).unwrap();
+    std::fs::write(base.join("keep.pid"), b"not tRNAscan-SE's\n").unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_mmhm-trnascan"))
+        .args(["-c", conf, "--thread", "1", "-B", "-q", "-p", "keep", "-o", "out.txt", "syn_multi_nz.fa"])
+        .current_dir(&base)
+        .env("TMPDIR", base.join("tmp"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(std::fs::read(base.join("keep.pid")).unwrap(), b"not tRNAscan-SE's\n");
+    // with -Y the run writes PREFIX.pid and removes it at the end, as tRNAscan-SE does
+    std::fs::remove_file(base.join("keep.pid")).unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_mmhm-trnascan"))
+        .args(["-c", conf, "--thread", "1", "-B", "-q", "-Q", "-Y", "-p", "keep", "-o", "out.txt", "syn_multi_nz.fa"])
+        .current_dir(&base)
+        .env("TMPDIR", base.join("tmp"))
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(!base.join("keep.pid").exists());
 }

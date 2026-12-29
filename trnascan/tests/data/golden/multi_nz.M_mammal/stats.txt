@@ -1,0 +1,96 @@
+
+tRNAscan-SE v.2.0.12 (Nov 2022) scan results (on host node-13-20)
+Started: Tue Dec 29 21:55:11 GMT 2026
+
+------------------------------------------------------------
+Sequence file(s) to search:        syn_multi_nz.fa
+Search Mode:                       Mitochondrial in mammals
+Results written to:                out.txt
+Output format:                     Tabular
+Searching with:                    Infernal single-pass scan
+                                   Fast mode
+Covariance model:                  {INSTALL}/lib/models/TRNAinf-mito-mammal-Ala.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Arg.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Asn.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Asp.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Cys.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Gln.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Glu.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Gly.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-His.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Ile.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-LeuTAA.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-LeuTAG.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Lys.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Met.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Phe.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Pro.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-SerGCT.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-SerTGA.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Thr.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Trp.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Tyr.cm
+                                   {INSTALL}/lib/models/TRNAinf-mito-mammal-Val.cm
+Alternate transl code used:        from file {INSTALL}/lib/gcode/gcode.vertmito
+
+Temporary directory:               {TMP}
+tRNA secondary structure
+    predictions saved to:          ss.txt
+tRNA predictions saved to:         out.bed
+tRNA predictions saved to:         out.gff
+Predicted tRNA sequences
+    saved to:                      out.fa
+Search statistics saved in:        stats.txt
+------------------------------------------------------------
+
+Infernal Stats:
+-----------
+Sequences read:           45
+Infernal-confirmed tRNAs:     2
+Bases scanned by Infernal:  4676
+% seq scanned by Infernal:  100.0 %
+Script CPU time:          0.29 s
+Infernal CPU time:            7.09 s
+Scan speed:               659.5 bp/sec
+
+Infernal analysis of tRNAs ended: Tue Dec 29 21:55:25 GMT 2026
+
+Overall scan speed: 633.6 bp/sec
+
+tRNAs decoding Standard 20 AA:              2
+Selenocysteine tRNAs (TCA):                 0
+Possible suppressor tRNAs (CTA,TTA,TCA):    0
+tRNAs with undetermined/unknown isotypes:   0
+Predicted pseudogenes:                      0
+                                            -------
+Total tRNAs:                                2
+
+tRNAs with introns:     	0
+
+|
+
+Isotype / Anticodon Counts:
+
+Ala     : 0	  AGC:         GGC:         CGC:         TGC:       
+Gly     : 0	  ACC:         GCC:         CCC:         TCC:       
+Pro     : 0	  AGG:         GGG:         CGG:         TGG:       
+Thr     : 0	  AGT:         GGT:         CGT:         TGT:       
+Val     : 0	  AAC:         GAC:         CAC:         TAC:       
+Ser     : 0	  AGA:         GGA:         CGA:         TGA:         ACT:         GCT:       
+Arg     : 0	  ACG:         GCG:         CCG:         TCG:         CCT:         TCT:       
+Leu     : 0	  AAG:         GAG:         CAG:         TAG:         CAA:         TAA:       
+Phe     : 2	  AAA:         GAA: 2                               
+Asn     : 0	  ATT:         GTT:                                 
+Lys     : 0	                            CTT:         TTT:       
+Asp     : 0	  ATC:         GTC:                                 
+Glu     : 0	                            CTC:         TTC:       
+His     : 0	  ATG:         GTG:                                 
+Gln     : 0	                            CTG:         TTG:       
+Ile     : 0	  AAT:         GAT:         CAT:         TAT:       
+Met     : 0	                            CAT:                    
+Tyr     : 0	  ATA:         GTA:                                 
+Supres  : 0	               CTA:         TTA:         TCA:       
+Cys     : 0	  ACA:         GCA:                                 
+Trp     : 0	                            CCA:                    
+SelCys  : 0	                                         TCA:       
+

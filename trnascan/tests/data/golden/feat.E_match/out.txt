@@ -1,0 +1,9 @@
+Sequence              		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	      
+Name                  	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Note
+--------              	------	-----	------	----	-----	-----	----	------	------
+feat_ser_intron_minus 	1	271	171	Ser	CGA	234	216	71.8	
+feat_sec              	1	153	239	SeC	TCA	0	0	146.9	
+feat_sup_cta          	1	163	235	Sup	CTA	0	0	78.0	
+feat_sup_tta          	1	163	235	Sup	TTA	0	0	78.0	
+feat_same_twice       	1	161	242	Ser	AGA	0	0	81.6	
+feat_same_twice       	2	303	384	Ser	AGA	0	0	81.6	

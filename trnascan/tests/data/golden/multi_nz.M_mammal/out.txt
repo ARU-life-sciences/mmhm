@@ -1,0 +1,5 @@
+Sequence 		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	      
+Name     	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Note
+-------- 	------	-----	------	----	-----	-----	----	------	------
+multi_06 	1	66 	138	Phe	GAA	0	0	47.2	
+multi_30 	1	90 	162	Phe	GAA	0	0	47.2	

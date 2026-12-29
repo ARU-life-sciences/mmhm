@@ -1,0 +1,53 @@
+##gff-version 3
+multi_02	tRNAscan-SE	tRNA	64	136	74.6	+	.	ID=multi_02.trna1;Name=multi_02.tRNA1-ThrTGT;isotype=Thr;anticodon=TGT;gene_biotype=tRNA;
+multi_02	tRNAscan-SE	exon	64	136	.	+	.	ID=multi_02.trna1.exon1;Parent=multi_02.trna1;
+##gff-version 3
+multi_06	tRNAscan-SE	tRNA	66	138	70.8	+	.	ID=multi_06.trna1;Name=multi_06.tRNA1-PheGAA;isotype=Phe;anticodon=GAA;gene_biotype=tRNA;
+multi_06	tRNAscan-SE	exon	66	138	.	+	.	ID=multi_06.trna1.exon1;Parent=multi_06.trna1;
+multi_06	tRNAscan-SE	tRNA	189	270	72.3	-	.	ID=multi_06.trna2;Name=multi_06.tRNA2-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=tRNA;
+multi_06	tRNAscan-SE	exon	189	270	.	-	.	ID=multi_06.trna2.exon1;Parent=multi_06.trna2;
+##gff-version 3
+multi_10	tRNAscan-SE	tRNA	70	151	72.3	-	.	ID=multi_10.trna1;Name=multi_10.tRNA1-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=tRNA;
+multi_10	tRNAscan-SE	exon	70	151	.	-	.	ID=multi_10.trna1.exon1;Parent=multi_10.trna1;
+##gff-version 3
+multi_14	tRNAscan-SE	tRNA	74	193	72.9	+	.	ID=multi_14.trna1;Name=multi_14.tRNA1-LeuCAA;isotype=Leu;anticodon=CAA;gene_biotype=tRNA;
+multi_14	tRNAscan-SE	exon	74	111	.	+	.	ID=multi_14.trna1.exon1;Parent=multi_14.trna1;
+multi_14	tRNAscan-SE	exon	148	193	.	+	.	ID=multi_14.trna1.exon2;Parent=multi_14.trna1;
+multi_14	tRNAscan-SE	tRNA	239	312	65.9	+	.	ID=multi_14.trna2;Name=multi_14.tRNA2-ArgTCT;isotype=Arg;anticodon=TCT;gene_biotype=tRNA;
+multi_14	tRNAscan-SE	exon	239	312	.	+	.	ID=multi_14.trna2.exon1;Parent=multi_14.trna2;
+##gff-version 3
+multi_18	tRNAscan-SE	tRNA	73	146	65.9	+	.	ID=multi_18.trna1;Name=multi_18.tRNA1-ArgTCT;isotype=Arg;anticodon=TCT;gene_biotype=tRNA;
+multi_18	tRNAscan-SE	exon	73	146	.	+	.	ID=multi_18.trna1.exon1;Parent=multi_18.trna1;
+##gff-version 3
+multi_22	tRNAscan-SE	tRNA	76	158	43.4	+	.	ID=multi_22.trna1;Name=multi_22.tRNA1-SupTCA;isotype=Sup;anticodon=TCA;gene_biotype=tRNA;
+multi_22	tRNAscan-SE	exon	76	158	.	+	.	ID=multi_22.trna1.exon1;Parent=multi_22.trna1;
+multi_22	tRNAscan-SE	tRNA	209	281	74.6	+	.	ID=multi_22.trna2;Name=multi_22.tRNA2-ThrTGT;isotype=Thr;anticodon=TGT;gene_biotype=tRNA;
+multi_22	tRNAscan-SE	exon	209	281	.	+	.	ID=multi_22.trna2.exon1;Parent=multi_22.trna2;
+##gff-version 3
+multi_26	tRNAscan-SE	tRNA	88	160	74.6	+	.	ID=multi_26.trna1;Name=multi_26.tRNA1-ThrTGT;isotype=Thr;anticodon=TGT;gene_biotype=tRNA;
+multi_26	tRNAscan-SE	exon	88	160	.	+	.	ID=multi_26.trna1.exon1;Parent=multi_26.trna1;
+##gff-version 3
+multi_30	tRNAscan-SE	tRNA	90	162	70.8	+	.	ID=multi_30.trna1;Name=multi_30.tRNA1-PheGAA;isotype=Phe;anticodon=GAA;gene_biotype=tRNA;
+multi_30	tRNAscan-SE	exon	90	162	.	+	.	ID=multi_30.trna1.exon1;Parent=multi_30.trna1;
+multi_30	tRNAscan-SE	tRNA	213	294	72.3	-	.	ID=multi_30.trna2;Name=multi_30.tRNA2-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=tRNA;
+multi_30	tRNAscan-SE	exon	213	294	.	-	.	ID=multi_30.trna2.exon1;Parent=multi_30.trna2;
+##gff-version 3
+multi_34	tRNAscan-SE	tRNA	94	175	72.3	-	.	ID=multi_34.trna1;Name=multi_34.tRNA1-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=tRNA;
+multi_34	tRNAscan-SE	exon	94	175	.	-	.	ID=multi_34.trna1.exon1;Parent=multi_34.trna1;
+##gff-version 3
+multi_38	tRNAscan-SE	tRNA	98	217	72.9	+	.	ID=multi_38.trna1;Name=multi_38.tRNA1-LeuCAA;isotype=Leu;anticodon=CAA;gene_biotype=tRNA;
+multi_38	tRNAscan-SE	exon	98	135	.	+	.	ID=multi_38.trna1.exon1;Parent=multi_38.trna1;
+multi_38	tRNAscan-SE	exon	172	217	.	+	.	ID=multi_38.trna1.exon2;Parent=multi_38.trna1;
+multi_38	tRNAscan-SE	tRNA	263	336	65.9	+	.	ID=multi_38.trna2;Name=multi_38.tRNA2-ArgTCT;isotype=Arg;anticodon=TCT;gene_biotype=tRNA;
+multi_38	tRNAscan-SE	exon	263	336	.	+	.	ID=multi_38.trna2.exon1;Parent=multi_38.trna2;
+##gff-version 3
+multi_42	tRNAscan-SE	tRNA	97	170	65.9	+	.	ID=multi_42.trna1;Name=multi_42.tRNA1-ArgTCT;isotype=Arg;anticodon=TCT;gene_biotype=tRNA;
+multi_42	tRNAscan-SE	exon	97	170	.	+	.	ID=multi_42.trna1.exon1;Parent=multi_42.trna1;
+##gff-version 3
+multi_46	tRNAscan-SE	tRNA	100	182	43.4	+	.	ID=multi_46.trna1;Name=multi_46.tRNA1-SupTCA;isotype=Sup;anticodon=TCA;gene_biotype=tRNA;
+multi_46	tRNAscan-SE	exon	100	182	.	+	.	ID=multi_46.trna1.exon1;Parent=multi_46.trna1;
+multi_46	tRNAscan-SE	tRNA	233	305	74.6	+	.	ID=multi_46.trna2;Name=multi_46.tRNA2-ThrTGT;isotype=Thr;anticodon=TGT;gene_biotype=tRNA;
+multi_46	tRNAscan-SE	exon	233	305	.	+	.	ID=multi_46.trna2.exon1;Parent=multi_46.trna2;
+##gff-version 3
+multi_exact_thr	tRNAscan-SE	tRNA	1	73	74.6	+	.	ID=multi_exact_thr.trna1;Name=multi_exact_thr.tRNA1-ThrTGT;isotype=Thr;anticodon=TGT;gene_biotype=tRNA;
+multi_exact_thr	tRNAscan-SE	exon	1	73	.	+	.	ID=multi_exact_thr.trna1.exon1;Parent=multi_exact_thr.trna1;

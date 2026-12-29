@@ -1,0 +1,6 @@
+feat_ser_intron_minus	170	271	feat_ser_intron_minus.tRNA1-SerCGA	718	-	170	271	0	2	45,37,	0,64,
+feat_sec	152	239	feat_sec.tRNA1-SeCTCA	1000	+	152	239	0	1	87,	0,
+feat_sup_cta	162	235	feat_sup_cta.tRNA1-SupCTA	780	+	162	235	0	1	73,	0,
+feat_sup_tta	162	235	feat_sup_tta.tRNA1-SupTTA	780	+	162	235	0	1	73,	0,
+feat_same_twice	160	242	feat_same_twice.tRNA1-SerAGA	816	+	160	242	0	1	82,	0,
+feat_same_twice	302	384	feat_same_twice.tRNA2-SerAGA	816	+	302	384	0	1	82,	0,

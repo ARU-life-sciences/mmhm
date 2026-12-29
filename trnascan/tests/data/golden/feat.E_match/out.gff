@@ -1,0 +1,18 @@
+##gff-version 3
+feat_ser_intron_minus	tRNAscan-SE	tRNA	171	271	71.8	-	.	ID=feat_ser_intron_minus.trna1;Name=feat_ser_intron_minus.tRNA1-SerCGA;isotype=Ser;anticodon=CGA;gene_biotype=tRNA;
+feat_ser_intron_minus	tRNAscan-SE	exon	235	271	.	-	.	ID=feat_ser_intron_minus.trna1.exon1;Parent=feat_ser_intron_minus.trna1;
+feat_ser_intron_minus	tRNAscan-SE	exon	171	215	.	-	.	ID=feat_ser_intron_minus.trna1.exon2;Parent=feat_ser_intron_minus.trna1;
+##gff-version 3
+feat_sec	tRNAscan-SE	tRNA	153	239	146.9	+	.	ID=feat_sec.trna1;Name=feat_sec.tRNA1-SeCTCA;isotype=SeC;anticodon=TCA;gene_biotype=tRNA;
+feat_sec	tRNAscan-SE	exon	153	239	.	+	.	ID=feat_sec.trna1.exon1;Parent=feat_sec.trna1;
+##gff-version 3
+feat_sup_cta	tRNAscan-SE	tRNA	163	235	78.0	+	.	ID=feat_sup_cta.trna1;Name=feat_sup_cta.tRNA1-SupCTA;isotype=Sup;anticodon=CTA;gene_biotype=tRNA;
+feat_sup_cta	tRNAscan-SE	exon	163	235	.	+	.	ID=feat_sup_cta.trna1.exon1;Parent=feat_sup_cta.trna1;
+##gff-version 3
+feat_sup_tta	tRNAscan-SE	tRNA	163	235	78.0	+	.	ID=feat_sup_tta.trna1;Name=feat_sup_tta.tRNA1-SupTTA;isotype=Sup;anticodon=TTA;gene_biotype=tRNA;
+feat_sup_tta	tRNAscan-SE	exon	163	235	.	+	.	ID=feat_sup_tta.trna1.exon1;Parent=feat_sup_tta.trna1;
+##gff-version 3
+feat_same_twice	tRNAscan-SE	tRNA	161	242	81.6	+	.	ID=feat_same_twice.trna1;Name=feat_same_twice.tRNA1-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=tRNA;
+feat_same_twice	tRNAscan-SE	exon	161	242	.	+	.	ID=feat_same_twice.trna1.exon1;Parent=feat_same_twice.trna1;
+feat_same_twice	tRNAscan-SE	tRNA	303	384	81.6	+	.	ID=feat_same_twice.trna2;Name=feat_same_twice.tRNA2-SerAGA;isotype=Ser;anticodon=AGA;gene_biotype=tRNA;
+feat_same_twice	tRNAscan-SE	exon	303	384	.	+	.	ID=feat_same_twice.trna2.exon1;Parent=feat_same_twice.trna2;

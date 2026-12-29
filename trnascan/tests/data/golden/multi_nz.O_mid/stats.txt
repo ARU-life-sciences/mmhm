@@ -1,0 +1,76 @@
+
+tRNAscan-SE v.2.0.12 (Nov 2022) scan results (on host node-13-20)
+Started: Tue Dec 29 21:55:11 GMT 2026
+
+------------------------------------------------------------
+Sequence file(s) to search:        syn_multi_nz.fa
+Search Mode:                       Organellar
+Results written to:                out.txt
+Output format:                     Tabular
+Searching with:                    Infernal single-pass scan
+                                   Fast mode
+Covariance model:                  {INSTALL}/lib/models/TRNAinf-1415.cm
+
+Temporary directory:               {TMP}
+tRNA secondary structure
+    predictions saved to:          ss.txt
+tRNA predictions saved to:         out.bed
+tRNA predictions saved to:         out.gff
+Predicted tRNA sequences
+    saved to:                      out.fa
+Search statistics saved in:        stats.txt
+
+Pseudogene checking disabled
+------------------------------------------------------------
+
+Infernal Stats:
+-----------
+Sequences read:           45
+Infernal-confirmed tRNAs:     19
+Bases scanned by Infernal:  4676
+% seq scanned by Infernal:  100.0 %
+Script CPU time:          0.13 s
+Infernal CPU time:            0.70 s
+Scan speed:               6680.0 bp/sec
+
+Infernal analysis of tRNAs ended: Tue Dec 29 21:55:13 GMT 2026
+
+Overall scan speed: 5633.7 bp/sec
+
+tRNAs decoding Standard 20 AA:              17
+Selenocysteine tRNAs (TCA):                 0
+Possible suppressor tRNAs (CTA,TTA,TCA):    2
+tRNAs with undetermined/unknown isotypes:   0
+Predicted pseudogenes:                      0
+                                            -------
+Total tRNAs:                                19
+
+tRNAs with introns:     	2
+
+| Leu-CAA: 2 |
+
+Isotype / Anticodon Counts:
+
+Ala     : 0	  AGC:         GGC:         CGC:         TGC:       
+Gly     : 0	  ACC:         GCC:         CCC:         TCC:       
+Pro     : 0	  AGG:         GGG:         CGG:         TGG:       
+Thr     : 5	  AGT:         GGT:         CGT:         TGT: 5     
+Val     : 0	  AAC:         GAC:         CAC:         TAC:       
+Ser     : 4	  AGA: 4       GGA:         CGA:         TGA:         ACT:         GCT:       
+Arg     : 4	  ACG:         GCG:         CCG:         TCG:         CCT:         TCT: 4     
+Leu     : 2	  AAG:         GAG:         CAG:         TAG:         CAA: 2       TAA:       
+Phe     : 2	  AAA:         GAA: 2                               
+Asn     : 0	  ATT:         GTT:                                 
+Lys     : 0	                            CTT:         TTT:       
+Asp     : 0	  ATC:         GTC:                                 
+Glu     : 0	                            CTC:         TTC:       
+His     : 0	  ATG:         GTG:                                 
+Gln     : 0	                            CTG:         TTG:       
+Ile     : 0	  AAT:         GAT:         CAT:         TAT:       
+Met     : 0	                            CAT:                    
+Tyr     : 0	  ATA:         GTA:                                 
+Supres  : 2	               CTA:         TTA:         TCA: 2     
+Cys     : 0	  ACA:         GCA:                                 
+Trp     : 0	                            CCA:                    
+SelCys  : 0	                                         TCA:       
+

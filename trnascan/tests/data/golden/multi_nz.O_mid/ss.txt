@@ -1,0 +1,116 @@
+multi_02.trna1 (64-136)	Length: 73 bp
+Type: Thr	Anticodon: TGT at 34-36 (97-99)	Score: 74.6
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTTGTAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+multi_06.trna1 (66-138)	Length: 73 bp
+Type: Phe	Anticodon: GAA at 34-36 (99-101)	Score: 70.8
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GCCTCGATAGCTCAGTTGGGAGAGCGTACGACTGAAGATCGTAAGGtCACCAGTTCGATCCTGGTTCGGGGCA
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+multi_06.trna2 (270-189)	Length: 82 bp
+Type: Ser	Anticodon: AGA at 34-36 (237-235)	Score: 72.3
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: GCAGTCATGTCCGAGTGGTtAAGGAGATTGACTAGAAATCAATTGGGCTCTGCCCGCGTAGGTTCGAATCCTGCTGACTGCG
+Str: >>>>>>>..>>>..........<<<.>>>>>.......<<<<<.>>>>...<<<<..>>>>>.......<<<<<<<<<<<<.
+
+multi_10.trna1 (151-70)	Length: 82 bp
+Type: Ser	Anticodon: AGA at 34-36 (118-116)	Score: 72.3
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: GCAGTCATGTCCGAGTGGTtAAGGAGATTGACTAGAAATCAATTGGGCTCTGCCCGCGTAGGTTCGAATCCTGCTGACTGCG
+Str: >>>>>>>..>>>..........<<<.>>>>>.......<<<<<.>>>>...<<<<..>>>>>.......<<<<<<<<<<<<.
+
+multi_14.trna1 (74-193)	Length: 120 bp
+Type: Leu	Anticodon: CAA at 35-37 (108-110)	Score: 72.9
+Possible intron: 39-74 (112-147)
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GCACGGATGGCCGAGTGGTctAAGGCGCCAGACTCAAGcgaaatgcttgcctcatgctcgaggtcgactgggtgTTCTGGTACTCGTATGGGTGCGTGGGTTCGAATCCCACTTCGTGCA
+Str: >>>>>>>..>>>...........<<<.>>>>>...........................................<<<<<.>>>>>><<<<<<..>>>>>.......<<<<<<<<<<<<.
+
+multi_14.trna2 (239-312)	Length: 74 bp
+Type: Arg	Anticodon: TCT at 35-37 (273-275)	Score: 65.9
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: GTCTCTGTGGCGCAATGGAcgAGCGCGCTGGACTTCTAATCCAGAGGtTCTGGGTTCGAGTCCCGGCAGAGATG
+Str: >>>>>>>..>>>>.........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+multi_18.trna1 (73-146)	Length: 74 bp
+Type: Arg	Anticodon: TCT at 35-37 (107-109)	Score: 65.9
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: GTCTCTGTGGCGCAATGGAcgAGCGCGCTGGACTTCTAATCCAGAGGtTCTGGGTTCGAGTCCCGGCAGAGATG
+Str: >>>>>>>..>>>>.........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+multi_22.trna1 (76-158)	Length: 83 bp
+Type: Sup	Anticodon: TCA at 34-36 (109-111)	Score: 43.4
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: CCGGATGATCCTCAGTGGTcTGGGGTGCAGGCTTCAAACCTGTAGCTGTCTAGCGACAGAGTGGTTCAATTCCACCTTTCGGG
+Str: >>>>>.>..>>>>........<<<<.>>>>>.......<<<<<..>>>>>....<<<<<.>>>>.......<<<<<.<<<<<.
+
+multi_22.trna2 (209-281)	Length: 73 bp
+Type: Thr	Anticodon: TGT at 34-36 (242-244)	Score: 74.6
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTTGTAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+multi_26.trna1 (88-160)	Length: 73 bp
+Type: Thr	Anticodon: TGT at 34-36 (121-123)	Score: 74.6
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTTGTAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+multi_30.trna1 (90-162)	Length: 73 bp
+Type: Phe	Anticodon: GAA at 34-36 (123-125)	Score: 70.8
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GCCTCGATAGCTCAGTTGGGAGAGCGTACGACTGAAGATCGTAAGGtCACCAGTTCGATCCTGGTTCGGGGCA
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+multi_30.trna2 (294-213)	Length: 82 bp
+Type: Ser	Anticodon: AGA at 34-36 (261-259)	Score: 72.3
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: GCAGTCATGTCCGAGTGGTtAAGGAGATTGACTAGAAATCAATTGGGCTCTGCCCGCGTAGGTTCGAATCCTGCTGACTGCG
+Str: >>>>>>>..>>>..........<<<.>>>>>.......<<<<<.>>>>...<<<<..>>>>>.......<<<<<<<<<<<<.
+
+multi_34.trna1 (175-94)	Length: 82 bp
+Type: Ser	Anticodon: AGA at 34-36 (142-140)	Score: 72.3
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: GCAGTCATGTCCGAGTGGTtAAGGAGATTGACTAGAAATCAATTGGGCTCTGCCCGCGTAGGTTCGAATCCTGCTGACTGCG
+Str: >>>>>>>..>>>..........<<<.>>>>>.......<<<<<.>>>>...<<<<..>>>>>.......<<<<<<<<<<<<.
+
+multi_38.trna1 (98-217)	Length: 120 bp
+Type: Leu	Anticodon: CAA at 35-37 (132-134)	Score: 72.9
+Possible intron: 39-74 (136-171)
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: GCACGGATGGCCGAGTGGTctAAGGCGCCAGACTCAAGcgaaatgcttgcctcatgctcgaggtcgactgggtgTTCTGGTACTCGTATGGGTGCGTGGGTTCGAATCCCACTTCGTGCA
+Str: >>>>>>>..>>>...........<<<.>>>>>...........................................<<<<<.>>>>>><<<<<<..>>>>>.......<<<<<<<<<<<<.
+
+multi_38.trna2 (263-336)	Length: 74 bp
+Type: Arg	Anticodon: TCT at 35-37 (297-299)	Score: 65.9
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: GTCTCTGTGGCGCAATGGAcgAGCGCGCTGGACTTCTAATCCAGAGGtTCTGGGTTCGAGTCCCGGCAGAGATG
+Str: >>>>>>>..>>>>.........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+multi_42.trna1 (97-170)	Length: 74 bp
+Type: Arg	Anticodon: TCT at 35-37 (131-133)	Score: 65.9
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: GTCTCTGTGGCGCAATGGAcgAGCGCGCTGGACTTCTAATCCAGAGGtTCTGGGTTCGAGTCCCGGCAGAGATG
+Str: >>>>>>>..>>>>.........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+multi_46.trna1 (100-182)	Length: 83 bp
+Type: Sup	Anticodon: TCA at 34-36 (133-135)	Score: 43.4
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: CCGGATGATCCTCAGTGGTcTGGGGTGCAGGCTTCAAACCTGTAGCTGTCTAGCGACAGAGTGGTTCAATTCCACCTTTCGGG
+Str: >>>>>.>..>>>>........<<<<.>>>>>.......<<<<<..>>>>>....<<<<<.>>>>.......<<<<<.<<<<<.
+
+multi_46.trna2 (233-305)	Length: 73 bp
+Type: Thr	Anticodon: TGT at 34-36 (266-268)	Score: 74.6
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTTGTAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+
+multi_exact_thr.trna1 (1-73)	Length: 73 bp
+Type: Thr	Anticodon: TGT at 34-36 (34-36)	Score: 74.6
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: GGCCCTATAGCTCAGGGGTtAGAGCACTGGTCTTGTAAACCAGGGGtCGCGAGTTCAAATCTCGCTGGGGCCT
+Str: >>>>>>>..>>>>........<<<<.>>>>>.......<<<<<.....>>>>>.......<<<<<<<<<<<<.
+

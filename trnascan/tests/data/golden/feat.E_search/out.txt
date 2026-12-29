@@ -1,0 +1,29 @@
+Sequence 		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	      
+Name     	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Note
+-------- 	------	-----	------	----	-----	-----	----	------	------
+feat_sec 	1	153	239	SeC	TCA	0	0	146.9	
+feat_lys_ism	1	157	242	Lys	CTT	0	0	72.1	
+feat_sup_cta	1	163	235	Sup	CTA	0	0	78.0	
+feat_sup_tta	1	163	235	Sup	TTA	0	0	78.0	
+feat_undet_nna	1	163	235	Undet	TCN	0	0	78.0	
+feat_two_close	1	163	235	Thr	TGT	0	0	78.0	
+feat_two_close	2	261	334	Arg	TCT	0	0	75.1	
+feat_abut_strands	1	161	233	Phe	GAA	0	0	82.5	
+feat_abut_strands	2	254	325	Pro	CGG	0	0	71.5	
+feat_same_twice	1	161	242	Ser	AGA	0	0	81.6	
+feat_same_twice	2	303	384	Ser	AGA	0	0	81.6	
+feat_phe_mut5	1	151	223	Phe	GAA	0	0	73.2	
+feat_phe_mut8	1	151	223	Phe	GAA	0	0	66.4	
+feat_phe_mut16	1	151	223	Phe	GAA	0	0	28.3	pseudo
+feat_trunc5_d3	1	1  	79 	Ser	AGA	0	0	61.6	
+feat_trunc5_d8	1	1  	66 	Ser	AGA	0	0	46.6	
+feat_trunc3_d3	1	154	229	Ser	AGA	0	0	59.2	
+feat_trunc3_d10	1	158	222	Ser	AGA	0	0	29.8	pseudo
+feat_trunc53	1	1  	69 	Phe	GAA	0	0	60.7	
+feat_trunc_minus5	1	64 	2  	Phe	GAA	0	0	52.8	
+feat_exact	1	1  	73 	Thr	TGT	0	0	78.0	
+feat_mrum_mix	1	151	222	Val	GAC	0	0	64.9	
+feat_mrum_mix	2	458	567	Met	CAT	496	531	82.4	
+feat_mrum_mix	3	377	303	Ile	GAT	0	0	72.4	
+feat_rna 	1	156	229	Arg	TCT	0	0	75.1	
+feat_rna_lower	1	156	238	Leu	AAG	0	0	65.0	
