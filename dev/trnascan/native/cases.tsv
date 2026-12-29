@@ -1,0 +1,305 @@
+id	kind	dataset	threads	args
+ex2.E.t1	in	ex2	1	-c {CONF} -Q --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex2
+mme_mt.M_mammal.t1	in	mme_mt	1	-c {CONF} -Q --thread 1 -M mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @mme_mt
+ex2.O_full.all.t1	in	ex2	1	-c {CONF} -Q --thread 1 -O -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @ex2
+ex1.E.t1	in	ex1	1	-c {CONF} -Q --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex1
+ex1.E_mid.t1	in	ex1	1	-c {CONF} -Q --thread 1 -E --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex1
+ex1.E_max.t1	in	ex1	1	-c {CONF} -Q --thread 1 -E --max -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex1
+ex2.E_mid.t1	in	ex2	1	-c {CONF} -Q --thread 1 -E --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex2
+ex2.E_max.t1	in	ex2	1	-c {CONF} -Q --thread 1 -E --max -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex2
+ath_pltd.O_mid.t1	in	ath_pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @ath_pltd
+ath_pltd.O_full.t1	in	ath_pltd	1	-c {CONF} -Q --thread 1 -O -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @ath_pltd
+mpo_pltd.O_mid.t1	in	mpo_pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @mpo_pltd
+mpo_pltd.O_full.t1	in	mpo_pltd	1	-c {CONF} -Q --thread 1 -O -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @mpo_pltd
+ath_mito.O_mid.t1	in	ath_mito	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @ath_mito
+ath_mito.O_full.t1	in	ath_mito	1	-c {CONF} -Q --thread 1 -O -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @ath_mito
+bvu_mito.O_mid.t1	in	bvu_mito	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @bvu_mito
+bvu_mito.O_full.t1	in	bvu_mito	1	-c {CONF} -Q --thread 1 -O -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @bvu_mito
+vvi_mito.O_mid.t1	in	vvi_mito	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @vvi_mito
+vvi_mito.O_full.t1	in	vvi_mito	1	-c {CONF} -Q --thread 1 -O -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @vvi_mito
+oatk_a50.O_mid.t1	in	oatk_a50	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @oatk_a50
+oatk_a50.O_full.t1	in	oatk_a50	1	-c {CONF} -Q --thread 1 -O -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @oatk_a50
+mme_mt.M_vert.t1	in	mme_mt	1	-c {CONF} -Q --thread 1 -M vert -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @mme_mt
+mme_mt.M_mammal_max.t1	in	mme_mt	1	-c {CONF} -Q --thread 1 -M mammal --max -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @mme_mt
+mme_mt.O_full.t1	in	mme_mt	1	-c {CONF} -Q --thread 1 -O -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @mme_mt
+mrum.B.t1	in	mrum	1	-c {CONF} -Q --thread 1 -B -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @mrum
+mrum.B_mid.t1	in	mrum	1	-c {CONF} -Q --thread 1 -B --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @mrum
+mrum.A.t1	in	mrum	1	-c {CONF} -Q --thread 1 -A -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @mrum
+mrum.B_max.t1	in	mrum	1	-c {CONF} -Q --thread 1 -B --max -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @mrum
+ado8.E.t1	in	ado8	1	-c {CONF} -Q --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ado8
+ado8.E_mid.t1	in	ado8	1	-c {CONF} -Q --thread 1 -E --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ado8
+vvi_mito.O_full.t4	in	vvi_mito	4	-c {CONF} -Q --thread 4 -O -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @vvi_mito
+oatk_a50.O_full.t4	in	oatk_a50	4	-c {CONF} -Q --thread 4 -O -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @oatk_a50
+mrum.B.t4	in	mrum	4	-c {CONF} -Q --thread 4 -B -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @mrum
+ado8.E.t4	in	ado8	4	-c {CONF} -Q --thread 4 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ado8
+sqv8.E.t1	in	sqv8	1	-c {CONF} -Q --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @sqv8
+sqv8.E_mid.t1	in	sqv8	1	-c {CONF} -Q --thread 1 -E --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @sqv8
+sqv_unpl35.E.t1	in	sqv_unpl35	1	-c {CONF} -Q --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @sqv_unpl35
+sqv_mt.M_mammal.t1	in	sqv_mt	1	-c {CONF} -Q --thread 1 -M mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @sqv_mt
+sqv_mt.M_vert.t1	in	sqv_mt	1	-c {CONF} -Q --thread 1 -M vert -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @sqv_mt
+NC_001320.1.pltd.O_mid.t1	in	NC_001320.1.pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_001320.1.pltd
+NC_001631.1.pltd.O_mid.t1	in	NC_001631.1.pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_001631.1.pltd
+NC_001666.2.pltd.O_mid.t1	in	NC_001666.2.pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_001666.2.pltd
+NC_001879.2.pltd.O_mid.t1	in	NC_001879.2.pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_001879.2.pltd
+NC_002202.1.pltd.O_mid.t1	in	NC_002202.1.pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_002202.1.pltd
+NC_004766.1.pltd.O_mid.t1	in	NC_004766.1.pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_004766.1.pltd
+NC_005086.1.pltd.O_mid.t1	in	NC_005086.1.pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_005086.1.pltd
+NC_005087.2.pltd.O_mid.t1	in	NC_005087.2.pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_005087.2.pltd
+NC_006581.1.mito.O_mid.t1	in	NC_006581.1.mito	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_006581.1.mito
+NC_007942.1.pltd.O_mid.t1	in	NC_007942.1.pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_007942.1.pltd
+NC_007957.1.pltd.O_mid.t1	in	NC_007957.1.pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_007957.1.pltd
+NC_007982.1.mito.O_mid.t1	in	NC_007982.1.mito	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_007982.1.mito
+NC_008326.1.pltd.O_mid.t1	in	NC_008326.1.pltd	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_008326.1.pltd
+NC_011033.1.mito.O_mid.t1	in	NC_011033.1.mito	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_011033.1.mito
+NC_014487.1.mito.O_mid.t1	in	NC_014487.1.mito	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_014487.1.mito
+NC_016740.1.mito.O_mid.t1	in	NC_016740.1.mito	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_016740.1.mito
+NC_017855.1.mito.O_mid.t1	in	NC_017855.1.mito	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_017855.1.mito
+NC_020455.1.mito.O_mid.t1	in	NC_020455.1.mito	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_020455.1.mito
+NC_021152.1.mito.O_mid.t1	in	NC_021152.1.mito	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @NC_021152.1.mito
+oatk_a33.O_mid.t1	in	oatk_a33	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @oatk_a33
+oatk_a62.O_mid.t1	in	oatk_a62	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @oatk_a62
+oatk_a145.O_mid.t1	in	oatk_a145	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @oatk_a145
+oatk_a193.O_mid.t1	in	oatk_a193	1	-c {CONF} -Q --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @oatk_a193
+feat.E	in	syn_feat	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -l log.txt -r fpass.txt -F fpos.txt --missed missed.fa @syn_feat
+feat.E_H_y_detail	in	syn_feat	1	-c {CONF} --thread 1 -E -H -y --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_brief	in	syn_feat	1	-c {CONF} --thread 1 -E --brief -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_D	in	syn_feat	1	-c {CONF} --thread 1 -E -D -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_mid	in	syn_feat	1	-c {CONF} --thread 1 -E --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt -F fpos.txt -l log.txt @syn_feat
+feat.E_max	in	syn_feat	1	-c {CONF} --thread 1 -E --max -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -F fpos.txt @syn_feat
+feat.E_I	in	syn_feat	1	-c {CONF} --thread 1 -E -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.B	in	syn_feat	1	-c {CONF} --thread 1 -B -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt -F fpos.txt @syn_feat
+feat.B_mid	in	syn_feat	1	-c {CONF} --thread 1 -B --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.A	in	syn_feat	1	-c {CONF} --thread 1 -A -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt -F fpos.txt @syn_feat
+feat.A_max	in	syn_feat	1	-c {CONF} --thread 1 -A --max -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.G	in	syn_feat	1	-c {CONF} --thread 1 -G -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.G_mid	in	syn_feat	1	-c {CONF} --thread 1 -G --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -l log.txt @syn_feat
+feat.O_I	in	syn_feat	1	-c {CONF} --thread 1 -O -I --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -l log.txt @syn_feat
+feat.O_I_mid	in	syn_feat	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.O_I_max	in	syn_feat	1	-c {CONF} --thread 1 -O -I --max -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.O_alone	in	syn_feat	1	-c {CONF} --thread 1 -O -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.M_mammal	in	syn_feat	1	-c {CONF} --thread 1 -M mammal --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -l log.txt @syn_feat
+feat.M_vert	in	syn_feat	1	-c {CONF} --thread 1 -M vert -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.M_vert_max	in	syn_feat	1	-c {CONF} --thread 1 -M vert --max -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.M_mammal_upper	in	syn_feat	1	-c {CONF} --thread 1 -M Mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.E_mt_mammal	in	syn_feat	1	-c {CONF} --thread 1 -E --mt mammal --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_mt_vert	in	syn_feat	1	-c {CONF} --thread 1 -E --mt vert -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.U	in	syn_feat	1	-c {DATA}/alt.conf --thread 1 -U --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -l log.txt @syn_feat
+feat.E_X10	in	syn_feat	1	-c {CONF} --thread 1 -E -X 10 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_X50	in	syn_feat	1	-c {CONF} --thread 1 -E -X 50 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_X1000	in	syn_feat	1	-c {CONF} --thread 1 -E -X 1000 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.O_X10	in	syn_feat	1	-c {CONF} --thread 1 -O -I -X 10 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.M_X50	in	syn_feat	1	-c {CONF} --thread 1 -M vert -X 50 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.E_z20	in	syn_feat	1	-c {CONF} --thread 1 -E -z 20 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_z0	in	syn_feat	1	-c {CONF} --thread 1 -E -z 0 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_z1000	in	syn_feat	1	-c {CONF} --thread 1 -E -z 1000 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_q	in	syn_feat	1	-c {CONF} --thread 1 -E -q -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -l log.txt @syn_feat
+feat.E_d	in	syn_feat	1	-c {CONF} --thread 1 -E -d -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_d_l	in	syn_feat	1	-c {CONF} --thread 1 -E -d -l log.txt -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_stdout	in	syn_feat	1	-c {CONF} --thread 1 -E @syn_feat
+feat.M_stdout	in	syn_feat	1	-c {CONF} --thread 1 -M mammal @syn_feat
+feat.E_ss_stdout	in	syn_feat	1	-c {CONF} --thread 1 -E -f - @syn_feat
+feat.E_bed_stdout	in	syn_feat	1	-c {CONF} --thread 1 -E -b - @syn_feat
+feat.E_gff_stdout	in	syn_feat	1	-c {CONF} --thread 1 -E -j - @syn_feat
+feat.E_fa_stdout	in	syn_feat	1	-c {CONF} --thread 1 -E -a - @syn_feat
+feat.E_iso_stdout	in	syn_feat	1	-c {CONF} --thread 1 -E -s - @syn_feat
+feat.E_out_dash	in	syn_feat	1	-c {CONF} --thread 1 -E -o - -f ss.txt @syn_feat
+feat.E_two_stdout	in	syn_feat	1	-c {CONF} --thread 1 -E -o out.txt -b - -j - @syn_feat
+feat.E_defaults	in	syn_feat	1	-c {CONF} --thread 1 -E -o # -f # -m # -b # -j # -s # -l # -r # -F # --missed # @syn_feat
+feat.E_prefix	in	syn_feat	1	-c {CONF} --thread 1 -E -p myrun -o # -f # -m # -b # -j # -a # -s # -l # @syn_feat
+feat.M_defaults	in	syn_feat	1	-c {CONF} --thread 1 -M vert -p mt -o # -f # -m # -b # -j # -a # @syn_feat
+feat.E_match	in	syn_feat	1	-c {CONF} --thread 1 -E --match feat_s* -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_match_q	in	syn_feat	1	-c {CONF} --thread 1 -E --match feat_phe_mut? -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_match_none	in	syn_feat	1	-c {CONF} --thread 1 -E --match nosuchname -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.O_match	in	syn_feat	1	-c {CONF} --thread 1 -O -I --mid --match feat_trunc* -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.O_match_none	in	syn_feat	1	-c {CONF} --thread 1 -O -I --mid --match nosuchname -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.E_search	in	syn_feat	1	-c {CONF} --thread 1 -E --search feat_sec -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.M_search	in	syn_feat	1	-c {CONF} --thread 1 -M mammal --search feat_phe_mut* -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.E_codons	in	syn_feat	1	-c {CONF} --thread 1 -E --codons --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.M_codons	in	syn_feat	1	-c {CONF} --thread 1 -M mammal --codons -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.E_acedb	in	syn_feat	1	-c {CONF} --thread 1 -E --acedb -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.O_acedb	in	syn_feat	1	-c {CONF} --thread 1 -O -I --acedb -o out.txt -f ss.txt @syn_feat
+feat.E_isocm_off	in	syn_feat	1	-c {CONF} --thread 1 -E -S off -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.B_isocm_off	in	syn_feat	1	-c {CONF} --thread 1 -B --isocm off -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.E_isocm_on	in	syn_feat	1	-c {CONF} --thread 1 -E --isocm on -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_w	in	syn_feat	1	-c {CONF} --thread 1 -E -w odd.txt -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_Y	in	syn_feat	1	-c {CONF} --thread 1 -E -Y -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_len	in	syn_feat	1	-c {CONF} --thread 1 -E --len 150 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_v	in	syn_feat	1	-c {CONF} --thread 1 -E -v verb.txt -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_nomerge	in	syn_feat	1	-c {CONF} --thread 1 -E --nomerge -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_tweaked	in	syn_feat	1	-c {DATA}/tweaked.conf --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -l log.txt @syn_feat
+feat.O_tweaked	in	syn_feat	1	-c {DATA}/tweaked.conf --thread 1 -O -I -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.M_tweaked	in	syn_feat	1	-c {DATA}/tweaked.conf --thread 1 -M mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_feat
+feat.E_cilnuc	in	syn_feat	1	-c {CONF} --thread 1 -E -g {GC}/gcode.cilnuc -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_t4	in	syn_feat	4	-c {CONF} --thread 4 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_nothread	in	syn_feat	4	-c {CONF} -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_thread0	in	syn_feat	1	-c {CONF} --thread 0 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_thread999	in	syn_feat	4	-c {CONF} --thread 999 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_Q	in	syn_feat	1	-c {CONF} --thread 1 -Q -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_unknown_opt	in	syn_feat	1	-c {CONF} --thread 1 --bogus -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_T_unknown	in	syn_feat	1	-c {CONF} --thread 1 -T -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+feat.E_bundled	in	syn_feat	1	-c {CONF} --thread 1 -EHyq -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_feat
+soft.E	in	syn_soft	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_soft
+soft.O_mid	in	syn_soft	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_soft
+iupac.E	in	syn_iupac	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_iupac
+iupac.O_mid	in	syn_iupac	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_iupac
+gaps.E	in	syn_gaps	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_gaps
+gaps.O_mid	in	syn_gaps	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_gaps
+names.E	in	syn_names	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_names
+names.O_mid	in	syn_names	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_names
+emptyname.E	in	syn_emptyname	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_emptyname
+emptyname.O_mid	in	syn_emptyname	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_emptyname
+multi.E	in	syn_multi	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_multi
+multi_nz.O_mid	in	syn_multi_nz	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_multi_nz
+crlf.E	in	syn_crlf	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_crlf
+crlf.O_mid	in	syn_crlf	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_crlf
+nonl.E	in	syn_nonl	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_nonl
+nonl.O_mid	in	syn_nonl	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_nonl
+nonl2.E	in	syn_nonl2	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_nonl2
+nonl2.O_mid	in	syn_nonl2	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_nonl2
+notrna.E	in	syn_notrna	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_notrna
+notrna.O_mid	in	syn_notrna	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_notrna
+empty.E	in	syn_empty	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_empty
+empty.O_mid	in	syn_empty	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_empty
+noheader.E	in	syn_noheader	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_noheader
+noheader.O_mid	in	syn_noheader	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_noheader
+headeronly.E	in	syn_headeronly	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_headeronly
+blank.E	in	syn_blank	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_blank
+blank.O_mid	in	syn_blank	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_blank
+wide.E	in	syn_wide	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_wide
+wide.O_mid	in	syn_wide	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_wide
+tertiary.E	in	syn_tertiary	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt --missed missed.fa @syn_tertiary
+tertiary.O_mid	in	syn_tertiary	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_tertiary
+soft.M_mammal	in	syn_soft	1	-c {CONF} --thread 1 -M mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_soft
+iupac.M_mammal	in	syn_iupac	1	-c {CONF} --thread 1 -M mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_iupac
+names.M_mammal	in	syn_names	1	-c {CONF} --thread 1 -M mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_names
+multi_nz.M_mammal	in	syn_multi_nz	1	-c {CONF} --thread 1 -M mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_multi_nz
+crlf.M_mammal	in	syn_crlf	1	-c {CONF} --thread 1 -M mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_crlf
+wide.M_mammal	in	syn_wide	1	-c {CONF} --thread 1 -M mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_wide
+tertiary.M_mammal	in	syn_tertiary	1	-c {CONF} --thread 1 -M mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_tertiary
+empty.M_mammal	in	syn_empty	1	-c {CONF} --thread 1 -M mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @syn_empty
+names.B	in	syn_names	1	-c {CONF} --thread 1 -B -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_names
+names.A	in	syn_names	1	-c {CONF} --thread 1 -A -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_names
+crlf.B	in	syn_crlf	1	-c {CONF} --thread 1 -B -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_crlf
+crlf.A	in	syn_crlf	1	-c {CONF} --thread 1 -A -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_crlf
+multi.B	in	syn_multi	1	-c {CONF} --thread 1 -B -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_multi
+multi.A	in	syn_multi	1	-c {CONF} --thread 1 -A -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_multi
+iupac.B	in	syn_iupac	1	-c {CONF} --thread 1 -B -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_iupac
+iupac.A	in	syn_iupac	1	-c {CONF} --thread 1 -A -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_iupac
+names.E_match_pipes	in	syn_names	1	-c {CONF} --thread 1 -E --match name|with|pipes -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_names
+names.E_match_punct	in	syn_names	1	-c {CONF} --thread 1 -E --match weird:chars;=#()[]{}%+ -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_names
+names.E_match_dup	in	syn_names	1	-c {CONF} --thread 1 -E --match dup_name -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_names
+names.E_match_utf8	in	syn_names	1	-c {CONF} --thread 1 -E --match utf8_s* -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_names
+names.E_search_dots	in	syn_names	1	-c {CONF} --thread 1 -E --search seq.with.dots.1 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_names
+names.E_detail	in	syn_names	1	-c {CONF} --thread 1 -E --detail -H -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_names
+tertiary.E_mt	in	syn_tertiary	1	-c {CONF} --thread 1 -E --mt mammal -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_tertiary
+tertiary.E_detail	in	syn_tertiary	1	-c {CONF} --thread 1 -E --detail -H -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_tertiary
+multi.E_defaults	in	syn_multi	1	-c {CONF} --thread 1 -E -o # --missed # -r # @syn_multi
+chunk.E	in	syn_chunk	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt -F fpos.txt @syn_chunk
+chunk.E_mid	in	syn_chunk	1	-c {CONF} --thread 1 -E --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_chunk
+chunk1line.E	in	syn_chunk1line	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt -r fpass.txt @syn_chunk1line
+chunkmissed.E	in	syn_chunkmissed	1	-c {CONF} --thread 1 -E -o out.txt -m stats.txt --missed missed.fa @syn_chunkmissed
+pae.A	in	pae	1	-c {CONF} --thread 1 -A -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @pae
+pae.A_mid	in	pae	1	-c {CONF} --thread 1 -A --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @pae
+nmar.A	in	nmar	1	-c {CONF} --thread 1 -A --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @nmar
+eco.B	in	eco	1	-c {CONF} --thread 1 -B -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @eco
+eco.G	in	eco	1	-c {CONF} --thread 1 -G --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @eco
+mrum.G	in	mrum	1	-c {CONF} --thread 1 -G --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @mrum
+mrum.A_detail	in	mrum	1	-c {CONF} --thread 1 -A -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @mrum
+mrum.U	in	mrum	1	-c {DATA}/alt.conf --thread 1 -U -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @mrum
+scer_mt.O_ystmito	in	scer_mt	1	-c {CONF} --thread 1 -O -I -g {GC}/gcode.ystmito --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @scer_mt
+dmel_mt.O_invmito	in	dmel_mt	1	-c {CONF} --thread 1 -O -I -g {GC}/gcode.invmito -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @dmel_mt
+spur_mt.O_echdmito	in	spur_mt	1	-c {CONF} --thread 1 -O -I -g {GC}/gcode.echdmito -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @spur_mt
+dvir_mt.O_marsumito	in	dvir_mt	1	-c {CONF} --thread 1 -O -I -g {GC}/gcode.marsumito -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @dvir_mt
+ath_mito.O_mid_othmito	in	ath_mito	1	-c {CONF} --thread 1 -O -I --mid -g {GC}/gcode.othmito -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @ath_mito
+sqv_mt.O_vertmito	in	sqv_mt	1	-c {CONF} --thread 1 -O -I -g {GC}/gcode.vertmito -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @sqv_mt
+dvir_mt.M_mammal	in	dvir_mt	1	-c {CONF} --thread 1 -M mammal --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @dvir_mt
+dmel_mt.M_vert	in	dmel_mt	1	-c {CONF} --thread 1 -M vert -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @dmel_mt
+sqv_mt.M_mammal_detail	in	sqv_mt	1	-c {CONF} --thread 1 -M mammal --detail --codons -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @sqv_mt
+sqv_mt.E_mt_mammal	in	sqv_mt	1	-c {CONF} --thread 1 -E --mt mammal --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @sqv_mt
+mme_mt.O_alone	in	mme_mt	1	-c {CONF} --thread 1 -O -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @mme_mt
+ex1.E_mt_vert	in	ex1	1	-c {CONF} --thread 1 -E --mt vert -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex1
+ex2.E_H_y	in	ex2	1	-c {CONF} --thread 1 -E -H -y -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex2
+ex2.multi_files	in	ex2	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex2 @syn_feat
+ex2.multi_files_defaults	in	ex2	1	-c {CONF} --thread 1 -E -o # -f # -m # @ex2 @ex1
+ex2.multi_files_O	in	ex2	1	-c {CONF} --thread 1 -O -I --mid -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @ex2 @mme_mt
+ex2.twice	in	ex2	1	-c {CONF} --thread 1 -E -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex2 @ex2
+ex2.multi_files_missing	in	ex2	1	-c {CONF} --thread 1 -E -o out.txt @ex2 nosuch.fa
+ath_pltd.O_defaults	in	ath_pltd	1	-c {CONF} --thread 1 -O -I --mid -o # -f # -m # @ath_pltd
+ex2.X_neg	in	ex2	1	-c {CONF} --thread 1 -E -X -5 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex2
+ex2.z_neg	in	ex2	1	-c {CONF} --thread 1 -E -z -5 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex2
+ex2.len0	in	ex2	1	-c {CONF} --thread 1 -E --len 0 -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex2
+ex1.E_detail	in	ex1	1	-c {CONF} --thread 1 -E --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex1
+ex2.E_detail	in	ex2	1	-c {CONF} --thread 1 -E --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex2
+ado8.E_detail	in	ado8	1	-c {CONF} --thread 1 -E --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ado8
+sqv8.E_detail	in	sqv8	1	-c {CONF} --thread 1 -E --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @sqv8
+sqv8.E_mt_detail	in	sqv8	1	-c {CONF} --thread 1 -E --mt mammal --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @sqv8
+sqv_unpl35.E_detail	in	sqv_unpl35	1	-c {CONF} --thread 1 -E --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @sqv_unpl35
+mme_mt.M_vert_detail	in	mme_mt	1	-c {CONF} --thread 1 -M vert --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @mme_mt
+sqv_mt.M_vert_detail	in	sqv_mt	1	-c {CONF} --thread 1 -M vert --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @sqv_mt
+err.noargs	in	-	1	
+err.conf_only	in	-	1	-c {CONF}
+err.help	in	-	1	-h
+err.help_long	in	-	1	--help
+err.missing_file	in	-	1	-c {CONF} --thread 1 -E -o out.txt nosuch.fa
+err.missing_file_mid	in	-	1	-c {CONF} --thread 1 -O -I --mid -o out.txt nosuch.fa
+err.no_conf	install	ex2	1	--thread 1 -E -o out.txt @ex2
+err.bad_conf	install	ex2	1	-c nosuch.conf --thread 1 -E -o out.txt @ex2
+err.badmodel_conf	in	ex2	1	-c {DATA}/badmodel.conf --thread 1 -E -o out.txt @ex2
+err.out_nodir	in	ex2	1	-c {CONF} --thread 1 -E -o nodir/out.txt @ex2
+err.bad_option	in	ex2	1	-c {CONF} --thread 1 --bogus -o out.txt @ex2
+err.X_novalue	in	ex2	1	-c {CONF} --thread 1 -E -o out.txt @ex2 -X
+err.X_text	in	ex2	1	-c {CONF} --thread 1 -E -X abc -o out.txt @ex2
+err.z_float	in	ex2	1	-c {CONF} --thread 1 -E -z 1.5 -o out.txt @ex2
+err.thread_neg	in	ex2	1	-c {CONF} --thread -1 -E -o out.txt @ex2
+err.thread_text	in	ex2	1	-c {CONF} --thread many -E -o out.txt @ex2
+err.M_novalue	in	ex2	1	-c {CONF} --thread 1 -o out.txt @ex2 -M
+err.M_file_as_model	in	ex2	1	-c {CONF} --thread 1 -o out.txt -M @ex2
+err.M_bad	in	ex2	1	-c {CONF} --thread 1 -M fungi -o out.txt @ex2
+err.mt_bad	in	ex2	1	-c {CONF} --thread 1 -E --mt fungi -o out.txt @ex2
+err.B_A	in	ex2	1	-c {CONF} --thread 1 -B -A -o out.txt @ex2
+err.B_M	in	ex2	1	-c {CONF} --thread 1 -B -M mammal -o out.txt @ex2
+err.A_G	in	ex2	1	-c {CONF} --thread 1 -A -G -o out.txt @ex2
+err.B_mt	in	ex2	1	-c {CONF} --thread 1 -B --mt mammal -o out.txt @ex2
+err.A_mt	in	ex2	1	-c {CONF} --thread 1 -A --mt vert -o out.txt @ex2
+err.G_isocm_on	in	ex2	1	-c {CONF} --thread 1 -G --isocm on -o out.txt @ex2
+err.O_isocm_on	in	ex2	1	-c {CONF} --thread 1 -O -I --isocm on -o out.txt @ex2
+err.M_isocm_on	in	ex2	1	-c {CONF} --thread 1 -M mammal --isocm on -o out.txt @ex2
+err.isocm_bad	in	ex2	1	-c {CONF} --thread 1 -E -S maybe -o out.txt @ex2
+err.S_off_mt	in	ex2	1	-c {CONF} --thread 1 -E -S off --mt mammal -o out.txt @ex2
+err.y_M	in	ex2	1	-c {CONF} --thread 1 -y -M mammal -o out.txt @ex2
+err.H_M	in	ex2	1	-c {CONF} --thread 1 -H -M vert -o out.txt @ex2
+err.s_M	in	ex2	1	-c {CONF} --thread 1 -s iso.txt -M mammal -o out.txt @ex2
+err.F_M	in	ex2	1	-c {CONF} --thread 1 -F fpos.txt -M mammal -o out.txt @ex2
+err.s_O	in	ex2	1	-c {CONF} --thread 1 -s iso.txt -O -I -o out.txt @ex2
+err.s_G	in	ex2	1	-c {CONF} --thread 1 -s iso.txt -G -o out.txt @ex2
+err.s_isocm_off	in	ex2	1	-c {CONF} --thread 1 -s iso.txt -E -S off -o out.txt @ex2
+err.G_max	in	ex2	1	-c {CONF} --thread 1 -G --max -o out.txt @ex2
+err.E_mid_max	in	ex2	1	-c {CONF} --thread 1 -E --mid --max -o out.txt @ex2
+err.U_noalt	in	ex2	1	-c {CONF} --thread 1 -U -o out.txt @ex2
+err.U_B	in	ex2	1	-c {DATA}/alt.conf --thread 1 -U -B -o out.txt @ex2
+err.U_isocm_on	in	ex2	1	-c {DATA}/alt.conf --thread 1 -U --isocm on -o out.txt @ex2
+err.tmode	in	ex2	1	-c {CONF} --thread 1 --tmode R -o out.txt @ex2
+err.emode	in	ex2	1	-c {CONF} --thread 1 --emode N -o out.txt @ex2
+err.iscore	in	ex2	1	-c {CONF} --thread 1 --iscore 5 -o out.txt @ex2
+err.L_max	in	ex2	1	-c {CONF} --thread 1 -L --max -o out.txt @ex2
+err.C_mid	in	ex2	1	-c {CONF} --thread 1 -C --mid -o out.txt @ex2
+err.L_I	in	ex2	1	-c {CONF} --thread 1 -L -I -o out.txt @ex2
+err.L_M	in	ex2	1	-c {CONF} --thread 1 -L -M mammal -o out.txt @ex2
+err.C_M	in	ex2	1	-c {CONF} --thread 1 -C -M vert -o out.txt @ex2
+err.t_thread	in	ex2	1	-c {CONF} --thread 2 -t -o out.txt @ex2
+err.N_unknown	in	ex2	1	-c {CONF} --thread 1 -N -o out.txt @ex2
+err.frag_unknown	in	ex2	1	-c {CONF} --thread 1 -A --frag frag.txt -o out.txt @ex2
+err.ncintron_unknown	in	ex2	1	-c {CONF} --thread 1 -A --ncintron -o out.txt @ex2
+legacy.L	refuse	ex2	1	-c {CONF} -L -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @ex2
+legacy.L_B	refuse	ex2	1	-c {CONF} -L -B -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @ex2
+legacy.C	refuse	ex2	1	-c {CONF} -C -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @ex2
+legacy.O_C	refuse	ex2	1	-c {CONF} -O -C -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa @ex2
+legacy.t	refuse	ex2	1	-c {CONF} -t -o out.txt @ex2
+legacy.e	refuse	ex2	1	-c {CONF} -e -o out.txt @ex2
+legacy.t_I	refuse	ex2	1	-c {CONF} -t -I -o out.txt @ex2
+ex1.E_H_detail	in	ex1	1	-c {CONF} --thread 1 -E -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex1
+ex2.E_H_detail	in	ex2	1	-c {CONF} --thread 1 -E -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ex2
+ado8.E_H_detail	in	ado8	1	-c {CONF} --thread 1 -E -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @ado8
+sqv8.E_H_detail	in	sqv8	1	-c {CONF} --thread 1 -E -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @sqv8
+sqv_unpl35.E_H_detail	in	sqv_unpl35	1	-c {CONF} --thread 1 -E -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @sqv_unpl35
+multi.E_H_detail	in	syn_multi	1	-c {CONF} --thread 1 -E -H --detail -o out.txt -f ss.txt -m stats.txt -b out.bed -j out.gff -a out.fa -s iso.txt @syn_multi
