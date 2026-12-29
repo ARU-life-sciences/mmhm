@@ -19,7 +19,7 @@ jobs:
         include:
           - { name: linux x86_64, os: ubuntu-latest, portable: "" }
           - { name: linux x86_64 portable, os: ubuntu-latest, portable: "1" }
-          - { name: macos apple silicon, os: macos-14, portable: "" }
+          - { name: macos apple silicon, os: macos-latest, portable: "" }
           - { name: macos intel, os: macos-15-intel, portable: "" }
     steps:
       - uses: actions/checkout@v4
