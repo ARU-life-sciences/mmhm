@@ -61,6 +61,13 @@ debug-assertions = true
 [profile.test]
 opt-level = 3
 
+# mmhm-trnascan (trnascan/): tRNAscan-SE 2.0 on mmhm, a separate crate because it is GPL-3.0
+# (a port of tRNAscan-SE); mmhm itself stays MIT AND BSD-3-Clause. `cargo test` here tests
+# mmhm only; `cargo test -p mmhm-trnascan` tests the port.
+[workspace]
+members = [".", "trnascan"]
+default-members = ["."]
+
 # The profile that 'cargo dist' will build with
 [profile.dist]
 inherits = "release"

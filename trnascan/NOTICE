@@ -1,0 +1,16 @@
+mmhm-trnascan is a Rust port of tRNAscan-SE 2.0.12, running its searches on mmhm's
+reimplementation of Infernal 1.1.5.
+
+tRNAscan-SE -- a program for finding transfer RNAs
+Copyright (C) 2017 Patricia P. Chan, Brian Lin, and Todd M. Lowe
+
+tRNAscan-SE is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version. mmhm-trnascan, as a work based on it, is
+distributed under the same terms (GPL-3.0-or-later; the licence text is in LICENSE).
+
+The covariance models and other data files tRNAscan-SE searches with are not included: they
+are read from a tRNAscan-SE installation.
+
+Cite: Chan PP, Lin BY, Mak AJ, Lowe TM (2021) tRNAscan-SE 2.0: improved detection and
+functional classification of transfer RNA genes. Nucleic Acids Res 49:9077-9096.

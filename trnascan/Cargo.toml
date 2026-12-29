@@ -1,0 +1,21 @@
+[package]
+name = "mmhm-trnascan"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "tRNAscan-SE 2.0 in Rust on mmhm's Infernal: the same tRNA predictions and output files"
+# a port of tRNAscan-SE 2.0.12 (GPL-3.0-or-later; Chan, Lin and Lowe); see NOTICE
+license = "GPL-3.0-or-later"
+repository = "https://github.com/ARU-life-sciences/mmhm"
+publish = false
+
+[dependencies]
+mmhm = { path = "..", version = "0.1.4" }
+
+[[bin]]
+name = "mmhm-trnascan"
+path = "src/main.rs"
+
+# not in mmhm's release binaries until it is ready
+[package.metadata.dist]
+dist = false
