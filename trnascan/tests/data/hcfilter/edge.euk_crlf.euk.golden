@@ -1,0 +1,287 @@
+hcfilter-golden 1
+=== filter 3
+euk
+=== args 35
+-i
+in/t.out
+-s
+in/t.ss
+-o
+hc
+-p
+hc
+
+=== in/t.out 1529
+Sequence		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	HMM	2'Str	Isotype	Isotype	      
+Name	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Score	Score	CM	Score	Note
+--------	------	-----	----	----	-----	-----	----	-----	-----	-----	----	-----	----
+chr1 	1	4743488	4743558	Glu	CTC	0	0	70.0	12.67	20.00	Glu	90.0	
+chr1 	2	1248969	1248891	Trp	CCA	0	0	70.0	60.72	20.00	Trp	90.0	
+chr1 	3	1258811	1258726	Met	CAT	0	0	70.0	55.75	20.00	Met	90.0	
+chr1 	4	4509185	4509114	Trp	CCA	0	0	70.0	34.01	20.00	Trp	90.0	
+chr1 	5	5349873	5349795	Gln	CTG	0	0	70.0	43.52	20.00	Gln	90.0	
+chr1 	6	1930064	1930143	Asn	ATT	0	0	70.0	46.29	20.00	Asn	90.0	
+chr1 	7	9662136	9662062	Val	CAC	0	0	70.0	52.71	20.00	Val	90.0	
+chr1 	8	8106902	8106818	Sup	CTA	0	0	70.0	40.03	20.00	Sup	90.0	
+chr1 	9	9559354	9559276	Thr	TGT	0	0	70.0	60.50	20.00	Thr	90.0	
+chr1 	10	7683051	7682979	Phe	GAA	0	0	70.0	63.73	20.00	Phe	90.0	
+chr1 	11	742738	742817	Asn	GTT	0	0	70.0	41.89	20.00	Asn	90.0	
+chr1 	12	599702	599616	Asn	GTT	0	0	70.0	12.11	20.00	Asn	90.0	
+chr1 	13	2819158	2819074	Met	CAT	0	0	70.0	27.91	20.00	Met	90.0	
+chr1 	14	9816554	9816465	Tyr	ATA	0	0	70.0	54.26	20.00	Tyr	90.0	
+chr1 	15	4606681	4606600	Asn	ATT	0	0	70.0	14.58	20.00	Asn	90.0	
+chr1 	16	4218787	4218706	Lys	CTT	0	0	70.0	48.78	20.00	Lys	90.0	
+chr1 	17	5826026	5825940	Asp	ATC	0	0	70.0	41.72	20.00	Asp	90.0	
+chr1 	18	5633857	5633941	Thr	GGT	0	0	70.0	62.01	20.00	Thr	90.0	
+chr1 	19	5304049	5304119	His	ATG	0	0	70.0	59.72	20.00	His	90.0	
+chr1 	20	798815	798895	Asn	ATT	0	0	70.0	43.68	20.00	Asn	90.0	
+
+=== in/t.ss 8146
+chr1.trna1 (4743488-4743558)	Length: 71 bp
+Type: Glu	Anticodon: CTC at 34-36 (4743521-4743523)	Score: 70.0
+HMM Sc=12.67	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: GACTTAATAACAGGCCTGCTTGCTTGGAAGAGGAAAAGCGCGTTTCCAATATTCTACGTCGCTGTTAAATT
+Str: ><>><...<<..<<<><.<...<...>.>>>><<<<.><>.><.>.>>>.<><.....<>.<><<<<.>.>
+
+chr1.trna2 (1248969-1248891)	Length: 79 bp
+Type: Trp	Anticodon: CCA at 34-36 (1248924-1248926)	Score: 70.0
+HMM Sc=60.72	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: ACATCGCGTCTTAGGTACTATGCATAATGAGGTGAGGTTAGTCCACACCACTTACTGGACTGTACGACTGACAAGTTCG
+Str: >..<.>.<><>>...<><.<.<<.><><.<.>>>.<>.<>>..<..<<<>>..>><.<><<><.<.<<..<.><<.<.<
+
+chr1.trna3 (1258811-1258726)	Length: 86 bp
+Type: Met	Anticodon: CAT at 34-36 (1258759-1258761)	Score: 70.0
+HMM Sc=55.75	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    * 
+Seq: TCTTCTGGAATCCTTAGCGTGCCGGATGTGGCCTCAGCGCACCGCCGACTTTCTTCATAACTCCGTGGACCAAACCAACCGACGTA
+Str: <.<.>.><.>.>.<<.<<>><><<...<.<..<<><>..<<<<<>><.>>>.<<.>>.<<<..<<.<>..<<><<>..>>>.>>.<
+
+chr1.trna4 (4509185-4509114)	Length: 72 bp
+Type: Trp	Anticodon: CCA at 34-36 (4509147-4509149)	Score: 70.0
+HMM Sc=34.01	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: CGCAGCGAAGAAACAGTGTATAGTCTGACTGTGAGAACATATCCCAACAACAAAACGGAGCGCAATCAGTAT
+Str: .<...<<<>.><<..<>>>><<.<.<>.<.>>..>...>.><.><..>..<<>.><>.<.>.>.><<>..<<
+
+chr1.trna5 (5349873-5349795)	Length: 79 bp
+Type: Gln	Anticodon: CTG at 34-36 (5349828-5349830)	Score: 70.0
+HMM Sc=43.52	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: TCGTTCAACCTTACCAAACCCTTAGTTGGGTTTCCGTACGCTGCACTATGGAATCTAGCCGTGAACCCGATTTCAACCA
+Str: >>>>..><>>><>><><.<<.><.>.>>>><......>><<>>..>>.><.>.<<<.<<....<..>.>>>>>><<<><
+
+chr1.trna6 (1930064-1930143)	Length: 80 bp
+Type: Asn	Anticodon: ATT at 34-36 (1930097-1930099)	Score: 70.0
+HMM Sc=46.29	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: AATCTACGTAAGCAGCATGATTGGTCAGGACAATCTTAGACACCCAGGACGCGTAAGTGTTTTGTCTTGCAGACCGTCCA
+Str: ...>......><<<..<<<<>....<..<.>.<>.<...><<<<<<.<.<..><>.....<....<>.>>>>...>..<>
+
+chr1.trna7 (9662136-9662062)	Length: 75 bp
+Type: Val	Anticodon: CAC at 34-36 (9662095-9662097)	Score: 70.0
+HMM Sc=52.71	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: AGCATTCAAGCTCCAAGGGTGGCCGTTCCACGGACTGTGCAGGAGGGTGCTTAAATAGTACGGTACGCTCACCTA
+Str: ..><.<<><.><.<<>>><><>>.>...><.<.<>><.>>>><<.<>>>><>>>..<<<..>><>.><><.<><>
+
+chr1.trna8 (8106902-8106818)	Length: 85 bp
+Type: Sup	Anticodon: CTA at 34-36 (8106851-8106853)	Score: 70.0
+HMM Sc=40.03	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: GTAGTGTCTTATAAAACGCGACCTGATTCATCAGCTTTGCGGGGCAACACAACCTAACCGCTTCGCCTGAGTAGCACCTGATGCT
+Str: >...>..<<..<.<>.<.<>>.>><>><.>.><.>.>.<<>>>>>.>.<.<.>.<><.><.<>><.<<>.>.><>><><<><.>>
+
+chr1.trna9 (9559354-9559276)	Length: 79 bp
+Type: Thr	Anticodon: TGT at 34-36 (9559309-9559311)	Score: 70.0
+HMM Sc=60.50	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: TGGCGCGCTCGCCGACCGGTCTCCTCTAAAACTCCGGCTAAACCCCTGTGTCCCTTCGAGCTCCGCAGAAAGCATCGCA
+Str: .<>..<><><.<>><<.>..<..<>><<<<>><..>.<><>.<<<<.>>><.>>.<<>><<.<<<<<<>>.>..>><.<
+
+chr1.trna10 (7683051-7682979)	Length: 73 bp
+Type: Phe	Anticodon: GAA at 34-36 (7683012-7683014)	Score: 70.0
+HMM Sc=63.73	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: TCGTGTAGAAACACTCTACCTTACTGTGACAGGCTGGAGTCCCCTGCATTCAGAGAGACGAGACGAGCTGTTC
+Str: <><..<.>...<.<<>>.><>.<>.<><<.<.<><><<<>>>>..>..<><<<.><><<>.><.<<<<>><<>
+
+chr1.trna11 (742738-742817)	Length: 80 bp
+Type: Asn	Anticodon: GTT at 34-36 (742771-742773)	Score: 70.0
+HMM Sc=41.89	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: GGTCGCGAGAGAATTGTAATTCATTCTCCGTCGATGCCTCATGACATTCCTTGGACACCGCTAACGCCCGAACGTTCGGT
+Str: .>>...>>>....>>>..><>.><>><>><.>.<><.>>..<<<><.>>>>>>.<<>>>>>.><<><<<>.<<.>>..>>
+
+chr1.trna12 (599702-599616)	Length: 87 bp
+Type: Asn	Anticodon: GTT at 34-36 (599649-599651)	Score: 70.0
+HMM Sc=12.11	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *  
+Seq: CGACACTCCTGATATGGGTCCCTAACTGATGCAGTATTACGCGTAACTCCACGCAGATCATGACAGAAACATTTGCAATTCCGGTTC
+Str: <.>..<.<>.<<>.>.<.>.<.<.><>.<><>.<>.>.<<><.<<<>.<>><.><>>><><.<>><<<...<<<>><<>>>>..>><
+
+chr1.trna13 (2819158-2819074)	Length: 85 bp
+Type: Met	Anticodon: CAT at 34-36 (2819107-2819109)	Score: 70.0
+HMM Sc=27.91	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: TAGTGCGCCCCTTCAGGAAGCTGGAATAGCCACGGCCCGGCGCCTATGCAGATGCTGACATGCAGGTCCTCAGCCCCGGAGCGAC
+Str: <.><>.<<<>.<..>>>.>>>.<<>><.<<..>.><><<><.<<<<<<..<>>>.>>..<<>><>.<>.><<>>.>>>.<>><><
+
+chr1.trna14 (9816554-9816465)	Length: 90 bp
+Type: Tyr	Anticodon: ATA at 34-36 (9816498-9816500)	Score: 70.0
+HMM Sc=54.26	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: TGTATCACTGGGTGTGTTTCTCCGGAGAAACGAGAAGCACTAGTATCACATCTAGGCCCATCTATCGAATTCTTAGCCATTTTCTAAGTC
+Str: ..<<.>.<<<<...<...>.<..<<>>..<.<.>>.>>..<><<.>.<><<.<..>.<.<<><...>>>.<..>>>><.>>><.<>>.>>
+
+chr1.trna15 (4606681-4606600)	Length: 82 bp
+Type: Asn	Anticodon: ATT at 34-36 (4606633-4606635)	Score: 70.0
+HMM Sc=14.58	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: TATCCTCTGCTTTTTGCTTATGTGAGGGGACTGGGCTAGAGCGCTCGTAGATCCATACAGCCATTATGTGGAGTATCGCGAA
+Str: <..<><<<>..<<<<<>.<<.>.>.<<.<<<.<><..<<<<>><>.<..>.>.<>>.>..><>.<.>...>.>...<<..<<
+
+chr1.trna16 (4218787-4218706)	Length: 82 bp
+Type: Lys	Anticodon: CTT at 34-36 (4218739-4218741)	Score: 70.0
+HMM Sc=48.78	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: TCCACTGCGAAAAATCATTTACTGGCAATCTGGCATCATAAGGATGGTTGATTGCGAGACTGGGAACCCTTGCTGGCAGGCC
+Str: <.<<..<<<...<>.>.<...<>.>.><>><<<.>.>>>.><>><<<..<<.>.>>>..><<.<<>>.<><><.>.>>..<.
+
+chr1.trna17 (5826026-5825940)	Length: 87 bp
+Type: Asp	Anticodon: ATC at 34-36 (5825973-5825975)	Score: 70.0
+HMM Sc=41.72	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *  
+Seq: ACAATCCAGACAATTCTTTTAAAACGCGCGGTTAGGGGGGTGTTTTAAGAGGGATGTCGTTGAGATGCCATAGTGAGAGATGAGTTT
+Str: ..>>..>.<.<..<>.><><>.<.>.<>><....>..>.<.<<>><><..<>..<..><<<<.>>>>>>><<..<.><..<>.><.>
+
+chr1.trna18 (5633857-5633941)	Length: 85 bp
+Type: Thr	Anticodon: GGT at 34-36 (5633890-5633892)	Score: 70.0
+HMM Sc=62.01	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *
+Seq: TCTTGAAGAAGATCGGGTTCAAACTTAGCGGCCGAGAACTGGGAGCGATAAGAACTACTTTCCGAGCCCCGATCAAGCACCTCAA
+Str: .<>.<.>><<.><..<<>><>><..>.<><<><<>.>.....><..>>>.>><><<....<<.<<><.<<.<>>.>>..<>><.<
+
+chr1.trna19 (5304049-5304119)	Length: 71 bp
+Type: His	Anticodon: ATG at 34-36 (5304082-5304084)	Score: 70.0
+HMM Sc=59.72	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: AGGTATACATGTTCGAGATGAGTAGAAGGTTCAAGCCGACATGCATAAGTCGGTACAACAGTGAAATGTGA
+Str: <.<.>>>>>.>.>>..<<.>.>.>.<.<<<>.>.<>>....<.>>><.<><..>...>>.>>.><<.><<<
+
+chr1.trna20 (798815-798895)	Length: 81 bp
+Type: Asn	Anticodon: ATT at 34-36 (798848-798850)	Score: 70.0
+HMM Sc=43.68	Sec struct Sc=20.00
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: GAATTAAATTTTGATTCGCGGATTTCGCGTCCCTTCCGCAGGCGTAACTCCCCACAACTACGCTGGTCTCTATAAAGCACG
+Str: >.><<>..>..><>.><><<>...<<>.>.><.<<.<<>..<><<>>.>>..<<><<><><.>.<<<<<.<<>..<>...<
+
+
+=== stdout 212
+Status: Filtering pseudogenes
+Status: Secondary filtering
+Status: Tertiary filtering
+Status: Writing output file hc/hc.out
+Status: Writing secondary structure file hc/hc.ss
+Status: Writing summary file hc/hc.log
+
+=== stderr 3
+
+
+
+
+=== exit 1
+0
+=== dir/hc 0
+
+=== out/hc/hc.log 2974
+EukHighConfidenceFilter v1.0 Summary
+Completed Time: Tue Dec 29 22:14:25 2026
+
+Inputs
+------------------------------------------------------
+tRNAscan-SE output file: in/t.out
+tRNAscan-SE ss file: in/t.ss
+Secondary filtering domain-specific model score cutoff: 50
+Secondary filtering secondary structure score cutoff: 10
+Secondary filtering isotype-specific model score cutoff: 70
+Tertiary filtering isotype-specific model starting score cutoff: 70
+Tertiary filtering maximum isotype-specific model score cutoff: 95
+Remove filtered hits: No
+
+Outputs
+------------------------------------------------------
+tRNAscan-SE output file: hc/hc.out
+tRNAscan-SE ss file: hc/hc.ss
+Summary file: hc/hc.log
+
+Summary statistics
+------------------------------------------------------
+Total tRNA predictions:                                20
+Possible pseudogenes:                                  0
+tRNAs with scores lower than secondary cutoffs:        0
+tRNAs failed tertiary filter:                          0
+
+tRNAs after filtering:                                 20
+
+tRNAs with mismatched isotype:                         0
+tRNAs with undetermined isotype:                       0
+tRNAs with unexpected anticodon:                       1
+
+High confidence set:                                   19
+
+Isotype / Anticodon Counts After Filtering
+------------------------------------------------------
+
+Ala     : 0	  AGC: 0       GGC: 0       CGC: 0       TGC: 0     
+Gly     : 0	  ACC: 0       GCC: 0       CCC: 0       TCC: 0     
+Pro     : 0	  AGG: 0       GGG: 0       CGG: 0       TGG: 0     
+Thr     : 2	  AGT: 0       GGT: 1       CGT: 0       TGT: 1     
+Val     : 1	  AAC: 0       GAC: 0       CAC: 1       TAC: 0     
+Ser     : 0	  AGA: 0       GGA: 0       CGA: 0       TGA: 0       ACT: 0       GCT: 0                               
+Arg     : 0	  ACG: 0       GCG: 0       CCG: 0       TCG: 0                                 CCT: 0       TCT: 0     
+Leu     : 0	  AAG: 0       GAG: 0       CAG: 0       TAG: 0                                 CAA: 0       TAA: 0     
+Phe     : 1	  AAA: 0       GAA: 1                               
+Asn     : 5	  ATT: 3       GTT: 2                               
+Lys     : 1	                            CTT: 1       TTT: 0     
+Asp     : 1	  ATC: 1       GTC: 0                               
+Glu     : 1	                            CTC: 1       TTC: 0     
+His     : 1	  ATG: 1       GTG: 0                               
+Gln     : 1	                            CTG: 1       TTG: 0     
+Ile     : 0	  AAT: 0       GAT: 0                    TAT: 0     
+Met     : 2	                            CAT: 2                  
+Tyr     : 1	  ATA: 1       GTA: 0                               
+Supres  : 1	                            CTA: 1       TTA: 0     
+Cys     : 0	  ACA: 0       GCA: 0                               
+Trp     : 2	                            CCA: 2                  
+SelCys  : 0	                                         TCA: 0     
+
+
+=== out/hc/hc.out 1869
+Sequence		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	HMM	2'Str	Isotype	Isotype	      
+Name	tRNA#	Begin	End	Type	Codon	Begin	End	Score	Score	Score	CM	Score	Note
+--------	------	-----	----	----	-----	-----	----	-----	-----	-----	----	-----	----
+chr1	1	4743488	4743558	Glu	CTC	0	0	70.0	12.67	20.00	Glu	90.0	high confidence set
+chr1	2	1248969	1248891	Trp	CCA	0	0	70.0	60.72	20.00	Trp	90.0	high confidence set
+chr1	3	1258811	1258726	Met	CAT	0	0	70.0	55.75	20.00	Met	90.0	high confidence set
+chr1	4	4509185	4509114	Trp	CCA	0	0	70.0	34.01	20.00	Trp	90.0	high confidence set
+chr1	5	5349873	5349795	Gln	CTG	0	0	70.0	43.52	20.00	Gln	90.0	high confidence set
+chr1	6	1930064	1930143	Asn	ATT	0	0	70.0	46.29	20.00	Asn	90.0	high confidence set
+chr1	7	9662136	9662062	Val	CAC	0	0	70.0	52.71	20.00	Val	90.0	high confidence set
+chr1	8	8106902	8106818	Sup	CTA	0	0	70.0	40.03	20.00	Sup	90.0	unexpected anticodon
+chr1	9	9559354	9559276	Thr	TGT	0	0	70.0	60.50	20.00	Thr	90.0	high confidence set
+chr1	10	7683051	7682979	Phe	GAA	0	0	70.0	63.73	20.00	Phe	90.0	high confidence set
+chr1	11	742738	742817	Asn	GTT	0	0	70.0	41.89	20.00	Asn	90.0	high confidence set
+chr1	12	599702	599616	Asn	GTT	0	0	70.0	12.11	20.00	Asn	90.0	high confidence set
+chr1	13	2819158	2819074	Met	CAT	0	0	70.0	27.91	20.00	Met	90.0	high confidence set
+chr1	14	9816554	9816465	Tyr	ATA	0	0	70.0	54.26	20.00	Tyr	90.0	high confidence set
+chr1	15	4606681	4606600	Asn	ATT	0	0	70.0	14.58	20.00	Asn	90.0	high confidence set
+chr1	16	4218787	4218706	Lys	CTT	0	0	70.0	48.78	20.00	Lys	90.0	high confidence set
+chr1	17	5826026	5825940	Asp	ATC	0	0	70.0	41.72	20.00	Asp	90.0	high confidence set
+chr1	18	5633857	5633941	Thr	GGT	0	0	70.0	62.01	20.00	Thr	90.0	high confidence set
+chr1	19	5304049	5304119	His	ATG	0	0	70.0	59.72	20.00	His	90.0	high confidence set
+chr1	20	798815	798895	Asn	ATT	0	0	70.0	43.68	20.00	Asn	90.0	high confidence set
+
+=== out/hc/hc.ss 0
+

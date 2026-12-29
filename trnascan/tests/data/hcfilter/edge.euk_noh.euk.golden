@@ -1,0 +1,353 @@
+hcfilter-golden 1
+=== filter 3
+euk
+=== args 35
+-i
+in/t.out
+-s
+in/t.ss
+-o
+hc
+-p
+hc
+
+=== in/t.out 951
+Sequence		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	Isotype	Isotype	      
+Name	tRNA #	Begin	End	Type	Codon	Begin	End	Score	CM	Score	Note
+--------	------	-----	----	----	-----	-----	----	-----	----	-----	----
+chr1 	1	9411556	9411473	Cys	ACA	0	0	70.0	Cys	90.0	
+chr1 	2	3299794	3299871	His	ATG	0	0	70.0	His	90.0	
+chr1 	3	4664442	4664353	Phe	AAA	0	0	70.0	Phe	90.0	
+12 	1	5344539	5344451	His	GTG	0	0	70.0	His	90.0	
+12 	2	3584052	3583979	Ile	GAT	0	0	70.0	Ile	90.0	
+12 	3	6006370	6006300	Asn	GTT	0	0	70.0	Asn	90.0	
+9 	1	4157888	4157967	Cys	ACA	0	0	70.0	Cys	90.0	
+9 	2	6468332	6468246	Thr	TGT	0	0	70.0	Thr	90.0	
+9 	3	9499189	9499270	SeC	TCA	0	0	70.0	SeC	90.0	
+10.5x 	1	7619441	7619513	Thr	AGT	0	0	70.0	Thr	90.0	
+10.5x 	2	7651648	7651569	SeC	TCA	0	0	70.0	SeC	90.0	
+10.5x 	3	4823869	4823946	Gly	CCC	0	0	70.0	Gly	90.0	
+0 	1	9808391	9808463	Leu	TAG	0	0	70.0	Leu	90.0	
+0 	2	5321268	5321341	Glu	TTC	0	0	70.0	Glu	90.0	
+0 	3	7824851	7824924	Gly	TCC	0	0	70.0	Gly	90.0	
+
+=== in/t.ss 5430
+chr1.trna1 (9411556-9411473)	Length: 84 bp
+Type: Cys	Anticodon: ACA at 34-36 (9411506-9411508)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: AGTTTAACAACTGAAGGTAGACACTATACGTTCATGAGAGTAGGACAATAGGCTTAACAGGATTAGTTTTCGGCTTTAGGTTCC
+Str: .<>>.><>>>><.<><.><..<.>><.><><.<.>>><<<.>><.<<<><<>>.><..>>>.<<..<.><<.<>><.<<.<<.>
+
+chr1.trna2 (3299794-3299871)	Length: 78 bp
+Type: His	Anticodon: ATG at 34-36 (3299827-3299829)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *   
+Seq: AATGTCTTGAGATAGCTTTAAATCTGTTTGTAGCCCACGAATTAGCGAGTCTATGTTTAGGAGGCAGGGCCGGTCTTA
+Str: .>>.>.>..<.<.<<.>>.<><>.>.<>>.<<>>.>.<>><..>....<<>>><..><<.<>.<..<.>>..<.<..<
+
+chr1.trna3 (4664442-4664353)	Length: 90 bp
+Type: Phe	Anticodon: AAA at 34-36 (4664386-4664388)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: GAATCCGAGGAAGTGTCTGCCTACTTGGCACAAAGCCGTGCTGGTTACGGCTAGACCTAATAACGGGGGCGCATAGTAAGTTAACAACAC
+Str: .<.<<><<.<>.<><.<><>.<<<<><.<<>.<><.<.<<.>..>..><<...<>.<>><>>>><.>.<<>.><.<.<<>.<.<<.>>>>
+
+12.trna1 (5344539-5344451)	Length: 89 bp
+Type: His	Anticodon: GTG at 34-36 (5344484-5344486)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: ACACTAGCGGATACCCCCCGCGAACTGACCGAGAAATGAAGCCCTTTTAGCGGCAGTGCACCACTGTAAGGCTACTCTACATCAGACCG
+Str: <...<.>.<>.>..<>.>>.>><>.<>>..<.<<<><<..<..<><><..>><<.<...><.<<<.>.>.<<.<<<>>.<.<...>.>.
+
+12.trna2 (3584052-3583979)	Length: 74 bp
+Type: Ile	Anticodon: GAT at 34-36 (3584012-3584014)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: TTGCGTACGACAGTCGCTAATAAGTGATGGTGTGGCCCTGCGGCATAATAACGAGGGCGGCGGGGTTAAGACAC
+Str: .<>>><<<>.<.....<.<.<<.><<>.<<.<>.<<...<>>><><.<.<>..>..><<<<.>><>...><..<
+
+12.trna3 (6006370-6006300)	Length: 71 bp
+Type: Asn	Anticodon: GTT at 34-36 (6006333-6006335)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: TGAGCGGAAGCTCGGCCGTCTAAGATGCGCGCATTCAACCTTGCCAGTGCGACTCGCTAGAAGGGACTGAT
+Str: ....<>>>.<<<<>.>>.<.><<><.<>..>><<>><>>><....>><>.><>>.>.<<.>>.><<<.<<<
+
+9.trna1 (4157888-4157967)	Length: 80 bp
+Type: Cys	Anticodon: ACA at 34-36 (4157921-4157923)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: CACGACACAAGTTACTGAGCCACGGGTGAGGGGTATGAACCTAAGTGCTGGAATGGGTCGGCATCGAGCATACCTAAGAA
+Str: ><><....<<<..<>><><<.>.<<><<><...<<.><><.>.<<..>.<..>.<>..>..<..><<.<...<<><..>.
+
+9.trna2 (6468332-6468246)	Length: 87 bp
+Type: Thr	Anticodon: TGT at 34-36 (6468279-6468281)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *  
+Seq: TTGCCAGACCACTACCCCGCTTCCGGATAAAATTAGATACCGCGTGGGGACTTATTGCCGCGTGACTTCTATGCCACAACGGGCAGG
+Str: <.<<<..<<<..>.><<>.><.><.<<.<<.>.>>.<>><<<>.><.><.<><<<.>..<<.><.>><..><..<><<><<..>><>
+
+9.trna3 (9499189-9499270)	Length: 82 bp
+Type: SeC	Anticodon: TCA at 34-36 (9499222-9499224)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: TGCTGCCGGTACTGGAGTTAAACCCCTCTGTTCCGCGAGTCCACATCTGTACATTGTACGGTACACATCCGACTTCACTCAG
+Str: ..<.<<.<<<.><>><<>>>.>><.<<><.>.<.><.>..>..<<<<.><>..<><.<<..><.<<><.<<<>><<.<<..<
+
+10.5x.trna1 (7619441-7619513)	Length: 73 bp
+Type: Thr	Anticodon: AGT at 34-36 (7619474-7619476)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: CCTGATGACGCGTATCCTATCTAGATAGTACTAAAGGTTTCTAGTACGAGCCTAGTGTGACGGAAGCCATATA
+Str: >..>.><>..<>>>>>>><.<...><.>.<.<..><..<.><><...<<>><<.<><..>>>.<>>>...<..
+
+10.5x.trna2 (7651648-7651569)	Length: 80 bp
+Type: SeC	Anticodon: TCA at 34-36 (7651602-7651604)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: ATCTTATCTGTAATACTCATCCCATGAAAGCAGTTGTCGGACATAGCTGGATGGATTAAGAGGGAAATGTGCGTAATGAT
+Str: <.<>..<..<><.><><.<<>..<>><<.<>...<.<.<><>..<.>..>.<>>.><>.<.<.<<..><..<>>..<.>.
+
+10.5x.trna3 (4823869-4823946)	Length: 78 bp
+Type: Gly	Anticodon: CCC at 34-36 (4823902-4823904)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *   
+Seq: AGCGGTATCTATTTCCCGTTCCGTGTATATTGCTATAAATAAGTTGAATGTGTCGAGCTCCTTGTTTCGAACGATTAG
+Str: .>><.><<>>>.<.>>>>.><.>>..>..<><<><<>.>><<<>.>..><..<<.>><<.<>.<..>>.<<>.>><<<
+
+0.trna1 (9808391-9808463)	Length: 73 bp
+Type: Leu	Anticodon: TAG at 34-36 (9808424-9808426)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: GACGCACTTAGCTGTACGGGACATCAGGCCGGAGGTGTAGTGTTGTAGGCGGCCCGACTTGCAACCTGAGGAC
+Str: .<>.<<..><.>>>..<.>>>><><>>.>>..<>><<<<.<.<<>..>.<<<<.<.<.<.>>>.>><.<>>.<
+
+0.trna2 (5321268-5321341)	Length: 74 bp
+Type: Glu	Anticodon: TTC at 34-36 (5321301-5321303)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: GTAACCGGAACTACTACACTAGCTCGAACGTGTATATCAAGCTGCTCCGTCAACGTCCATGTTGTTTGGCCAGG
+Str: .<<<<.<.<<<><.><>.<<.<.><.<<>.>>><>>.><><.<<>>..>..><..>.>.><.<..><>>.<<.<
+
+0.trna3 (7824851-7824924)	Length: 74 bp
+Type: Gly	Anticodon: TCC at 34-36 (7824884-7824886)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: CAGAGTCCCGGCCGCATGCTTAAAACATCTACACAGTACATGGTAGTGCAGTAGGCGCCGCCAATTCACTTATA
+Str: >.>>><...>>>>>><<<.>>.>>.<>.<>.<<<.<><<>.<>.>...<...<..<>>..>>.><.<..<><.<
+
+
+=== stdout 212
+Status: Filtering pseudogenes
+Status: Secondary filtering
+Status: Tertiary filtering
+Status: Writing output file hc/hc.out
+Status: Writing secondary structure file hc/hc.ss
+Status: Writing summary file hc/hc.log
+
+=== stderr 4191
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 4.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 4.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 5.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 5.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 6.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 6.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 7.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 7.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 8.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 8.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 9.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 9.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 10.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 10.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 11.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 11.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 12.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 12.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 13.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 13.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 14.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 14.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 15.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 15.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 16.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 16.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 17.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 17.
+Use of uninitialized value $header{"hmm_score"} in array element at ./EukHighConfidenceFilter line 381, <FILE_IN> line 18.
+Use of uninitialized value $header{"ss_score"} in array element at ./EukHighConfidenceFilter line 382, <FILE_IN> line 18.
+
+Argument "chr1" isn't numeric in numeric lt (<) at ./EukHighConfidenceFilter line 457.
+Argument "chr1" isn't numeric in numeric lt (<) at ./EukHighConfidenceFilter line 457.
+Argument "chr1" isn't numeric in numeric lt (<) at ./EukHighConfidenceFilter line 457.
+Argument "10.5x" isn't numeric in numeric lt (<) at ./EukHighConfidenceFilter line 457.
+Argument "10.5x" isn't numeric in numeric lt (<) at ./EukHighConfidenceFilter line 457.
+Argument "10.5x" isn't numeric in numeric lt (<) at ./EukHighConfidenceFilter line 457.
+
+
+
+=== exit 1
+0
+=== dir/hc 0
+
+=== out/hc/hc.log 2972
+EukHighConfidenceFilter v1.0 Summary
+Completed Time: Tue Dec 29 22:14:24 2026
+
+Inputs
+------------------------------------------------------
+tRNAscan-SE output file: in/t.out
+tRNAscan-SE ss file: in/t.ss
+Secondary filtering domain-specific model score cutoff: 50
+Secondary filtering secondary structure score cutoff: 10
+Secondary filtering isotype-specific model score cutoff: 70
+Tertiary filtering isotype-specific model starting score cutoff: 70
+Tertiary filtering maximum isotype-specific model score cutoff: 95
+Remove filtered hits: No
+
+Outputs
+------------------------------------------------------
+tRNAscan-SE output file: hc/hc.out
+tRNAscan-SE ss file: hc/hc.ss
+Summary file: hc/hc.log
+
+Summary statistics
+------------------------------------------------------
+Total tRNA predictions:                                15
+Possible pseudogenes:                                  0
+tRNAs with scores lower than secondary cutoffs:        8
+tRNAs failed tertiary filter:                          0
+
+tRNAs after filtering:                                 7
+
+tRNAs with mismatched isotype:                         0
+tRNAs with undetermined isotype:                       0
+tRNAs with unexpected anticodon:                       0
+
+High confidence set:                                   7
+
+Isotype / Anticodon Counts After Filtering
+------------------------------------------------------
+
+Ala     : 0	  AGC: 0       GGC: 0       CGC: 0       TGC: 0     
+Gly     : 1	  ACC: 0       GCC: 0       CCC: 1       TCC: 0     
+Pro     : 0	  AGG: 0       GGG: 0       CGG: 0       TGG: 0     
+Thr     : 1	  AGT: 1       GGT: 0       CGT: 0       TGT: 0     
+Val     : 0	  AAC: 0       GAC: 0       CAC: 0       TAC: 0     
+Ser     : 0	  AGA: 0       GGA: 0       CGA: 0       TGA: 0       ACT: 0       GCT: 0                               
+Arg     : 0	  ACG: 0       GCG: 0       CCG: 0       TCG: 0                                 CCT: 0       TCT: 0     
+Leu     : 0	  AAG: 0       GAG: 0       CAG: 0       TAG: 0                                 CAA: 0       TAA: 0     
+Phe     : 0	  AAA: 0       GAA: 0                               
+Asn     : 1	  ATT: 0       GTT: 1                               
+Lys     : 0	                            CTT: 0       TTT: 0     
+Asp     : 0	  ATC: 0       GTC: 0                               
+Glu     : 0	                            CTC: 0       TTC: 0     
+His     : 1	  ATG: 0       GTG: 1                               
+Gln     : 0	                            CTG: 0       TTG: 0     
+Ile     : 1	  AAT: 0       GAT: 1                    TAT: 0     
+Met     : 0	                            CAT: 0                  
+Tyr     : 0	  ATA: 0       GTA: 0                               
+Supres  : 0	                            CTA: 0       TTA: 0     
+Cys     : 0	  ACA: 0       GCA: 0                               
+Trp     : 0	                            CCA: 0                  
+SelCys  : 2	                                         TCA: 2     
+
+
+=== out/hc/hc.out 1212
+Sequence		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	Isotype	Isotype	      
+Name	tRNA#	Begin	End	Type	Codon	Begin	End	Score	CM	Score	Note
+--------	------	-----	----	----	-----	-----	----	-----	----	-----	----
+chr1	1	9411556	9411473	Cys	ACA	0	0	70.0	Cys	90.0	secondary filtered
+chr1	2	3299794	3299871	His	ATG	0	0	70.0	His	90.0	secondary filtered
+chr1	3	4664442	4664353	Phe	AAA	0	0	70.0	Phe	90.0	secondary filtered
+12	1	5344539	5344451	His	GTG	0	0	70.0	His	90.0	high confidence set
+12	2	3584052	3583979	Ile	GAT	0	0	70.0	Ile	90.0	high confidence set
+12	3	6006370	6006300	Asn	GTT	0	0	70.0	Asn	90.0	high confidence set
+9	1	4157888	4157967	Cys	ACA	0	0	70.0	Cys	90.0	secondary filtered
+9	2	6468332	6468246	Thr	TGT	0	0	70.0	Thr	90.0	secondary filtered
+9	3	9499189	9499270	SeC	TCA	0	0	70.0	SeC	90.0	high confidence set
+10.5x	1	7619441	7619513	Thr	AGT	0	0	70.0	Thr	90.0	high confidence set
+10.5x	2	7651648	7651569	SeC	TCA	0	0	70.0	SeC	90.0	high confidence set
+10.5x	3	4823869	4823946	Gly	CCC	0	0	70.0	Gly	90.0	high confidence set
+0	1	9808391	9808463	Leu	TAG	0	0	70.0	Leu	90.0	secondary filtered
+0	2	5321268	5321341	Glu	TTC	0	0	70.0	Glu	90.0	secondary filtered
+0	3	7824851	7824924	Gly	TCC	0	0	70.0	Gly	90.0	secondary filtered
+
+=== out/hc/hc.ss 5430
+chr1.trna1 (9411556-9411473)	Length: 84 bp
+Type: Cys	Anticodon: ACA at 34-36 (9411506-9411508)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: AGTTTAACAACTGAAGGTAGACACTATACGTTCATGAGAGTAGGACAATAGGCTTAACAGGATTAGTTTTCGGCTTTAGGTTCC
+Str: .<>>.><>>>><.<><.><..<.>><.><><.<.>>><<<.>><.<<<><<>>.><..>>>.<<..<.><<.<>><.<<.<<.>
+
+chr1.trna2 (3299794-3299871)	Length: 78 bp
+Type: His	Anticodon: ATG at 34-36 (3299827-3299829)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *   
+Seq: AATGTCTTGAGATAGCTTTAAATCTGTTTGTAGCCCACGAATTAGCGAGTCTATGTTTAGGAGGCAGGGCCGGTCTTA
+Str: .>>.>.>..<.<.<<.>>.<><>.>.<>>.<<>>.>.<>><..>....<<>>><..><<.<>.<..<.>>..<.<..<
+
+chr1.trna3 (4664442-4664353)	Length: 90 bp
+Type: Phe	Anticodon: AAA at 34-36 (4664386-4664388)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: GAATCCGAGGAAGTGTCTGCCTACTTGGCACAAAGCCGTGCTGGTTACGGCTAGACCTAATAACGGGGGCGCATAGTAAGTTAACAACAC
+Str: .<.<<><<.<>.<><.<><>.<<<<><.<<>.<><.<.<<.>..>..><<...<>.<>><>>>><.>.<<>.><.<.<<>.<.<<.>>>>
+
+12.trna1 (5344539-5344451)	Length: 89 bp
+Type: His	Anticodon: GTG at 34-36 (5344484-5344486)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    
+Seq: ACACTAGCGGATACCCCCCGCGAACTGACCGAGAAATGAAGCCCTTTTAGCGGCAGTGCACCACTGTAAGGCTACTCTACATCAGACCG
+Str: <...<.>.<>.>..<>.>>.>><>.<>>..<.<<<><<..<..<><><..>><<.<...><.<<<.>.>.<<.<<<>>.<.<...>.>.
+
+12.trna2 (3584052-3583979)	Length: 74 bp
+Type: Ile	Anticodon: GAT at 34-36 (3584012-3584014)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: TTGCGTACGACAGTCGCTAATAAGTGATGGTGTGGCCCTGCGGCATAATAACGAGGGCGGCGGGGTTAAGACAC
+Str: .<>>><<<>.<.....<.<.<<.><<>.<<.<>.<<...<>>><><.<.<>..>..><<<<.>><>...><..<
+
+12.trna3 (6006370-6006300)	Length: 71 bp
+Type: Asn	Anticodon: GTT at 34-36 (6006333-6006335)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    | 
+Seq: TGAGCGGAAGCTCGGCCGTCTAAGATGCGCGCATTCAACCTTGCCAGTGCGACTCGCTAGAAGGGACTGAT
+Str: ....<>>>.<<<<>.>>.<.><<><.<>..>><<>><>>><....>><>.><>>.>.<<.>>.><<<.<<<
+
+9.trna1 (4157888-4157967)	Length: 80 bp
+Type: Cys	Anticodon: ACA at 34-36 (4157921-4157923)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: CACGACACAAGTTACTGAGCCACGGGTGAGGGGTATGAACCTAAGTGCTGGAATGGGTCGGCATCGAGCATACCTAAGAA
+Str: ><><....<<<..<>><><<.>.<<><<><...<<.><><.>.<<..>.<..>.<>..>..<..><<.<...<<><..>.
+
+9.trna2 (6468332-6468246)	Length: 87 bp
+Type: Thr	Anticodon: TGT at 34-36 (6468279-6468281)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *  
+Seq: TTGCCAGACCACTACCCCGCTTCCGGATAAAATTAGATACCGCGTGGGGACTTATTGCCGCGTGACTTCTATGCCACAACGGGCAGG
+Str: <.<<<..<<<..>.><<>.><.><.<<.<<.>.>>.<>><<<>.><.><.<><<<.>..<<.><.>><..><..<><<><<..>><>
+
+9.trna3 (9499189-9499270)	Length: 82 bp
+Type: SeC	Anticodon: TCA at 34-36 (9499222-9499224)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |  
+Seq: TGCTGCCGGTACTGGAGTTAAACCCCTCTGTTCCGCGAGTCCACATCTGTACATTGTACGGTACACATCCGACTTCACTCAG
+Str: ..<.<<.<<<.><>><<>>>.>><.<<><.>.<.><.>..>..<<<<.><>..<><.<<..><.<<><.<<<>><<.<<..<
+
+10.5x.trna1 (7619441-7619513)	Length: 73 bp
+Type: Thr	Anticodon: AGT at 34-36 (7619474-7619476)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: CCTGATGACGCGTATCCTATCTAGATAGTACTAAAGGTTTCTAGTACGAGCCTAGTGTGACGGAAGCCATATA
+Str: >..>.><>..<>>>>>>><.<...><.>.<.<..><..<.><><...<<>><<.<><..>>>.<>>>...<..
+
+10.5x.trna2 (7651648-7651569)	Length: 80 bp
+Type: SeC	Anticodon: TCA at 34-36 (7651602-7651604)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |
+Seq: ATCTTATCTGTAATACTCATCCCATGAAAGCAGTTGTCGGACATAGCTGGATGGATTAAGAGGGAAATGTGCGTAATGAT
+Str: <.<>..<..<><.><><.<<>..<>><<.<>...<.<.<><>..<.>..>.<>>.><>.<.<.<<..><..<>>..<.>.
+
+10.5x.trna3 (4823869-4823946)	Length: 78 bp
+Type: Gly	Anticodon: CCC at 34-36 (4823902-4823904)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *   
+Seq: AGCGGTATCTATTTCCCGTTCCGTGTATATTGCTATAAATAAGTTGAATGTGTCGAGCTCCTTGTTTCGAACGATTAG
+Str: .>><.><<>>>.<.>>>>.><.>>..>..<><<><<>.>><<<>.>..><..<<.>><<.<>.<..>>.<<>.>><<<
+
+0.trna1 (9808391-9808463)	Length: 73 bp
+Type: Leu	Anticodon: TAG at 34-36 (9808424-9808426)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: GACGCACTTAGCTGTACGGGACATCAGGCCGGAGGTGTAGTGTTGTAGGCGGCCCGACTTGCAACCTGAGGAC
+Str: .<>.<<..><.>>>..<.>>>><><>>.>>..<>><<<<.<.<<>..>.<<<<.<.<.<.>>>.>><.<>>.<
+
+0.trna2 (5321268-5321341)	Length: 74 bp
+Type: Glu	Anticodon: TTC at 34-36 (5321301-5321303)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: GTAACCGGAACTACTACACTAGCTCGAACGTGTATATCAAGCTGCTCCGTCAACGTCCATGTTGTTTGGCCAGG
+Str: .<<<<.<.<<<><.><>.<<.<.><.<<>.>>><>>.><><.<<>>..>..><..>.>.><.<..><>>.<<.<
+
+0.trna3 (7824851-7824924)	Length: 74 bp
+Type: Gly	Anticodon: TCC at 34-36 (7824884-7824886)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    
+Seq: CAGAGTCCCGGCCGCATGCTTAAAACATCTACACAGTACATGGTAGTGCAGTAGGCGCCGCCAATTCACTTATA
+Str: >.>>><...>>>>>><<<.>>.>>.<>.<>.<<<.<><<>.<>.>...<...<..<>>..>>.><.<..<><.<
+
+

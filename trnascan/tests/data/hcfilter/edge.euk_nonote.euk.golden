@@ -1,0 +1,38 @@
+hcfilter-golden 1
+=== filter 3
+euk
+=== args 35
+-i
+in/t.out
+-s
+in/t.ss
+-o
+hc
+-p
+hc
+
+=== in/t.out 306
+Sequence		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	HMM	2'Str	Isotype	Isotype	      
+Name	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Score	Score	CM	Score	Notes
+--------	------	-----	----	----	-----	-----	----	-----	-----	-----	----	-----	-----
+chr1 	1	9881289	9881361	Cys	GCA	0	0	70.0	29.29	26.67	Cys	84.7	
+
+=== in/t.ss 378
+chr1.trna1 (9881289-9881361)	Length: 73 bp
+Type: Cys	Anticodon: GCA at 34-36 (9881322-9881324)	Score: 70.0
+HMM Sc=29.29	Sec struct Sc=26.67
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |   
+Seq: GAGATCAGATAGCATGTGCGCTCTGCTTTGATACGGTCTTGTACAAGTCATGCGGGTGTTTCGAATCGTACTC
+Str: <.<>><>><.<<.><.<<><.<.<<><<>.>><>.><..>.<.<><<.>.<.>....>.<...>....><>><
+
+
+=== stdout 30
+Status: Filtering pseudogenes
+
+=== stderr 56
+Error: This filter requires tRNAscan-SE v2 output file.
+
+=== exit 2
+25
+=== dir/hc 0
+

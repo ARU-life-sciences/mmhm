@@ -1,0 +1,37 @@
+hcfilter-golden 1
+=== filter 4
+mito
+=== args 35
+-i
+in/t.out
+-s
+in/t.ss
+-o
+hc
+-p
+hc
+
+=== in/t.out 215
+Sequence		tRNA	Bounds	tRNA	Anti	Intron Bounds	Inf	      
+Name	tRNA #	Begin	End	Type	Codon	Begin	End	Score	Notes
+--------	------	-----	----	----	-----	-----	----	-----	-----
+chr1 	1	5288296	5288382	Phe	GAA	0	0	70.0	
+
+=== in/t.ss 387
+chr1.trna1 (5288296-5288382)	Length: 87 bp
+Type: Phe	Anticodon: GAA at 34-36 (5288329-5288331)	Score: 70.0
+         *    |    *    |    *    |    *    |    *    |    *    |    *    |    *    |    *  
+Seq: CCCAGTCATATCAACTAAAAAATAATCGACTATCGCTGAGAGCGACACAAGTGTATCGTCGCTCATGACGCGGGTACGCTTACGGCC
+Str: ><<>.<.<.<.<.<>..><.>><<<<.><<<<<..<><.><.>.>><>>><>>.>..<<.<<<>.><>>>>..<<<<><<.>..<><
+
+
+=== stdout 34
+Status: Reading tRNA preedictions
+
+=== stderr 56
+Error: This filter requires tRNAscan-SE v2 output file.
+
+=== exit 2
+25
+=== dir/hc 0
+

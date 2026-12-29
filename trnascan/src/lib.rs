@@ -12,6 +12,7 @@ pub mod conf;
 pub mod fpresult;
 pub mod gcode;
 pub mod getopt;
+pub mod hcfilter;
 pub mod intresult;
 pub mod io;
 pub mod log;
