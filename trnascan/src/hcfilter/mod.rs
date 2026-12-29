@@ -35,7 +35,10 @@ pub(crate) struct Die {
 pub(crate) type Run<T> = Result<T, Die>;
 
 pub(crate) fn die(msg: impl Into<String>, code: i32) -> Die {
-    Die { msg: msg.into(), code }
+    Die {
+        msg: msg.into(),
+        code,
+    }
 }
 
 /// Standard output and error, and what Perl adds to its warnings.
@@ -50,8 +53,18 @@ pub(crate) struct Ctx<'a> {
 }
 
 impl<'a> Ctx<'a> {
-    pub(crate) fn new(args: &[String], default: &str, out: &'a mut dyn Write, err: &'a mut dyn Write) -> Ctx<'a> {
-        Ctx { prog: args.first().cloned().unwrap_or_else(|| default.to_string()), in_line: 0, out, err }
+    pub(crate) fn new(
+        args: &[String],
+        default: &str,
+        out: &'a mut dyn Write,
+        err: &'a mut dyn Write,
+    ) -> Ctx<'a> {
+        Ctx {
+            prog: args.first().cloned().unwrap_or_else(|| default.to_string()),
+            in_line: 0,
+            out,
+            err,
+        }
     }
 
     /// `print "..."` (standard output; write errors are ignored, as Perl ignores them)
@@ -91,11 +104,20 @@ impl<'a> Ctx<'a> {
     /// `$x < $y` where `$x` holds text from the input: its numeric value, warning as Perl does
     /// when it is not a number. `name` is the variable Perl names when the value is undefined;
     /// `y_int` whether `$y` holds an integer (see [`Ctx::num_vs`]).
-    pub(crate) fn num_lt(&mut self, v: &Option<Vec<u8>>, name: Option<&str>, y_int: bool, line: u32) -> f64 {
+    pub(crate) fn num_lt(
+        &mut self,
+        v: &Option<Vec<u8>>,
+        name: Option<&str>,
+        y_int: bool,
+        line: u32,
+    ) -> f64 {
         match v {
             None => {
                 let n = name.map(|n| format!(" {n}")).unwrap_or_default();
-                self.warn(&format!("Use of uninitialized value{n} in numeric lt (<)"), line);
+                self.warn(
+                    &format!("Use of uninitialized value{n} in numeric lt (<)"),
+                    line,
+                );
                 0.0
             }
             Some(s) => self.num_vs(s, y_int, line),
@@ -115,7 +137,13 @@ impl<'a> Ctx<'a> {
     pub(crate) fn num_vs(&mut self, s: &[u8], b_int: bool, line: u32) -> f64 {
         let (x, ok, infnan) = perl::perl_numx(s);
         if !ok && (b_int || !infnan) {
-            self.warn(&format!("Argument \"{}\" isn't numeric in numeric lt (<)", perl::not_a_number_display(s)), line);
+            self.warn(
+                &format!(
+                    "Argument \"{}\" isn't numeric in numeric lt (<)",
+                    perl::not_a_number_display(s)
+                ),
+                line,
+            );
         }
         x
     }
@@ -137,10 +165,10 @@ pub(crate) fn int_valued(v: f64, numeric: bool) -> bool {
 
 /// The scripts print a dot to standard error every 1,000 lines read and a newline every 50,000.
 pub(crate) fn progress(ctx: &mut Ctx, ct: u64) {
-    if ct % 1000 == 0 {
+    if ct.is_multiple_of(1000) {
         ctx.eprint(b".");
     }
-    if ct % 50_000 == 0 {
+    if ct.is_multiple_of(50_000) {
         ctx.eprint(b"\n");
     }
 }
@@ -203,11 +231,23 @@ impl Header {
     /// `$columns[$header{KEY}]`: an undefined key warns and reads column 0, as in Perl; a
     /// column past the end of the row is undefined (None). (Perl's further warnings when such an
     /// undefined cell is used are not reproduced: tRNAscan-SE does not write short rows.)
-    pub(crate) fn cell<'a>(&self, ctx: &mut Ctx, cols: &'a [Vec<u8>], k: K, line: u32) -> Option<&'a [u8]> {
+    pub(crate) fn cell<'a>(
+        &self,
+        ctx: &mut Ctx,
+        cols: &'a [Vec<u8>],
+        k: K,
+        line: u32,
+    ) -> Option<&'a [u8]> {
         let i = match self.get(k) {
             Some(i) => i,
             None => {
-                ctx.warn(&format!("Use of uninitialized value $header{{\"{}\"}} in array element", KEY_NAMES[k as usize]), line);
+                ctx.warn(
+                    &format!(
+                        "Use of uninitialized value $header{{\"{}\"}} in array element",
+                        KEY_NAMES[k as usize]
+                    ),
+                    line,
+                );
                 0
             }
         };
@@ -232,7 +272,13 @@ pub(crate) fn split_row(raw: &[u8], fix_sequence: bool) -> (Vec<u8>, Vec<Vec<u8>
     if fix_sequence && line.starts_with(b"Sequence") {
         replace_first(&mut line, b"Intron Bounds", b"Intron\tBound");
     }
-    let cols = if line.is_empty() { Vec::new() } else { line.split(|&c| c == b'\t').map(|c| trim(c).to_vec()).collect() };
+    let cols = if line.is_empty() {
+        Vec::new()
+    } else {
+        line.split(|&c| c == b'\t')
+            .map(|c| trim(c).to_vec())
+            .collect()
+    };
     (line, cols)
 }
 
@@ -255,7 +301,9 @@ pub(crate) fn contains(hay: Option<&[u8]>, needle: &[u8]) -> bool {
 
 /// `$columns[0] =~ /^Sequence/ || $columns[0] =~ /^Name/ || $columns[0] =~ /^-----/`
 pub(crate) fn is_header_row(cols: &[Vec<u8>]) -> bool {
-    cols.first().is_some_and(|c| c.starts_with(b"Sequence") || c.starts_with(b"Name") || c.starts_with(b"-----"))
+    cols.first().is_some_and(|c| {
+        c.starts_with(b"Sequence") || c.starts_with(b"Name") || c.starts_with(b"-----")
+    })
 }
 
 /// `substr($id, 0, rindex($id, "."))`: with no dot, rindex is -1 and the last character goes.
@@ -286,11 +334,21 @@ pub(crate) fn bsearch_id<T>(items: &[T], id: impl Fn(&T) -> &[u8], x: &[u8]) -> 
 /// The output files are written as Perl writes them; unlike Perl, a failed write is not
 /// ignored: it ends the run with `Fail to write PATH` and errno.
 pub(crate) fn put(w: &mut BufWriter<File>, b: &[u8], path: &str) -> Run<()> {
-    w.write_all(b).map_err(|e| die(format!("Fail to write {path}\n"), e.raw_os_error().unwrap_or(5)))
+    w.write_all(b).map_err(|e| {
+        die(
+            format!("Fail to write {path}\n"),
+            e.raw_os_error().unwrap_or(5),
+        )
+    })
 }
 
 pub(crate) fn close(mut w: BufWriter<File>, path: &str) -> Run<()> {
-    w.flush().map_err(|e| die(format!("Fail to write {path}\n"), e.raw_os_error().unwrap_or(5)))
+    w.flush().map_err(|e| {
+        die(
+            format!("Fail to write {path}\n"),
+            e.raw_os_error().unwrap_or(5),
+        )
+    })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -391,7 +449,11 @@ pub(crate) fn ss_type(line: &[u8]) -> Option<(&[u8], &[u8])> {
     let r = &line[m.p..];
     let r = &r[..r.iter().position(|&c| c == b'\n').unwrap_or(r.len())];
     for c in 0..r.len() {
-        if !(r[c..].starts_with(b"Score:") && c + 7 < r.len() && is_space(r[c + 6]) && !is_space(r[c + 7])) {
+        if !(r[c..].starts_with(b"Score:")
+            && c + 7 < r.len()
+            && is_space(r[c + 6])
+            && !is_space(r[c + 7]))
+        {
             continue;
         }
         // `\s+` runs back from c to a ')' at b
@@ -413,7 +475,11 @@ pub(crate) fn ss_type(line: &[u8]) -> Option<(&[u8], &[u8])> {
 
 /// `HMM Sc=\S+\s+Sec struct Sc=\S+` from the cursor.
 fn hmm_scores(m: &mut M) -> bool {
-    m.lit(b"HMM Sc=") && m.run(nonspace) && m.run(is_space) && m.lit(b"Sec struct Sc=") && m.one(nonspace)
+    m.lit(b"HMM Sc=")
+        && m.run(nonspace)
+        && m.run(is_space)
+        && m.lit(b"Sec struct Sc=")
+        && m.one(nonspace)
 }
 
 /// `/^HMM Sc=\S+\s+Sec struct Sc=\S+/`
@@ -423,7 +489,12 @@ pub(crate) fn ss_hmm(line: &[u8]) -> bool {
 
 /// `/^Possible pseudogene:\s+HMM Sc=.../` or `/^Possible truncation, pseudogene:\s+HMM Sc=.../`
 pub(crate) fn ss_pseudo(line: &[u8]) -> bool {
-    [&b"Possible pseudogene:"[..], b"Possible truncation, pseudogene:"].iter().any(|p| {
+    [
+        &b"Possible pseudogene:"[..],
+        b"Possible truncation, pseudogene:",
+    ]
+    .iter()
+    .any(|p| {
         let mut m = M { s: line, p: 0 };
         m.lit(p) && m.run(is_space) && hmm_scores(&mut m)
     })
@@ -464,9 +535,18 @@ const AC_LIST: &[(&str, &[&str])] = &[
     ("Pro", &["AGG", "GGG", "CGG", "TGG"]),
     ("Thr", &["AGT", "GGT", "CGT", "TGT"]),
     ("Val", &["AAC", "GAC", "CAC", "TAC"]),
-    ("Ser", &["AGA", "GGA", "CGA", "TGA", "ACT", "GCT", "&nbsp", "&nbsp"]),
-    ("Arg", &["ACG", "GCG", "CCG", "TCG", "&nbsp", "&nbsp", "CCT", "TCT"]),
-    ("Leu", &["AAG", "GAG", "CAG", "TAG", "&nbsp", "&nbsp", "CAA", "TAA"]),
+    (
+        "Ser",
+        &["AGA", "GGA", "CGA", "TGA", "ACT", "GCT", "&nbsp", "&nbsp"],
+    ),
+    (
+        "Arg",
+        &["ACG", "GCG", "CCG", "TCG", "&nbsp", "&nbsp", "CCT", "TCT"],
+    ),
+    (
+        "Leu",
+        &["AAG", "GAG", "CAG", "TAG", "&nbsp", "&nbsp", "CAA", "TAA"],
+    ),
     ("Phe", &["AAA", "GAA", "&nbsp", "&nbsp"]),
     ("Asn", &["ATT", "GTT", "&nbsp", "&nbsp"]),
     ("Lys", &["&nbsp", "&nbsp", "CTT", "TTT"]),
@@ -486,44 +566,95 @@ const AC_LIST: &[(&str, &[&str])] = &[
 pub(crate) const NBSP: &str = "&nbsp";
 
 pub(crate) fn ac_list(iso: &[u8]) -> &'static [&'static str] {
-    AC_LIST.iter().find(|(i, _)| i.as_bytes() == iso).map_or(&[], |(_, l)| l)
+    AC_LIST
+        .iter()
+        .find(|(i, _)| i.as_bytes() == iso)
+        .map_or(&[], |(_, l)| l)
 }
 
 /// `%aa_list`: the isotype of each of the 64 anticodons.
 const AA_LIST: &[(&str, &str)] = &[
-    ("AGC", "Ala"), ("GGC", "Ala"), ("CGC", "Ala"), ("TGC", "Ala"),
-    ("ACC", "Gly"), ("GCC", "Gly"), ("CCC", "Gly"), ("TCC", "Gly"),
-    ("AGG", "Pro"), ("GGG", "Pro"), ("CGG", "Pro"), ("TGG", "Pro"),
-    ("AGT", "Thr"), ("GGT", "Thr"), ("CGT", "Thr"), ("TGT", "Thr"),
-    ("AAC", "Val"), ("GAC", "Val"), ("CAC", "Val"), ("TAC", "Val"),
-    ("AGA", "Ser"), ("GGA", "Ser"), ("CGA", "Ser"), ("TGA", "Ser"), ("ACT", "Ser"), ("GCT", "Ser"),
-    ("ACG", "Arg"), ("GCG", "Arg"), ("CCG", "Arg"), ("TCG", "Arg"), ("CCT", "Arg"), ("TCT", "Arg"),
-    ("AAG", "Leu"), ("GAG", "Leu"), ("CAG", "Leu"), ("TAG", "Leu"), ("CAA", "Leu"), ("TAA", "Leu"),
-    ("AAA", "Phe"), ("GAA", "Phe"),
-    ("ATT", "Asn"), ("GTT", "Asn"),
-    ("CTT", "Lys"), ("TTT", "Lys"),
-    ("ATC", "Asp"), ("GTC", "Asp"),
-    ("CTC", "Glu"), ("TTC", "Glu"),
-    ("ATG", "His"), ("GTG", "His"),
-    ("CTG", "Gln"), ("TTG", "Gln"),
-    ("ATA", "Tyr"), ("GTA", "Tyr"),
-    ("CTA", "Sup"), ("TTA", "Sup"),
-    ("AAT", "Ile"), ("GAT", "Ile"), ("TAT", "Ile"),
+    ("AGC", "Ala"),
+    ("GGC", "Ala"),
+    ("CGC", "Ala"),
+    ("TGC", "Ala"),
+    ("ACC", "Gly"),
+    ("GCC", "Gly"),
+    ("CCC", "Gly"),
+    ("TCC", "Gly"),
+    ("AGG", "Pro"),
+    ("GGG", "Pro"),
+    ("CGG", "Pro"),
+    ("TGG", "Pro"),
+    ("AGT", "Thr"),
+    ("GGT", "Thr"),
+    ("CGT", "Thr"),
+    ("TGT", "Thr"),
+    ("AAC", "Val"),
+    ("GAC", "Val"),
+    ("CAC", "Val"),
+    ("TAC", "Val"),
+    ("AGA", "Ser"),
+    ("GGA", "Ser"),
+    ("CGA", "Ser"),
+    ("TGA", "Ser"),
+    ("ACT", "Ser"),
+    ("GCT", "Ser"),
+    ("ACG", "Arg"),
+    ("GCG", "Arg"),
+    ("CCG", "Arg"),
+    ("TCG", "Arg"),
+    ("CCT", "Arg"),
+    ("TCT", "Arg"),
+    ("AAG", "Leu"),
+    ("GAG", "Leu"),
+    ("CAG", "Leu"),
+    ("TAG", "Leu"),
+    ("CAA", "Leu"),
+    ("TAA", "Leu"),
+    ("AAA", "Phe"),
+    ("GAA", "Phe"),
+    ("ATT", "Asn"),
+    ("GTT", "Asn"),
+    ("CTT", "Lys"),
+    ("TTT", "Lys"),
+    ("ATC", "Asp"),
+    ("GTC", "Asp"),
+    ("CTC", "Glu"),
+    ("TTC", "Glu"),
+    ("ATG", "His"),
+    ("GTG", "His"),
+    ("CTG", "Gln"),
+    ("TTG", "Gln"),
+    ("ATA", "Tyr"),
+    ("GTA", "Tyr"),
+    ("CTA", "Sup"),
+    ("TTA", "Sup"),
+    ("AAT", "Ile"),
+    ("GAT", "Ile"),
+    ("TAT", "Ile"),
     ("CAT", "Met"),
-    ("ACA", "Cys"), ("GCA", "Cys"),
+    ("ACA", "Cys"),
+    ("GCA", "Cys"),
     ("CCA", "Trp"),
     ("TCA", "SeC"),
 ];
 
 pub(crate) fn aa(ac: &[u8]) -> Option<&'static str> {
-    AA_LIST.iter().find(|(a, _)| a.as_bytes() == ac).map(|&(_, i)| i)
+    AA_LIST
+        .iter()
+        .find(|(a, _)| a.as_bytes() == ac)
+        .map(|&(_, i)| i)
 }
 
 /// The anticodons of tRNA counts, starting from 0 for all 64 (`get_ac_count`).
 pub(crate) type AcCount = HashMap<Vec<u8>, i64>;
 
 pub(crate) fn zero_ac_count() -> AcCount {
-    AA_LIST.iter().map(|(a, _)| (a.as_bytes().to_vec(), 0)).collect()
+    AA_LIST
+        .iter()
+        .map(|(a, _)| (a.as_bytes().to_vec(), 0))
+        .collect()
 }
 
 pub(crate) fn ac_n(c: &AcCount, ac: &[u8]) -> i64 {
@@ -580,8 +711,14 @@ mod tests {
 
     #[test]
     fn ss_record_lines() {
-        assert_eq!(ss_record(b"chr1.trna1 (100-172)\tLength: 73 bp\n"), Some(&b"chr1.trna1"[..]));
-        assert_eq!(ss_record(b"x.trna2 (9-1)  Length: 5 bp extra"), Some(&b"x.trna2"[..]));
+        assert_eq!(
+            ss_record(b"chr1.trna1 (100-172)\tLength: 73 bp\n"),
+            Some(&b"chr1.trna1"[..])
+        );
+        assert_eq!(
+            ss_record(b"x.trna2 (9-1)  Length: 5 bp extra"),
+            Some(&b"x.trna2"[..])
+        );
         assert_eq!(ss_record(b"x (1-2) Length:  5 bp"), None);
         assert_eq!(ss_record(b" x (1-2) Length: 5 bp"), None);
         assert_eq!(ss_record(b"x (1-2)Length: 5 bp"), None);
@@ -592,12 +729,30 @@ mod tests {
     fn ss_type_lines() {
         let t = b"Type: Leu\tAnticodon: CAA at 35-37 (12654-12656)\tScore: 71.5\n";
         assert_eq!(ss_type(t), Some((&b"Leu"[..], &b"CAA"[..])));
-        assert_eq!(ss_type(b"Type: Thr\tCodon: ACA at 34-36 (196-198)\tScore: 78.0\n"), None);
-        assert_eq!(ss_type(b"Type: Thr\tAnticodon: TGT at 34-36 (196-198)\tScore:\n"), None);
-        assert_eq!(ss_type(b"Type: Thr\tAnticodon: TGT at (1-2)\tScore: 7"), None);
-        assert_eq!(ss_type(b"Type: Thr\tAnticodon: TGT at x (1-2)\tScore: 7"), Some((&b"Thr"[..], &b"TGT"[..])));
-        assert_eq!(ss_type(b"Type: Thr\tAnticodon: TGT at x ()\tScore: 7"), None);
-        assert_eq!(ss_type(b"Type: Thr\tAnticodon: TGT at x (y) z)  Score: 7 (more)"), Some((&b"Thr"[..], &b"TGT"[..])));
+        assert_eq!(
+            ss_type(b"Type: Thr\tCodon: ACA at 34-36 (196-198)\tScore: 78.0\n"),
+            None
+        );
+        assert_eq!(
+            ss_type(b"Type: Thr\tAnticodon: TGT at 34-36 (196-198)\tScore:\n"),
+            None
+        );
+        assert_eq!(
+            ss_type(b"Type: Thr\tAnticodon: TGT at (1-2)\tScore: 7"),
+            None
+        );
+        assert_eq!(
+            ss_type(b"Type: Thr\tAnticodon: TGT at x (1-2)\tScore: 7"),
+            Some((&b"Thr"[..], &b"TGT"[..]))
+        );
+        assert_eq!(
+            ss_type(b"Type: Thr\tAnticodon: TGT at x ()\tScore: 7"),
+            None
+        );
+        assert_eq!(
+            ss_type(b"Type: Thr\tAnticodon: TGT at x (y) z)  Score: 7 (more)"),
+            Some((&b"Thr"[..], &b"TGT"[..]))
+        );
         assert_eq!(ss_type(b"Type: Thr Anticodon: TGT at x (y)Score: 7"), None);
     }
 
@@ -605,9 +760,15 @@ mod tests {
     fn ss_other_lines() {
         assert!(ss_hmm(b"HMM Sc=56.60\tSec struct Sc=25.90\n"));
         assert!(!ss_hmm(b"HMM Sc=56.60\tSec struct Sc=\n"));
-        assert!(ss_pseudo(b"Possible pseudogene:  HMM Sc=48.90\tSec struct Sc=5.70\n"));
-        assert!(ss_pseudo(b"Possible truncation, pseudogene:  HMM Sc=1\tSec struct Sc=2\n"));
-        assert!(!ss_pseudo(b"Possible pseudogene:HMM Sc=1\tSec struct Sc=2\n"));
+        assert!(ss_pseudo(
+            b"Possible pseudogene:  HMM Sc=48.90\tSec struct Sc=5.70\n"
+        ));
+        assert!(ss_pseudo(
+            b"Possible truncation, pseudogene:  HMM Sc=1\tSec struct Sc=2\n"
+        ));
+        assert!(!ss_pseudo(
+            b"Possible pseudogene:HMM Sc=1\tSec struct Sc=2\n"
+        ));
         assert!(ss_intron(b"Possible intron: 38-57 (12656-12675)\n"));
         assert!(ss_seq(b"Seq: ACGT\n", b"Seq:"));
         assert!(ss_seq(b"Str: >>..<<", b"Str:"));
@@ -620,7 +781,15 @@ mod tests {
     fn rows_as_the_scripts_split_them() {
         let (line, cols) = split_row(b"Name  \ttRNA #\tBegin\t\n", false);
         assert_eq!(line, b"Name  \ttRNA#\tBegin\t");
-        assert_eq!(cols, vec![b"Name".to_vec(), b"tRNA#".to_vec(), b"Begin".to_vec(), vec![]]);
+        assert_eq!(
+            cols,
+            vec![
+                b"Name".to_vec(),
+                b"tRNA#".to_vec(),
+                b"Begin".to_vec(),
+                vec![]
+            ]
+        );
         let (line, _) = split_row(b"Sequence\tIntron Bounds\tIntron Bounds", true);
         assert_eq!(line, b"Sequence\tIntron\tBound\tIntron Bounds");
         assert!(split_row(b"\n", true).1.is_empty());

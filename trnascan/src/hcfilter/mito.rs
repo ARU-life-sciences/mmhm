@@ -11,19 +11,39 @@ use std::io::{self, Write};
 use super::euk::write_row;
 use super::perl::{self, ENOTTY, Kind, Spec, perl_num, read_line};
 use super::{
-    AcCount, Ctx, Header, K, Num, Run, bsearch_id, close, counts_table, die, int_valued, is_header_row, progress, put, split_row, ss_record,
-    ss_ruler,
-    ss_seq, ss_type, zero_ac_count,
+    AcCount, Ctx, Header, K, Num, Run, bsearch_id, close, counts_table, die, int_valued,
+    is_header_row, progress, put, split_row, ss_record, ss_ruler, ss_seq, ss_type, zero_ac_count,
 };
 
 const SPECS: &[Spec] = &[
-    Spec { names: &["result", "i"], kind: Kind::Str },
-    Spec { names: &["ss", "s"], kind: Kind::Str },
-    Spec { names: &["output", "o"], kind: Kind::Str },
-    Spec { names: &["prefix", "p"], kind: Kind::Str },
-    Spec { names: &["remove", "r"], kind: Kind::Flag },
-    Spec { names: &["score", "c"], kind: Kind::Float },
-    Spec { names: &["help", "h"], kind: Kind::Flag },
+    Spec {
+        names: &["result", "i"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["ss", "s"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["output", "o"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["prefix", "p"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["remove", "r"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["score", "c"],
+        kind: Kind::Float,
+    },
+    Spec {
+        names: &["help", "h"],
+        kind: Kind::Flag,
+    },
 ];
 
 const USAGE: &str = "Usage: MitoHighConfidenceFilter [options]\n\
@@ -38,14 +58,14 @@ Options\n\
 
 /// `@isotypes`, the summary's rows (no SeC).
 const ISOTYPES: &[&str] = &[
-    "Ala", "Gly", "Pro", "Thr", "Val", "Ser", "Arg", "Leu", "Phe", "Asn", "Lys", "Asp", "Glu", "His", "Gln", "Ile", "Met", "Tyr", "Sup",
-    "Cys", "Trp",
+    "Ala", "Gly", "Pro", "Thr", "Val", "Ser", "Arg", "Leu", "Phe", "Asn", "Lys", "Asp", "Glu",
+    "His", "Gln", "Ile", "Met", "Tyr", "Sup", "Cys", "Trp",
 ];
 
 /// `@models`: the mitochondrial isotype models.
 const MODELS: &[&str] = &[
-    "Ala", "Gly", "Pro", "Thr", "Val", "SerGCT", "SerTGA", "Arg", "LeuTAA", "LeuTAG", "Phe", "Asn", "Lys", "Asp", "Glu", "His", "Gln",
-    "Ile", "Met", "Tyr", "Cys", "Trp",
+    "Ala", "Gly", "Pro", "Thr", "Val", "SerGCT", "SerTGA", "Arg", "LeuTAA", "LeuTAG", "Phe", "Asn",
+    "Lys", "Asp", "Glu", "His", "Gln", "Ile", "Met", "Tyr", "Cys", "Trp",
 ];
 
 struct Opts {
@@ -120,7 +140,13 @@ fn set_options(ctx: &mut Ctx, args: &[String]) -> Run<(Opts, String)> {
     let score = next();
     let score = Num::new((!score.is_empty()).then_some(score), "30");
     let help = !next().is_empty();
-    if help || result.is_empty() || ss.is_empty() || output.is_empty() || prefix.is_empty() || score.v < 0.0 {
+    if help
+        || result.is_empty()
+        || ss.is_empty()
+        || output.is_empty()
+        || prefix.is_empty()
+        || score.v < 0.0
+    {
         return Err(die(USAGE, 255));
     }
     let o = Opts {
@@ -183,7 +209,10 @@ fn read_trnas(ctx: &mut Ctx, o: &Opts, counts: &mut Counts) -> Run<Vec<Trna>> {
             continue;
         }
         if h.get(K::Note).is_none() {
-            return Err(die("Error: This filter requires tRNAscan-SE v2 output file.\n", ENOTTY));
+            return Err(die(
+                "Error: This filter requires tRNAscan-SE v2 output file.\n",
+                ENOTTY,
+            ));
         }
         counts.total += 1;
         h.cell(ctx, &cols, K::Seqname, 265);
@@ -200,7 +229,13 @@ fn read_trnas(ctx: &mut Ctx, o: &Opts, counts: &mut Counts) -> Run<Vec<Trna>> {
         id.push(b'-');
         id.extend_from_slice(&isotype);
         id.extend_from_slice(&anticodon);
-        trnas.push(Trna { id, isotype, anticodon, score, pseudo: 0 });
+        trnas.push(Trna {
+            id,
+            isotype,
+            anticodon,
+            score,
+            pseudo: 0,
+        });
     }
     ctx.in_line = 0;
     ctx.eprint(b"\n");
@@ -213,9 +248,21 @@ fn pseudogene_filter(ctx: &mut Ctx, o: &Opts, trnas: &mut [Trna], counts: &mut C
     // number 0; another isotype starts with its first hit's text. `max` copies `$a` into the
     // value it returns before comparing, so `$a`'s text survives (to warn again next time) unless
     // `$b` wins, whose copy is made after the comparison converted it.
-    let mut count: HashMap<Vec<u8>, i64> = MODELS.iter().map(|m| (m.as_bytes().to_vec(), 0)).collect();
-    let mut max: HashMap<Vec<u8>, Best> =
-        MODELS.iter().map(|m| (m.as_bytes().to_vec(), Best { v: 0.0, text: None, int: true })).collect();
+    let mut count: HashMap<Vec<u8>, i64> =
+        MODELS.iter().map(|m| (m.as_bytes().to_vec(), 0)).collect();
+    let mut max: HashMap<Vec<u8>, Best> = MODELS
+        .iter()
+        .map(|m| {
+            (
+                m.as_bytes().to_vec(),
+                Best {
+                    v: 0.0,
+                    text: None,
+                    int: true,
+                },
+            )
+        })
+        .collect();
     for t in trnas.iter() {
         let iso = t.model();
         *count.entry(iso.clone()).or_insert(0) += 1;
@@ -232,10 +279,29 @@ fn pseudogene_filter(ctx: &mut Ctx, o: &Opts, trnas: &mut [Trna], counts: &mut C
                     }
                     None => (m.v, None, m.int),
                 };
-                *m = if a < b { Best { v: b, text: None, int: b_int } } else { Best { v: a, text, int: a_int } };
+                *m = if a < b {
+                    Best {
+                        v: b,
+                        text: None,
+                        int: b_int,
+                    }
+                } else {
+                    Best {
+                        v: a,
+                        text,
+                        int: a_int,
+                    }
+                };
             }
             None => {
-                max.insert(iso, Best { v: perl_num(&t.score).0, text: Some(t.score.clone()), int: false });
+                max.insert(
+                    iso,
+                    Best {
+                        v: perl_num(&t.score).0,
+                        text: Some(t.score.clone()),
+                        int: false,
+                    },
+                );
             }
         }
     }
@@ -361,8 +427,11 @@ fn write_out_file(ctx: &mut Ctx, o: &Opts, trnas: &[Trna]) -> Run<()> {
 
 fn write_ss_file(ctx: &mut Ctx, o: &Opts, trnas: &[Trna]) -> Run<()> {
     let path = o.ss_file.as_str();
-    ctx.print(&format!("Status: Writing secondary structure file {path}\n"));
-    let mut r = perl::open_in(&o.ss).map_err(|e| die(format!("Error: Fail to open {}\n", o.ss), e))?;
+    ctx.print(&format!(
+        "Status: Writing secondary structure file {path}\n"
+    ));
+    let mut r =
+        perl::open_in(&o.ss).map_err(|e| die(format!("Error: Fail to open {}\n", o.ss), e))?;
     let mut w = perl::open_out(path).map_err(|e| die(format!("Fail to open {path}\n"), e))?;
     let mut id: Vec<u8> = Vec::new();
     let mut print_line: Vec<u8> = Vec::new();
@@ -441,13 +510,23 @@ fn write_summary(ctx: &mut Ctx, o: &Opts, ac_count: &AcCount, counts: &Counts) -
     let path = o.log_file.as_str();
     ctx.print(&format!("Status: Writing summary file {path}\n"));
     let mut w = perl::open_out(path).map_err(|e| die(format!("Fail to open {path}\n"), e))?;
-    let mut s = format!("MitoPseudogeneFilter v1.0 Summary\nCompleted Time: {}\n\n", perl::localtime_now());
+    let mut s = format!(
+        "MitoPseudogeneFilter v1.0 Summary\nCompleted Time: {}\n\n",
+        perl::localtime_now()
+    );
     s.push_str(&format!(
         "Inputs\n------------------------------------------------------\ntRNAscan-SE output file: {}\ntRNAscan-SE ss file: {}\n",
         o.result, o.ss
     ));
-    s.push_str(&format!("Pseudogene filtering score cutoff: {}\n", o.score.text));
-    s.push_str(if o.remove { "Remove filtered hits: Yes\n" } else { "Remove filtered hits: No\n" });
+    s.push_str(&format!(
+        "Pseudogene filtering score cutoff: {}\n",
+        o.score.text
+    ));
+    s.push_str(if o.remove {
+        "Remove filtered hits: Yes\n"
+    } else {
+        "Remove filtered hits: No\n"
+    });
     s.push('\n');
     s.push_str(&format!(
         "Outputs\n------------------------------------------------------\ntRNAscan-SE output file: {}\ntRNAscan-SE ss file: {}\nSummary file: {}\n\n",
@@ -455,11 +534,22 @@ fn write_summary(ctx: &mut Ctx, o: &Opts, ac_count: &AcCount, counts: &Counts) -
     ));
     let mut remaining = counts.total - counts.pseudogene_filter;
     s.push_str("Summary statistics\n------------------------------------------------------\n");
-    s.push_str(&format!("Total tRNA predictions:                                {}\n", counts.total));
-    s.push_str(&format!("Possible pseudogenes:                                  {}\n", counts.pseudogene_filter));
-    s.push_str(&format!("Extra tRNA genes with score > cutoff and < highest:    {}\n", counts.secondary_filter));
+    s.push_str(&format!(
+        "Total tRNA predictions:                                {}\n",
+        counts.total
+    ));
+    s.push_str(&format!(
+        "Possible pseudogenes:                                  {}\n",
+        counts.pseudogene_filter
+    ));
+    s.push_str(&format!(
+        "Extra tRNA genes with score > cutoff and < highest:    {}\n",
+        counts.secondary_filter
+    ));
     remaining -= counts.secondary_filter;
-    s.push_str(&format!("High confidence set:                                   {remaining}\n\n"));
+    s.push_str(&format!(
+        "High confidence set:                                   {remaining}\n\n"
+    ));
     let mut b = s.into_bytes();
     b.extend_from_slice(&counts_table(ISOTYPES, ac_count));
     put(&mut w, &b, path)?;

@@ -53,7 +53,11 @@ pub(crate) struct Spec {
 /// float as given, with its underscores removed, as Getopt::Long leaves it). Problems are
 /// warnings, as in Perl, and the scripts carry on regardless; arguments that are not options are
 /// left alone, as the scripts never look at them.
-pub(crate) fn get_options(args: &[String], specs: &[Spec], warn: &mut dyn FnMut(&str)) -> Vec<Option<String>> {
+pub(crate) fn get_options(
+    args: &[String],
+    specs: &[Spec],
+    warn: &mut dyn FnMut(&str),
+) -> Vec<Option<String>> {
     let mut names: Vec<(&str, usize)> = Vec::new();
     for (k, s) in specs.iter().enumerate() {
         for n in s.names {
@@ -92,19 +96,30 @@ pub(crate) fn get_options(args: &[String], specs: &[Spec], warn: &mut dyn FnMut(
         let tryopt = if lname.is_empty() {
             lname.clone()
         } else {
-            let hits: Vec<(&str, usize)> = names.iter().copied().filter(|(n, _)| n.starts_with(lname.as_str())).collect();
+            let hits: Vec<(&str, usize)> = names
+                .iter()
+                .copied()
+                .filter(|(n, _)| n.starts_with(lname.as_str()))
+                .collect();
             let mut hit_names: Vec<&str> = hits.iter().map(|&(n, _)| n).collect();
             if !(hits.len() <= 1 || hits.iter().filter(|(n, _)| *n == lname).count() == 1) {
                 let mut opts: Vec<usize> = hits.iter().map(|&(_, k)| k).collect();
                 opts.sort_unstable();
                 opts.dedup();
                 if opts.len() != 1 {
-                    warn(&format!("Option {lname} is ambiguous ({})\n", hit_names.join(", ")));
+                    warn(&format!(
+                        "Option {lname} is ambiguous ({})\n",
+                        hit_names.join(", ")
+                    ));
                     continue;
                 }
                 hit_names = vec![specs[opts[0]].names[0]];
             }
-            if hit_names.len() == 1 && hit_names[0] != lname { hit_names[0].to_string() } else { lname.clone() }
+            if hit_names.len() == 1 && hit_names[0] != lname {
+                hit_names[0].to_string()
+            } else {
+                lname.clone()
+            }
         };
         let Some(k) = lookup(&tryopt) else {
             if lname.is_empty() {
@@ -140,7 +155,9 @@ pub(crate) fn get_options(args: &[String], specs: &[Spec], warn: &mut dyn FnMut(
                 };
                 if specs[k].kind == Kind::Float {
                     if !is_float_arg(arg.as_bytes()) {
-                        warn(&format!("Value \"{arg}\" invalid for option {tryopt} (real number expected)\n"));
+                        warn(&format!(
+                            "Value \"{arg}\" invalid for option {tryopt} (real number expected)\n"
+                        ));
                         continue;
                     }
                     arg.retain(|c| c != '_');
@@ -217,14 +234,21 @@ pub(crate) fn perl_numx(s: &[u8]) -> (f64, bool, bool) {
         i += 1;
     }
     let mant = i;
-    let starts = |at: usize, w: &str| s.len() >= at + w.len() && s[at..at + w.len()].eq_ignore_ascii_case(w.as_bytes());
+    let starts = |at: usize, w: &str| {
+        s.len() >= at + w.len() && s[at..at + w.len()].eq_ignore_ascii_case(w.as_bytes())
+    };
     let sign = |v: f64| if negative { -v } else { v };
     // 1.#INF and friends
     if starts(mant, "1.#") {
         let w = mant + 3;
-        let hit = [("INF", f64::INFINITY), ("IND", f64::NAN), ("QNAN", f64::NAN), ("SNAN", f64::NAN)]
-            .into_iter()
-            .find(|(t, _)| starts(w, t));
+        let hit = [
+            ("INF", f64::INFINITY),
+            ("IND", f64::NAN),
+            ("QNAN", f64::NAN),
+            ("SNAN", f64::NAN),
+        ]
+        .into_iter()
+        .find(|(t, _)| starts(w, t));
         if let Some((t, v)) = hit {
             let mut j = w + t.len();
             while j < n && s[j] == b'0' {
@@ -253,17 +277,22 @@ pub(crate) fn perl_numx(s: &[u8]) -> (f64, bool, bool) {
             (f64::INFINITY, mant + 8)
         } else if starts(mant, "inf") {
             (f64::INFINITY, mant + 3)
-        } else if ["nanq", "nans", "qnan", "snan"].iter().any(|w| starts(mant, w)) {
+        } else if ["nanq", "nans", "qnan", "snan"]
+            .iter()
+            .any(|w| starts(mant, w))
+        {
             (f64::NAN, mant + 4)
         } else if starts(mant, "nan") {
             (f64::NAN, mant + 3)
         } else {
             return (0.0, false, false);
         };
-        if v.is_nan() && j < n && s[j] == b'(' {
-            if let Some(k) = nan_payload(&s[j + 1..]) {
-                j += 1 + k;
-            }
+        if v.is_nan()
+            && j < n
+            && s[j] == b'('
+            && let Some(k) = nan_payload(&s[j + 1..])
+        {
+            j += 1 + k;
         }
         return (sign(v), trailing_space(s, j), true);
     }
@@ -280,7 +309,10 @@ pub(crate) fn perl_numx(s: &[u8]) -> (f64, bool, bool) {
         }
     }
     // the text matched is ASCII digits, sign, point and exponent, so it parses
-    let value = std::str::from_utf8(&s[start..i]).ok().and_then(|t| t.parse::<f64>().ok()).unwrap_or(0.0);
+    let value = std::str::from_utf8(&s[start..i])
+        .ok()
+        .and_then(|t| t.parse::<f64>().ok())
+        .unwrap_or(0.0);
     (value, trailing_space(s, i), false)
 }
 
@@ -292,13 +324,14 @@ fn trailing_space(s: &[u8], i: usize) -> bool {
 /// A NaN payload after `(`: digits, `0x` hex digits or `0b` binary digits, then `)`; returns the
 /// length taken, the `)` included.
 fn nan_payload(s: &[u8]) -> Option<usize> {
-    let (skip, ok): (usize, fn(u8) -> bool) = if s.len() > 1 && s[0] == b'0' && (s[1] | 0x20) == b'x' {
-        (2, |c: u8| c.is_ascii_hexdigit())
-    } else if s.len() > 1 && s[0] == b'0' && (s[1] | 0x20) == b'b' {
-        (2, |c: u8| c == b'0' || c == b'1')
-    } else {
-        (0, |c: u8| c.is_ascii_digit())
-    };
+    let (skip, ok): (usize, fn(u8) -> bool) =
+        if s.len() > 1 && s[0] == b'0' && (s[1] | 0x20) == b'x' {
+            (2, |c: u8| c.is_ascii_hexdigit())
+        } else if s.len() > 1 && s[0] == b'0' && (s[1] | 0x20) == b'b' {
+            (2, |c: u8| c == b'0' || c == b'1')
+        } else {
+            (0, |c: u8| c.is_ascii_digit())
+        };
     let k = s[skip..].iter().take_while(|&&c| ok(c)).count();
     (k > 0 && s.get(skip + k) == Some(&b')')).then_some(skip + k + 1)
 }
@@ -360,7 +393,11 @@ pub(crate) fn fmt_d(x: f64) -> String {
     if x.is_nan() {
         "NaN".to_string()
     } else if x.is_infinite() {
-        if x > 0.0 { "Inf".to_string() } else { "-Inf".to_string() }
+        if x > 0.0 {
+            "Inf".to_string()
+        } else {
+            "-Inf".to_string()
+        }
     } else {
         format!("{}", x.trunc() as i64)
     }
@@ -423,7 +460,10 @@ pub(crate) fn open_out(path: &str) -> Result<BufWriter<File>, i32> {
 /// directory name holds shell metacharacters Perl hands the command to `sh -c`; the port never
 /// runs a shell and splits the same way.)
 pub(crate) fn mkdir_p(dir: &str) {
-    let words: Vec<&str> = dir.split(|c: char| c.is_ascii() && is_space(c as u8)).filter(|w| !w.is_empty()).collect();
+    let words: Vec<&str> = dir
+        .split(|c: char| c.is_ascii() && is_space(c as u8))
+        .filter(|w| !w.is_empty())
+        .collect();
     let _ = Command::new("mkdir").arg("-p").args(&words).status();
 }
 
@@ -439,7 +479,9 @@ pub(crate) fn read_line(r: &mut dyn BufRead, buf: &mut Vec<u8>) -> bool {
 // scalar localtime
 
 const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
 
 /// `scalar localtime` for the current time.
 pub(crate) fn localtime_now() -> String {
@@ -480,22 +522,32 @@ pub fn localtime_string_tz(secs: i64, tz: Option<&str>) -> String {
 /// Seconds east of UTC at `secs`.
 fn local_offset(secs: i64, tz: Option<&str>) -> i64 {
     let zone = match tz {
-        None => std::fs::read("/etc/localtime").ok().and_then(|b| Zone::parse_tzif(&b)),
+        None => std::fs::read("/etc/localtime")
+            .ok()
+            .and_then(|b| Zone::parse_tzif(&b)),
         Some(tz) => {
-            let tz = tz.strip_prefix(':').unwrap_or(&tz).to_string();
+            let tz = tz.strip_prefix(':').unwrap_or(tz).to_string();
             if tz.is_empty() {
                 None
             } else {
                 let path = if tz.starts_with('/') {
                     tz.clone()
                 } else {
-                    let dir = std::env::var("TZDIR").unwrap_or_else(|_| "/usr/share/zoneinfo".to_string());
+                    let dir = std::env::var("TZDIR")
+                        .unwrap_or_else(|_| "/usr/share/zoneinfo".to_string());
                     format!("{dir}/{tz}")
                 };
                 std::fs::read(&path)
                     .ok()
                     .and_then(|b| Zone::parse_tzif(&b))
-                    .or_else(|| Rule::parse(tz.as_bytes()).map(|r| Zone { trans: vec![], idx: vec![], types: vec![], rule: Some(r) }))
+                    .or_else(|| {
+                        Rule::parse(tz.as_bytes()).map(|r| Zone {
+                            trans: vec![],
+                            idx: vec![],
+                            types: vec![],
+                            rule: Some(r),
+                        })
+                    })
             }
         }
     };
@@ -550,7 +602,10 @@ struct Zone {
 
 impl Zone {
     fn parse_tzif(b: &[u8]) -> Option<Zone> {
-        let be32 = |p: usize| -> Option<u32> { b.get(p..p + 4).map(|s| u32::from_be_bytes([s[0], s[1], s[2], s[3]])) };
+        let be32 = |p: usize| -> Option<u32> {
+            b.get(p..p + 4)
+                .map(|s| u32::from_be_bytes([s[0], s[1], s[2], s[3]]))
+        };
         let header = |p: usize| -> Option<[usize; 6]> {
             if b.get(p..p + 4)? != b"TZif" {
                 return None;
@@ -564,7 +619,9 @@ impl Zone {
         let c1 = header(0)?;
         let version = *b.get(4)?;
         // isutcnt, isstdcnt, leapcnt, timecnt, typecnt, charcnt
-        let block = |c: &[usize; 6], tsize: usize| c[3] * tsize + c[3] + c[4] * 6 + c[5] + c[2] * (tsize + 4) + c[1] + c[0];
+        let block = |c: &[usize; 6], tsize: usize| {
+            c[3] * tsize + c[3] + c[4] * 6 + c[5] + c[2] * (tsize + 4) + c[1] + c[0]
+        };
         let (p, c, tsize) = if version >= b'2' {
             let p2 = 44 + block(&c1, 4);
             (p2 + 44, header(p2)?, 8)
@@ -587,7 +644,10 @@ impl Zone {
         let mut types = Vec::with_capacity(c[4]);
         for _ in 0..c[4] {
             let s = b.get(q..q + 6)?;
-            types.push((i64::from(i32::from_be_bytes([s[0], s[1], s[2], s[3]])), s[4] != 0));
+            types.push((
+                i64::from(i32::from_be_bytes([s[0], s[1], s[2], s[3]])),
+                s[4] != 0,
+            ));
             q += 6;
         }
         if types.is_empty() || idx.iter().any(|&k| k as usize >= types.len()) {
@@ -603,7 +663,12 @@ impl Zone {
         } else {
             None
         };
-        Some(Zone { trans, idx, types, rule })
+        Some(Zone {
+            trans,
+            idx,
+            types,
+            rule,
+        })
     }
 
     /// glibc's `__tzfile_compute`: before the first transition, or with none, the first
@@ -614,7 +679,12 @@ impl Zone {
             return self.rule.as_ref().map_or(0, |r| r.offset(t));
         }
         if self.trans.is_empty() || t < self.trans[0] {
-            return self.types.iter().find(|ty| !ty.1).unwrap_or(&self.types[0]).0;
+            return self
+                .types
+                .iter()
+                .find(|ty| !ty.1)
+                .unwrap_or(&self.types[0])
+                .0;
         }
         if let Some(r) = &self.rule
             && t >= *self.trans.last().unwrap()
@@ -645,7 +715,10 @@ impl Rule {
         Self::name(s, &mut p)?;
         let std_east = -Self::offset_hms(s, &mut p)?;
         if p == s.len() {
-            return Some(Rule { std_east, dst: None });
+            return Some(Rule {
+                std_east,
+                dst: None,
+            });
         }
         Self::name(s, &mut p)?;
         let mut dst_east = std_east + 3600;
@@ -654,7 +727,12 @@ impl Rule {
         }
         let (d1, t1, d2, t2) = if p == s.len() {
             // glibc's default when a DST name has no rule: the United States' rules
-            (RuleDay::Month(3, 2, 0), 7200, RuleDay::Month(11, 1, 0), 7200)
+            (
+                RuleDay::Month(3, 2, 0),
+                7200,
+                RuleDay::Month(11, 1, 0),
+                7200,
+            )
         } else {
             if s[p] != b',' {
                 return None;
@@ -671,7 +749,10 @@ impl Rule {
             }
             (d1, t1, d2, t2)
         };
-        Some(Rule { std_east, dst: Some((dst_east, d1, t1, d2, t2)) })
+        Some(Rule {
+            std_east,
+            dst: Some((dst_east, d1, t1, d2, t2)),
+        })
     }
 
     fn name(s: &[u8], p: &mut usize) -> Option<()> {
@@ -707,10 +788,10 @@ impl Rule {
         }
         let mut v = [0i64; 3];
         v[0] = Self::num(s, p)?;
-        for k in 1..3 {
+        for slot in v.iter_mut().skip(1) {
             if s.get(*p) == Some(&b':') {
                 *p += 1;
-                v[k] = Self::num(s, p)?;
+                *slot = Self::num(s, p)?;
             } else {
                 break;
             }
@@ -804,7 +885,11 @@ impl Rule {
         let base = if year > 1970 { jan1 } else { 0 };
         let start = (base + Self::day(year, d1) - jan1) * 86_400 + t1 - self.std_east;
         let end = (base + Self::day(year, d2) - jan1) * 86_400 + t2 - dst_east;
-        let dst = if start > end { t < end || t >= start } else { t >= start && t < end };
+        let dst = if start > end {
+            t < end || t >= start
+        } else {
+            t >= start && t < end
+        };
         if dst { *dst_east } else { self.std_east }
     }
 }
@@ -880,10 +965,14 @@ mod tests {
 
     #[test]
     fn float_option_values() {
-        for ok in ["50", "-1", "+.5e-3", "1_0", "5_", ".5", "1e5", "0", "070", "5\n"] {
+        for ok in [
+            "50", "-1", "+.5e-3", "1_0", "5_", ".5", "1e5", "0", "070", "5\n",
+        ] {
             assert!(is_float_arg(ok.as_bytes()), "{ok:?}");
         }
-        for bad in ["", ".", "5.", "_5", "1e", ".5e", "x", "inf", "1.5.3", "0x10", "5 ", "--5"] {
+        for bad in [
+            "", ".", "5.", "_5", "1e", ".5e", "x", "inf", "1.5.3", "0x10", "5 ", "--5",
+        ] {
             assert!(!is_float_arg(bad.as_bytes()), "{bad:?}");
         }
     }
@@ -894,18 +983,36 @@ mod tests {
         assert_eq!(not_a_number_display(b"a\tb\\c\r"), "a^Ib\\\\c\\r");
         assert_eq!(not_a_number_display(&[0xc3, 0xa9]), "M-CM-)");
         let long = "x".repeat(60);
-        assert_eq!(not_a_number_display(long.as_bytes()), format!("{}...", "x".repeat(56)));
+        assert_eq!(
+            not_a_number_display(long.as_bytes()),
+            format!("{}...", "x".repeat(56))
+        );
         let exact = "y".repeat(56);
         assert_eq!(not_a_number_display(exact.as_bytes()), exact);
     }
 
     fn opts(args: &[&str]) -> (Vec<Option<String>>, String) {
         const SPECS: &[Spec] = &[
-            Spec { names: &["result", "i"], kind: Kind::Str },
-            Spec { names: &["remove", "r"], kind: Kind::Flag },
-            Spec { names: &["cmscore1", "c1"], kind: Kind::Float },
-            Spec { names: &["isoscore1", "e1"], kind: Kind::Float },
-            Spec { names: &["isoscore2", "e2"], kind: Kind::Float },
+            Spec {
+                names: &["result", "i"],
+                kind: Kind::Str,
+            },
+            Spec {
+                names: &["remove", "r"],
+                kind: Kind::Flag,
+            },
+            Spec {
+                names: &["cmscore1", "c1"],
+                kind: Kind::Float,
+            },
+            Spec {
+                names: &["isoscore1", "e1"],
+                kind: Kind::Float,
+            },
+            Spec {
+                names: &["isoscore2", "e2"],
+                kind: Kind::Float,
+            },
         ];
         let args: Vec<String> = args.iter().map(|s| s.to_string()).collect();
         let mut w = String::new();
@@ -920,7 +1027,17 @@ mod tests {
         assert_eq!(v[1].as_deref(), Some("1"));
         assert_eq!(v[2].as_deref(), Some("50"));
         assert_eq!(w, "");
-        let (v, w) = opts(&["-e", "3", "--BOGUS", "-c1=x", "-I=f", "--remove=1", "-", "+", "-c1"]);
+        let (v, w) = opts(&[
+            "-e",
+            "3",
+            "--BOGUS",
+            "-c1=x",
+            "-I=f",
+            "--remove=1",
+            "-",
+            "+",
+            "-c1",
+        ]);
         assert_eq!(v[0].as_deref(), Some("f"));
         assert_eq!(v[1], None);
         assert_eq!(
@@ -931,7 +1048,10 @@ mod tests {
         let (v, _) = opts(&["-i", "x", "--", "-i", "y"]);
         assert_eq!(v[0].as_deref(), Some("x"));
         let (v, w) = opts(&["-i", "-r"]);
-        assert_eq!((v[0].as_deref(), v[1].as_deref(), w.as_str()), (Some("-r"), None, ""));
+        assert_eq!(
+            (v[0].as_deref(), v[1].as_deref(), w.as_str()),
+            (Some("-r"), None, "")
+        );
     }
 
     #[test]

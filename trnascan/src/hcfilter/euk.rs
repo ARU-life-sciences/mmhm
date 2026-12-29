@@ -12,22 +12,56 @@ use std::io::{self, Write};
 
 use super::perl::{self, ENOTTY, Kind, Spec, fmt_d, key_display, pad, read_line};
 use super::{
-    AcCount, Ctx, Die, Header, K, NBSP, Num, Run, ac_list, ac_n, bsearch_id, close, contains, counts_table, die, int_valued, is_header_row,
-    progress, put, seqname_of, split_row, ss_hmm, ss_intron, ss_pseudo, ss_record, ss_ruler, ss_seq, ss_type, zero_ac_count,
+    AcCount, Ctx, Die, Header, K, NBSP, Num, Run, ac_list, ac_n, bsearch_id, close, contains,
+    counts_table, die, int_valued, is_header_row, progress, put, seqname_of, split_row, ss_hmm,
+    ss_intron, ss_pseudo, ss_record, ss_ruler, ss_seq, ss_type, zero_ac_count,
 };
 
 const SPECS: &[Spec] = &[
-    Spec { names: &["result", "i"], kind: Kind::Str },
-    Spec { names: &["ss", "s"], kind: Kind::Str },
-    Spec { names: &["output", "o"], kind: Kind::Str },
-    Spec { names: &["prefix", "p"], kind: Kind::Str },
-    Spec { names: &["remove", "r"], kind: Kind::Flag },
-    Spec { names: &["cmscore1", "c1"], kind: Kind::Float },
-    Spec { names: &["ssscore1", "m1"], kind: Kind::Float },
-    Spec { names: &["isoscore1", "e1"], kind: Kind::Float },
-    Spec { names: &["isoscore2", "e2"], kind: Kind::Float },
-    Spec { names: &["isomaxscore2", "x"], kind: Kind::Float },
-    Spec { names: &["help", "h"], kind: Kind::Flag },
+    Spec {
+        names: &["result", "i"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["ss", "s"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["output", "o"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["prefix", "p"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["remove", "r"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["cmscore1", "c1"],
+        kind: Kind::Float,
+    },
+    Spec {
+        names: &["ssscore1", "m1"],
+        kind: Kind::Float,
+    },
+    Spec {
+        names: &["isoscore1", "e1"],
+        kind: Kind::Float,
+    },
+    Spec {
+        names: &["isoscore2", "e2"],
+        kind: Kind::Float,
+    },
+    Spec {
+        names: &["isomaxscore2", "x"],
+        kind: Kind::Float,
+    },
+    Spec {
+        names: &["help", "h"],
+        kind: Kind::Flag,
+    },
 ];
 
 const USAGE: &str = "Usage: EukHighConfidenceFilter [options]\n\
@@ -48,9 +82,10 @@ const ANTICODON_COUNT_CUTOFF: i64 = 40;
 
 /// The anticodons of `%euk_aa_list`: those expected in eukaryotic cytosolic tRNAs.
 const EUK_ANTICODONS: &[&str] = &[
-    "AGC", "CGC", "TGC", "GCC", "CCC", "TCC", "AGG", "CGG", "TGG", "AGT", "CGT", "TGT", "AAC", "CAC", "TAC", "AGA", "CGA", "TGA",
-    "GCT", "ACG", "CCG", "TCG", "CCT", "TCT", "AAG", "CAG", "TAG", "CAA", "TAA", "GAA", "GTT", "CTT", "TTT", "GTC", "CTC", "TTC",
-    "GTG", "CTG", "TTG", "GTA", "CTA", "TTA", "AAT", "GAT", "TAT", "CAT", "GCA", "CCA", "TCA",
+    "AGC", "CGC", "TGC", "GCC", "CCC", "TCC", "AGG", "CGG", "TGG", "AGT", "CGT", "TGT", "AAC",
+    "CAC", "TAC", "AGA", "CGA", "TGA", "GCT", "ACG", "CCG", "TCG", "CCT", "TCT", "AAG", "CAG",
+    "TAG", "CAA", "TAA", "GAA", "GTT", "CTT", "TTT", "GTC", "CTC", "TTC", "GTG", "CTG", "TTG",
+    "GTA", "CTA", "TTA", "AAT", "GAT", "TAT", "CAT", "GCA", "CCA", "TCA",
 ];
 
 fn euk_aa(ac: &[u8]) -> bool {
@@ -59,8 +94,8 @@ fn euk_aa(ac: &[u8]) -> bool {
 
 /// `@isotypes`, the summary's rows.
 const ISOTYPES: &[&str] = &[
-    "Ala", "Gly", "Pro", "Thr", "Val", "Ser", "Arg", "Leu", "Phe", "Asn", "Lys", "Asp", "Glu", "His", "Gln", "Ile", "Met", "Tyr", "Sup",
-    "Cys", "Trp", "SeC",
+    "Ala", "Gly", "Pro", "Thr", "Val", "Ser", "Arg", "Leu", "Phe", "Asn", "Lys", "Asp", "Glu",
+    "His", "Gln", "Ile", "Met", "Tyr", "Sup", "Cys", "Trp", "SeC",
 ];
 
 struct Opts {
@@ -163,8 +198,12 @@ fn set_options(ctx: &mut Ctx, args: &[String]) -> Run<Opts> {
     let isoscore2 = Num::new(next(), "70");
     let isomaxscore2 = Num::new(next(), "95");
     let help = next().is_some();
-    let (result, ss, output, prefix) =
-        (result.unwrap_or_default(), ss.unwrap_or_default(), output.unwrap_or_default(), prefix.unwrap_or_default());
+    let (result, ss, output, prefix) = (
+        result.unwrap_or_default(),
+        ss.unwrap_or_default(),
+        output.unwrap_or_default(),
+        prefix.unwrap_or_default(),
+    );
     if help
         || result.is_empty()
         || ss.is_empty()
@@ -270,10 +309,16 @@ fn pseudogene_filter(ctx: &mut Ctx, o: &Opts, counts: &mut Counts) -> Run<Vec<Tr
             continue;
         }
         if h.get(K::IsotypeCm).is_none() {
-            return Err(die("Error: This filter requires isotype-specific model scan result in the tRNAscan-SE v2 output file.\n", ENOTTY));
+            return Err(die(
+                "Error: This filter requires isotype-specific model scan result in the tRNAscan-SE v2 output file.\n",
+                ENOTTY,
+            ));
         }
         if h.get(K::Note).is_none() {
-            return Err(die("Error: This filter requires tRNAscan-SE v2 output file.\n", ENOTTY));
+            return Err(die(
+                "Error: This filter requires tRNAscan-SE v2 output file.\n",
+                ENOTTY,
+            ));
         }
         counts.total += 1;
         if mito_seqname(ctx, &h, &cols, 348) {
@@ -301,16 +346,34 @@ fn pseudogene_filter(ctx: &mut Ctx, o: &Opts, counts: &mut Counts) -> Run<Vec<Tr
         id.push(b'-');
         id.extend_from_slice(&isotype);
         id.extend_from_slice(&anticodon);
-        let hit_type = if h.get(K::IsotypeType).is_some() { h.str(ctx, &cols, K::IsotypeType, 387) } else { b"cytosolic".to_vec() };
+        let hit_type = if h.get(K::IsotypeType).is_some() {
+            h.str(ctx, &cols, K::IsotypeType, 387)
+        } else {
+            b"cytosolic".to_vec()
+        };
         h.cell(ctx, &cols, K::IsotypeCm, 389);
         let hit_score = h.cell(ctx, &cols, K::IsotypeScore, 389).map(<[u8]>::to_vec);
-        trnas.push(Trna { id, seqname, start, isotype, anticodon, score, ss_score, hit_type, hit_score, pseudo: 0 });
+        trnas.push(Trna {
+            id,
+            seqname,
+            start,
+            isotype,
+            anticodon,
+            score,
+            ss_score,
+            hit_type,
+            hit_score,
+            pseudo: 0,
+        });
     }
     ctx.in_line = 0;
     ctx.eprint(b"\n");
     Ok(trnas)
 }
 
+// the branches are the Perl's if/elsif chain: each condition is evaluated (and warns) only when
+// the ones before it are false
+#[allow(clippy::if_same_then_else)]
 fn secondary_filter(ctx: &mut Ctx, o: &Opts, trnas: &mut [Trna], counts: &mut Counts) {
     ctx.print("Status: Secondary filtering\n");
     counts.secondary_filter = 0;
@@ -319,11 +382,19 @@ fn secondary_filter(ctx: &mut Ctx, o: &Opts, trnas: &mut [Trna], counts: &mut Co
             && t.pseudo == 0
             && (t.hit_type == b"mito"
                 || (t.hit_type == b"cytosolic"
-                    && ctx.num_lt(&t.hit_score, Some("$iso_score"), int_valued(o.isoscore1.v, true), 447) < o.isoscore1.v))
+                    && ctx.num_lt(
+                        &t.hit_score,
+                        Some("$iso_score"),
+                        int_valued(o.isoscore1.v, true),
+                        447,
+                    ) < o.isoscore1.v))
         {
             t.pseudo = 1;
             counts.secondary_filter += 1;
-        } else if o.cmscore1.v > -1.0 && t.pseudo == 0 && ctx.num_lt(&t.score, None, int_valued(o.cmscore1.v, true), 452) < o.cmscore1.v {
+        } else if o.cmscore1.v > -1.0
+            && t.pseudo == 0
+            && ctx.num_lt(&t.score, None, int_valued(o.cmscore1.v, true), 452) < o.cmscore1.v
+        {
             t.pseudo = 1;
             counts.secondary_filter += 1;
         } else if o.ssscore1.v > -1.0
@@ -346,7 +417,12 @@ fn get_ac_count(trnas: &[Trna]) -> AcCount {
     c
 }
 
-fn tertiary_filter(ctx: &mut Ctx, o: &Opts, trnas: &mut [Trna], counts: &mut Counts) -> Run<Tertiary> {
+fn tertiary_filter(
+    ctx: &mut Ctx,
+    o: &Opts,
+    trnas: &mut [Trna],
+    counts: &mut Counts,
+) -> Run<Tertiary> {
     ctx.print("Status: Tertiary filtering\n");
     counts.tertiary_filter = 0;
     let ac_count = get_ac_count(trnas);
@@ -365,7 +441,10 @@ fn tertiary_filter(ctx: &mut Ctx, o: &Opts, trnas: &mut [Trna], counts: &mut Cou
             }
             None => {
                 // `$aa_list{$ac}` is undefined: Perl warns and uses "" as the key
-                let msg = format!("Use of uninitialized value $aa_list{{{}}} in hash element", key_display(ac));
+                let msg = format!(
+                    "Use of uninitialized value $aa_list{{{}}} in hash element",
+                    key_display(ac)
+                );
                 ctx.warn(&msg, 530);
                 if filtering.insert(Vec::new()) {
                     ctx.warn(&msg, 532);
@@ -379,7 +458,11 @@ fn tertiary_filter(ctx: &mut Ctx, o: &Opts, trnas: &mut [Trna], counts: &mut Cou
             .cmp(&b.isotype)
             .then_with(|| a.anticodon.cmp(&b.anticodon))
             .then_with(|| a.seqname.cmp(&b.seqname))
-            .then_with(|| a.start.partial_cmp(&b.start).unwrap_or(std::cmp::Ordering::Equal))
+            .then_with(|| {
+                a.start
+                    .partial_cmp(&b.start)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
     });
 
     let mut tert = Tertiary::default();
@@ -396,7 +479,11 @@ fn tertiary_filter(ctx: &mut Ctx, o: &Opts, trnas: &mut [Trna], counts: &mut Cou
             } else if t.isotype == *iso {
                 range = Some((range.map_or(index, |r| r.0), index));
                 if t.pseudo == 0 {
-                    copies.push(IsoCopy { anticodon: t.anticodon.clone(), score: t.hit_score.clone(), pseudo: false });
+                    copies.push(IsoCopy {
+                        anticodon: t.anticodon.clone(),
+                        score: t.hit_score.clone(),
+                        pseudo: false,
+                    });
                 }
                 index += 1;
             } else {
@@ -418,13 +505,17 @@ fn tertiary_filter(ctx: &mut Ctx, o: &Opts, trnas: &mut [Trna], counts: &mut Cou
                 }
             }
             for ac in ac_list(iso).iter().filter(|a| **a != NBSP) {
-                tert.before_after.insert(ac.as_bytes().to_vec(), (ac_n(&ac_count, ac.as_bytes()), 0));
+                tert.before_after
+                    .insert(ac.as_bytes().to_vec(), (ac_n(&ac_count, ac.as_bytes()), 0));
                 let Some((first, last)) = range else {
                     // `$tRNAs->get(-1)` is undef
                     // the exit status is errno, which Perl's conversions of the scores to
                     // numbers have left at 0 by now: so 255
                     return Err(Die {
-                        msg: format!("Can't call method \"get_highest_score_model\" on an undefined value at {} line 611.\n", ctx_prog(ctx)),
+                        msg: format!(
+                            "Can't call method \"get_highest_score_model\" on an undefined value at {} line 611.\n",
+                            ctx_prog(ctx)
+                        ),
                         code: 255,
                     });
                 };
@@ -433,7 +524,12 @@ fn tertiary_filter(ctx: &mut Ctx, o: &Opts, trnas: &mut [Trna], counts: &mut Cou
                         && t.pseudo == 0
                         && (t.hit_type == b"mito"
                             || (t.hit_type == b"cytosolic"
-                                && ctx.num_lt(&t.hit_score, Some("$iso_score"), int_valued(cutoff, true), 614) < cutoff))
+                                && ctx.num_lt(
+                                    &t.hit_score,
+                                    Some("$iso_score"),
+                                    int_valued(cutoff, true),
+                                    614,
+                                ) < cutoff))
                     {
                         t.pseudo = 2;
                         counts.tertiary_filter += 1;
@@ -455,10 +551,19 @@ fn ctx_prog<'b>(ctx: &'b Ctx<'_>) -> &'b str {
     &ctx.prog
 }
 
-fn iso_score_filter(ctx: &mut Ctx, copies: &mut [IsoCopy], ac: &[u8], cutoff: f64, local: i64) -> i64 {
+fn iso_score_filter(
+    ctx: &mut Ctx,
+    copies: &mut [IsoCopy],
+    ac: &[u8],
+    cutoff: f64,
+    local: i64,
+) -> i64 {
     let mut count = local;
     for t in copies.iter_mut() {
-        if t.anticodon == ac && !t.pseudo && ctx.num_lt(&t.score, None, int_valued(cutoff, true), 644) < cutoff {
+        if t.anticodon == ac
+            && !t.pseudo
+            && ctx.num_lt(&t.score, None, int_valued(cutoff, true), 644) < cutoff
+        {
             t.pseudo = true;
             count -= 1;
         }
@@ -484,14 +589,24 @@ fn euk_anticodon_filter(ac_count: &AcCount, t: &Trna, counts: &mut Counts) -> &'
         Some(b'G') => alt[0] = b'A',
         _ => {}
     }
-    if super::aa(ac).is_some() && super::aa(&alt).is_some() && euk_aa(&alt) && ac_n(ac_count, ac) > ac_n(ac_count, &alt) {
+    if super::aa(ac).is_some()
+        && super::aa(&alt).is_some()
+        && euk_aa(&alt)
+        && ac_n(ac_count, ac) > ac_n(ac_count, &alt)
+    {
         return b"";
     }
     counts.ac_filter += 1;
     b"unexpected anticodon"
 }
 
-fn write_out_file(ctx: &mut Ctx, o: &Opts, trnas: &[Trna], ac_count: &AcCount, counts: &mut Counts) -> Run<()> {
+fn write_out_file(
+    ctx: &mut Ctx,
+    o: &Opts,
+    trnas: &[Trna],
+    ac_count: &AcCount,
+    counts: &mut Counts,
+) -> Run<()> {
     counts.iso_filter = 0;
     counts.undet_filter = 0;
     counts.ac_filter = 0;
@@ -623,8 +738,11 @@ pub(crate) fn write_row(
 
 fn write_ss_file(ctx: &mut Ctx, o: &Opts, trnas: &[Trna]) -> Run<()> {
     let path = o.ss_file.as_str();
-    ctx.print(&format!("Status: Writing secondary structure file {path}\n"));
-    let mut r = perl::open_in(&o.ss).map_err(|e| die(format!("Error: Fail to open {}\n", o.ss), e))?;
+    ctx.print(&format!(
+        "Status: Writing secondary structure file {path}\n"
+    ));
+    let mut r =
+        perl::open_in(&o.ss).map_err(|e| die(format!("Error: Fail to open {}\n", o.ss), e))?;
     let mut w = perl::open_out(path).map_err(|e| die(format!("Fail to open {path}\n"), e))?;
     let mut id: Vec<u8> = Vec::new();
     let mut seqname: Vec<u8> = Vec::new();
@@ -695,30 +813,62 @@ fn write_ss_file(ctx: &mut Ctx, o: &Opts, trnas: &[Trna]) -> Run<()> {
     Ok(())
 }
 
-fn write_summary(ctx: &mut Ctx, o: &Opts, trnas: &[Trna], tert: &Tertiary, counts: &Counts) -> Run<()> {
+fn write_summary(
+    ctx: &mut Ctx,
+    o: &Opts,
+    trnas: &[Trna],
+    tert: &Tertiary,
+    counts: &Counts,
+) -> Run<()> {
     let path = o.log_file.as_str();
     ctx.print(&format!("Status: Writing summary file {path}\n"));
     let mut w = perl::open_out(path).map_err(|e| die(format!("Fail to open {path}\n"), e))?;
     let mut s: Vec<u8> = Vec::new();
     let mut p = |t: &str| s.extend_from_slice(t.as_bytes());
-    p(&format!("EukHighConfidenceFilter v1.0 Summary\nCompleted Time: {}\n\n", perl::localtime_now()));
+    p(&format!(
+        "EukHighConfidenceFilter v1.0 Summary\nCompleted Time: {}\n\n",
+        perl::localtime_now()
+    ));
     p(&format!(
         "Inputs\n------------------------------------------------------\ntRNAscan-SE output file: {}\ntRNAscan-SE ss file: {}\n",
         o.result, o.ss
     ));
     let cutoff = |n: &Num, what: &str| {
-        if n.v == -1.0 { format!("{what}: Disabled\n") } else { format!("{what} cutoff: {}\n", n.text) }
+        if n.v == -1.0 {
+            format!("{what}: Disabled\n")
+        } else {
+            format!("{what} cutoff: {}\n", n.text)
+        }
     };
-    p(&cutoff(&o.cmscore1, "Secondary filtering domain-specific model score"));
-    p(&cutoff(&o.ssscore1, "Secondary filtering secondary structure score"));
-    p(&cutoff(&o.isoscore1, "Secondary filtering isotype-specific model score"));
+    p(&cutoff(
+        &o.cmscore1,
+        "Secondary filtering domain-specific model score",
+    ));
+    p(&cutoff(
+        &o.ssscore1,
+        "Secondary filtering secondary structure score",
+    ));
+    p(&cutoff(
+        &o.isoscore1,
+        "Secondary filtering isotype-specific model score",
+    ));
     if o.isoscore2.v == -1.0 {
         p("Tertiary filtering isotype-specific model score: Disabled\n");
     } else {
-        p(&format!("Tertiary filtering isotype-specific model starting score cutoff: {}\n", o.isoscore2.text));
-        p(&format!("Tertiary filtering maximum isotype-specific model score cutoff: {}\n", o.isomaxscore2.text));
+        p(&format!(
+            "Tertiary filtering isotype-specific model starting score cutoff: {}\n",
+            o.isoscore2.text
+        ));
+        p(&format!(
+            "Tertiary filtering maximum isotype-specific model score cutoff: {}\n",
+            o.isomaxscore2.text
+        ));
     }
-    p(if o.remove { "Remove filtered hits: Yes\n" } else { "Remove filtered hits: No\n" });
+    p(if o.remove {
+        "Remove filtered hits: Yes\n"
+    } else {
+        "Remove filtered hits: No\n"
+    });
     p("\n");
     p(&format!(
         "Outputs\n------------------------------------------------------\ntRNAscan-SE output file: {}\ntRNAscan-SE ss file: {}\nSummary file: {}\n\n",
@@ -726,29 +876,57 @@ fn write_summary(ctx: &mut Ctx, o: &Opts, trnas: &[Trna], tert: &Tertiary, count
     ));
     let mut remaining = counts.total - counts.pseudo_filter;
     p("Summary statistics\n------------------------------------------------------\n");
-    p(&format!("Total tRNA predictions:                                {}\n", counts.total));
-    p(&format!("Possible pseudogenes:                                  {}\n", counts.pseudo_filter));
+    p(&format!(
+        "Total tRNA predictions:                                {}\n",
+        counts.total
+    ));
+    p(&format!(
+        "Possible pseudogenes:                                  {}\n",
+        counts.pseudo_filter
+    ));
     if o.isoscore1.v > -1.0 || o.ssscore1.v > -1.0 || o.cmscore1.v > -1.0 {
-        p(&format!("tRNAs with scores lower than secondary cutoffs:        {}\n", counts.secondary_filter));
+        p(&format!(
+            "tRNAs with scores lower than secondary cutoffs:        {}\n",
+            counts.secondary_filter
+        ));
         remaining -= counts.secondary_filter;
     }
     if o.isoscore2.v > -1.0 {
         remaining -= counts.tertiary_filter;
-        p(&format!("tRNAs failed tertiary filter:                          {}\n\n", counts.tertiary_filter));
+        p(&format!(
+            "tRNAs failed tertiary filter:                          {}\n\n",
+            counts.tertiary_filter
+        ));
     }
-    p(&format!("tRNAs after filtering:                                 {remaining}\n\n"));
-    p(&format!("tRNAs with mismatched isotype:                         {}\n", counts.iso_filter));
-    p(&format!("tRNAs with undetermined isotype:                       {}\n", counts.undet_filter));
-    p(&format!("tRNAs with unexpected anticodon:                       {}\n\n", counts.ac_filter));
+    p(&format!(
+        "tRNAs after filtering:                                 {remaining}\n\n"
+    ));
+    p(&format!(
+        "tRNAs with mismatched isotype:                         {}\n",
+        counts.iso_filter
+    ));
+    p(&format!(
+        "tRNAs with undetermined isotype:                       {}\n",
+        counts.undet_filter
+    ));
+    p(&format!(
+        "tRNAs with unexpected anticodon:                       {}\n\n",
+        counts.ac_filter
+    ));
     p(&format!(
         "High confidence set:                                   {}\n\n",
         remaining - counts.iso_filter - counts.undet_filter - counts.ac_filter
     ));
     if o.isoscore2.v > -1.0 && counts.tertiary_filter > 0 {
         s.extend_from_slice(b"Tertiary filter - anticodon counts\n------------------------------------------------------\n\n");
-        s.extend_from_slice(b"Isotype  Anticodon  BeforeFiltering  AfterFiltering  FinalScoreCutoff\n");
+        s.extend_from_slice(
+            b"Isotype  Anticodon  BeforeFiltering  AfterFiltering  FinalScoreCutoff\n",
+        );
         for (iso, &cut) in &tert.cutoff {
-            for ac in ac_list(iso).iter().filter(|a| **a != NBSP && euk_aa(a.as_bytes())) {
+            for ac in ac_list(iso)
+                .iter()
+                .filter(|a| **a != NBSP && euk_aa(a.as_bytes()))
+            {
                 let (before, after) = match tert.before_after.get(ac.as_bytes()) {
                     Some(&(b, a)) => (b, a),
                     None => {

@@ -6,8 +6,13 @@
 use mmhm_trnascan::hcfilter::{euk_main, mito_main};
 
 fn main() {
-    let mut args: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
-    let name = args.first().map(|a| a.rsplit('/').next().unwrap_or(a).to_string()).unwrap_or_default();
+    let mut args: Vec<String> = std::env::args_os()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let name = args
+        .first()
+        .map(|a| a.rsplit('/').next().unwrap_or(a).to_string())
+        .unwrap_or_default();
     let code = if name.contains("Mito") {
         mito_main(&args)
     } else if name.contains("Euk") {
