@@ -281,6 +281,14 @@ fn localtime_matches_perl() {
         Some("<-03>3<-02>,M3.5.0/-2,M10.5.0/-1"),
         Some("WART4WARST,J1/0,J365/25"),
         Some("EST5EDT"),
+        // a DST name and no rule, no zone file of that name: glibc moves the transitions of
+        // TZDIR/posixrules to these offsets (EST5EDT too, where tzdata-legacy is missing)
+        Some("ABC5DEF"),
+        Some("ABC5DEF,"),
+        Some("ABC5DEF4"),
+        Some("XYZ-2ABC"),
+        Some("NZST-12NZDT"),
+        Some("<+0330>-3:30<+0430>"),
         Some("JST-9"),
         Some("XYZ3"),
         Some("ABC25:70"),

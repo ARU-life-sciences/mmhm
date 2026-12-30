@@ -530,21 +530,33 @@ fn local_offset(secs: i64, tz: Option<&str>) -> i64 {
             if tz.is_empty() {
                 None
             } else {
+                let dir =
+                    std::env::var("TZDIR").unwrap_or_else(|_| "/usr/share/zoneinfo".to_string());
                 let path = if tz.starts_with('/') {
                     tz.clone()
                 } else {
-                    let dir = std::env::var("TZDIR")
-                        .unwrap_or_else(|_| "/usr/share/zoneinfo".to_string());
                     format!("{dir}/{tz}")
                 };
                 std::fs::read(&path)
                     .ok()
                     .and_then(|b| Zone::parse_tzif(&b))
                     .or_else(|| {
-                        Rule::parse(tz.as_bytes()).map(|r| Zone {
+                        let r = Rule::parse(tz.as_bytes())?;
+                        if r.no_rule
+                            && let Some((dst_east, ..)) = &r.dst
+                            && let Some(z) = std::fs::read(format!("{dir}/posixrules"))
+                                .ok()
+                                .and_then(|b| Zone::parse_tzif(&b))
+                                .and_then(|z| z.with_offsets(r.std_east, *dst_east))
+                        {
+                            return Some(z);
+                        }
+                        Some(Zone {
                             trans: vec![],
                             idx: vec![],
                             types: vec![],
+                            isstd: vec![],
+                            isut: vec![],
                             rule: Some(r),
                         })
                     })
@@ -596,7 +608,11 @@ fn month_days(y: i64, m: i64) -> i64 {
 struct Zone {
     trans: Vec<i64>,
     idx: Vec<u8>,
+    /// (seconds east of UTC, DST) of each local time type
     types: Vec<(i64, bool)>,
+    /// each type's standard/wall and UT/local indicators (missing ones are false, as in glibc)
+    isstd: Vec<bool>,
+    isut: Vec<bool>,
     rule: Option<Rule>,
 }
 
@@ -653,6 +669,11 @@ impl Zone {
         if types.is_empty() || idx.iter().any(|&k| k as usize >= types.len()) {
             return None;
         }
+        // past the abbreviations and the leap seconds: the indicators
+        q += c[5] + c[2] * (tsize + 4);
+        let isstd: Vec<bool> = b.get(q..q + c[1])?.iter().map(|&x| x != 0).collect();
+        q += c[1];
+        let isut: Vec<bool> = b.get(q..q + c[0])?.iter().map(|&x| x != 0).collect();
         let rule = if tsize == 8 {
             let end = p + block(&c, 8);
             b.get(end..).and_then(|f| {
@@ -667,8 +688,60 @@ impl Zone {
             trans,
             idx,
             types,
+            isstd,
+            isut,
             rule,
         })
+    }
+
+    /// glibc's `__tzfile_default`, for a TZ string with a DST name and no rule (`EST5EDT`,
+    /// `ABC5DEF4`): the transitions of this zone (the `posixrules` file) with two types left,
+    /// standard at `std_east` and DST at `dst_east`, each transition moved by the difference
+    /// between the file's offset and the string's unless the file gives it in UT. The file's
+    /// offsets are those of the latest standard and DST transitions (`__tzfile_read`). The
+    /// file's own POSIX rule still applies from its last transition on, with its own offsets.
+    /// None with fewer than two types, as glibc then uses the string's default rules.
+    fn with_offsets(mut self, std_east: i64, dst_east: i64) -> Option<Zone> {
+        if self.types.len() < 2 {
+            return None;
+        }
+        let (rule_std, rule_dst) = if self.trans.is_empty() {
+            (self.types[0].0, self.types[0].0)
+        } else {
+            let (mut s, mut d) = (None, None);
+            for &k in self.idx.iter().rev() {
+                let (off, isdst) = self.types[k as usize];
+                if s.is_none() && !isdst {
+                    s = Some(off);
+                } else if d.is_none() && isdst {
+                    d = Some(off);
+                }
+                if s.is_some() && d.is_some() {
+                    break;
+                }
+            }
+            let s = s.unwrap_or(0);
+            (s, d.unwrap_or(s))
+        };
+        // whether wall clock time was DST as of the previous transition
+        let mut wall_dst = false;
+        for i in 0..self.trans.len() {
+            let k = self.idx[i] as usize;
+            let isdst = self.types[k].1;
+            self.idx[i] = u8::from(isdst);
+            if self.isut.get(k).copied().unwrap_or(false) {
+                // given in UT: nothing to correct
+            } else if wall_dst && !self.isstd.get(k).copied().unwrap_or(false) {
+                self.trans[i] += dst_east - rule_dst;
+            } else {
+                self.trans[i] += std_east - rule_std;
+            }
+            wall_dst = isdst;
+        }
+        self.types = vec![(std_east, false), (dst_east, true)];
+        self.isstd.clear();
+        self.isut.clear();
+        Some(self)
     }
 
     /// glibc's `__tzfile_compute`: before the first transition, or with none, the first
@@ -707,6 +780,8 @@ enum RuleDay {
 struct Rule {
     std_east: i64,
     dst: Option<(i64, RuleDay, i64, RuleDay, i64)>,
+    /// a DST name with no rule (nothing, or a lone `,`, after it): glibc's default rules apply
+    no_rule: bool,
 }
 
 impl Rule {
@@ -718,6 +793,7 @@ impl Rule {
             return Some(Rule {
                 std_east,
                 dst: None,
+                no_rule: false,
             });
         }
         Self::name(s, &mut p)?;
@@ -725,8 +801,11 @@ impl Rule {
         if p < s.len() && s[p] != b',' {
             dst_east = -Self::offset_hms(s, &mut p)?;
         }
-        let (d1, t1, d2, t2) = if p == s.len() {
-            // glibc's default when a DST name has no rule: the United States' rules
+        // glibc: no rule when nothing or a lone ',' follows the DST name and offset
+        let no_rule = p == s.len() || &s[p..] == b",";
+        let (d1, t1, d2, t2) = if no_rule {
+            // glibc's default when a DST name has no rule and no posixrules file applies
+            // (local_offset tries that file first): the United States' rules
             (
                 RuleDay::Month(3, 2, 0),
                 7200,
@@ -752,6 +831,7 @@ impl Rule {
         Some(Rule {
             std_east,
             dst: Some((dst_east, d1, t1, d2, t2)),
+            no_rule,
         })
     }
 
