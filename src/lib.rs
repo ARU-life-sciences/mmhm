@@ -64,7 +64,7 @@
 //! | hmmbuild | `mmhm hmmbuild` | [`build`] |
 //! | hmmfetch | `mmhm hmmfetch` | [`HmmReader`] and [`build::write`] |
 //! | hmmalign | `mmhm hmmalign` | [`align`] |
-//! | cmsearch | `mmhm cmsearch` | [`cm::search::cmsearch`] after [`cm::configure`] |
+//! | cmsearch | `mmhm cmsearch` | [`cm::search::cmsearch`] after [`cm::config::configure`] |
 //! | cmscan | `mmhm cmscan` | [`cm::cmscan`] |
 //!
 //! The output writers are in [`tblout`] (`--tblout`, `--domtblout`), [`cm::tblout`] and
@@ -220,6 +220,49 @@
 //! assert_eq!(String::from_utf8(out)?, want.join("\n"));
 //! # Ok(()) }
 //! ```
+//!
+//! ## Search with a covariance model (cmsearch)
+//!
+//! A model from an Infernal `.cm` file, configured, then searched against RNA. These
+//! [`cm::search::SearchOpts`] give cmsearch's defaults (local alignment, the HMM filter
+//! pipeline, hits truncated at the ends of targets); `SearchOpts::default()` alone is
+//! `cmsearch -g --nohmm --notrunc`.
+//!
+//! ```
+//! use mmhm::Alphabet;
+//! use mmhm::cm::search::{SearchOpts, Strategy, cmsearch};
+//! use mmhm::cm::{Mode, config::configure, read_cms, tblout};
+//! use mmhm::seqfile::read_fasta;
+//!
+//! # fn main() -> mmhm::Result<()> {
+//! # let (cm_path, fa_path) = ("tests/data/cm/tRNA5.c.cm", "tests/data/cm/targets.fa");
+//! let cm = read_cms(cm_path)?.remove(0);
+//! let opts = SearchOpts {
+//!     strategy: Strategy::Default,
+//!     mode: Mode::Local,
+//!     trunc: true,
+//!     ..SearchOpts::default()
+//! };
+//! let c = configure(&cm, opts.mode, None)?;
+//! let seqs = read_fasta(fa_path, Alphabet::Rna)?;
+//! let res = cmsearch(&cm, &c, &seqs, &opts)?;
+//!
+//! // res.order lists the hits best first
+//! let best = &res.hits[res.order[0]];
+//! assert_eq!(seqs[best.seq].name, "trna_flank");
+//! assert_eq!((best.start, best.stop), (301, 373));
+//! assert!(best.included && best.evalue < 1e-10);
+//!
+//! // cmsearch --tblout
+//! let mut out = Vec::new();
+//! tblout::targets(&mut out, &cm.name, cm.acc.as_deref(), &res, &seqs, true)?;
+//! let text = String::from_utf8(out).unwrap();
+//! assert!(text.lines().nth(2).unwrap().starts_with("trna_flank "));
+//! # Ok(()) }
+//! ```
+//!
+//! cmscan searches one query with every model, then puts the results together with
+//! [`cm::cmscan::collect`]; its example prints cmscan's hit list for two tRNA models.
 //!
 //! # Minimum Rust version and stability
 //!
