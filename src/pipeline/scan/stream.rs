@@ -36,11 +36,16 @@ use crate::tophits::Hit;
 /// When hmmscan reads a pressed database's models from its cache for each block of queries
 /// rather than holding them all ([`ScanDb::open_with`]). Only a cache with striped profiles
 /// (as `mmhm hmmpress` writes them) is streamed; a database read from its text is held.
+///
+/// Streaming holds the models of about two batches of cache records at a time (batches of
+/// 32 MiB of records by default) instead of the whole database (Pfam-A's models take 1.5 GB
+/// configured), and reads the cache once per block of queries. The results are the same either
+/// way.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Streaming {
     /// Hold every model.
     Never,
-    /// Stream a cache of more than [`AUTO_BYTES`].
+    /// Stream a cache of more than 512 MiB (Pfam-A's is 2.1 GB).
     Auto,
     /// Stream any cache, in batches of about this many bytes of records (at least one model).
     Always(usize),

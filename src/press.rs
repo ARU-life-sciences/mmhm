@@ -16,7 +16,7 @@
 //! Integers are little-endian, floats their IEEE bits little-endian, so a model read back is the
 //! parsed one bit for bit. The striped profile (protein databases only) is hmmscan's:
 //! `p7_ProfileConfig` local multihit at L = 100, then `p7_oprofile_Convert`, as
-//! [`scan_profile`] makes it, without the float Forward parameters (`rfv`, `tfv`), which the
+//! `scan_profile` makes it, without the float Forward parameters (`rfv`, `tfv`), which the
 //! pipeline reads as vectors (`rf4`, `tf4`). It is length-independent: the length-dependent
 //! parts are set again for each query. As with HMMER's pressed files, its values are those
 //! computed where the database was pressed.
@@ -26,6 +26,12 @@
 //! the last MiB not already read, as mm-io's provenance line has it). Every record's checksum
 //! is checked before it is used: a cache that is out of date, cut short or damaged anywhere
 //! is never used, and the text is parsed instead.
+//!
+//! [`press`] writes a database's cache (`mmhm hmmpress`) and [`load_models`] reads a database's
+//! models, from its cache when that is fresh. hmmscan's database reader,
+//! [`crate::pipeline::scan::ScanDb::open`], reads the striped profiles from the cache too.
+//! Unlike HMMER's `hmmpress`, which writes four files (`.h3m`, `.h3i`, `.h3f`, `.h3p`), this
+//! writes one, which HMMER does not read.
 
 use std::fs::File;
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
@@ -73,6 +79,8 @@ pub fn stale_warning(db: &str) -> String {
 
 /// hmmscan's striped profile of `hmm`: local multihit, configured at L = 100 (hmmpress uses
 /// 400; every length-dependent value is set again for each query).
+// public for dev/cache_cmp.rs (tests/press.rs), which checks cached profiles against it; not API
+#[doc(hidden)]
 pub fn scan_profile(hmm: &Hmm) -> OProfile {
     let bg = Bg::new(hmm.alphabet);
     let gm = Profile::config(hmm, &bg, 100, Mode::Local);
@@ -897,9 +905,30 @@ pub(crate) fn read_records_with<S, T: Send>(
     Some(got.into_iter().flatten().collect())
 }
 
-/// Every model of `db`: from its cache when `use_cache` and the cache is fresh, else parsed
-/// from the text (`LoadedFrom::StaleCache` when there is a cache that couldn't be used: tell the
-/// user, with [`stale_warning`]).
+/// Every model of database `db`, from its cache when `use_cache` and the cache is fresh, else
+/// parsed from the text.
+///
+/// The second value says where the models came from: [`LoadedFrom::StaleCache`] when there is
+/// a cache that couldn't be used (tell the user, with [`stale_warning`]). The models are the
+/// same either way, bit for bit.
+///
+/// # Errors
+///
+/// [`Error::Input`] when the text has to be read and can't be: a missing or unreadable file,
+/// or a format error in it (the message starts with `db`). A stale or damaged cache is not an
+/// error.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::press::{self, LoadedFrom};
+///
+/// # let db = "tests/data/models/mixed_dna.hmm";
+/// let (models, from) = press::load_models(db, false)?; // false: parse the text
+/// assert_eq!(from, LoadedFrom::Text);
+/// assert_eq!(models.len(), 5);
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 pub fn load_models(db: &str, use_cache: bool) -> Result<(Vec<Hmm>, LoadedFrom)> {
     let mut from = LoadedFrom::Text;
     if use_cache {
@@ -923,6 +952,8 @@ pub fn load_models(db: &str, use_cache: bool) -> Result<(Vec<Hmm>, LoadedFrom)> 
 /// Everything in `db`'s cache, if it is fresh and intact: each model whole, and its striped
 /// profile if the cache has them (`rfv` and `tfv` empty). For checks: the scans read only
 /// what they need.
+// public for dev/cache_cmp.rs (tests/press.rs, examples/cache_roundtrip.rs); not API
+#[doc(hidden)]
 pub fn load_cached(db: &str) -> Option<Vec<(Hmm, Option<OProfile>)>> {
     match CacheFile::open(db) {
         Opened::Fresh(c) => {
@@ -938,9 +969,13 @@ pub fn load_cached(db: &str) -> Option<Vec<(Hmm, Option<OProfile>)>> {
 /// What [`press`] wrote.
 #[derive(Clone, Debug)]
 pub struct Pressed {
+    /// The cache's path ([`cache_path`]).
     pub path: String,
+    /// The number of models.
     pub models: usize,
+    /// The models' nodes, summed.
     pub nodes: usize,
+    /// The cache's size in bytes.
     pub bytes: u64,
     /// Whether the records hold hmmscan's striped profiles (protein databases).
     pub striped: bool,
@@ -957,10 +992,44 @@ impl Drop for TmpFile {
     }
 }
 
-/// Writes the cache of `db` ([`cache_path`]): refuses to replace one unless `force`. The file
-/// is written under a temporary name in the same folder and renamed into place, so a reader
-/// sees the old cache or the new one, never part of one. Fails, as hmmpress does, on a
-/// database with no models, a format error anywhere, or models of more than one alphabet.
+/// Writes the cache of database `db` ([`cache_path`]), as `mmhm hmmpress` does.
+///
+/// The file is written under a temporary name in the same folder and renamed into place, so a
+/// reader sees the old cache or the new one, never part of one. The models are read and
+/// encoded in batches on the current rayon pool. A protein database's records also hold
+/// hmmscan's striped profiles.
+///
+/// # Errors
+///
+/// [`Error::Input`] when the cache exists and `force` is false; when `db` can't be read, has
+/// no models, has a format error anywhere, or has models of more than one alphabet (as
+/// hmmpress fails); when `db` changes while it is pressed; or when the cache can't be written.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::press::{self, LoadedFrom};
+///
+/// // a copy of a model file in a folder of its own
+/// let dir = std::env::temp_dir().join(format!("mmhm-doc-press-{}", std::process::id()));
+/// # let _ = std::fs::remove_dir_all(&dir);
+/// std::fs::create_dir_all(&dir)?;
+/// let db = dir.join("globins4.hmm");
+/// std::fs::copy("tests/data/models/globins4.hmm", &db)?;
+/// let db = db.to_str().unwrap();
+///
+/// let p = press::press(db, false)?;
+/// assert_eq!((p.models, p.nodes, p.striped), (1, 149, true));
+/// assert_eq!(p.path, press::cache_path(db)); // globins4.hmm.mmhm
+///
+/// let (models, from) = press::load_models(db, true)?;
+/// assert_eq!(from, LoadedFrom::Cache);
+/// assert_eq!(models[0].name, "globins4");
+///
+/// assert!(press::press(db, false).is_err()); // there is a cache: `force` replaces it
+/// std::fs::remove_dir_all(&dir)?;
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 pub fn press(db: &str, force: bool) -> Result<Pressed> {
     let out = cache_path(db);
     let src = source_of(db).map_err(|e| Error::Input(format!("{db}: {e}")))?;

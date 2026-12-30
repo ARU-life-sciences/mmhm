@@ -1,5 +1,10 @@
 //! nhmmscan (`nhmmscan.c`): each query sequence against every DNA/RNA model of a database, on
-//! both strands, with nhmmer's long-target pipeline ([`LongQuery`]) and its loops swapped.
+//! both strands, with nhmmer's long-target pipeline ([`super::longtarget`]) and its loops
+//! swapped.
+//!
+//! [`nhmmscan`] searches sequences against models in memory; [`ScanDb`] holds the configured
+//! models for many batches of sequences. Each query sequence gets a [`ScanResult`], whose hits'
+//! targets are models, with [`LongOptions`] as nhmmer's.
 //!
 //! For each query sequence and each model, in database order, nhmmscan reads the model afresh
 //! from the pressed files and runs the whole sequence (not blocks of it) through
@@ -39,6 +44,9 @@ use crate::tophits::Hit;
 
 /// One model of the database, configured for the long-target pipeline.
 pub struct ScanModel<'a> {
+    /// The configured query: the model, its profile and thresholds.
+    // public for this module's search and tests; its type is not API
+    #[doc(hidden)]
     pub q: LongQuery<'a>,
     gens: Generations,
     /// HMMER's error for a cutoff option the model has no cutoffs for. nhmmscan only notices
@@ -46,11 +54,41 @@ pub struct ScanModel<'a> {
     missing_cutoff: Option<String>,
 }
 
-/// The database: every model, configured once.
+/// nhmmscan's database: every model, configured once, in file order.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::HmmReader;
+/// use mmhm::pipeline::longtarget::LongOptions;
+/// use mmhm::pipeline::nhmmscan::ScanDb;
+/// use mmhm::seqfile::{Seq, read_fasta};
+///
+/// # let db_path = "tests/data/models/mixed_dna.hmm";
+/// # let seq_path = "tests/data/seqs/scan_query.fa";
+/// let hmms = HmmReader::open(db_path)?.read_all()?; // 5 DNA models
+/// let db = ScanDb::new(&hmms, &LongOptions::default())?;
+/// let query = &read_fasta(seq_path, hmms[0].alphabet)?[0];
+/// // residues 4,001..=5,000 of the query (1-based)
+/// let part = Seq {
+///     name: "part".into(),
+///     desc: String::new(),
+///     dsq: query.dsq[4000..5000].to_vec(),
+/// };
+/// let res = db.search(&[part]).pop().unwrap()?;
+/// assert_eq!(res.counts.nmodels, 5);
+/// let top = &res.hits[0];
+/// assert_eq!(top.name, "MADE1"); // the target is a model
+/// assert_eq!((top.dcl[0].iali, top.dcl[0].jali), (456, 498)); // 4,456..=4,498 of the query
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 pub struct ScanDb<'a> {
+    /// The models, in file order.
     pub models: Vec<ScanModel<'a>>,
+    /// The options, as nhmmscan applies them: `z`, `w_length` and `w_beta` cleared, and F1 0.3
+    /// under `max`.
     pub o: LongOptions,
-    /// The memory domain definition's matrices may take ([`MatPool`]), as a number of sets
+    /// The memory domain definition's matrices may take (a shared pool), as a number of sets
     /// for a full-length hit of the longest model that has windows (a region as long as the
     /// model), and at least 64 MiB a thread; `None` for the default, max(2, threads / 4)
     /// (`MMHM_MATRIX_SETS`, or the older `MMHM_SCAN_SETS`, overrides it). 0 runs the windows
@@ -61,12 +99,17 @@ pub struct ScanDb<'a> {
 /// What nhmmscan's pipeline statistics count for one query sequence (summed over models).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ScanCounts {
+    /// Models searched.
     pub nmodels: u64,
     /// Residues searched: the sequence's length times the strands searched.
     pub nres: u64,
+    /// Residues in windows that passed the SSV and MSV filters (`pos_past_msv`), over models.
     pub past_msv: u64,
+    /// Residues in windows that passed the bias filter (`pos_past_bias`), over models.
     pub past_bias: u64,
+    /// Residues in windows that passed the Viterbi filter (`pos_past_vit`), over models.
     pub past_vit: u64,
+    /// Residues in windows that passed the Forward filter (`pos_past_fwd`), over models.
     pub past_fwd: u64,
     /// Hits before duplicates are removed.
     pub n_hits: u64,
@@ -75,13 +118,22 @@ pub struct ScanCounts {
 /// The hits of one query sequence against every model, with E-values, duplicates removed
 /// (flagged), sorted and thresholded. A hit's `name`, `acc` and `desc` are its model's, and
 /// `l` the model's length (the table's `modlen`).
+///
+/// Each hit has one domain (`dcl[0]`), on the query sequence's top strand: a hit on the
+/// reverse complement has `iali > jali`. Its E-value is `exp(lnp)`
+/// ([`super::longtarget::evalue`]), over the residues searched and the models.
 #[derive(Clone, Debug)]
 pub struct ScanResult {
+    /// Every hit, duplicates included, by E-value (best first), then model name, strand (top
+    /// first) and start.
     pub hits: Vec<Hit>,
-    /// `p7_IS_DUPLICATE` per hit.
+    /// `p7_IS_DUPLICATE` per hit: a duplicate is never reported or included.
     pub dup: Vec<bool>,
+    /// The number of hits reported.
     pub nreported: usize,
+    /// The number of hits included.
     pub nincluded: usize,
+    /// The pipeline statistics.
     pub counts: ScanCounts,
 }
 
@@ -96,8 +148,17 @@ fn no_maxl() -> Error {
 }
 
 impl<'a> ScanDb<'a> {
-    /// Configures every model (on the current rayon pool). `o` as nhmmer's options; see the
+    /// Configures every model, on the current rayon pool. `o` as nhmmer's options; see the
     /// module notes for the ones nhmmscan treats differently.
+    ///
+    /// A model without the cutoffs `o.cutoff` asks for is accepted here; the search of a
+    /// sequence fails once a window of it passes that model's SSV filter, as nhmmscan does.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Input`] when a model has no `MAXL` line, no E-value parameters, or is not a
+    /// DNA or RNA model, or when the models' alphabets differ. When several models fail, the
+    /// error returned is one of theirs, not necessarily the first in file order.
     pub fn new(hmms: &'a [Hmm], o: &LongOptions) -> Result<ScanDb<'a>> {
         let mut o = o.clone();
         o.w_length = None;
@@ -162,7 +223,13 @@ impl<'a> ScanDb<'a> {
     }
 
     /// Searches each sequence against every model, on the current rayon pool: a result per
-    /// sequence (an error for one that fails, as nhmmscan would on reaching it).
+    /// sequence, in order (an error for one that fails, as nhmmscan would on reaching it).
+    ///
+    /// # Errors
+    ///
+    /// A sequence's result is an error ([`Error::Input`]) when a window passes the SSV filter
+    /// of a model without the cutoffs asked for, or when Forward or Backward fails for numeric
+    /// range on a window.
     pub fn search(&self, seqs: &[Seq]) -> Vec<Result<ScanResult>> {
         let sched = if pair_windows() {
             Sched::Batched
@@ -174,6 +241,10 @@ impl<'a> ScanDb<'a> {
 
     /// [`search`](Self::search) with the windows scored as `sched` says; the hits are the
     /// same every way.
+    ///
+    /// # Errors
+    ///
+    /// As [`search`](Self::search).
     pub fn search_with(&self, seqs: &[Seq], sched: Sched) -> Vec<Result<ScanResult>> {
         let whole = sched == Sched::WholeCalls;
         let batch = sched == Sched::Batched;
@@ -684,8 +755,13 @@ impl<'a> ScanDb<'a> {
     }
 }
 
-/// Searches every sequence against every model (on the current rayon pool), giving what
-/// nhmmscan's serial loop (`--cpu 0`) gives, whatever the number of threads.
+/// Searches every sequence against every model, on the current rayon pool: what nhmmscan's
+/// serial loop (`--cpu 0`) gives, whatever the number of threads.
+///
+/// # Errors
+///
+/// As [`ScanDb::new`], or the error of the first sequence that fails, as [`ScanDb::search`]
+/// describes.
 pub fn nhmmscan(hmms: &[Hmm], seqs: &[Seq], o: &LongOptions) -> Result<Vec<ScanResult>> {
     ScanDb::new(hmms, o)?.search(seqs).into_iter().collect()
 }

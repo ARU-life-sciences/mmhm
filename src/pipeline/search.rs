@@ -1,4 +1,36 @@
-//! `p7_Pipeline` for hmmsearch: one query model against protein (or any short) targets.
+//! hmmsearch (`p7_Pipeline`): one query model against protein (or other short) target
+//! sequences.
+//!
+//! [`search`] runs a whole search on the current rayon pool and [`search_serial`] on the
+//! calling thread; [`Searcher`] takes the targets one at a time or a slice at a time, for
+//! callers that read them as they go. Each target goes through HMMER's filters (MSV, the
+//! composition bias filter, Viterbi, Forward), then Backward, domain definition
+//! ([`crate::domaindef`]) and scoring. The result, a [`QueryResult`], is HMMER's sorted and
+//! thresholded hit list with its search spaces and filter counts; [`crate::tblout::targets`]
+//! and [`crate::tblout::domains`] write it as `--tblout` and `--domtblout`.
+//!
+//! Targets longer than 100,000 residues are an error, as in HMMER: nhmmer
+//! ([`super::longtarget`]) searches long DNA targets.
+//!
+//! # Examples
+//!
+//! ```
+//! use mmhm::HmmReader;
+//! use mmhm::pipeline::Options;
+//! use mmhm::pipeline::search::search;
+//! use mmhm::seqfile::read_fasta;
+//!
+//! # let (hmm_path, seq_path) = ("tests/data/models/globins4.hmm", "tests/data/seqs/globins45.fa");
+//! let hmm = HmmReader::open(hmm_path)?.read()?.expect("one model");
+//! let seqs = read_fasta(seq_path, hmm.alphabet)?;
+//! let res = search(&hmm, &seqs, &Options::default())?;
+//! for h in res.hits.hits.iter().filter(|h| h.reported) {
+//!     let evalue = h.lnp.exp() * res.z;
+//!     println!("{} {:.1} bits, E = {evalue:.2e}, {} domain(s)", h.name, h.score, h.nreported);
+//! }
+//! assert_eq!(res.hits.nreported, 45);
+//! # Ok::<(), mmhm::Error>(())
+//! ```
 
 use super::{Options, Thresholds};
 use crate::bg::Bg;
@@ -18,24 +50,41 @@ use crate::tophits::{Hit, TopHits};
 /// `eslCONST_LOG2` (0.69314718055994529, the same double).
 const LOG2: f64 = std::f64::consts::LN_2;
 
-/// How many targets passed each stage (`pli->n_past_*`).
+/// How many targets reached and passed each stage of the pipeline (`P7_PIPELINE`'s `nseqs`,
+/// `nres` and `n_past_*`).
+///
+/// hmmsearch counts per query model; hmmscan per query sequence, a target being a model.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Counts {
+    /// Targets searched: sequences (hmmsearch) or models (hmmscan).
     pub nseqs: u64,
+    /// Residues searched (hmmsearch), or model nodes searched (hmmscan).
     pub nres: u64,
+    /// Targets that passed the MSV filter (`n_past_msv`).
     pub n_past_msv: u64,
+    /// Targets that passed the composition bias filter (`n_past_bias`; all those past MSV when
+    /// the bias filter is off).
     pub n_past_bias: u64,
+    /// Targets that passed the Viterbi filter (`n_past_vit`).
     pub n_past_vit: u64,
+    /// Targets that passed the Forward filter (`n_past_fwd`).
     pub n_past_fwd: u64,
 }
 
-/// The results of one query against all targets, sorted and thresholded.
+/// The results of one query against all its targets: the hits sorted and thresholded, the
+/// search spaces of their E-values, and the stage counts.
+///
+/// A hit's sequence E-value is `exp(hit.lnp) * z`; a domain's independent E-value (`i-Evalue`)
+/// is `exp(domain.lnp) * z` and its conditional E-value (`c-Evalue`) `exp(domain.lnp) * dom_z`.
 #[derive(Clone, Debug)]
 pub struct QueryResult {
+    /// The hits, best first, flagged reported and included ([`TopHits`]).
     pub hits: TopHits,
-    /// The search space used for E-values, and the domain one.
+    /// The search space of sequence E-values: `-Z`, or the number of targets.
     pub z: f64,
+    /// The search space of domain E-values: `--domZ`, or the number of reported targets.
     pub dom_z: f64,
+    /// How many targets passed each stage.
     pub counts: Counts,
 }
 
@@ -51,10 +100,41 @@ fn range_err(what: &str, model: &str, target: &str) -> Error {
     ))
 }
 
-/// Per-query workspace: the configured profile, background, filters and matrices.
+/// hmmsearch's workspace for one query: the model configured for searching, its DP matrices,
+/// and the hits found so far.
+///
+/// [`Searcher::new`] configures the model as hmmsearch does (`p7_ProfileConfig` local
+/// multihit, `p7_oprofile_Convert`, the bias filter from the model's composition). Targets go
+/// in with [`add`](Self::add) or [`add_all`](Self::add_all), in database order; then
+/// [`finish`](Self::finish) sorts and thresholds the hits. [`search`] and [`search_serial`]
+/// do all of this. A finished workspace's matrices stay on its thread for the next query with
+/// the same seed.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::HmmReader;
+/// use mmhm::pipeline::Options;
+/// use mmhm::pipeline::search::Searcher;
+/// use mmhm::seqfile::read_fasta;
+///
+/// # let (hmm_path, seq_path) = ("tests/data/models/globins4.hmm", "tests/data/seqs/globins45.fa");
+/// let hmm = HmmReader::open(hmm_path)?.read()?.expect("one model");
+/// let seqs = read_fasta(seq_path, hmm.alphabet)?;
+/// let mut s = Searcher::new(&hmm, &Options::default())?;
+/// for (i, sq) in seqs.iter().take(5).enumerate() {
+///     s.add(sq, i)?; // targets in database order, from 0
+/// }
+/// let res = s.finish();
+/// assert_eq!(res.counts.nseqs, 5);
+/// assert_eq!(res.z, 5.0); // Z: the targets searched
+/// assert_eq!(res.hits.hits[0].name, "MYG_ESCGI");
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 pub struct Searcher<'a> {
     hmm: &'a Hmm,
     ev: EvParams,
+    /// The query's thresholds ([`Thresholds::new`]).
     pub th: Thresholds,
     bg: Bg,
     om: OProfile,
@@ -211,8 +291,13 @@ const BATCH: usize = 64;
 const BATCH_RES: usize = 1 << 18;
 
 impl<'a> Searcher<'a> {
-    /// `p7_ProfileConfig` (local multihit), `p7_oprofile_Convert`, `p7_pipeline_Create` and
-    /// `p7_pli_NewModel`.
+    /// Configures `hmm` for searching with `opts` (`p7_ProfileConfig` local multihit,
+    /// `p7_oprofile_Convert`, `p7_pipeline_Create` and `p7_pli_NewModel`).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Input`] when the model has no E-value parameters (no `STATS LOCAL` lines), or
+    /// when `opts.cutoff` asks for a cutoff the model doesn't have ([`Thresholds::new`]).
     pub fn new(hmm: &'a Hmm, opts: &Options) -> Result<Searcher<'a>> {
         let Some(ev) = hmm.evparams else {
             return Err(Error::Input(format!(
@@ -242,8 +327,8 @@ impl<'a> Searcher<'a> {
         })
     }
 
-    /// A fresh workspace for another thread: the same configured query, its own matrices,
-    /// domain definition and hit list.
+    /// A workspace for another thread: the same configured query, with its own matrices,
+    /// domain definition and empty hit list. [`search`] gives one to each chunk of targets.
     pub fn worker(&self) -> Searcher<'a> {
         Searcher {
             hmm: self.hmm,
@@ -273,7 +358,7 @@ impl<'a> Searcher<'a> {
         )
     }
 
-    /// The hits so far, in the order found.
+    /// The hits so far, in the order found (not yet sorted or thresholded).
     pub fn hits(&self) -> &[Hit] {
         &self.w.hits
     }
@@ -283,10 +368,19 @@ impl<'a> Searcher<'a> {
         self.w.counts[0]
     }
 
-    /// `p7_pli_NewSeq`, `p7_bg_SetLength`, `p7_oprofile_ReconfigLength` and `p7_Pipeline` for
-    /// a target. `seqidx` is its position in the database, from 0. Whether a hit joins the
-    /// list is decided with Z = the targets read so far (seqidx + 1) unless `-Z` was given,
-    /// as in HMMER's serial loop; the final thresholds use the whole database.
+    /// Searches target `sq`, which is target `seqidx` of the database (from 0):
+    /// `p7_pli_NewSeq`, `p7_bg_SetLength`, `p7_oprofile_ReconfigLength` and `p7_Pipeline`.
+    ///
+    /// Whether a hit joins the list is decided with Z = `seqidx + 1` (the targets read so far)
+    /// unless `-Z` was given, as in HMMER's serial loop; [`finish`](Self::finish) applies the
+    /// final thresholds with the whole database. An empty target is counted and skipped.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Input`] when the target is longer than 100,000 residues (HMMER's
+    /// `Target sequence length > 100K` message), or when Forward, Backward or domain definition
+    /// overflow on it, where HMMER aborts. With `--cut_*` there is no error here: a missing
+    /// cutoff fails in [`new`](Self::new).
     pub fn add(&mut self, sq: &Seq, seqidx: usize) -> Result<()> {
         let (mut m, w) = self.split();
         let one = std::slice::from_ref(sq);
@@ -298,24 +392,32 @@ impl<'a> Searcher<'a> {
         r.map_err(|(_, e)| e)
     }
 
-    /// [`add`](Self::add) for each of `seqs` in turn, the first being target `first` of the
-    /// database. Targets that pass the filters wait in batches for Forward and Backward, which
-    /// run on two of them at once; then each is finished in order, so the hits, counts and
-    /// errors are those of adding the targets one by one.
+    /// [`add`](Self::add) for each of `seqs` in turn, `seqs[0]` being target `first` of the
+    /// database.
+    ///
+    /// Targets that pass the filters wait in batches for Forward and Backward, which run on two
+    /// of them at once; then each is finished in order. The hits, counts and errors are those
+    /// of adding the targets one by one.
+    ///
+    /// # Errors
+    ///
+    /// The first error in target order, as [`add`](Self::add) gives it. The targets before the
+    /// failing one are searched; those after it are not.
     pub fn add_all(&mut self, seqs: &[Seq], first: usize) -> Result<()> {
         let (mut m, w) = self.split();
         m.add_all(w, seqs, first).map_err(|(_, e)| e)
     }
 
-    /// Sort and threshold the hits once every target has been seen (`p7_tophits_SortBySortkey`,
-    /// `p7_tophits_Threshold`).
+    /// Sorts and thresholds the hits once every target has been added
+    /// (`p7_tophits_SortBySortkey`, `p7_tophits_Threshold`), with Z the number of targets
+    /// added unless `-Z` was given.
     pub fn finish(mut self) -> QueryResult {
         finish(&self.th, std::mem::take(&mut self.w.hits), self.w.counts[0])
     }
 }
 
 impl Drop for Searcher<'_> {
-    /// The workspace stays on the thread for its next query ([`SPARE_WORK`]).
+    /// The workspace stays on the thread for its next query (`SPARE_WORK`).
     fn drop(&mut self) {
         Work::give_back(std::mem::replace(&mut self.w, Work::hollow()));
     }
@@ -792,16 +894,63 @@ fn new_ddef(seed: u32) -> DomainDef {
     }
 }
 
-/// Searches one query against every target on this thread, as hmmsearch's serial loop does.
+/// Searches one query against every target on the calling thread, as hmmsearch's serial loop
+/// does.
+///
+/// The result is the same as [`search`]'s.
+///
+/// # Errors
+///
+/// As [`Searcher::new`] (no E-value parameters, a missing cutoff) and [`Searcher::add_all`]
+/// (a target over 100,000 residues, a numerical overflow; the first in target order).
 pub fn search_serial(hmm: &Hmm, seqs: &[Seq], opts: &Options) -> Result<QueryResult> {
     let mut s = Searcher::new(hmm, opts)?;
     s.add_all(seqs, 0)?;
     Ok(s.finish())
 }
 
-/// Searches one query against every target on the current rayon pool. The targets are cut
-/// into chunks, each run by its own workspace, and the hits are joined in database order, so
-/// the result is the one hmmsearch's serial loop gives (`--cpu 0`), whatever the threads.
+/// Searches one query against every target on the current rayon pool: hmmsearch.
+///
+/// The targets are cut into chunks, each run by its own workspace, and the hits are joined in
+/// database order, so the result is the one hmmsearch's serial loop (`--cpu 0`) gives, whatever
+/// the number of threads. Each thread holds one configured copy of the model and its DP
+/// matrices.
+///
+/// # Errors
+///
+/// As [`search_serial`]. When several targets fail, the error returned is one of theirs, not
+/// necessarily the first in database order.
+///
+/// # Examples
+///
+/// hmmsearch with HMMER's tutorial model and sequences, and its `--tblout` table:
+///
+/// ```
+/// use mmhm::HmmReader;
+/// use mmhm::pipeline::Options;
+/// use mmhm::pipeline::search::search;
+/// use mmhm::seqfile::read_fasta;
+/// use mmhm::tblout::{self, Query};
+///
+/// # let (hmm_path, seq_path) = ("tests/data/models/globins4.hmm", "tests/data/seqs/globins45.fa");
+/// let hmm = HmmReader::open(hmm_path)?.read()?.expect("one model");
+/// let seqs = read_fasta(seq_path, hmm.alphabet)?;
+/// let res = search(&hmm, &seqs, &Options::default())?;
+///
+/// let top = &res.hits.hits[0]; // the best hit comes first
+/// assert_eq!(top.name, "MYG_ESCGI");
+/// assert_eq!(format!("{:.1}", top.score), "215.6"); // bits
+/// let evalue = top.lnp.exp() * res.z; // lnp: natural-log P-value
+/// assert_eq!(format!("{evalue:.1e}"), "8.7e-67");
+///
+/// let mut tbl = Vec::new();
+/// let q = Query { name: &hmm.name, acc: hmm.acc.as_deref() };
+/// tblout::targets(&mut tbl, &q, &res, true)?; // true: with the header lines
+/// let tbl = String::from_utf8(tbl).unwrap();
+/// assert!(tbl.lines().nth(3).unwrap().starts_with("MYG_ESCGI "));
+/// assert_eq!(tbl.lines().count(), 3 + 45);
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 pub fn search(hmm: &Hmm, seqs: &[Seq], opts: &Options) -> Result<QueryResult> {
     use rayon::prelude::*;
     let nt = rayon::current_num_threads();

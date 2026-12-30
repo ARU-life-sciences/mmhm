@@ -1,5 +1,10 @@
 //! hmmscan (`p7_SCAN_MODELS`): each query sequence against every model of a database.
 //!
+//! [`scan`] searches sequences against models in memory. [`ScanDb`] holds a configured
+//! database for many blocks of queries: [`ScanDb::read`] parses a `.hmm` file and
+//! [`ScanDb::open`] reads its cache ([`crate::press`]) when fresh. [`ScanDb::scan`] gives a
+//! [`QueryResult`] per sequence, the hits' targets being models.
+//!
 //! The pipeline is hmmsearch's ([`super::search`]) with the loops swapped. HMMER reads the
 //! database's pressed files again for each query; here every model is parsed from the `.hmm`
 //! text once, configured as hmmpress configures it (`p7_ProfileConfig` local multihit, then
@@ -15,7 +20,7 @@
 //! (`p7_pli_NewModel`), then all of them.
 //!
 //! A large pressed database is not held: its models are read from the cache a batch at a time
-//! for each block of queries ([`stream`], [`Streaming`]).
+//! for each block of queries ([`Streaming`]).
 
 mod stream;
 pub use stream::Streaming;
@@ -38,14 +43,17 @@ use crate::press::{self, CacheFile, LoadedFrom, Opened, Scratch, scan_profile};
 use crate::seqfile::Seq;
 use crate::tophits::Hit;
 
-/// One model of the database, configured: what the pipeline needs of it and nothing else (the
-/// probabilities it was made from are dropped).
+/// One model of the database, configured for hmmscan: what the pipeline needs of it and
+/// nothing else (the probabilities it was made from are dropped).
 #[derive(Clone)]
 pub struct ScanModel {
+    /// The model's name.
     pub name: String,
+    /// The model's accession, if it has one.
     pub acc: Option<String>,
+    /// The model's description, if it has one.
     pub desc: Option<String>,
-    /// Match states.
+    /// The model's length in nodes (match states).
     pub m: usize,
     ev: EvParams,
     /// The thresholds with this model's cutoffs, if they are asked for and it has them.
@@ -59,7 +67,15 @@ pub struct ScanModel {
 }
 
 impl ScanModel {
-    /// Configures `hmm` for scanning with `opts`. Fails if it has no E-value parameters.
+    /// Configures `hmm` for scanning with `opts`: hmmscan's striped profile (local multihit),
+    /// its filters, and the thresholds with the model's cutoffs if `opts.cutoff` asks for them.
+    ///
+    /// A model without the cutoffs asked for is accepted here; the scan fails once a sequence
+    /// passes its bias filter, as hmmscan does.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Input`] when the model has no E-value parameters (no `STATS LOCAL` lines).
     pub fn new(hmm: &Hmm, opts: &Options) -> Result<ScanModel> {
         ScanModel::configure(Cow::Borrowed(hmm), opts)
     }
@@ -144,6 +160,7 @@ impl ScanModel {
     /// For checks that two loads of a database agree: everything this model holds (names,
     /// parameters, thresholds, composition as bits, profile) and its filters' MSV and Viterbi
     /// scores for each of `seqs` (digital residues, unpadded).
+    // public for tests/scan.rs (cache against text); not API
     #[doc(hidden)]
     pub fn fingerprint(&self, seqs: &[Vec<u8>]) -> String {
         let mut f = self.filters.clone();
@@ -219,9 +236,31 @@ pub struct Scanned {
     pub err: Option<Error>,
 }
 
-/// The database: every model configured, in file order (or, streamed, read from its cache as
-/// each block of queries is searched).
+/// hmmscan's database: every model configured, in file order (or, streamed, read from its cache
+/// as each block of queries is searched).
+///
+/// The database keeps one workspace per thread between calls to [`scan`](Self::scan), and
+/// copies a small database's models to keep every thread busy (up to 1 GiB of copies).
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::pipeline::Options;
+/// use mmhm::pipeline::scan::ScanDb;
+/// use mmhm::seqfile::read_fasta;
+///
+/// # let db_path = "tests/data/models/mixed_protein.hmm";
+/// # let seq_path = "tests/data/seqs/globins45.fa";
+/// let mut db = ScanDb::read(db_path, &Options::default())?;
+/// assert_eq!(db.len(), 8);
+/// let seqs = read_fasta(seq_path, db.alphabet)?;
+/// let out = db.scan(&seqs[..2]); // a block of two query sequences
+/// assert!(out.err.is_none());
+/// assert_eq!(out.results[0].hits.hits[0].name, "globins4"); // the target is a model
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 pub struct ScanDb {
+    /// The models' alphabet.
     pub alphabet: Alphabet,
     /// `sets[0]` is the database; more sets are copies of it, made for a small database.
     /// Empty when streamed.
@@ -246,7 +285,11 @@ const TASKS_PER_THREAD: usize = 32;
 const COPY_BYTES: usize = 1 << 30;
 
 impl ScanDb {
-    /// A database of `models` (at least one, all of one alphabet), configured with `opts`.
+    /// A database of `models`, all of alphabet `alphabet` (not checked), configured with `opts`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Input`] when `models` is empty.
     pub fn new(models: Vec<ScanModel>, alphabet: Alphabet, opts: &Options) -> Result<ScanDb> {
         let Some(first) = models.first() else {
             return Err(Error::Input("no models".into()));
@@ -278,8 +321,13 @@ impl ScanDb {
     }
 
     /// Reads every model of a HMMER3 text file and configures it, in batches parsed and
-    /// configured in parallel on rayon's pool. Fails, as hmmpress would, on a file with no
-    /// models, a format error anywhere, or models of more than one alphabet.
+    /// configured in parallel on rayon's pool.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Input`] (its message starting with `path`) when the file can't be opened or has
+    /// a format error anywhere, has no models, or has models of more than one alphabet (as
+    /// hmmpress fails), or when a model has no E-value parameters.
     pub fn read(path: &str, opts: &Options) -> Result<ScanDb> {
         let ctx = |e: Error| Error::Input(format!("{path}: {e}"));
         let mut reader = HmmReader::open(path).map_err(ctx)?;
@@ -328,17 +376,29 @@ impl ScanDb {
         ScanDb::new(models, abc, opts)
     }
 
-    /// [`read`](Self::read), or with `use_cache` from the database's cache
-    /// ([`press`](crate::press)) when it is fresh: its striped profiles taken as they are (only
-    /// the filters' own vectors are built), or for a cache without them, its models
-    /// configured. A cache that is out of date, cut short or damaged anywhere is not used:
-    /// the text is parsed, and the second value says so ([`LoadedFrom::StaleCache`]). A large
-    /// cache is streamed as `MMHM_SCAN_STREAM` says ([`Streaming::from_env`]).
+    /// [`read`](Self::read), or with `use_cache` from the database's cache ([`crate::press`])
+    /// when it is fresh.
+    ///
+    /// From a cache, the striped profiles are taken as they are (only the filters' own vectors
+    /// are built), or for a cache without them, its models configured. A cache that is out of
+    /// date, cut short or damaged anywhere is not used: the text is parsed, and the second value
+    /// says so ([`LoadedFrom::StaleCache`]). A cache of more than 512 MiB is streamed rather
+    /// than held, as the `MMHM_SCAN_STREAM` environment variable allows
+    /// ([`Streaming::from_env`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`read`](Self::read) when the text is parsed; from a fresh cache, [`Error::Input`]
+    /// when a model has no E-value parameters.
     pub fn open(path: &str, opts: &Options, use_cache: bool) -> Result<(ScanDb, LoadedFrom)> {
         ScanDb::open_with(path, opts, use_cache, Streaming::from_env())
     }
 
     /// [`open`](Self::open), streaming the cache as `streaming` says.
+    ///
+    /// # Errors
+    ///
+    /// As [`open`](Self::open).
     pub fn open_with(
         path: &str,
         opts: &Options,
@@ -400,6 +460,7 @@ impl ScanDb {
         }
     }
 
+    /// Whether the database has no models (never true: [`new`](Self::new) refuses that).
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -437,7 +498,16 @@ impl ScanDb {
             .min((COPY_BYTES / bytes).max(1))
     }
 
-    /// Searches each of `seqs` against every model; see [`Scanned`].
+    /// Searches each of `seqs` against every model, on the current rayon pool: a
+    /// [`QueryResult`] per sequence, in order, up to the first that fails ([`Scanned`]).
+    ///
+    /// A sequence fails, as hmmscan stops, when it is longer than 100,000 residues, when it
+    /// passes the bias filter of a model without the cutoffs asked for (`--cut_*`), or when a
+    /// numerical overflow happens where HMMER aborts.
+    ///
+    /// # Panics
+    ///
+    /// If an earlier scan of this database panicked while holding its workspace pool.
     pub fn scan(&mut self, seqs: &[Seq]) -> Scanned {
         let nq = seqs.len();
         if nq == 0 {
@@ -641,8 +711,35 @@ fn search_models(
     (limit, err)
 }
 
-/// Scans `seqs` against `models` on the current rayon pool: [`ScanDb::scan`] for a database
-/// made of them.
+/// Scans `seqs` against `models` on the current rayon pool: hmmscan, as [`ScanDb::scan`] for a
+/// database made of them.
+///
+/// # Errors
+///
+/// [`Error::Input`] when `models` is empty or a model has no E-value parameters. A sequence
+/// that fails is not an error here: it ends [`Scanned::results`] and is in [`Scanned::err`].
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::HmmReader;
+/// use mmhm::pipeline::Options;
+/// use mmhm::pipeline::scan::scan;
+/// use mmhm::seqfile::read_fasta;
+///
+/// # let db_path = "tests/data/models/mixed_protein.hmm";
+/// # let seq_path = "tests/data/seqs/globins45.fa";
+/// let models = HmmReader::open(db_path)?.read_all()?; // 8 models
+/// let seqs = read_fasta(seq_path, models[0].alphabet)?;
+/// let out = scan(&models, &seqs[..1], &Options::default())?; // MYG_ESCGI
+/// assert!(out.err.is_none());
+/// let res = &out.results[0];
+/// assert_eq!(res.z, 8.0); // Z: the models searched
+/// let top = &res.hits.hits[0];
+/// assert_eq!(top.name, "globins4");
+/// assert_eq!(format!("{:.1e}", top.lnp.exp() * res.z), "1.6e-67");
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 pub fn scan(models: &[Hmm], seqs: &[Seq], opts: &Options) -> Result<Scanned> {
     let conf: Vec<ScanModel> = models
         .par_iter()

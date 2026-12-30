@@ -1,29 +1,49 @@
 //! Clustering an ensemble of sampled domain coordinates (`p7_spensemble.c`) into domain
 //! envelopes, with Easel's single-linkage clustering (`esl_cluster_SingleLinkage`).
+//!
+//! Domain definition samples stochastic tracebacks of a multi-domain region and clusters their
+//! domains here; each cluster with enough support becomes an envelope.
+// domain definition's internals, public for crate::domaindef only; not API
+#![doc(hidden)]
 
+/// One sampled domain, or one cluster's consensus domain (`P7_SPCOORD`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SpCoord {
     /// Sample (trace) index for samples; cluster index for clusters.
     pub idx: usize,
+    /// The first residue (1-based).
     pub i: i32,
+    /// The last residue.
     pub j: i32,
+    /// The first model node.
     pub k: i32,
+    /// The last model node.
     pub m: i32,
+    /// For a cluster: the fraction of samples with a domain in it (0 for samples).
     pub prob: f32,
 }
 
+/// The sampled domains of one region and their clusters (`P7_SPENSEMBLE`).
 #[derive(Clone, Debug, Default)]
 pub struct SpEnsemble {
+    /// The number of samples added.
     pub nsamples: usize,
+    /// Every sampled domain, in the order added.
     pub sp: Vec<SpCoord>,
     assignment: Vec<usize>,
     /// Clusters kept, ordered by start.
     pub sigc: Vec<SpCoord>,
 }
 
+/// When two sampled domains link in one cluster (`link_spsamples`'s parameters).
 pub struct LinkParams {
+    /// The least overlap, as a fraction of the shorter (or longer) domain, on both the sequence
+    /// and the model (`min_overlap`, 0.8).
     pub min_overlap: f32,
+    /// Whether the overlap is a fraction of the shorter domain (`of_smaller`), else the longer.
     pub of_smaller: bool,
+    /// The most the domains' diagonals (start or end residue less node) may differ
+    /// (`max_diagdiff`, 4).
     pub max_diagdiff: i32,
 }
 
@@ -36,6 +56,10 @@ impl SpEnsemble {
     }
 
     /// `p7_spensemble_Add`: domain i..j (sequence), k..m (model) from sample `sampleidx`.
+    ///
+    /// # Panics
+    ///
+    /// If `sampleidx` skips ahead of the next sample (samples are added in order).
     pub fn add(&mut self, sampleidx: usize, i: i32, j: i32, k: i32, m: i32) {
         assert!(sampleidx <= self.nsamples, "sample index out of order");
         if sampleidx == self.nsamples {
