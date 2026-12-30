@@ -41,7 +41,8 @@ for tools that run HMMER's programs by name. mmhm doesn't add a command to make 
   run (the link's path), as Infernal's does.
 - The run log on stderr (start line, steps, summary) is off unless `-v` or `MM_LOG` asks for it,
   as Infernal writes nothing there when all goes well and tRNAscan-SE passes it on to the
-  terminal once per call. Warnings and errors are still written.
+  terminal once per call. Warnings and errors are still written; a failed run prints its error
+  line alone (`mmhm: error: ...`), without the run's `mmhm failed after ...` summary.
 - Output files start with mmhm's provenance line (`#mm {...}`), as they do for `mmhm cmsearch`;
   tRNAscan-SE skips it with the other comment lines. `MM_NO_PROVENANCE=1` leaves it out.
 

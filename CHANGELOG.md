@@ -55,6 +55,9 @@
   22-31% faster (1,000 Pfam seed alignments: 43.4 to 30.8 s on one thread; HMMER 117.7 s), and
   hmmsearch with long models 17-22%. hmmbuild's calibration scores its Forward samples 32 at a
   time, which costs `--dna` 10 MB more.
+- At the quiet level (`-q`, `MM_LOG=quiet`, and run through a link such as tRNAscan-SE's) a
+  failed run prints its error line alone, without the `mmhm failed after ...` summary. With
+  `--log FILE` the summary is still written, to stderr and the file.
 - mmhm-trnascan (`trnascan/`): tRNAscan-SE 2.0.12 ported to Rust, its Infernal searches run
   in-process on mmhm. It is a separate GPL-3.0-or-later crate, not published, and not in mmhm's
   package or binaries. In every Infernal-based mode its output files, messages and exit codes

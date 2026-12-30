@@ -1970,11 +1970,14 @@ fn log_level(log: &mmio::log::LogArgs) -> mmio::log::Level {
 fn main() -> ExitCode {
     let cli = Cli::parse_from(command_line());
     let info = cli.cmd.run_info();
+    let level = log_level(&cli.log);
+    // quiet with no run log file: a failure is the error line alone ([`quiet_fail`])
+    let error_alone = level == mmio::log::Level::Quiet && cli.log.file().is_none();
     // the start line now; the summary when `run` is dropped, or from run.fail / run.exit
     let run = match mmio::log::init(
         mmio::log::config!()
             .command(info.command)
-            .level(log_level(&cli.log))
+            .level(level)
             .log_file(cli.log.file())
             .threads(threads(info.cpu))
             .data_to_stdout(info.to_stdout)
@@ -2006,6 +2009,36 @@ fn main() -> ExitCode {
         }
         // the reader of stdout went away (`| head`): status 0, as every mm* tool
         Err(e) if e.contains("Broken pipe") => run.exit(0),
+        Err(e) if error_alone => quiet_fail(run, e),
         Err(e) => run.fail(e),
     }
+}
+
+/// A failed run at the quiet level (`-q`, `MM_LOG=quiet`, or run through a link) with no run
+/// log file: `mmhm: error: ...` alone, without mm-io's `mmhm failed after ...` summary, as
+/// Infernal's and HMMER's programs print the error alone and the tools that run them pass their
+/// stderr on. The line is mm-io's error line (`error:` in bold red on a terminal, unless
+/// `NO_COLOR` is set), and the status 1. With `--log FILE` the run ends through `Run::fail`, so
+/// the file keeps the failure's summary.
+fn quiet_fail(run: mmio::log::Run, err: impl std::fmt::Display) -> ExitCode {
+    use std::io::{IsTerminal, Write};
+    // dropping the guard would end the run log as done (quiet: nothing on stderr); nothing is
+    // left to flush, as a quiet run with no log file shows no progress
+    std::mem::forget(run);
+    let color = std::io::stderr().is_terminal()
+        && !cfg!(windows)
+        && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty());
+    let label = if color {
+        "\x1b[1;31merror:\x1b[0m"
+    } else {
+        "error:"
+    };
+    let msg = format!("{err:#}");
+    let mut s = String::new();
+    // each line of the message is an error line, as mm-io writes them; an empty message is one
+    for line in msg.lines().chain(msg.is_empty().then_some("")) {
+        s.push_str(&format!("mmhm: {label} {line}\n"));
+    }
+    let _ = std::io::stderr().write_all(s.as_bytes());
+    ExitCode::FAILURE
 }

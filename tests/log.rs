@@ -143,27 +143,58 @@ fn nhmmer_logs_at_every_level_with_the_same_table() {
     let _ = std::fs::remove_dir_all(&w);
 }
 
+/// A failed run: the summary (`mmhm failed after ...`) and the error at the normal and verbose
+/// levels; quiet (`-q`, `MM_LOG=quiet`) leaves the error line alone, as Infernal's and HMMER's
+/// programs print it (and tRNAscan-SE passes mmhm's stderr on through its links). With
+/// `--log FILE` a quiet run still ends with the summary, on stderr and in the file.
 #[test]
-fn a_failed_run_says_so_at_every_level() {
-    for flags in [&[][..], &["-q"][..]] {
+fn a_failed_run_says_so_and_quiet_leaves_the_error_alone() {
+    let missing = ["-o", "/dev/null", "models/MADE1.hmm", "nothere.fa"];
+    let error = "mmhm: error: nothere.fa: No such file";
+    for (env, flags) in [
+        (&[][..], &[][..]),
+        (&[], &["-v"]),
+        (&[("MM_LOG", "normal")], &[]),
+    ] {
         let mut args = vec!["nhmmer"];
         args.extend(flags);
-        args.extend(["-o", "/dev/null", "models/MADE1.hmm", "nothere.fa"]);
-        let o = mmhm(&[], &args);
-        assert_eq!(o.status.code(), Some(1), "{flags:?}");
+        args.extend(missing);
+        let o = mmhm(env, &args);
+        assert_eq!(o.status.code(), Some(1), "{env:?} {flags:?}");
         let err = stderr(&o);
         let lines: Vec<&str> = err.lines().collect();
         let n = lines.len();
-        assert!(n >= 2, "{flags:?}: {err}");
+        assert!(n >= 2, "{env:?} {flags:?}: {err}");
         assert!(lines[n - 2].starts_with("mmhm failed after "), "{err}");
-        assert!(
-            lines[n - 1].starts_with("mmhm: error: nothere.fa: No such file"),
-            "{err}"
-        );
-        if !flags.is_empty() {
-            assert_eq!(n, 2, "-q: the summary and the error only: {err}");
-        }
+        assert!(lines[n - 1].starts_with(error), "{err}");
     }
+    for (env, flags) in [(&[][..], &["-q"][..]), (&[("MM_LOG", "quiet")], &[])] {
+        let mut args = vec!["nhmmer"];
+        args.extend(flags);
+        args.extend(missing);
+        let o = mmhm(env, &args);
+        assert_eq!(o.status.code(), Some(1), "{env:?} {flags:?}");
+        let err = stderr(&o);
+        assert!(err.starts_with(error), "{env:?} {flags:?}: {err}");
+        assert_eq!(err.lines().count(), 1, "quiet: the error line alone: {err}");
+        assert!(err.ends_with('\n'), "{err:?}");
+    }
+    let w = tmpdir("log_quiet_fail");
+    let log = w.join("run.log");
+    let logs = log.to_str().unwrap();
+    let mut args = vec!["nhmmer", "-q", "--log", logs];
+    args.extend(missing);
+    let o = mmhm(&[], &args);
+    assert_eq!(o.status.code(), Some(1));
+    let err = stderr(&o);
+    let lines: Vec<&str> = err.lines().collect();
+    assert_eq!(lines.len(), 2, "-q --log: the summary and the error: {err}");
+    assert!(lines[0].starts_with("mmhm failed after "), "{err}");
+    assert!(lines[1].starts_with(error), "{err}");
+    let text = std::fs::read_to_string(&log).unwrap();
+    assert!(text.contains("mmhm failed after "), "{text}");
+    assert!(text.contains("error: nothere.fa: No such file"), "{text}");
+    let _ = std::fs::remove_dir_all(&w);
 }
 
 #[test]

@@ -128,7 +128,8 @@ fn a_link_is_its_subcommand() {
 }
 
 /// Bad arguments through a link: clap's error and usage, as `mmhm cmsearch` gives them (exit 2);
-/// a missing input: mmhm's error on stderr (exit 1), even with the run log quiet.
+/// a missing input: mmhm's error line alone on stderr (exit 1), as the run log is quiet: no start
+/// line and no `mmhm failed after ...` summary (tRNAscan-SE passes stderr on).
 #[test]
 fn errors_through_a_link() {
     let via = link("cmsearch")
@@ -152,12 +153,23 @@ fn errors_through_a_link() {
     assert_eq!(out.status.code(), Some(1));
     let err = text(&out.stderr);
     assert!(
-        err.contains("mmhm: error: argv0_missing.cm: No such file"),
+        err.starts_with("mmhm: error: argv0_missing.cm: No such file"),
         "{err}"
     );
+    assert_eq!(err.lines().count(), 1, "the error line alone: {err}");
+    // asked for (-v or MM_LOG), the run log is back, with the summary of the failure
+    let out = link("cmsearch")
+        .current_dir(dir)
+        .env("MM_LOG", "normal")
+        .args(["argv0_missing.cm", "argv0_missing.fa"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let err = text(&out.stderr);
+    assert!(err.contains("mmhm failed after "), "{err}");
     assert!(
-        !err.contains("started"),
-        "the start line in quiet mode: {err}"
+        err.contains("mmhm: error: argv0_missing.cm: No such file"),
+        "{err}"
     );
 }
 

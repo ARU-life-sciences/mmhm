@@ -107,7 +107,8 @@ N4 process ids in temp file names, and N5 the `User:` line of the `-l` log.
   `gaps.O_mid` and `emptyname.E`, where a sequence holds `-`. Infernal prints `Error: Parse
   failed (sequence file F):` / `Line 4: illegal character -`. mmhm prints `mmhm: error: F: line 4:
   illegal character '-' in sequence NAME`, preceded by an `mmhm failed after ...` summary even with
-  `MM_LOG=quiet`. The output files are identical.
+  `MM_LOG=quiet` (dropped since: a quiet failed run prints the error line alone). The output
+  files are identical.
 
 ## Not covered
 

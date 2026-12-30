@@ -112,7 +112,8 @@ mmhm [0:00:00] searched with 1 model: 5 hits reported
 mmhm done in 0.0s · CPU 0.0s · peak memory 13.6 MB
 ```
 
-`-q` (or `MM_LOG=quiet`) leaves only warnings and errors, plus the summary of a run that fails;
+`-q` (or `MM_LOG=quiet`) leaves only warnings and errors: a run that fails prints its error line
+alone, and with `--log FILE` the summary of the failure too;
 `-v` adds details such as where a scan's models came from, and `-vv` debug lines. `--log FILE`
 writes everything, with clock times, to FILE. A search that takes more than two seconds also shows
 its progress: through the sequence file that nhmmer, hmmscan and nhmmscan stream (a percentage,
