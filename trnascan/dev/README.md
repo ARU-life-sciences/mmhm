@@ -62,7 +62,16 @@ python3 trnascan/dev/mutants.py COPY_OF_WORKSPACE      # as a job, MMHM_TRNASCAN
 
 Twelve one-line bugs in the port (the stats bar, Perl's `$!`, `--match`, legacy refusal,
 Infernal's parse error, substr, the mito anticodon search, cmscan order, name-key escaping);
-each must make `cargo test` fail. It edits the copy, not the working tree.
+each should make `cargo test` fail. It edits the copy, not the working tree. Touch the copy's
+sources after copying them with their times (rsync -a), or cargo may test a stale build.
+Last result: 10 caught. M01 survives because it is equivalent (the loop sets the flag for every
+isotype anyway); M11 (the end-of-file `$!` of the first-pass file) changes no corpus case.
+
+## Benchmark
+
+`dev/bench.sh` times tRNAscan-SE on Infernal, tRNAscan-SE through links to mmhm, and
+mmhm-trnascan on six inputs at 1 and 4 threads; its header says what it needs. Run it as one
+4-core job, so all three share a node.
 
 ## Profiling
 
