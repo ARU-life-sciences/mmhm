@@ -40,9 +40,13 @@ fn ncmp(a: &[u8], b: &[u8]) -> Ordering {
 /// `sort_by_tRNAscanSE_output` of IntResultFile.pm
 pub fn cmp_output(a: &Idx, b: &Idx) -> Ordering {
     if (a.strand == b.strand && a.strand == b"+") || a.strand != b.strand {
-        ncmp(&a.ordered, &b.ordered).then(a.strand.cmp(&b.strand)).then(ncmp(&a.start, &b.start))
+        ncmp(&a.ordered, &b.ordered)
+            .then(a.strand.cmp(&b.strand))
+            .then(ncmp(&a.start, &b.start))
     } else if a.strand == b.strand && a.strand == b"-" {
-        ncmp(&a.ordered, &b.ordered).then(b.strand.cmp(&a.strand)).then(ncmp(&b.end, &a.end))
+        ncmp(&a.ordered, &b.ordered)
+            .then(b.strand.cmp(&a.strand))
+            .then(ncmp(&b.end, &a.end))
     } else {
         Ordering::Equal
     }
@@ -68,7 +72,9 @@ pub fn trna_line(t: &Trna) -> B {
     tab(&mut o);
     put_i(&mut o, t.end);
     tab(&mut o);
-    for f in [&t.strand, &t.start2, &t.end2, &t.strand2, &t.start3, &t.end3, &t.strand3] {
+    for f in [
+        &t.strand, &t.start2, &t.end2, &t.strand2, &t.start3, &t.end3, &t.strand3,
+    ] {
         o.extend_from_slice(f);
         tab(&mut o);
     }
@@ -141,7 +147,11 @@ fn pair(s: &[u8]) -> Option<(i64, i64)> {
     let d = memchr::memchr(b'-', s)?;
     let (a, b) = (&s[..d], &s[d + 1..]);
     let digits = |x: &[u8]| !x.is_empty() && x.iter().all(u8::is_ascii_digit);
-    if digits(a) && digits(b) { Some((num(a) as i64, num(b) as i64)) } else { None }
+    if digits(a) && digits(b) {
+        Some((num(a) as i64, num(b) as i64))
+    } else {
+        None
+    }
 }
 
 /// `get_tRNA` of a line.
@@ -244,7 +254,9 @@ impl IntResults {
 
     fn data_lines(&self) -> Vec<(usize, Vec<B>)> {
         let mut v = Vec::new();
-        let Some((_, mut pos)) = line_at(&self.text, 0) else { return v };
+        let Some((_, mut pos)) = line_at(&self.text, 0) else {
+            return v;
+        };
         while let Some((line, next)) = line_at(&self.text, pos) {
             v.push((pos, split_byte(line, b'\t', false)));
             pos = next;
@@ -257,7 +269,11 @@ impl IntResults {
         let mut idx: Vec<Idx> = self
             .data_lines()
             .into_iter()
-            .map(|(pos, c)| Idx { pos, id: c.get(3).cloned().unwrap_or_default(), ..Idx::default() })
+            .map(|(pos, c)| Idx {
+                pos,
+                id: c.get(3).cloned().unwrap_or_default(),
+                ..Idx::default()
+            })
             .collect();
         idx.sort_by(|a, b| a.id.cmp(&b.id));
         self.indexes = idx;
@@ -270,7 +286,14 @@ impl IntResults {
             .into_iter()
             .map(|(pos, c)| {
                 let col = |i: usize| c.get(i).cloned().unwrap_or_default();
-                Idx { pos, strand: col(6), ordered: col(1), start: col(4), end: col(5), id: B::new() }
+                Idx {
+                    pos,
+                    strand: col(6),
+                    ordered: col(1),
+                    start: col(4),
+                    end: col(5),
+                    id: B::new(),
+                }
             })
             .collect();
         idx.sort_by(cmp_output);
@@ -279,7 +302,8 @@ impl IntResults {
 
     /// `sort_records("bed_output")`
     pub fn sort_bed(&mut self) {
-        self.indexes.sort_by(|a, b| ncmp(&a.ordered, &b.ordered).then(ncmp(&a.start, &b.start)));
+        self.indexes
+            .sort_by(|a, b| ncmp(&a.ordered, &b.ordered).then(ncmp(&a.start, &b.start)));
     }
 
     /// `bsearch_tRNAscan_id`: the index entry, or -1.

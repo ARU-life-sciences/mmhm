@@ -11,8 +11,8 @@ pub const UNDEF_ANTICODON: &[u8] = b"NNN";
 pub const UNDEF_ISOTYPE: &[u8] = b"Undet";
 
 pub const ISOTYPES: &[&str] = &[
-    "Ala", "Gly", "Pro", "Thr", "Val", "Ser", "Arg", "Leu", "Phe", "Asn", "Lys", "Asp", "Glu", "His",
-    "Gln", "Ile", "Met", "Tyr", "Supres", "Cys", "Trp", "SelCys",
+    "Ala", "Gly", "Pro", "Thr", "Val", "Ser", "Arg", "Leu", "Phe", "Asn", "Lys", "Asp", "Glu",
+    "His", "Gln", "Ile", "Met", "Tyr", "Supres", "Cys", "Trp", "SelCys",
 ];
 
 /// `ac_list`: the anticodons shown for each isotype, `&nbsp` for a blank column.
@@ -216,7 +216,14 @@ impl GeneticCode {
 
     /// `get_tRNA_type`: the isotype an anticodon decodes. `None` is Perl's undef (an anticodon
     /// with characters the table lacks).
-    pub fn trna_type(&self, ac: &[u8], cm_file: &[u8], pselc: &[u8], eselc: &[u8], model: &[u8]) -> Option<B> {
+    pub fn trna_type(
+        &self,
+        ac: &[u8],
+        cm_file: &[u8],
+        pselc: &[u8],
+        eselc: &[u8],
+        model: &[u8],
+    ) -> Option<B> {
         if ac == UNDEF_ANTICODON {
             return Some(UNDEF_ISOTYPE.to_vec());
         }
@@ -259,12 +266,33 @@ mod tests {
     #[test]
     fn standard_table() {
         let g = GeneticCode::read(None).unwrap();
-        assert_eq!(g.trna_type(b"TGC", b"x", b"", b"", b"Domain"), Some(b"Ala".to_vec()));
-        assert_eq!(g.trna_type(b"TCA", b"x", b"", b"", b"Domain"), Some(b"Sup".to_vec()));
-        assert_eq!(g.trna_type(b"TCA", b"x", b"", b"", b"SeC"), Some(b"SeC".to_vec()));
-        assert_eq!(g.trna_type(b"NNN", b"x", b"", b"", b"Domain"), Some(b"Undet".to_vec()));
-        assert_eq!(g.trna_type(b"TCN", b"x", b"", b"", b"Domain"), Some(b"Undet".to_vec()));
-        assert_eq!(g.trna_type(b"GCN", b"x", b"", b"", b"Domain"), Some(b"Undet".to_vec()));
-        assert_eq!(g.trna_type(b"NGC", b"x", b"", b"", b"Domain"), Some(b"Ala".to_vec()));
+        assert_eq!(
+            g.trna_type(b"TGC", b"x", b"", b"", b"Domain"),
+            Some(b"Ala".to_vec())
+        );
+        assert_eq!(
+            g.trna_type(b"TCA", b"x", b"", b"", b"Domain"),
+            Some(b"Sup".to_vec())
+        );
+        assert_eq!(
+            g.trna_type(b"TCA", b"x", b"", b"", b"SeC"),
+            Some(b"SeC".to_vec())
+        );
+        assert_eq!(
+            g.trna_type(b"NNN", b"x", b"", b"", b"Domain"),
+            Some(b"Undet".to_vec())
+        );
+        assert_eq!(
+            g.trna_type(b"TCN", b"x", b"", b"", b"Domain"),
+            Some(b"Undet".to_vec())
+        );
+        assert_eq!(
+            g.trna_type(b"GCN", b"x", b"", b"", b"Domain"),
+            Some(b"Undet".to_vec())
+        );
+        assert_eq!(
+            g.trna_type(b"NGC", b"x", b"", b"", b"Domain"),
+            Some(b"Ala".to_vec())
+        );
     }
 }

@@ -111,24 +111,82 @@ pub struct Cmd {
 /// `exec_cmsearch`'s options for `scan_flag` (cmscan's for flags 0-4, `exec_cmscan`).
 /// `score_cutoff` is added as `-T` (when at most 10) for the flags other than 3, 5 and 7, and
 /// only by cmsearch.
-pub fn cmd(scan_flag: i32, fp_cutoff: &[u8], bhb_cutoff: &[u8], score_cutoff: Option<&[u8]>, threads: i64) -> Cmd {
+pub fn cmd(
+    scan_flag: i32,
+    fp_cutoff: &[u8],
+    bhb_cutoff: &[u8],
+    score_cutoff: Option<&[u8]>,
+    threads: i64,
+) -> Cmd {
     let s = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
     let (mut text, strategy, toponly, notrunc, mut t, notextw) = match scan_flag {
-        1 => ("-g --mid --notrunc".to_string(), Strategy::Mid(0.02), false, true, None, false),
-        2 => ("-g --mid --toponly --notrunc".to_string(), Strategy::Mid(0.02), true, true, None, false),
-        3 => (format!("-g --mid --notrunc -T {}", s(fp_cutoff)), Strategy::Mid(0.02), false, true, Some(num(fp_cutoff)), false),
-        4 => ("-g --nohmm --notrunc".to_string(), Strategy::NoHmm, false, true, None, false),
+        1 => (
+            "-g --mid --notrunc".to_string(),
+            Strategy::Mid(0.02),
+            false,
+            true,
+            None,
+            false,
+        ),
+        2 => (
+            "-g --mid --toponly --notrunc".to_string(),
+            Strategy::Mid(0.02),
+            true,
+            true,
+            None,
+            false,
+        ),
+        3 => (
+            format!("-g --mid --notrunc -T {}", s(fp_cutoff)),
+            Strategy::Mid(0.02),
+            false,
+            true,
+            Some(num(fp_cutoff)),
+            false,
+        ),
+        4 => (
+            "-g --nohmm --notrunc".to_string(),
+            Strategy::NoHmm,
+            false,
+            true,
+            None,
+            false,
+        ),
         5 => (
-            format!("-g --max --toponly --notrunc --notextw -T {}", s(bhb_cutoff)),
+            format!(
+                "-g --max --toponly --notrunc --notextw -T {}",
+                s(bhb_cutoff)
+            ),
             Strategy::Max,
             true,
             true,
             Some(num(bhb_cutoff)),
             true,
         ),
-        6 => ("-g --toponly --notextw".to_string(), Strategy::Default, true, false, None, true),
-        7 => ("-g --max --toponly --notrunc --notextw -T 0".to_string(), Strategy::Max, true, true, Some(0.0), true),
-        _ => ("-g --nohmm --toponly --notrunc".to_string(), Strategy::NoHmm, true, true, None, false),
+        6 => (
+            "-g --toponly --notextw".to_string(),
+            Strategy::Default,
+            true,
+            false,
+            None,
+            true,
+        ),
+        7 => (
+            "-g --max --toponly --notrunc --notextw -T 0".to_string(),
+            Strategy::Max,
+            true,
+            true,
+            Some(0.0),
+            true,
+        ),
+        _ => (
+            "-g --nohmm --toponly --notrunc".to_string(),
+            Strategy::NoHmm,
+            true,
+            true,
+            None,
+            false,
+        ),
     };
     if let Some(sc) = score_cutoff
         && scan_flag != 3
@@ -153,7 +211,11 @@ pub fn cmd(scan_flag: i32, fp_cutoff: &[u8], bhb_cutoff: &[u8], score_cutoff: Op
         trunc: strategy.hmm() && !notrunc,
         ..d
     };
-    Cmd { opts, notextw, text }
+    Cmd {
+        opts,
+        notextw,
+        text,
+    }
 }
 
 #[derive(Default)]
@@ -181,7 +243,11 @@ impl Engine {
         let mut v = Vec::new();
         for raw in raws {
             let c = configure(&raw, Mode::Glocal, b).map_err(|e| e.to_string())?;
-            v.push(Model { raw, c, cache: SearchCache::default() });
+            v.push(Model {
+                raw,
+                c,
+                cache: SearchCache::default(),
+            });
         }
         let m = Arc::new(v);
         self.models.insert(key, m.clone());
@@ -191,22 +257,42 @@ impl Engine {
     /// cmsearch of the models of `cm_path` against the FASTA text `fasta`: from "Hit
     /// alignments:" to the start of the pipeline statistics, for each model.
     /// On failure, what Infernal's cmsearch would print on stderr.
-    pub fn cmsearch(&mut self, cm_path: &[u8], c: &Cmd, fasta: &[u8], seq_path: &[u8]) -> Result<B, B> {
+    pub fn cmsearch(
+        &mut self,
+        cm_path: &[u8],
+        c: &Cmd,
+        fasta: &[u8],
+        seq_path: &[u8],
+    ) -> Result<B, B> {
         if let Some(m) = easel_fasta_error(fasta) {
             // cm_Fail("Parse failed (sequence file %s):\n%s\n", ...)
-            return Err(cat(&[b"\nError: Parse failed (sequence file ", seq_path, b"):\n", &m, b"\n\n"]));
+            return Err(cat(&[
+                b"\nError: Parse failed (sequence file ",
+                seq_path,
+                b"):\n",
+                &m,
+                b"\n\n",
+            ]));
         }
         let fail = |e: String| cat(&[b"\nError: ", e.as_bytes(), b"\n\n"]);
         let seqs = parse_fasta(fasta, Alphabet::Rna).map_err(fail)?;
         if seqs.is_empty() {
-            return Err(cat(&[b"\nError: Sequence file ", seq_path, b" is empty or misformatted\n\n"]));
+            return Err(cat(&[
+                b"\nError: Sequence file ",
+                seq_path,
+                b" is empty or misformatted\n\n",
+            ]));
         }
         let models = self.models(cm_path, c.opts.strategy).map_err(fail)?;
         let lens: Vec<usize> = seqs.iter().map(|s| s.dsq.len()).collect();
-        let lay = Layout { textw: if c.notextw { 0 } else { 120 }, show_acc: false };
+        let lay = Layout {
+            textw: if c.notextw { 0 } else { 120 },
+            show_acc: false,
+        };
         let mut text = String::new();
         for m in models.iter() {
-            let res = cmsearch_cached(&m.cache, &m.raw, &m.c, &seqs, &c.opts).map_err(|e| fail(e.to_string()))?;
+            let res = cmsearch_cached(&m.cache, &m.raw, &m.c, &seqs, &c.opts)
+                .map_err(|e| fail(e.to_string()))?;
             report::hit_alignments(&mut text, &res, &res.ali, &seqs, &lens, lay);
             text.push_str("\n\nInternal CM pipeline statistics summary:\n");
         }
@@ -216,15 +302,31 @@ impl Engine {
     /// cmscan of the FASTA text `fasta` against the models of `db_path`: its `--tblout
     /// --fmt 2` data lines.
     /// On failure, what Infernal's cmscan would print on stderr.
-    pub fn cmscan_tblout(&mut self, db_path: &[u8], c: &Cmd, fasta: &[u8], seq_path: &[u8]) -> Result<B, B> {
+    pub fn cmscan_tblout(
+        &mut self,
+        db_path: &[u8],
+        c: &Cmd,
+        fasta: &[u8],
+        seq_path: &[u8],
+    ) -> Result<B, B> {
         if let Some(m) = easel_fasta_error(fasta) {
             // esl_fatal("Parse failed (sequence file %s):\n%s\n", ...)
-            return Err(cat(&[b"Parse failed (sequence file ", seq_path, b"):\n", &m, b"\n\n"]));
+            return Err(cat(&[
+                b"Parse failed (sequence file ",
+                seq_path,
+                b"):\n",
+                &m,
+                b"\n\n",
+            ]));
         }
         let fail = |e: String| cat(&[b"\nError: ", e.as_bytes(), b"\n\n"]);
         let seqs = parse_fasta(fasta, Alphabet::Rna).map_err(fail)?;
         if seqs.is_empty() {
-            return Err(cat(&[b"\nError: Sequence file ", seq_path, b" is empty or misformatted\n\n"]));
+            return Err(cat(&[
+                b"\nError: Sequence file ",
+                seq_path,
+                b" is empty or misformatted\n\n",
+            ]));
         }
         let models = self.models(db_path, c.opts.strategy).map_err(fail)?;
         let targets: Vec<Target> = models
@@ -242,17 +344,32 @@ impl Engine {
         let opts_for = |sq: &Seq| {
             let n = sq.dsq.len() as i64;
             let mut o = c.opts.clone();
-            o.z = Some(nmodels * if !c.opts.bottom || !c.opts.top { n } else { 2 * n });
+            o.z = Some(
+                nmodels
+                    * if !c.opts.bottom || !c.opts.top {
+                        n
+                    } else {
+                        2 * n
+                    },
+            );
             o
         };
         // every sequence against every model, on the thread pool; then each sequence's hits in
         // order, as cmscan reports them
-        let pairs: Vec<(usize, usize)> = (0..seqs.len()).flat_map(|q| (0..models.len()).map(move |m| (q, m))).collect();
+        let pairs: Vec<(usize, usize)> = (0..seqs.len())
+            .flat_map(|q| (0..models.len()).map(move |m| (q, m)))
+            .collect();
         let mut found = pairs
             .par_iter()
             .map(|&(q, mi)| {
                 let m = &models[mi];
-                cmsearch_cached(&m.cache, &m.raw, &m.c, std::slice::from_ref(&seqs[q]), &opts_for(&seqs[q]))
+                cmsearch_cached(
+                    &m.cache,
+                    &m.raw,
+                    &m.c,
+                    std::slice::from_ref(&seqs[q]),
+                    &opts_for(&seqs[q]),
+                )
             })
             .collect::<Vec<_>>()
             .into_iter();
@@ -261,11 +378,25 @@ impl Engine {
             let o = opts_for(sq);
             let mut results = Vec::with_capacity(models.len());
             for _ in 0..models.len() {
-                results.push(found.next().expect("one result a pair").map_err(|e| fail(e.to_string()))?);
+                results.push(
+                    found
+                        .next()
+                        .expect("one result a pair")
+                        .map_err(|e| fail(e.to_string()))?,
+                );
             }
             let n = sq.dsq.len() as i64;
-            let (qh, _tot) = cmscan::collect(results, &targets, n, false, glocal, o.trunc || o.anytrunc, false);
-            cmscan::tabular2(&mut out, &sq.name, &qh, &targets, &[], qi == 0, false).map_err(|e| fail(e.to_string()))?;
+            let (qh, _tot) = cmscan::collect(
+                results,
+                &targets,
+                n,
+                false,
+                glocal,
+                o.trunc || o.anytrunc,
+                false,
+            );
+            cmscan::tabular2(&mut out, &sq.name, &qh, &targets, &[], qi == 0, false)
+                .map_err(|e| fail(e.to_string()))?;
         }
         Ok(out.into_bytes())
     }
@@ -279,11 +410,26 @@ mod tests {
     #[test]
     fn easel_fasta_errors() {
         assert_eq!(easel_fasta_error(b">a d\nACGU\nAC\n"), None);
-        assert_eq!(easel_fasta_error(b">a\nACGT\nAC-G\n").unwrap(), b"Line 3: illegal character -");
-        assert_eq!(easel_fasta_error(b">a\nACGT\n>b x\nAC\n-G\n").unwrap(), b"Line 5: illegal character -");
-        assert_eq!(easel_fasta_error(b"> \nACGT\n").unwrap(), b"Line 1: no FASTA name found");
-        assert_eq!(easel_fasta_error(b">a\nAC\n>\nAC\n").unwrap(), b"Line 3: no FASTA name found");
+        assert_eq!(
+            easel_fasta_error(b">a\nACGT\nAC-G\n").unwrap(),
+            b"Line 3: illegal character -"
+        );
+        assert_eq!(
+            easel_fasta_error(b">a\nACGT\n>b x\nAC\n-G\n").unwrap(),
+            b"Line 5: illegal character -"
+        );
+        assert_eq!(
+            easel_fasta_error(b"> \nACGT\n").unwrap(),
+            b"Line 1: no FASTA name found"
+        );
+        assert_eq!(
+            easel_fasta_error(b">a\nAC\n>\nAC\n").unwrap(),
+            b"Line 3: no FASTA name found"
+        );
         assert_eq!(easel_fasta_error(b">a\nAC.GT*NRY\n"), None);
-        assert_eq!(easel_fasta_error(b">a\nAC\xc3G\n").unwrap(), b"Line 2: non-ASCII character \xc3 in sequence");
+        assert_eq!(
+            easel_fasta_error(b">a\nAC\xc3G\n").unwrap(),
+            b"Line 2: non-ASCII character \xc3 in sequence"
+        );
     }
 }

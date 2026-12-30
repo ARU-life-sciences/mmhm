@@ -73,7 +73,10 @@ impl Default for Io {
 
 impl Io {
     pub fn new() -> Io {
-        Io { stdout: B::new(), vfs: HashMap::new() }
+        Io {
+            stdout: B::new(),
+            vfs: HashMap::new(),
+        }
     }
 
     /// Print to standard output.
@@ -100,14 +103,23 @@ impl Io {
 
     fn open(&mut self, name: &[u8], append: bool) -> std::io::Result<Fh> {
         if name == b"-" {
-            return Ok(Fh { dest: Dest::Stdout, buf: B::new() });
+            return Ok(Fh {
+                dest: Dest::Stdout,
+                buf: B::new(),
+            });
         }
         let f = if append {
-            OpenOptions::new().append(true).create(true).open(path(name))?
+            OpenOptions::new()
+                .append(true)
+                .create(true)
+                .open(path(name))?
         } else {
             File::create(path(name))?
         };
-        Ok(Fh { dest: Dest::Disk(f), buf: B::new() })
+        Ok(Fh {
+            dest: Dest::Disk(f),
+            buf: B::new(),
+        })
     }
 
     /// `open_for_append`
@@ -122,7 +134,8 @@ impl Io {
 
     /// `open_for_write`
     pub fn open_write(&mut self, name: &[u8]) -> Result<Fh, Die> {
-        self.open(name, false).map_err(|e| Die::new(unable_write(name), errno(&e)))
+        self.open(name, false)
+            .map_err(|e| Die::new(unable_write(name), errno(&e)))
     }
 
     /// The log's `open_file` (">FILE"; its message has one space before "Aborting").
@@ -163,7 +176,10 @@ impl Io {
     }
 
     pub fn tmp_append(&mut self, name: &[u8], b: &[u8]) {
-        self.vfs.entry(name.to_vec()).or_default().extend_from_slice(b);
+        self.vfs
+            .entry(name.to_vec())
+            .or_default()
+            .extend_from_slice(b);
     }
 
     pub fn tmp(&self, name: &[u8]) -> &[u8] {

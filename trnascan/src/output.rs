@@ -117,7 +117,11 @@ pub fn tab_line(o: &Opts, get_hmm_score: bool, t: &mut Trna, w_name: usize, w_le
     let mut r = ljust(&t.seqname, w_name);
     r.push(b'\t');
     r.extend_from_slice(format!("{}\t", t.id).as_bytes());
-    let (a, b) = if t.strand == b"+" { (t.start, t.end) } else { (t.end, t.start) };
+    let (a, b) = if t.strand == b"+" {
+        (t.start, t.end)
+    } else {
+        (t.end, t.start)
+    };
     r.extend_from_slice(&ljust_int(a, w_len));
     r.push(b'\t');
     r.extend_from_slice(&ljust_int(b, w_len));
@@ -135,8 +139,14 @@ pub fn tab_line(o: &Opts, get_hmm_score: bool, t: &mut Trna, w_name: usize, w_le
         r.extend_from_slice(b"0\t0");
     } else {
         let plus = t.strand == b"+";
-        let s: Vec<String> = its.iter().map(|i| if plus { i.start } else { i.end }.to_string()).collect();
-        let e: Vec<String> = its.iter().map(|i| if plus { i.end } else { i.start }.to_string()).collect();
+        let s: Vec<String> = its
+            .iter()
+            .map(|i| if plus { i.start } else { i.end }.to_string())
+            .collect();
+        let e: Vec<String> = its
+            .iter()
+            .map(|i| if plus { i.end } else { i.start }.to_string())
+            .collect();
         r.extend_from_slice(s.join(",").as_bytes());
         r.push(b'\t');
         r.extend_from_slice(e.join(",").as_bytes());
@@ -144,7 +154,14 @@ pub fn tab_line(o: &Opts, get_hmm_score: bool, t: &mut Trna, w_name: usize, w_le
     r.push(b'\t');
     r.extend_from_slice(&t.score);
     if get_hmm_score {
-        r.extend_from_slice(format!("\t{}\t{}", fixed(num(&t.hmm_score), 2), fixed(num(&t.ss_score), 2)).as_bytes());
+        r.extend_from_slice(
+            format!(
+                "\t{}\t{}",
+                fixed(num(&t.hmm_score), 2),
+                fixed(num(&t.ss_score), 2)
+            )
+            .as_bytes(),
+        );
     }
     if o.save_source {
         r.push(b'\t');
@@ -176,15 +193,26 @@ pub fn tab_line(o: &Opts, get_hmm_score: bool, t: &mut Trna, w_name: usize, w_le
                     n.push(b',');
                 }
             };
-            if (o.euk_mode() || o.bact_mode() || o.arch_mode()) && !o.no_isotype && !model.is_empty() && t.isotype != UNDEF_ISOTYPE && model != t.isotype {
+            if (o.euk_mode() || o.bact_mode() || o.arch_mode())
+                && !o.no_isotype
+                && !model.is_empty()
+                && t.isotype != UNDEF_ISOTYPE
+                && model != t.isotype
+            {
                 let m = model.as_slice();
                 let iso = t.isotype.as_slice();
                 let skip = (matches!(m, b"iMet" | b"fMet" | b"Ile2") && iso == b"Met")
-                    || (matches!(m, b"LeuTAA" | b"LeuTAG") && (iso == b"Leu" || iso == b"Undet") && typ == b"mito")
-                    || (matches!(m, b"SerGCT" | b"SerTGA") && (iso == b"Ser" || iso == b"Undet") && typ == b"mito");
+                    || (matches!(m, b"LeuTAA" | b"LeuTAG")
+                        && (iso == b"Leu" || iso == b"Undet")
+                        && typ == b"mito")
+                    || (matches!(m, b"SerGCT" | b"SerTGA")
+                        && (iso == b"Ser" || iso == b"Undet")
+                        && typ == b"mito");
                 if !skip {
                     sep(&mut note);
-                    note.extend_from_slice(format!("IPD:{}", fixed(num(&iso_score) - num(&score), 2)).as_bytes());
+                    note.extend_from_slice(
+                        format!("IPD:{}", fixed(num(&iso_score) - num(&score), 2)).as_bytes(),
+                    );
                 }
             }
             if t.is_trunc() {
@@ -211,7 +239,11 @@ pub fn tab_line(o: &Opts, get_hmm_score: bool, t: &mut Trna, w_name: usize, w_le
         if !t.category.is_empty() && o.detail {
             note = replace_all(&t.category, b"mito_", b"");
             if !t.note.is_empty() {
-                note.push(if t.note.first() == Some(&b'(') { b' ' } else { b';' });
+                note.push(if t.note.first() == Some(&b'(') {
+                    b' '
+                } else {
+                    b';'
+                });
                 note.extend_from_slice(&t.note);
             }
         } else if !t.note.is_empty() && o.detail {
@@ -246,7 +278,11 @@ pub fn all_struct(o: &Opts, get_hmm_score: bool, t: &mut Trna) -> B {
     let _ = t.highest_score_model();
     let plus = t.strand == b"+";
     let mut b = cat(&[&t.seqname, format!(".trna{} ", t.id).as_bytes()]);
-    let (a, e) = if plus { (t.start, t.end) } else { (t.end, t.start) };
+    let (a, e) = if plus {
+        (t.start, t.end)
+    } else {
+        (t.end, t.start)
+    };
     b.extend_from_slice(format!("({a}-{e})\tLength: {seqlen} bp\nType: ").as_bytes());
     b.extend_from_slice(&t.isotype);
     b.push(b'\t');
@@ -262,7 +298,11 @@ pub fn all_struct(o: &Opts, get_hmm_score: bool, t: &mut Trna) -> B {
     if t.anticodon == UNDEF_ANTICODON {
         b.extend_from_slice(b"0-0 (0-0)\t");
     } else {
-        let acs: Vec<(i64, i64)> = t.ac_pos.iter().map(|a| (a.borrow().rel_start, a.borrow().rel_end)).collect();
+        let acs: Vec<(i64, i64)> = t
+            .ac_pos
+            .iter()
+            .map(|a| (a.borrow().rel_start, a.borrow().rel_end))
+            .collect();
         let rel: Vec<String> = acs.iter().map(|(s, e)| format!("{s}-{e}")).collect();
         b.extend_from_slice(rel.join(",").as_bytes());
         for (i, (s, _)) in acs.iter().enumerate() {
@@ -302,7 +342,12 @@ pub fn all_struct(o: &Opts, get_hmm_score: bool, t: &mut Trna) -> B {
             line.extend_from_slice(b": ");
         }
         line.extend_from_slice(
-            format!("HMM Sc={}\tSec struct Sc={}", fixed(num(&t.hmm_score), 2), fixed(num(&t.ss_score), 2)).as_bytes(),
+            format!(
+                "HMM Sc={}\tSec struct Sc={}",
+                fixed(num(&t.hmm_score), 2),
+                fixed(num(&t.ss_score), 2)
+            )
+            .as_bytes(),
         );
     }
     if o.mito_mode() {
@@ -314,7 +359,11 @@ pub fn all_struct(o: &Opts, get_hmm_score: bool, t: &mut Trna) -> B {
                 *c = c.to_ascii_uppercase();
             }
             if !t.note.is_empty() {
-                n.push(if t.note.first() == Some(&b'(') { b' ' } else { b';' });
+                n.push(if t.note.first() == Some(&b'(') {
+                    b' '
+                } else {
+                    b';'
+                });
                 n.extend_from_slice(&t.note);
             }
             line.extend_from_slice(b"Note: ");
@@ -372,7 +421,11 @@ pub fn trna_fasta(t: &Trna) -> B {
         format!(") {} bp Sc: ", t.seq.len()).as_bytes(),
         &t.score,
     ]);
-    b.extend_from_slice(if t.is_pseudo() { b" Possible pseudogene\n" } else { b"\n" });
+    b.extend_from_slice(if t.is_pseudo() {
+        b" Possible pseudogene\n"
+    } else {
+        b"\n"
+    });
     for c in t.seq.chunks(60) {
         b.extend_from_slice(&uc(c));
         b.push(b'\n');
@@ -397,9 +450,20 @@ fn acedb(o: &Opts, one_let: Option<&B>, t: &Trna) -> B {
     let its = introns(t);
     if let Some(i) = its.first() {
         b.extend_from_slice(format!("Source_Exons\t1 {}\n", i.rel_start - 1).as_bytes());
-        b.extend_from_slice(format!("Source_Exons\t{} {}\n", i.rel_end + 1, (t.end - t.start).abs() + 1).as_bytes());
+        b.extend_from_slice(
+            format!(
+                "Source_Exons\t{} {}\n",
+                i.rel_end + 1,
+                (t.end - t.start).abs() + 1
+            )
+            .as_bytes(),
+        );
     }
-    b.extend_from_slice(&cat(&[b"Brief_identification tRNA-", &t.isotype, b"\nTranscript tRNA \""]));
+    b.extend_from_slice(&cat(&[
+        b"Brief_identification tRNA-",
+        &t.isotype,
+        b"\nTranscript tRNA \"",
+    ]));
     if o.output_codon {
         b.extend_from_slice(&rev_comp_seq(&t.anticodon));
     } else {
@@ -434,16 +498,27 @@ fn acedb(o: &Opts, one_let: Option<&B>, t: &Trna) -> B {
 /// isotype changed.
 fn met_isotype(t: &mut Trna) -> bool {
     let (typ, model, score, _) = t.highest_score_model();
-    if t.isotype == b"Met" && typ == b"cyto" && matches!(model.as_slice(), b"iMet" | b"fMet" | b"Ile2") {
+    if t.isotype == b"Met"
+        && typ == b"cyto"
+        && matches!(model.as_slice(), b"iMet" | b"fMet" | b"Ile2")
+    {
         t.isotype = model;
         return true;
     }
-    if t.isotype == b"Met" && typ == b"cyto" && !matches!(model.as_slice(), b"Met" | b"iMet" | b"fMet") {
+    if t.isotype == b"Met"
+        && typ == b"cyto"
+        && !matches!(model.as_slice(), b"Met" | b"iMet" | b"fMet")
+    {
         t.sort_models_by_name();
         let (_, met, _) = t.model_hit(b"cyto", &t.isotype.clone());
         let (_, ile2, _) = t.model_hit(b"cyto", b"Ile2");
         let (met, ile2, score) = (num(&met), num(&ile2), num(&score));
-        if ile2 > 0.0 && met > 0.0 && score - ile2 <= 5.0 && ile2 - met >= 5.0 && num(&t.score) > 50.0 {
+        if ile2 > 0.0
+            && met > 0.0
+            && score - ile2 <= 5.0
+            && ile2 - met >= 5.0
+            && num(&t.score) > 50.0
+        {
             t.isotype = b"Ile2".to_vec();
             return true;
         }
@@ -488,7 +563,11 @@ impl Run {
     }
 
     fn isotype_line(&self, cyto: &BTreeSet<B>, mito: &BTreeSet<B>, t: &mut Trna) -> B {
-        let mut b = cat(&[&t.seqname, format!(".trna{}\t", t.id).as_bytes(), &t.isotype]);
+        let mut b = cat(&[
+            &t.seqname,
+            format!(".trna{}\t", t.id).as_bytes(),
+            &t.isotype,
+        ]);
         t.sort_models_by_name();
         for m in cyto {
             let (model, score, _) = t.model_hit(b"cyto", m);
@@ -519,7 +598,10 @@ impl Run {
         let mut iso_fh: Option<Fh> = None;
         let mut ss_fh: Option<Fh> = None;
         if !self.opts.isotype_specific_file.is_empty() {
-            iso_fh = Some(self.io.open_append(&self.opts.isotype_specific_file.clone())?);
+            iso_fh = Some(
+                self.io
+                    .open_append(&self.opts.isotype_specific_file.clone())?,
+            );
         }
         if self.opts.save_all_struct {
             ss_fh = Some(self.io.open_append(&self.opts.all_struct_file.clone())?);
@@ -563,14 +645,25 @@ impl Run {
                 self.max_seq_name_width = (t.src_seqid.len() + 1).max(8);
                 self.max_seq_len_width = t.src_seqlen.to_string().len();
             }
-            let line = tab_line(&self.opts, get_hmm, &mut t, self.max_seq_name_width, self.max_seq_len_width);
+            let line = tab_line(
+                &self.opts,
+                get_hmm,
+                &mut t,
+                self.max_seq_name_width,
+                self.max_seq_len_width,
+            );
             self.cm.tab_results.push(line.clone());
             if self.opts.ace_output {
                 let b = acedb(&self.opts, self.gc.one_let.get(&t.isotype), &t);
                 self.io.write(&mut out_fh, &b);
             } else {
                 if !(self.opts.brief_output || self.printed_header) {
-                    let h = results_header(&self.opts, get_hmm, self.max_seq_name_width, self.max_seq_len_width);
+                    let h = results_header(
+                        &self.opts,
+                        get_hmm,
+                        self.max_seq_name_width,
+                        self.max_seq_len_width,
+                    );
                     self.io.write(&mut out_fh, &h);
                     if let Some(f) = iso_fh.as_mut() {
                         let h = self.isotype_header(&cyto, &mito);
@@ -619,7 +712,12 @@ impl Run {
                     let p = self.iso_int.indexes[k as usize].0;
                     self.iso_int.get_trna(p, &mut t);
                     if met_isotype(&mut t) {
-                        t.trnascan_id = cat(&[&t.seqname, format!(".tRNA{}-", t.id).as_bytes(), &t.isotype, &t.anticodon]);
+                        t.trnascan_id = cat(&[
+                            &t.seqname,
+                            format!(".tRNA{}-", t.id).as_bytes(),
+                            &t.isotype,
+                            &t.anticodon,
+                        ]);
                     }
                 }
             }
@@ -645,7 +743,9 @@ impl Run {
             b.extend_from_slice(format!("\t{}\t", fmt_nv(sc)).as_bytes());
             b.extend_from_slice(&t.strand);
             let its = introns(&t);
-            b.extend_from_slice(format!("\t{}\t{}\t0\t{}\t", t.start - 1, t.end, its.len() + 1).as_bytes());
+            b.extend_from_slice(
+                format!("\t{}\t{}\t0\t{}\t", t.start - 1, t.end, its.len() + 1).as_bytes(),
+            );
             if its.is_empty() {
                 b.extend_from_slice(format!("{},\t0,\n", t.end - t.start + 1).as_bytes());
             } else {
@@ -682,18 +782,23 @@ impl Run {
         let mut h = self.io.open_append(&f)?;
         let mut b = b"##gff-version 3\n".to_vec();
         for t in self.sorted_trnas() {
-            let biotype: &[u8] = if t.is_pseudo() { b"pseudogene" } else { b"tRNA" };
-            let id = cat(&[&t.seqname, format!(".trna{}", t.id).as_bytes()]);
-            let exon = |b: &mut B, s: &dyn std::fmt::Display, e: &dyn std::fmt::Display, n: usize| {
-                b.extend_from_slice(&t.seqname);
-                b.extend_from_slice(format!("\ttRNAscan-SE\texon\t{s}\t{e}\t.\t").as_bytes());
-                b.extend_from_slice(&t.strand);
-                b.extend_from_slice(b"\t.\tID=");
-                b.extend_from_slice(&id);
-                b.extend_from_slice(format!(".exon{n};Parent=").as_bytes());
-                b.extend_from_slice(&id);
-                b.extend_from_slice(b";\n");
+            let biotype: &[u8] = if t.is_pseudo() {
+                b"pseudogene"
+            } else {
+                b"tRNA"
             };
+            let id = cat(&[&t.seqname, format!(".trna{}", t.id).as_bytes()]);
+            let exon =
+                |b: &mut B, s: &dyn std::fmt::Display, e: &dyn std::fmt::Display, n: usize| {
+                    b.extend_from_slice(&t.seqname);
+                    b.extend_from_slice(format!("\ttRNAscan-SE\texon\t{s}\t{e}\t.\t").as_bytes());
+                    b.extend_from_slice(&t.strand);
+                    b.extend_from_slice(b"\t.\tID=");
+                    b.extend_from_slice(&id);
+                    b.extend_from_slice(format!(".exon{n};Parent=").as_bytes());
+                    b.extend_from_slice(&id);
+                    b.extend_from_slice(b";\n");
+                };
             b.extend_from_slice(&cat(&[&t.seqname, b"\ttRNAscan-SE\t", biotype]));
             b.extend_from_slice(format!("\t{}\t{}\t", t.start, t.end).as_bytes());
             b.extend_from_slice(&cat(&[

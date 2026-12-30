@@ -41,7 +41,14 @@ impl PerlFile {
             files.push((f, n));
         }
         crate::perl::errno_opened();
-        Ok(PerlFile { files, total, pos: 0, buf: B::new(), buf_start: 0, eof_flag: false })
+        Ok(PerlFile {
+            files,
+            total,
+            pos: 0,
+            buf: B::new(),
+            buf_start: 0,
+            eof_flag: false,
+        })
     }
 
     /// Read the bytes at logical offset `off` into `out` (up to `out.len()`); the count.
@@ -90,7 +97,11 @@ impl PerlFile {
             let end = self.buf_start + self.buf.len() as u64;
             if end >= self.total {
                 crate::perl::errno_eof(&mut self.eof_flag);
-                return if from < self.buf.len() { Some(self.buf.len()) } else { None };
+                return if from < self.buf.len() {
+                    Some(self.buf.len())
+                } else {
+                    None
+                };
             }
             // drop what is behind the position before growing
             if from > CHUNK {
@@ -145,7 +156,10 @@ fn is_header(l: &Option<B>) -> bool {
 
 /// `s/[ \n\t\d]//g`
 fn strip(l: &[u8]) -> B {
-    l.iter().copied().filter(|c| !matches!(c, b' ' | b'\n' | b'\t' | b'0'..=b'9')).collect()
+    l.iter()
+        .copied()
+        .filter(|c| !matches!(c, b' ' | b'\n' | b'\t' | b'0'..=b'9'))
+        .collect()
 }
 
 /// uc, then U to T and X to N.
@@ -353,13 +367,19 @@ impl SeqFile {
                 }
             }
             let line = self.saved_line.clone().unwrap_or_default();
-            let caps = self.key_re.captures(&line).map(|c| (c[1].to_vec(), c[2].to_vec())).or_else(|| {
-                if self.start_at_key && self.key_found {
-                    self.any_re.captures(&line).map(|c| (c[1].to_vec(), c[2].to_vec()))
-                } else {
-                    None
-                }
-            });
+            let caps = self
+                .key_re
+                .captures(&line)
+                .map(|c| (c[1].to_vec(), c[2].to_vec()))
+                .or_else(|| {
+                    if self.start_at_key && self.key_found {
+                        self.any_re
+                            .captures(&line)
+                            .map(|c| (c[1].to_vec(), c[2].to_vec()))
+                    } else {
+                        None
+                    }
+                });
             let Some((name, desc)) = caps else {
                 if is_header(&self.saved_line) {
                     self.seq_id += 1;
@@ -392,7 +412,10 @@ impl SeqFile {
                 if s.first() == Some(&b'>') {
                     break;
                 }
-                let n = s.iter().filter(|c| !matches!(c, b' ' | b'\n' | b'\t' | b'0'..=b'9')).count() as i64;
+                let n = s
+                    .iter()
+                    .filter(|c| !matches!(c, b' ' | b'\n' | b'\t' | b'0'..=b'9'))
+                    .count() as i64;
                 self.saved_line = Some(strip(s));
                 seqlen += n;
                 if seqlen > step {
@@ -429,7 +452,8 @@ impl SeqFile {
                 self.saved_line = Some(s);
             }
             if seqlen >= self.max_seq_buffer {
-                self.buffer_overlap_seq = crate::perl::substr_from(&seq, seqlen - self.seq_buf_overlap).to_vec();
+                self.buffer_overlap_seq =
+                    crate::perl::substr_from(&seq, seqlen - self.seq_buf_overlap).to_vec();
                 self.buffer_end_index = seqlen - self.buffer_overlap_seq.len() as i64;
                 self.seq_buf_overrun = true;
             } else {
@@ -473,7 +497,8 @@ impl SeqFile {
             self.saved_line = Some(s);
         }
         if seqlen >= self.max_seq_buffer {
-            self.buffer_overlap_seq = crate::perl::substr_from(&seq, seqlen - self.seq_buf_overlap).to_vec();
+            self.buffer_overlap_seq =
+                crate::perl::substr_from(&seq, seqlen - self.seq_buf_overlap).to_vec();
             self.buffer_end_index += seqlen - self.buffer_overlap_seq.len() as i64;
             self.seq_buf_overrun = true;
         } else {
@@ -493,7 +518,11 @@ impl SeqFile {
         } else {
             // a negative index counts from the end, as in Perl
             let n = self.all_seq_indices.len() as i64;
-            if n + target >= 0 { self.all_seq_indices[(n + target) as usize].clone() } else { None }
+            if n + target >= 0 {
+                self.all_seq_indices[(n + target) as usize].clone()
+            } else {
+                None
+            }
         };
         let (mut seqlen, index_pos) = match idx {
             None => (0i64, 0i64),
@@ -531,7 +560,11 @@ impl SeqFile {
         let last: B = self.saved_line.clone().unwrap_or_default();
         let curpos = seqlen - last.len() as i64;
         let off = start - curpos - 1;
-        let head: B = if off >= 0 && off <= last.len() as i64 { last[off as usize..].to_vec() } else { B::new() };
+        let head: B = if off >= 0 && off <= last.len() as i64 {
+            last[off as usize..].to_vec()
+        } else {
+            B::new()
+        };
         let mut seq = head;
         let mut seqlen = seq.len() as i64;
         while seqlen < len {
@@ -594,13 +627,20 @@ impl SeqFile {
         if trna.strand == b"+" {
             let dl = self.seq_length - upstream_len - src_seq_len;
             upstream = substr(&self.sequence, 0, upstream_len).to_vec();
-            downstream =
-                if dl > 0 { substr_from(&self.sequence, upstream_len + src_seq_len).to_vec() } else { B::new() };
+            downstream = if dl > 0 {
+                substr_from(&self.sequence, upstream_len + src_seq_len).to_vec()
+            } else {
+                B::new()
+            };
             trna_seq = substr(&self.sequence, upstream_len, src_seq_len).to_vec();
         } else {
             let ul = self.seq_length - downstream_len - src_seq_len;
             self.sequence = crate::utils::rev_comp_try(&self.sequence)?;
-            upstream = if ul > 0 { substr(&self.sequence, 0, ul).to_vec() } else { B::new() };
+            upstream = if ul > 0 {
+                substr(&self.sequence, 0, ul).to_vec()
+            } else {
+                B::new()
+            };
             downstream = substr_from(&self.sequence, ul + src_seq_len).to_vec();
             trna_seq = substr(&self.sequence, ul, src_seq_len).to_vec();
         }
@@ -632,9 +672,14 @@ mod tests {
     fn key_sources() {
         assert_eq!(key_regex_source(b"feat_s*"), b"feat_s\\S*");
         assert_eq!(key_regex_source(b"a?b.c"), b"a\\Sb\\.c");
-        let r = crate::perl::re(&perl_key_to_regex(&key_regex_source(b"weird:chars;=#()[]{}%+")));
+        let r = crate::perl::re(&perl_key_to_regex(&key_regex_source(
+            b"weird:chars;=#()[]{}%+",
+        )));
         assert!(r.is_match(b"weird:chars;=#()[]{}%+"));
-        let r = crate::perl::re(&format!("^{}$", perl_key_to_regex(&key_regex_source(b"name|with|pipes"))));
+        let r = crate::perl::re(&format!(
+            "^{}$",
+            perl_key_to_regex(&key_regex_source(b"name|with|pipes"))
+        ));
         assert!(r.is_match(b"name|with|pipes"));
         assert!(!r.is_match(b"name"));
     }

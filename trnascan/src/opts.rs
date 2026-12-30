@@ -26,7 +26,10 @@ pub const ENOTTY: i32 = 25;
 /// spellings of the path count).
 fn same_file(a: &[u8], b: &[u8]) -> bool {
     use std::os::unix::fs::MetadataExt;
-    match (std::fs::metadata(crate::io::path(a)), std::fs::metadata(crate::io::path(b))) {
+    match (
+        std::fs::metadata(crate::io::path(a)),
+        std::fs::metadata(crate::io::path(b)),
+    ) {
         (Ok(x), Ok(y)) => x.dev() == y.dev() && x.ino() == y.ino(),
         _ => false,
     }
@@ -203,60 +206,222 @@ impl Opts {
 }
 
 const SPECS: &[Spec] = &[
-    Spec { names: &["conf", "c"], kind: Kind::Str },
-    Spec { names: &["log", "l"], kind: Kind::Str },
-    Spec { names: &["help", "h"], kind: Kind::Flag },
-    Spec { names: &["quiet", "q"], kind: Kind::Flag },
-    Spec { names: &["hitsrc", "y"], kind: Kind::Flag },
-    Spec { names: &["breakdown", "H"], kind: Kind::Flag },
-    Spec { names: &["Y"], kind: Kind::Flag },
-    Spec { names: &["progress", "d"], kind: Kind::Flag },
-    Spec { names: &["nopseudo", "D"], kind: Kind::Flag },
-    Spec { names: &["codons"], kind: Kind::Flag },
-    Spec { names: &["forceow", "Q"], kind: Kind::Flag },
-    Spec { names: &["nomerge"], kind: Kind::Flag },
-    Spec { names: &["euk", "E"], kind: Kind::Flag },
-    Spec { names: &["bact", "B"], kind: Kind::Flag },
-    Spec { names: &["arch", "A"], kind: Kind::Flag },
-    Spec { names: &["organ", "O"], kind: Kind::Flag },
-    Spec { names: &["general", "G"], kind: Kind::Flag },
-    Spec { names: &["mito", "M"], kind: Kind::Str },
-    Spec { names: &["legacy", "L"], kind: Kind::Flag },
-    Spec { names: &["inf", "I"], kind: Kind::Flag },
-    Spec { names: &["isocm", "S"], kind: Kind::Str },
-    Spec { names: &["alt", "U"], kind: Kind::Flag },
-    Spec { names: &["mt"], kind: Kind::Str },
-    Spec { names: &["eufind", "e"], kind: Kind::Flag },
-    Spec { names: &["tscan", "t"], kind: Kind::Flag },
-    Spec { names: &["cove", "C"], kind: Kind::Flag },
-    Spec { names: &["mid"], kind: Kind::Flag },
-    Spec { names: &["max"], kind: Kind::Flag },
-    Spec { names: &["gencode", "g"], kind: Kind::Str },
-    Spec { names: &["output", "o"], kind: Kind::Str },
-    Spec { names: &["stats", "m"], kind: Kind::Str },
-    Spec { names: &["struct", "f"], kind: Kind::Str },
-    Spec { names: &["bed", "b"], kind: Kind::Str },
-    Spec { names: &["gff", "j"], kind: Kind::Str },
-    Spec { names: &["fasta", "a"], kind: Kind::Str },
-    Spec { names: &["isospecific", "s"], kind: Kind::Str },
-    Spec { names: &["acedb"], kind: Kind::Flag },
-    Spec { names: &["brief"], kind: Kind::Flag },
-    Spec { names: &["fsres", "r"], kind: Kind::Str },
-    Spec { names: &["verbose", "v"], kind: Kind::Str },
-    Spec { names: &["w"], kind: Kind::Str },
-    Spec { names: &["falsepos", "F"], kind: Kind::Str },
-    Spec { names: &["missed"], kind: Kind::Str },
-    Spec { names: &["detail"], kind: Kind::Flag },
-    Spec { names: &["prefix", "p"], kind: Kind::Str },
-    Spec { names: &["match"], kind: Kind::Str },
-    Spec { names: &["search"], kind: Kind::Str },
-    Spec { names: &["emode"], kind: Kind::Str },
-    Spec { names: &["tmode"], kind: Kind::Str },
-    Spec { names: &["score", "X"], kind: Kind::Float },
-    Spec { names: &["iscore"], kind: Kind::Float },
-    Spec { names: &["pad", "z"], kind: Kind::Int },
-    Spec { names: &["len"], kind: Kind::Int },
-    Spec { names: &["thread"], kind: Kind::Int },
+    Spec {
+        names: &["conf", "c"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["log", "l"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["help", "h"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["quiet", "q"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["hitsrc", "y"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["breakdown", "H"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["Y"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["progress", "d"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["nopseudo", "D"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["codons"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["forceow", "Q"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["nomerge"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["euk", "E"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["bact", "B"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["arch", "A"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["organ", "O"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["general", "G"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["mito", "M"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["legacy", "L"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["inf", "I"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["isocm", "S"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["alt", "U"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["mt"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["eufind", "e"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["tscan", "t"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["cove", "C"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["mid"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["max"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["gencode", "g"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["output", "o"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["stats", "m"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["struct", "f"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["bed", "b"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["gff", "j"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["fasta", "a"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["isospecific", "s"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["acedb"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["brief"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["fsres", "r"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["verbose", "v"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["w"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["falsepos", "F"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["missed"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["detail"],
+        kind: Kind::Flag,
+    },
+    Spec {
+        names: &["prefix", "p"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["match"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["search"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["emode"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["tmode"],
+        kind: Kind::Str,
+    },
+    Spec {
+        names: &["score", "X"],
+        kind: Kind::Float,
+    },
+    Spec {
+        names: &["iscore"],
+        kind: Kind::Float,
+    },
+    Spec {
+        names: &["pad", "z"],
+        kind: Kind::Int,
+    },
+    Spec {
+        names: &["len"],
+        kind: Kind::Int,
+    },
+    Spec {
+        names: &["thread"],
+        kind: Kind::Int,
+    },
 ];
 
 /// The option variables of set_options (`$opt_*`), as Perl holds them.
@@ -301,7 +466,9 @@ fn die(msg: &str) -> Die {
 }
 
 fn conflict(what: &str) -> Die {
-    die(&format!("FATAL: Conflicting search options have been selected. {what}\n"))
+    die(&format!(
+        "FATAL: Conflicting search options have been selected. {what}\n"
+    ))
 }
 
 fn cat(a: &[u8], b: &str) -> B {
@@ -326,12 +493,15 @@ impl Run {
         if exists && self.opts.prompt_for_overwrite {
             let mut m = b"\nWARNING: ".to_vec();
             m.extend_from_slice(fname);
-            m.extend_from_slice(b" exists already.\n\n (O)verwrite file, (A)ppend to file, or (Q)uit program? ");
+            m.extend_from_slice(
+                b" exists already.\n\n (O)verwrite file, (A)ppend to file, or (Q)uit program? ",
+            );
             self.io.flush_stdout();
             self.io.err(&m);
             let mut ans = read_answer();
             while !matches!(ans, Some(b'A' | b'O' | b'Q' | b'a' | b'o' | b'q')) {
-                self.io.err(b"\nReply (O)verwrite (A)ppend, or (Q)uit [O/A/Q]: ");
+                self.io
+                    .err(b"\nReply (O)verwrite (A)ppend, or (Q)uit [O/A/Q]: ");
                 if ans.is_none() {
                     // tRNAscan-SE asks for ever once standard input has ended; stop instead
                     return Err(Die::new(b"\ntRNAscan-SE aborted.\n\n".to_vec(), ENOTTY));
@@ -346,7 +516,11 @@ impl Run {
                 m.extend_from_slice(fname);
                 m.extend_from_slice(b"...\n");
                 self.io.err(&m);
-                if let Err(e) = std::fs::OpenOptions::new().append(true).create(true).open(crate::io::path(fname)) {
+                if let Err(e) = std::fs::OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(crate::io::path(fname))
+                {
                     let mut m = b"Unable to open ".to_vec();
                     m.extend_from_slice(fname);
                     m.extend_from_slice(b" for appending. Aborting program.\n");
@@ -365,7 +539,10 @@ impl Run {
         }
         match std::fs::File::create(crate::io::path(fname)) {
             Ok(_) => Ok(()),
-            Err(e) => Err(Die::new(crate::io::unable_write(fname), e.raw_os_error().unwrap_or(2))),
+            Err(e) => Err(Die::new(
+                crate::io::unable_write(fname),
+                e.raw_os_error().unwrap_or(2),
+            )),
         }
     }
 
@@ -381,7 +558,10 @@ impl Run {
                 let _ = std::fs::remove_file(p);
                 Ok(())
             }
-            Err(e) => Err(Die::new(crate::io::unable_write(fname), e.raw_os_error().unwrap_or(2))),
+            Err(e) => Err(Die::new(
+                crate::io::unable_write(fname),
+                e.raw_os_error().unwrap_or(2),
+            )),
         }
     }
 
@@ -399,7 +579,9 @@ impl Run {
         if fname == b"-" {
             return Ok(());
         }
-        let Some(input) = self.opts.inputs.iter().find(|i| same_file(i, fname)) else { return Ok(()) };
+        let Some(input) = self.opts.inputs.iter().find(|i| same_file(i, fname)) else {
+            return Ok(());
+        };
         let mut m = b"\nFATAL: output file ".to_vec();
         m.extend_from_slice(fname);
         if input.as_slice() == fname {
@@ -419,7 +601,9 @@ impl Run {
     /// creates none, and any other outcome (an error included) creates them in the same order.
     pub fn set_options(&mut self, args: Vec<B>) -> Result<Option<i32>, Die> {
         let r = self.set_options_inner(args);
-        let Some(pending) = self.deferred_outputs.take() else { return r };
+        let Some(pending) = self.deferred_outputs.take() else {
+            return r;
+        };
         if matches!(r, Ok(None)) && self.opts.legacy.is_some() {
             return r;
         }
@@ -439,13 +623,15 @@ impl Run {
         let o = OptVars { p };
 
         if o.flag("help") {
-            self.io.err(format!("\ntRNAscan-SE {VERSION} ({RELEASE_DATE})\n").as_bytes());
+            self.io
+                .err(format!("\ntRNAscan-SE {VERSION} ({RELEASE_DATE})\n").as_bytes());
             self.io.err(CREDITS.as_bytes());
             self.io.out(ALL_OPTIONS.as_bytes());
             return Ok(Some(0));
         }
         if argv.is_empty() {
-            self.io.err(format!("\ntRNAscan-SE {VERSION} ({RELEASE_DATE})\n").as_bytes());
+            self.io
+                .err(format!("\ntRNAscan-SE {VERSION} ({RELEASE_DATE})\n").as_bytes());
             self.io.err(b"\nFATAL: No sequence file(s) specified.\n");
             self.io.err(USAGE.as_bytes());
             return Ok(Some(1));
@@ -462,7 +648,11 @@ impl Run {
         }
         let conf_path = {
             let c = o.text("conf");
-            if !c.is_empty() { c } else { DEFAULT_CONF.as_bytes().to_vec() }
+            if !c.is_empty() {
+                c
+            } else {
+                DEFAULT_CONF.as_bytes().to_vec()
+            }
         };
         self.conf.path = conf_path.clone();
         self.opts.inputs = argv.clone();
@@ -528,7 +718,11 @@ impl Run {
         let out = o.text("output");
         if !out.is_empty() {
             self.opts.results_to_stdout = false;
-            self.opts.out_file = if out == b"#" { cat(&fafile, ".out") } else { out };
+            self.opts.out_file = if out == b"#" {
+                cat(&fafile, ".out")
+            } else {
+                out
+            };
             let f = self.opts.out_file.clone();
             self.check_output_file(&f)?;
         }
@@ -573,13 +767,17 @@ impl Run {
         }
         if opt_alt {
             if opt_bact || opt_arch || opt_general || !opt_mito.is_empty() {
-                return Err(conflict("-U cannot be combined with other sequence type search option."));
+                return Err(conflict(
+                    "-U cannot be combined with other sequence type search option.",
+                ));
             }
             if opt_isocm == b"on" {
                 return Err(conflict("-U cannot be combined with --isocm."));
             }
             if self.conf.table(b"alt_cm").is_none_or(|t| t.is_empty()) {
-                return Err(die("FATAL: Alternate covariance models are not defined in the configuration file when using -U.\n"));
+                return Err(die(
+                    "FATAL: Alternate covariance models are not defined in the configuration file when using -U.\n",
+                ));
             }
             opt_inf = true;
             opt_eufind = false;
@@ -593,7 +791,9 @@ impl Run {
         }
         if opt_bact {
             if opt_arch || opt_general || !opt_mito.is_empty() {
-                return Err(conflict("-B cannot be combined with other sequence type search option."));
+                return Err(conflict(
+                    "-B cannot be combined with other sequence type search option.",
+                ));
             }
             self.opts.search_mode = b"bacteria".to_vec();
             opt_euk = false;
@@ -606,7 +806,9 @@ impl Run {
         }
         if opt_arch {
             if opt_bact || opt_general || !opt_mito.is_empty() {
-                return Err(conflict("-A cannot be combined with other sequence type search option."));
+                return Err(conflict(
+                    "-A cannot be combined with other sequence type search option.",
+                ));
             }
             self.opts.search_mode = b"archaea".to_vec();
             opt_euk = false;
@@ -620,7 +822,9 @@ impl Run {
         }
         if opt_general {
             if opt_bact || opt_arch || !opt_mito.is_empty() {
-                return Err(conflict("-G cannot be combined with other sequence type search option."));
+                return Err(conflict(
+                    "-G cannot be combined with other sequence type search option.",
+                ));
             }
             if opt_isocm == b"on" {
                 return Err(conflict("-G cannot be combined with --isocm."));
@@ -647,7 +851,9 @@ impl Run {
         }
         if !opt_mito.is_empty() {
             if opt_bact || opt_arch || opt_general {
-                return Err(conflict("-M cannot be combined with other sequence type search option."));
+                return Err(conflict(
+                    "-M cannot be combined with other sequence type search option.",
+                ));
             }
             if opt_isocm == b"on" {
                 return Err(conflict("-M cannot be combined with --isocm."));
@@ -675,7 +881,9 @@ impl Run {
                 self.opts.gc_file = self.conf.gets("gc_vert_mito");
                 self.opts.alt_gcode = true;
             } else {
-                return Err(die("FATAL: Invalid mitochondrial tRNA option. Only mammal or vert can be used.\n"));
+                return Err(die(
+                    "FATAL: Invalid mitochondrial tRNA option. Only mammal or vert can be used.\n",
+                ));
             }
         }
         if opt_euk {
@@ -692,7 +900,9 @@ impl Run {
                 if self.conf.table(&k).is_none_or(|t| t.is_empty()) {
                     let mut m = b"FATAL: Mt-tRNA covariance models ".to_vec();
                     m.extend_from_slice(&opt_mt);
-                    m.extend_from_slice(b" are not defined in the configuration file when using --mt.\n");
+                    m.extend_from_slice(
+                        b" are not defined in the configuration file when using --mt.\n",
+                    );
                     return Err(Die::new(m, ENOTTY));
                 }
                 self.opts.mito_model = opt_mt.clone();
@@ -702,7 +912,9 @@ impl Run {
         }
         if opt_legacy {
             if opt_max || opt_mid {
-                return Err(conflict("-L, --fast, and --max cannot be used simultaneously."));
+                return Err(conflict(
+                    "-L, --fast, and --max cannot be used simultaneously.",
+                ));
             }
             if !opt_mito.is_empty() {
                 return Err(conflict("-L cannot be combined with -M."));
@@ -720,7 +932,9 @@ impl Run {
         }
         if opt_cove {
             if opt_eufind || opt_tscan || opt_max || opt_mid {
-                return Err(conflict("-t, -e, --fast, --max, and -C cannot be used simultaneously."));
+                return Err(conflict(
+                    "-t, -e, --fast, --max, and -C cannot be used simultaneously.",
+                ));
             }
             if !opt_mito.is_empty() {
                 return Err(conflict("-C cannot be combined with -M."));
@@ -806,7 +1020,9 @@ impl Run {
                 return Err(conflict("-L and -I cannot be used simultaneously."));
             }
             if opt_eufind || opt_tscan || opt_cove {
-                return Err(conflict("-I, -t, -e, and -C cannot be used simultaneously."));
+                return Err(conflict(
+                    "-I, -t, -e, and -C cannot be used simultaneously.",
+                ));
             }
             self.opts.tscan_mode = false;
             self.opts.eufind_mode = false;
@@ -817,8 +1033,15 @@ impl Run {
             opt_legacy = false;
         }
         if opt_max {
-            if opt_eufind || opt_tscan || opt_cove || opt_legacy || (opt_mid && num(&opt_mito) != 0.0) {
-                return Err(conflict("--max, -t, -e, -C, and -L cannot be used simultaneously."));
+            if opt_eufind
+                || opt_tscan
+                || opt_cove
+                || opt_legacy
+                || (opt_mid && num(&opt_mito) != 0.0)
+            {
+                return Err(conflict(
+                    "--max, -t, -e, -C, and -L cannot be used simultaneously.",
+                ));
             }
             self.opts.tscan_mode = false;
             self.opts.eufind_mode = false;
@@ -830,7 +1053,9 @@ impl Run {
         }
         if opt_mid {
             if opt_eufind || opt_tscan || opt_cove || opt_legacy || opt_max {
-                return Err(conflict("--fast, -t, -e, -C, and -L cannot be used simultaneously."));
+                return Err(conflict(
+                    "--fast, -t, -e, -C, and -L cannot be used simultaneously.",
+                ));
             }
             if opt_euk || opt_bact || opt_arch {
                 self.opts.infernal_fp = false;
@@ -840,7 +1065,9 @@ impl Run {
         let opt_iso = o.text("isospecific");
         if !opt_iso.is_empty() {
             if self.opts.no_isotype {
-                return Err(conflict("-s cannot be used when isotype model scan is disabled."));
+                return Err(conflict(
+                    "-s cannot be used when isotype model scan is disabled.",
+                ));
             }
             if !opt_mito.is_empty() {
                 return Err(conflict("-s cannot be combined with -M."));
@@ -892,14 +1119,22 @@ impl Run {
         let opt_stats = o.text("stats");
         if !opt_stats.is_empty() {
             self.opts.save_stats = true;
-            self.opts.stats_file = if opt_stats == b"#" { cat(&fafile, ".stats") } else { opt_stats };
+            self.opts.stats_file = if opt_stats == b"#" {
+                cat(&fafile, ".stats")
+            } else {
+                opt_stats
+            };
             let f = self.opts.stats_file.clone();
             self.check_output_file(&f)?;
         }
         let opt_w = o.text("w");
         if !opt_w.is_empty() {
             self.opts.save_odd_struct = true;
-            self.opts.odd_struct_file = if opt_w == b"#" { cat(&fafile, ".oddstruct") } else { opt_w };
+            self.opts.odd_struct_file = if opt_w == b"#" {
+                cat(&fafile, ".oddstruct")
+            } else {
+                opt_w
+            };
             let f = self.opts.odd_struct_file.clone();
             self.check_output_file(&f)?;
         }
@@ -913,7 +1148,11 @@ impl Run {
         let opt_missed = o.text("missed");
         if !opt_missed.is_empty() {
             self.opts.save_missed = true;
-            self.opts.missed_seq_file = if opt_missed == b"#" { cat(&fafile, ".missed") } else { opt_missed };
+            self.opts.missed_seq_file = if opt_missed == b"#" {
+                cat(&fafile, ".missed")
+            } else {
+                opt_missed
+            };
             let f = self.opts.missed_seq_file.clone();
             self.check_output_file(&f)?;
         }
@@ -921,7 +1160,8 @@ impl Run {
             let f = cat(&fafile, ".pid");
             self.check_output_file(&f)?;
             let mut h = self.io.open_write(&f)?;
-            self.io.write(&mut h, format!("PID={}\n", self.pid).as_bytes());
+            self.io
+                .write(&mut h, format!("PID={}\n", self.pid).as_bytes());
             self.io.close(h);
             self.wrote_pid_file = true;
         }
@@ -930,14 +1170,22 @@ impl Run {
             self.opts.save_verbose = true;
             let t = self.tempname(".vb");
             self.check_temp_file(&t)?;
-            self.opts.verb_file = if opt_verbose == b"#" { cat(&fafile, ".verb") } else { opt_verbose };
+            self.opts.verb_file = if opt_verbose == b"#" {
+                cat(&fafile, ".verb")
+            } else {
+                opt_verbose
+            };
             let f = self.opts.verb_file.clone();
             self.check_output_file(&f)?;
         }
         let opt_fsres = o.text("fsres");
         if !opt_fsres.is_empty() {
             self.opts.save_firstpass_res = true;
-            self.opts.firstpass_result_file = if opt_fsres == b"#" { cat(&fafile, ".fpass.out") } else { opt_fsres };
+            self.opts.firstpass_result_file = if opt_fsres == b"#" {
+                cat(&fafile, ".fpass.out")
+            } else {
+                opt_fsres
+            };
             let f = self.opts.firstpass_result_file.clone();
             self.check_output_file(&f)?;
             self.fp_result.init(&mut self.io, &f, true)?;
@@ -958,7 +1206,11 @@ impl Run {
             if !self.opts.infernal_mode() {
                 self.opts.save_source = true;
             }
-            self.opts.falsepos_file = if opt_fpos == b"#" { cat(&fafile, ".fpos") } else { opt_fpos };
+            self.opts.falsepos_file = if opt_fpos == b"#" {
+                cat(&fafile, ".fpos")
+            } else {
+                opt_fpos
+            };
             let f = self.opts.falsepos_file.clone();
             self.check_output_file(&f)?;
         }
@@ -966,24 +1218,33 @@ impl Run {
         if opt_len > 0 {
             self.opts.max_int_len = opt_len;
             if !(self.opts.use_prev_ts_run || self.opts.eufind_mode) {
-                self.cm.max_cove_trna_length = (opt_len as f64 + num(&self.cm.min_trna_no_intron)) as i64;
+                self.cm.max_cove_trna_length =
+                    (opt_len as f64 + num(&self.cm.min_trna_no_intron)) as i64;
             }
         }
         let opt_log = o.text("log");
         if o.flag("progress") {
             if !self.log.open_file(&mut self.io, b"-")? {
-                return Err(die("FATAL: Unable to open standard out to display program progress\n\n"));
+                return Err(die(
+                    "FATAL: Unable to open standard out to display program progress\n\n",
+                ));
             }
             self.opts.display_progress = true;
         } else if !opt_log.is_empty() {
-            self.opts.log_file = if opt_log == b"#" { cat(&fafile, ".log") } else { opt_log };
+            self.opts.log_file = if opt_log == b"#" {
+                cat(&fafile, ".log")
+            } else {
+                opt_log
+            };
             let f = self.opts.log_file.clone();
             self.check_output_file(&f)?;
             self.log.file_name = f;
             self.log.initialize_log(&mut self.io)?;
             self.opts.save_progress = true;
         } else if !self.log.open_file(&mut self.io, b"/dev/null")? {
-            return Err(die("FATAL: Unable to open /dev/null to record program progress\n\n"));
+            return Err(die(
+                "FATAL: Unable to open /dev/null to record program progress\n\n",
+            ));
         }
         let (score_text, score) = o.float("score", 1000.0);
         if score != 1000.0 {
@@ -995,10 +1256,14 @@ impl Run {
         let thread = o.int("thread", 999);
         if thread != 999 {
             if thread < 0 {
-                return Err(die("FATAL: Number of threads for running Infernal must be at least 0.\n"));
+                return Err(die(
+                    "FATAL: Number of threads for running Infernal must be at least 0.\n",
+                ));
             }
             if opt_eufind || opt_tscan || opt_cove || opt_legacy {
-                return Err(conflict("--thread, -t, -e, -C, and -L cannot be used simultaneously."));
+                return Err(conflict(
+                    "--thread, -t, -e, -C, and -L cannot be used simultaneously.",
+                ));
             }
             self.cm.infernal_thread = thread;
         }
@@ -1012,14 +1277,18 @@ impl Run {
             // `system("cat $filename >> $tmp")` for each: the files are read one after another
             for f in &argv {
                 match std::fs::File::open(crate::io::path(f)).and_then(|h| h.metadata()) {
-                    Ok(m) if m.is_dir() => self.io.err(&cat(&cat(b"cat: ", &String::from_utf8_lossy(f)), ": Is a directory\n")),
+                    Ok(m) if m.is_dir() => self.io.err(&cat(
+                        &cat(b"cat: ", &String::from_utf8_lossy(f)),
+                        ": Is a directory\n",
+                    )),
                     Ok(_) => self.inputs.push(f.clone()),
                     Err(e) => {
                         let why = match e.kind() {
                             std::io::ErrorKind::PermissionDenied => ": Permission denied\n",
                             _ => ": No such file or directory\n",
                         };
-                        self.io.err(&cat(&cat(b"cat: ", &String::from_utf8_lossy(f)), why));
+                        self.io
+                            .err(&cat(&cat(b"cat: ", &String::from_utf8_lossy(f)), why));
                     }
                 }
             }
@@ -1033,7 +1302,13 @@ impl Run {
         }
         // what tRNAscan-SE would now run without Infernal: refused by this port
         if self.opts.tscan_mode || self.opts.eufind_mode {
-            self.opts.legacy = Some(if opt_tscan { "-t" } else if opt_eufind { "-e" } else { "-L" });
+            self.opts.legacy = Some(if opt_tscan {
+                "-t"
+            } else if opt_eufind {
+                "-e"
+            } else {
+                "-L"
+            });
         } else if !self.opts.infernal_mode() {
             self.opts.legacy = Some(if opt_cove { "-C" } else { "-L" });
         }
@@ -1097,7 +1372,11 @@ impl Run {
         p(b"\nResults written to:                ");
         p(&print_filename(&o.out_file));
         p(b"\nOutput format:                     ");
-        p(if o.ace_output { b"ACeDB\n" } else { b"Tabular\n" });
+        p(if o.ace_output {
+            b"ACeDB\n"
+        } else {
+            b"Tabular\n"
+        });
         p(b"Searching with:                    ");
         let second = |_: &str| -> bool {
             let m = &o.cm_mode;
@@ -1183,7 +1462,11 @@ impl Run {
         }
         if o.tscan_mode {
             p(b"tRNAscan parameters:               ");
-            p(if o.strict_params { b"Strict\n" } else { b"Relaxed\n" });
+            p(if o.strict_params {
+                b"Strict\n"
+            } else {
+                b"Relaxed\n"
+            });
         }
         if o.infernal_fp {
             p(b"Infernal first pass cutoff score:  ");
@@ -1201,7 +1484,13 @@ impl Run {
         p(b"\nTemporary directory:               ");
         p(&self.conf.gets("temp_dir"));
         p(b"\n");
-        let shown = |f: &[u8]| -> B { if f == b"-" { b"Standard output".to_vec() } else { f.to_vec() } };
+        let shown = |f: &[u8]| -> B {
+            if f == b"-" {
+                b"Standard output".to_vec()
+            } else {
+                f.to_vec()
+            }
+        };
         if o.save_all_struct {
             p(b"tRNA secondary structure\n    predictions saved to:          ");
             p(&shown(&o.all_struct_file));

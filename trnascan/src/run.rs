@@ -97,11 +97,19 @@ impl Run {
 
     /// The current second-pass results (`$global_vars->{sp_int_results}`).
     pub fn sp(&mut self) -> &mut IntResults {
-        if self.use_trunc { &mut self.sp_trunc } else { &mut self.sp_int }
+        if self.use_trunc {
+            &mut self.sp_trunc
+        } else {
+            &mut self.sp_int
+        }
     }
 
     pub fn sp_ref(&self) -> &IntResults {
-        if self.use_trunc { &self.sp_trunc } else { &self.sp_int }
+        if self.use_trunc {
+            &self.sp_trunc
+        } else {
+            &self.sp_int
+        }
     }
 
     pub fn conf_s(&self, key: &str) -> B {
@@ -128,14 +136,20 @@ impl Run {
             );
             return Err(Die::new(m.into_bytes(), 3));
         }
-        let _ = rayon::ThreadPoolBuilder::new().num_threads(self.search_threads()).build_global();
+        let _ = rayon::ThreadPoolBuilder::new()
+            .num_threads(self.search_threads())
+            .build_global();
         let (o, c) = (&self.opts, &self.conf);
         self.cm.set_file_paths(o, c);
         self.cm.check_lib_files(&self.opts)?;
         let idir = self.conf.gets("infernal_dir");
         self.cm.set_infernal_bin(&idir);
         let gcf = self.opts.gc_file.clone();
-        self.gc = GeneticCode::read(if self.opts.alt_gcode { Some(&gcf) } else { None })?;
+        self.gc = GeneticCode::read(if self.opts.alt_gcode {
+            Some(&gcf)
+        } else {
+            None
+        })?;
         if self.opts.save_stats {
             self.stats.file_name = self.opts.stats_file.clone();
         }
@@ -143,7 +157,9 @@ impl Run {
         if self.opts.tscan_mode || self.opts.eufind_mode || self.opts.infernal_fp {
             self.first_pass_prescan()?;
         }
-        if self.stats.numscanned == 0 && (self.opts.eufind_mode || self.opts.tscan_mode || self.opts.infernal_fp) {
+        if self.stats.numscanned == 0
+            && (self.opts.eufind_mode || self.opts.tscan_mode || self.opts.infernal_fp)
+        {
             let mut m;
             if self.opts.seq_key != b"\\S*" {
                 m = b"\nNo FASTA sequences matching '".to_vec();
@@ -183,7 +199,10 @@ impl Run {
         let want = if self.cm.infernal_thread >= 0 {
             self.cm.infernal_thread as usize
         } else {
-            std::env::var("INFERNAL_NCPU").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(4)
+            std::env::var("INFERNAL_NCPU")
+                .ok()
+                .and_then(|v| v.trim().parse().ok())
+                .unwrap_or(4)
         };
         want.min(cpus).max(1)
     }
@@ -193,20 +212,29 @@ impl Run {
         if std::env::var_os("MMHM_TRNASCAN_PROFILE").is_none() {
             return;
         }
-        let mut s = format!("# search wall time ({} threads)\n", rayon::current_num_threads());
+        let mut s = format!(
+            "# search wall time ({} threads)\n",
+            rayon::current_num_threads()
+        );
         let mut tot = 0.0;
         for (k, (t, n)) in &self.prof {
             s.push_str(&format!("{t:10.3} s {n:7} x {k}\n"));
             tot += t;
         }
-        s.push_str(&format!("{tot:10.3} s searches\n{:10.3} s run\n", self.started.elapsed().as_secs_f64()));
+        s.push_str(&format!(
+            "{tot:10.3} s searches\n{:10.3} s run\n",
+            self.started.elapsed().as_secs_f64()
+        ));
         self.io.err(s.as_bytes());
     }
 
     /// `initialize_process`
     fn initialize_process(&mut self) -> Result<(), Die> {
         if !self.opts.quiet_mode {
-            let mut m = format!("\ntRNAscan-SE v.{VERSION} ({RELEASE_DATE}) - scan sequences for transfer RNAs\n").into_bytes();
+            let mut m = format!(
+                "\ntRNAscan-SE v.{VERSION} ({RELEASE_DATE}) - scan sequences for transfer RNAs\n"
+            )
+            .into_bytes();
             m.extend_from_slice(CREDITS.as_bytes());
             self.io.err(&m);
             let r = self.display_run_options();
@@ -216,7 +244,9 @@ impl Run {
         if self.opts.save_stats {
             let mut host = crate::log::hostname();
             crate::perl::chomp(&mut host);
-            let mut b = format!("\ntRNAscan-SE v.{VERSION} ({RELEASE_DATE}) scan results (on host ").into_bytes();
+            let mut b =
+                format!("\ntRNAscan-SE v.{VERSION} ({RELEASE_DATE}) scan results (on host ")
+                    .into_bytes();
             b.extend_from_slice(&host);
             b.extend_from_slice(b")\nStarted: ");
             b.extend_from_slice(&crate::log::date());
@@ -231,13 +261,20 @@ impl Run {
     /// The files the sequence file reads: the input, or the inputs one after another.
     fn open_seq_file(&mut self) -> Result<(), Die> {
         let shown = self.opts.fasta_file.clone();
-        let paths = if self.opts.multiple_files { self.inputs.clone() } else { vec![shown.clone()] };
+        let paths = if self.opts.multiple_files {
+            self.inputs.clone()
+        } else {
+            vec![shown.clone()]
+        };
         self.seq_file.open(&shown, &paths)
     }
 
     /// `first_pass_prescan` (the Infernal first pass)
     fn first_pass_prescan(&mut self) -> Result<(), Die> {
-        self.log.status(&mut self.io, b"Phase I: Searching for tRNAs with HMM-enabled Infernal");
+        self.log.status(
+            &mut self.io,
+            b"Phase I: Searching for tRNAs with HMM-enabled Infernal",
+        );
         self.open_seq_file()?;
         let mut start_index: i64 = 1;
         while self.seq_file.read_fasta(0) {
@@ -252,7 +289,12 @@ impl Run {
             loop {
                 let mut fa = B::new();
                 crate::perl::errno_opened();
-                write_fasta(&mut fa, &self.seq_file.seq_name, &self.seq_file.seq_description, &self.seq_file.sequence);
+                write_fasta(
+                    &mut fa,
+                    &self.seq_file.seq_name,
+                    &self.seq_file.seq_description,
+                    &self.seq_file.sequence,
+                );
                 let name = self.seq_file.seq_name.clone();
                 self.first_pass_scan(start_index, &name, fa);
                 let mut scanned = true;
@@ -275,7 +317,12 @@ impl Run {
             } else if self.opts.save_missed {
                 let mut fa = B::new();
                 crate::perl::errno_opened();
-                write_fasta(&mut fa, &self.seq_file.seq_name, &self.seq_file.seq_description, &self.seq_file.sequence);
+                write_fasta(
+                    &mut fa,
+                    &self.seq_file.seq_name,
+                    &self.seq_file.seq_description,
+                    &self.seq_file.sequence,
+                );
                 let f = self.opts.missed_seq_file.clone();
                 self.io.append_once(&f, &fa)?;
             }
@@ -312,7 +359,13 @@ impl Run {
             out.push(b'\t');
             out.extend_from_slice(&triplet);
             out.push(b'\t');
-            out.extend_from_slice(format!("{seq_id}\t{seq_len}\t{}", crate::perl::fixed(crate::perl::num(&t.score), 2)).as_bytes());
+            out.extend_from_slice(
+                format!(
+                    "{seq_id}\t{seq_len}\t{}",
+                    crate::perl::fixed(crate::perl::num(&t.score), 2)
+                )
+                .as_bytes(),
+            );
             out.push(b'\t');
             if !t.model.is_empty() {
                 out.extend_from_slice(&t.model);
@@ -346,8 +399,11 @@ impl Run {
             }
             out.extend_from_slice(&self.seq_file.seq_name);
             out.extend_from_slice(
-                format!("\t1\t1\t{}\t???\t???\t{}\t{} C none\n", self.seq_file.seq_length, self.seq_file.seq_id, self.seq_file.seq_length)
-                    .as_bytes(),
+                format!(
+                    "\t1\t1\t{}\t???\t???\t{}\t{} C none\n",
+                    self.seq_file.seq_length, self.seq_file.seq_id, self.seq_file.seq_length
+                )
+                .as_bytes(),
             );
             self.stats.numscanned += 1;
         }
@@ -359,7 +415,14 @@ impl Run {
     pub fn next_candidate(&mut self, seqinfo_flag: bool, seq_ct: usize, t: &mut Trna) {
         let pad = self.opts.padding;
         let pad_mode = self.opts.eufind_mode || self.opts.infernal_fp;
-        self.fp_result.get_next_trna_candidate(&mut self.io, pad, pad_mode, seqinfo_flag, seq_ct, t);
+        self.fp_result.get_next_trna_candidate(
+            &mut self.io,
+            pad,
+            pad_mode,
+            seqinfo_flag,
+            seq_ct,
+            t,
+        );
     }
 
     /// `get_tRNA_sequence` with its messages when the sequence cannot be found.
@@ -371,7 +434,9 @@ impl Run {
         }
         let mut l = b"Missed ".to_vec();
         l.extend_from_slice(&t.seqname);
-        l.extend_from_slice(b" using quick index. Rewinding seq file and trying again with slow search...");
+        l.extend_from_slice(
+            b" using quick index. Rewinding seq file and trying again with slow search...",
+        );
         self.log.broadcast(&mut self.io, &l);
         self.seq_file.seekpos(0);
         let mut l = b"Could not find ".to_vec();
@@ -379,7 +444,8 @@ impl Run {
         l.extend_from_slice(b" in ");
         l.extend_from_slice(&self.opts.fasta_file);
         self.log.warning(&mut self.io, &l);
-        self.log.broadcast(&mut self.io, b"Skipping to next tRNA hit...");
+        self.log
+            .broadcast(&mut self.io, b"Skipping to next tRNA hit...");
         Ok(false)
     }
 
@@ -455,7 +521,11 @@ impl Run {
 
     /// `prepare_multi_tRNAs_to_scan`: the candidates' sequences into `tmp_trnaseq_file`, their
     /// flanks into the flanking file.
-    fn prepare_multi_trnas_to_scan(&mut self, seqinfo_flag: bool, seq_ct: usize) -> Result<(), Die> {
+    fn prepare_multi_trnas_to_scan(
+        &mut self,
+        seqinfo_flag: bool,
+        seq_ct: usize,
+    ) -> Result<(), Die> {
         self.tmp_trnaseq.clear();
         crate::perl::errno_opened();
         let mut t = Trna::new();

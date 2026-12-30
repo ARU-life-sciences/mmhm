@@ -71,15 +71,33 @@ impl Stats {
         o.push_str("First-pass Stats:\n---------------\n");
         o.push_str(&format!("Sequences read:         {}\n", self.numscanned));
         o.push_str(&format!("Seqs w/at least 1 hit:  {}\n", self.seqs_hit));
-        o.push_str(&format!("Bases read:             {} (x2 for both strands)\n", self.first_pass_base_ct));
-        o.push_str(&format!("Bases in tRNAs:         {}\n", self.fpass_trna_base_ct));
+        o.push_str(&format!(
+            "Bases read:             {} (x2 for both strands)\n",
+            self.first_pass_base_ct
+        ));
+        o.push_str(&format!(
+            "Bases in tRNAs:         {}\n",
+            self.fpass_trna_base_ct
+        ));
         o.push_str(&format!("tRNAs predicted:        {}\n", self.trnatotal));
-        o.push_str(&format!("Av. tRNA length:        {}\n", self.fpass_trna_base_ct / self.trnatotal.max(1)));
-        o.push_str(&format!("Script CPU time:        {} s\n", fixed(fe[0] - fs[0], 2)));
-        o.push_str(&format!("Scan CPU time:          {} s\n", fixed(fe[1] - fs[1], 2)));
+        o.push_str(&format!(
+            "Av. tRNA length:        {}\n",
+            self.fpass_trna_base_ct / self.trnatotal.max(1)
+        ));
+        o.push_str(&format!(
+            "Script CPU time:        {} s\n",
+            fixed(fe[0] - fs[0], 2)
+        ));
+        o.push_str(&format!(
+            "Scan CPU time:          {} s\n",
+            fixed(fe[1] - fs[1], 2)
+        ));
         o.push_str(&format!(
             "Scan speed:             {} Kbp/sec\n",
-            fixed(self.first_pass_base_ct as f64 * 2.0 / (fe[1] - fs[1]).max(0.001) / 1000.0, 1)
+            fixed(
+                self.first_pass_base_ct as f64 * 2.0 / (fe[1] - fs[1]).max(0.001) / 1000.0,
+                1
+            )
         ));
         let mut b = o.into_bytes();
         b.extend_from_slice(b"\nFirst pass search(es) ended: ");
@@ -102,12 +120,29 @@ impl Stats {
             } else {
                 s.push_str(&format!("Sequences read:           {}\n", self.numscanned));
             }
-            s.push_str(&format!("{label}-confirmed tRNAs:     {}\n", self.total_secpass_ct));
-            s.push_str(&format!("Bases scanned by {label}:  {}\n", self.secpass_base_ct));
-            let pct = (self.secpass_base_ct as f64 / ((self.first_pass_base_ct * 2).max(1)) as f64 * 100.0).min(100.0);
-            s.push_str(&format!("% seq scanned by {label}:  {} %\n", pad_left(&fixed(pct, 1), 2)));
-            s.push_str(&format!("Script CPU time:          {} s\n", pad_left(&fixed(se[0] - fe[0], 2), 2)));
-            s.push_str(&format!("{label} CPU time:            {} s\n", pad_left(&fixed(se[1] - fe[1], 2), 2)));
+            s.push_str(&format!(
+                "{label}-confirmed tRNAs:     {}\n",
+                self.total_secpass_ct
+            ));
+            s.push_str(&format!(
+                "Bases scanned by {label}:  {}\n",
+                self.secpass_base_ct
+            ));
+            let pct = (self.secpass_base_ct as f64 / ((self.first_pass_base_ct * 2).max(1)) as f64
+                * 100.0)
+                .min(100.0);
+            s.push_str(&format!(
+                "% seq scanned by {label}:  {} %\n",
+                pad_left(&fixed(pct, 1), 2)
+            ));
+            s.push_str(&format!(
+                "Script CPU time:          {} s\n",
+                pad_left(&fixed(se[0] - fe[0], 2), 2)
+            ));
+            s.push_str(&format!(
+                "{label} CPU time:            {} s\n",
+                pad_left(&fixed(se[1] - fe[1], 2), 2)
+            ));
             s.push_str(&format!(
                 "Scan speed:               {} bp/sec\n",
                 fixed(self.secpass_base_ct as f64 / (se[1] - fe[1]).max(0.001), 1)
@@ -121,7 +156,8 @@ impl Stats {
             }
         }
         let total = (se[0] - self.fp_start[0]) + (se[1] - self.fp_start[1]);
-        let speed = ((self.first_pass_base_ct * 2).max(self.secpass_base_ct)) as f64 / total.max(0.001);
+        let speed =
+            ((self.first_pass_base_ct * 2).max(self.secpass_base_ct)) as f64 / total.max(0.001);
         b.extend_from_slice(format!("Overall scan speed: {} bp/sec\n", fixed(speed, 1)).as_bytes());
         b.extend_from_slice(&output_summary(o, tab));
         b
@@ -134,8 +170,15 @@ fn pad_left(s: &str, w: usize) -> String {
 
 /// `output_summary`
 fn output_summary(o: &Opts, tab: &mut Vec<B>) -> B {
-    let (mut trna_ct, mut selcys_ct, mut pseudo_ct, mut mismatch_ct, mut undet_ct, mut intron_ct, mut stop_sup_ct) =
-        (0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64);
+    let (
+        mut trna_ct,
+        mut selcys_ct,
+        mut pseudo_ct,
+        mut mismatch_ct,
+        mut undet_ct,
+        mut intron_ct,
+        mut stop_sup_ct,
+    ) = (0i64, 0i64, 0i64, 0i64, 0i64, 0i64, 0i64);
     let mut iso_ar: HashMap<B, i64> = HashMap::new();
     let mut ac_ar: HashMap<B, HashMap<B, i64>> = HashMap::new();
     let mut intron_ac_ar: BTreeMap<B, HashMap<B, i64>> = BTreeMap::new();
@@ -151,7 +194,13 @@ fn output_summary(o: &Opts, tab: &mut Vec<B>) -> B {
             continue;
         }
         let cols = split_byte(&line, b'\t', true);
-        let col = |i: i64| if i >= 0 { cols.get(i as usize).cloned() } else { None };
+        let col = |i: i64| {
+            if i >= 0 {
+                cols.get(i as usize).cloned()
+            } else {
+                None
+            }
+        };
         let iso = col(4).unwrap_or_default();
         let ac = col(5).unwrap_or_default();
         let istart = trim(&col(6).unwrap_or_default());
@@ -194,7 +243,11 @@ fn output_summary(o: &Opts, tab: &mut Vec<B>) -> B {
             iso.clone()
         };
         *iso_ar.entry(tag.clone()).or_default() += 1;
-        *ac_ar.entry(tag.clone()).or_default().entry(ac.clone()).or_default() += 1;
+        *ac_ar
+            .entry(tag.clone())
+            .or_default()
+            .entry(ac.clone())
+            .or_default() += 1;
         if let Some(c) = &iso_cm {
             *iso_cm_ar.entry(c.clone()).or_default() += 1;
         }
@@ -206,16 +259,30 @@ fn output_summary(o: &Opts, tab: &mut Vec<B>) -> B {
     }
     let total = trna_ct + selcys_ct + pseudo_ct + mismatch_ct + undet_ct + stop_sup_ct;
     let mut s = String::new();
-    s.push_str(&format!("\ntRNAs decoding Standard 20 AA:              {trna_ct}\n"));
-    s.push_str(&format!("Selenocysteine tRNAs (TCA):                 {selcys_ct}\n"));
-    s.push_str(&format!("Possible suppressor tRNAs (CTA,TTA,TCA):    {stop_sup_ct}\n"));
-    s.push_str(&format!("tRNAs with undetermined/unknown isotypes:   {undet_ct}\n"));
+    s.push_str(&format!(
+        "\ntRNAs decoding Standard 20 AA:              {trna_ct}\n"
+    ));
+    s.push_str(&format!(
+        "Selenocysteine tRNAs (TCA):                 {selcys_ct}\n"
+    ));
+    s.push_str(&format!(
+        "Possible suppressor tRNAs (CTA,TTA,TCA):    {stop_sup_ct}\n"
+    ));
+    s.push_str(&format!(
+        "tRNAs with undetermined/unknown isotypes:   {undet_ct}\n"
+    ));
     if isotype_detail(o) {
-        s.push_str(&format!("tRNAs with mismatch isotypes:               {mismatch_ct}\n"));
+        s.push_str(&format!(
+            "tRNAs with mismatch isotypes:               {mismatch_ct}\n"
+        ));
     }
-    s.push_str(&format!("Predicted pseudogenes:                      {pseudo_ct}\n"));
+    s.push_str(&format!(
+        "Predicted pseudogenes:                      {pseudo_ct}\n"
+    ));
     s.push_str("                                            -------\n");
-    s.push_str(&format!("Total tRNAs:                                {total}\n\n"));
+    s.push_str(&format!(
+        "Total tRNAs:                                {total}\n\n"
+    ));
     s.push_str(&format!("tRNAs with introns:     \t{intron_ct}\n\n"));
     // `defined($intron_ac_AR{$aa}->{$ac})` autovivifies `$intron_ac_AR{$aa}`, so the hash has a
     // key for every isotype with anticodons and the closing bar is printed even with no introns
@@ -223,7 +290,10 @@ fn output_summary(o: &Opts, tab: &mut Vec<B>) -> B {
     for aa in ISOTYPES {
         for ac in ac_list(aa) {
             vivified = true;
-            if let Some(n) = intron_ac_ar.get(aa.as_bytes()).and_then(|m| m.get(ac.as_bytes())) {
+            if let Some(n) = intron_ac_ar
+                .get(aa.as_bytes())
+                .and_then(|m| m.get(ac.as_bytes()))
+            {
                 s.push_str(&format!("| {aa}-{ac}: {n} "));
             }
         }
@@ -266,7 +336,12 @@ fn output_summary(o: &Opts, tab: &mut Vec<B>) -> B {
         } else {
             b.extend_from_slice(format!(": {iso_count}\t").as_bytes());
         }
-        let acs = |k: &str, ac: &str| ac_ar.get(k.as_bytes()).and_then(|m| m.get(ac.as_bytes())).copied();
+        let acs = |k: &str, ac: &str| {
+            ac_ar
+                .get(k.as_bytes())
+                .and_then(|m| m.get(ac.as_bytes()))
+                .copied()
+        };
         for ac in ac_list(aa) {
             if *ac == "&nbsp" {
                 b.extend_from_slice(b"             ");

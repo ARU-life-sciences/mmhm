@@ -14,12 +14,15 @@ use crate::trna::B;
 use crate::utils::seg_overlap;
 
 pub static HIT: LazyLock<Regex> = LazyLock::new(|| {
-    re(r"^\s+\(\d+\)\s+\S+\s+([e0-9.\-]+)\s+([0-9.\-]+)\s+\S+\s+\S+\s+(\d+)\s+(\d+)\s+\S+\s+(\d+)\s+(\d+)\s+([+-])\s+\S+\s+\S+\s+(\S+)\s+([0-9.]+)")
+    re(
+        r"^\s+\(\d+\)\s+\S+\s+([e0-9.\-]+)\s+([0-9.\-]+)\s+\S+\s+\S+\s+(\d+)\s+(\d+)\s+\S+\s+(\d+)\s+(\d+)\s+([+-])\s+\S+\s+\S+\s+(\S+)\s+([0-9.]+)",
+    )
 });
 static NAME: LazyLock<Regex> = LazyLock::new(|| re(r"^>>\s*(\S+)"));
 static NC: LazyLock<Regex> = LazyLock::new(|| re(r"^(.+) NC\z"));
 static CS: LazyLock<Regex> = LazyLock::new(|| re(r"^\s{5,}([(),<>._\-,\[\]\{\}\:\~]{1,250}) CS\z"));
-static MODEL: LazyLock<Regex> = LazyLock::new(|| re(r"^\s+\S+\s+\d+\s+([a-zA-Z.0-9><\[\]*]{1,250})\s+\d+"));
+static MODEL: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^\s+\S+\s+\d+\s+([a-zA-Z.0-9><\[\]*]{1,250})\s+\d+"));
 static SEQ1: LazyLock<Regex> = LazyLock::new(|| re(r"^\s+\S+\s+\d+\s+([a-zA-Z\-]{1,250})\s+\d+"));
 static SEQ2: LazyLock<Regex> = LazyLock::new(|| re(r"^\s+\S+\s+\-\s+([a-zA-Z\-]{1,250})\s+\-"));
 
@@ -38,11 +41,27 @@ pub struct Rec {
 
 /// The comparator `sort_by_tRNAscanSE_output` (name, strand, then start up on the plus strand
 /// or end down on the minus strand, then score down).
-pub fn cmp_output(an: &[u8], ast: &[u8], astart: &[u8], aend: &[u8], asc: &[u8], bn: &[u8], bst: &[u8], bstart: &[u8], bend: &[u8], bsc: &[u8]) -> Ordering {
+#[allow(clippy::too_many_arguments)]
+pub fn cmp_output(
+    an: &[u8],
+    ast: &[u8],
+    astart: &[u8],
+    aend: &[u8],
+    asc: &[u8],
+    bn: &[u8],
+    bst: &[u8],
+    bstart: &[u8],
+    bend: &[u8],
+    bsc: &[u8],
+) -> Ordering {
     if (ast == bst && ast == b"+") || ast != bst {
         an.cmp(bn)
             .then(ast.cmp(bst))
-            .then(num(astart).partial_cmp(&num(bstart)).unwrap_or(Ordering::Equal))
+            .then(
+                num(astart)
+                    .partial_cmp(&num(bstart))
+                    .unwrap_or(Ordering::Equal),
+            )
             .then(num(bsc).partial_cmp(&num(asc)).unwrap_or(Ordering::Equal))
     } else if ast == bst && ast == b"-" {
         an.cmp(bn)
@@ -55,7 +74,10 @@ pub fn cmp_output(an: &[u8], ast: &[u8], astart: &[u8], aend: &[u8], asc: &[u8],
 }
 
 fn cmp_rec(a: &Rec, b: &Rec) -> Ordering {
-    cmp_output(&a.name, &a.strand, &a.start, &a.end, &a.score, &b.name, &b.strand, &b.start, &b.end, &b.score)
+    cmp_output(
+        &a.name, &a.strand, &a.start, &a.end, &a.score, &b.name, &b.strand, &b.start, &b.end,
+        &b.score,
+    )
 }
 
 /// One cmsearch report (`CMscanResultFile`).
@@ -67,7 +89,11 @@ pub struct ReportFile {
 
 impl ReportFile {
     pub fn new(text: B, typ: &[u8]) -> ReportFile {
-        ReportFile { text, typ: typ.to_vec(), indexes: Vec::new() }
+        ReportFile {
+            text,
+            typ: typ.to_vec(),
+            indexes: Vec::new(),
+        }
     }
 
     /// `sort_cmsearch_records`
@@ -97,7 +123,15 @@ impl ReportFile {
                         trunc.clear();
                     }
                     start = s.clone();
-                    recs.push(Rec { pos, name: name.clone(), start: s, end: e, strand, score, trunc });
+                    recs.push(Rec {
+                        pos,
+                        name: name.clone(),
+                        start: s,
+                        end: e,
+                        strand,
+                        score,
+                        trunc,
+                    });
                 }
             }
         }
@@ -109,7 +143,8 @@ impl ReportFile {
     pub fn get_cmsearch_record(&self, filepos: usize, format: bool) -> (B, B, B, B) {
         let text = &self.text;
         let mut name_seen = false;
-        let (mut ss, mut seq, mut model, mut nc, mut nc_line) = (B::new(), B::new(), B::new(), B::new(), B::new());
+        let (mut ss, mut seq, mut model, mut nc, mut nc_line) =
+            (B::new(), B::new(), B::new(), B::new(), B::new());
         let mut pos = filepos;
         let next = |pos: &mut usize| -> Option<B> {
             let (l, n) = line_at(text, *pos)?;
@@ -142,7 +177,10 @@ impl ReportFile {
                 if let Some(c) = m {
                     let seq_line = c[1].to_vec();
                     seq.extend_from_slice(&seq_line);
-                    nc.extend_from_slice(substr_from(&nc_line, nc_line.len() as i64 - seq_line.len() as i64));
+                    nc.extend_from_slice(substr_from(
+                        &nc_line,
+                        nc_line.len() as i64 - seq_line.len() as i64,
+                    ));
                 }
                 let _ = next(&mut pos);
             }
@@ -193,8 +231,7 @@ pub fn fix_mismatch_ss(ss_in: &[u8], seq: &[u8], nc: &[u8]) -> B {
     let mut right: Vec<usize> = Vec::new();
     // %pairs: left index -> right index (-1 unpaired)
     let mut pairs: Vec<i64> = Vec::new();
-    for pos in 0..ss.len() {
-        let c = ss[pos];
+    for (pos, &c) in ss.iter().enumerate() {
         if c == b'<' || c == b'(' {
             left.push(pos);
             pairs.push(-1);
@@ -213,7 +250,11 @@ pub fn fix_mismatch_ss(ss_in: &[u8], seq: &[u8], nc: &[u8]) -> B {
     // sequence, so the order does not change the result. An unpaired left bracket is
     // checked against $right[-1], the last right bracket (or position 0, undef, if none).
     for (li, &ri) in pairs.iter().enumerate() {
-        let rp = if ri >= 0 { right[ri as usize] } else { right.last().copied().unwrap_or(0) };
+        let rp = if ri >= 0 {
+            right[ri as usize]
+        } else {
+            right.last().copied().unwrap_or(0)
+        };
         let lb = ch(seq, left[li]).map(|c| c.to_ascii_uppercase());
         let rb = ch(seq, rp).map(|c| c.to_ascii_uppercase());
         let r = |x: u8| rb == Some(x);
@@ -242,11 +283,14 @@ fn set_char(s: &mut B, i: usize, c: u8) {
 
 /// `format_cmsearch_output`: (ss, seq) without gaps, ss in tRNAscan-SE's brackets.
 pub fn format_cmsearch_output(ss_in: &[u8], seq_in: &[u8], nc: &[u8]) -> (B, B) {
-    let mut seq: B = seq_in.iter().map(|&c| match c {
-        b'U' => b'T',
-        b'u' => b't',
-        _ => c,
-    }).collect();
+    let mut seq: B = seq_in
+        .iter()
+        .map(|&c| match c {
+            b'U' => b'T',
+            b'u' => b't',
+            _ => c,
+        })
+        .collect();
     let mut ss = fix_mismatch_ss(ss_in, &seq, nc);
     for i in 0..seq.len() {
         if seq[i] == b'-' {
@@ -298,7 +342,19 @@ impl MergeHit {
     /// The fields as `split(/\t/, $line)` gives them back.
     pub fn columns(&self) -> Vec<B> {
         let mut line = B::new();
-        for f in [&self.name, &self.start, &self.end, &self.strand, &self.score, &self.trunc, &self.ss, &self.seq, &self.model, &self.nc, &self.typ] {
+        for f in [
+            &self.name,
+            &self.start,
+            &self.end,
+            &self.strand,
+            &self.score,
+            &self.trunc,
+            &self.ss,
+            &self.seq,
+            &self.model,
+            &self.nc,
+            &self.typ,
+        ] {
             line.extend_from_slice(f);
             line.push(b'\t');
         }
@@ -343,7 +399,13 @@ impl ArrayResults {
             let iu = i as usize;
             let (a, b) = (&self.indexes[iu].1, &self.indexes[iu + 1].1);
             let overlap = a.name == b.name
-                && seg_overlap(num(&a.start) as i64, num(&a.end) as i64, num(&b.start) as i64, num(&b.end) as i64, range);
+                && seg_overlap(
+                    num(&a.start) as i64,
+                    num(&a.end) as i64,
+                    num(&b.start) as i64,
+                    num(&b.end) as i64,
+                    range,
+                );
             if overlap {
                 if num(&a.score) >= num(&b.score) {
                     self.indexes.remove(iu + 1);
@@ -399,15 +461,29 @@ pub struct TabHit {
 fn cmp_model(a: &TabHit, b: &TabHit) -> Ordering {
     let n = |x: &[u8]| num(x);
     if (a.strand == b.strand && a.strand == b"+") || a.strand != b.strand {
-        a.seq.cmp(&b.seq)
+        a.seq
+            .cmp(&b.seq)
             .then(a.model.cmp(&b.model))
-            .then(n(&b.score).partial_cmp(&n(&a.score)).unwrap_or(Ordering::Equal))
+            .then(
+                n(&b.score)
+                    .partial_cmp(&n(&a.score))
+                    .unwrap_or(Ordering::Equal),
+            )
             .then(a.strand.cmp(&b.strand))
-            .then(n(&a.start).partial_cmp(&n(&b.start)).unwrap_or(Ordering::Equal))
+            .then(
+                n(&a.start)
+                    .partial_cmp(&n(&b.start))
+                    .unwrap_or(Ordering::Equal),
+            )
     } else if a.strand == b.strand && a.strand == b"-" {
-        a.seq.cmp(&b.seq)
+        a.seq
+            .cmp(&b.seq)
             .then(a.model.cmp(&b.model))
-            .then(n(&b.score).partial_cmp(&n(&a.score)).unwrap_or(Ordering::Equal))
+            .then(
+                n(&b.score)
+                    .partial_cmp(&n(&a.score))
+                    .unwrap_or(Ordering::Equal),
+            )
             .then(b.strand.cmp(&a.strand))
             .then(n(&b.end).partial_cmp(&n(&a.end)).unwrap_or(Ordering::Equal))
     } else {
@@ -443,7 +519,14 @@ pub fn tab_seq_hit_groups(text: &[u8]) -> Vec<Vec<TabHit>> {
         if strand == b"-" {
             std::mem::swap(&mut s, &mut e);
         }
-        cur.push(TabHit { model: col(1), seq, start: s, end: e, strand, score: col(16) });
+        cur.push(TabHit {
+            model: col(1),
+            seq,
+            start: s,
+            end: e,
+            strand,
+            score: col(16),
+        });
     }
     if !cur.is_empty() {
         cur.sort_by(cmp_model);

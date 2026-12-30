@@ -7,14 +7,19 @@ use std::os::unix::ffi::OsStringExt;
 /// The file name of argv[0], as the filters dispatch on it.
 fn program_name() -> String {
     let a = std::env::args_os().next().unwrap_or_default();
-    std::path::Path::new(&a).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default()
+    std::path::Path::new(&a)
+        .file_name()
+        .map(|f| f.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 fn main() {
     let name = program_name();
     if name == "EukHighConfidenceFilter" || name == "MitoHighConfidenceFilter" {
         // the whole command line, program name first, as Perl's $0 stands in their warnings
-        let args: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
+        let args: Vec<String> = std::env::args_os()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
         let code = if name.starts_with("Euk") {
             mmhm_trnascan::hcfilter::euk_main(&args)
         } else {

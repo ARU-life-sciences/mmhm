@@ -15,13 +15,20 @@ pub struct Log {
 
 impl Default for Log {
     fn default() -> Self {
-        Log { file_name: b"default".to_vec(), fh: None, on: true, quiet: false }
+        Log {
+            file_name: b"default".to_vec(),
+            fh: None,
+            on: true,
+            quiet: false,
+        }
     }
 }
 
 /// Perl's scalar `localtime`, as "Tue Dec 29 10:00:00 2026".
 pub fn localtime() -> B {
-    let out = std::process::Command::new("date").arg("+%a %b %e %H:%M:%S %Y").output();
+    let out = std::process::Command::new("date")
+        .arg("+%a %b %e %H:%M:%S %Y")
+        .output();
     match out {
         Ok(o) => {
             let mut v = o.stdout;
@@ -34,18 +41,26 @@ pub fn localtime() -> B {
 
 /// The output of `hostname` (with its newline), as Perl's backticks give it.
 pub fn hostname() -> B {
-    std::process::Command::new("hostname").output().map(|o| o.stdout).unwrap_or_default()
+    std::process::Command::new("hostname")
+        .output()
+        .map(|o| o.stdout)
+        .unwrap_or_default()
 }
 
 /// The output of `date` (with its newline).
 pub fn date() -> B {
-    std::process::Command::new("date").output().map(|o| o.stdout).unwrap_or_default()
+    std::process::Command::new("date")
+        .output()
+        .map(|o| o.stdout)
+        .unwrap_or_default()
 }
 
 /// Perl's `getlogin`: the login name of the terminal, which jobs and pipes lack.
 pub fn getlogin() -> B {
     use std::os::unix::ffi::OsStrExt;
-    std::env::var_os("LOGNAME").map(|s| s.as_bytes().to_vec()).unwrap_or_default()
+    std::env::var_os("LOGNAME")
+        .map(|s| s.as_bytes().to_vec())
+        .unwrap_or_default()
 }
 
 impl Log {
@@ -56,7 +71,10 @@ impl Log {
             if file == b"/dev/null" {
                 // nothing written there is ever seen
                 self.fh = None;
-                return Ok(std::fs::OpenOptions::new().write(true).open("/dev/null").is_ok());
+                return Ok(std::fs::OpenOptions::new()
+                    .write(true)
+                    .open("/dev/null")
+                    .is_ok());
             }
             self.fh = io.open_write(file).ok();
             return Ok(self.fh.is_some());

@@ -70,7 +70,10 @@ pub fn rev_comp_seq(seq: &[u8]) -> B {
 /// `seg_overlap`
 pub fn seg_overlap(a1: i64, b1: i64, a2: i64, b2: i64, range: i64) -> bool {
     if range == 0 {
-        (a1 >= a2 && a1 <= b2) || (b1 >= a2 && b1 <= b2) || (a2 >= a1 && a2 <= b1) || (b2 >= a1 && b2 <= b1)
+        (a1 >= a2 && a1 <= b2)
+            || (b1 >= a2 && b1 <= b2)
+            || (a2 >= a1 && a2 <= b1)
+            || (b2 >= a1 && b2 <= b1)
     } else {
         (a1 >= a2 - range && a1 <= a2 + range)
             || (b1 >= b2 - range && b1 <= b2 + range)
@@ -82,10 +85,7 @@ pub fn seg_overlap(a1: i64, b1: i64, a2: i64, b2: i64, range: i64) -> bool {
 /// `pad_num(n, len)`: `%d`, zero-padded on the left to `len`.
 pub fn pad_num(n: i64, len: usize) -> B {
     let s = n.to_string();
-    let mut v = B::new();
-    for _ in s.len()..len {
-        v.push(b'0');
-    }
+    let mut v: B = std::iter::repeat_n(b'0', len.saturating_sub(s.len())).collect();
     v.extend_from_slice(s.as_bytes());
     v
 }
@@ -100,7 +100,11 @@ pub fn trim(s: &[u8]) -> B {
 
 /// `print_filename`: "-" is "Standard output".
 pub fn print_filename(f: &[u8]) -> B {
-    if f == b"-" { b"Standard output".to_vec() } else { f.to_vec() }
+    if f == b"-" {
+        b"Standard output".to_vec()
+    } else {
+        f.to_vec()
+    }
 }
 
 #[cfg(test)]

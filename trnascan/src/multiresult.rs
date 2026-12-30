@@ -79,7 +79,9 @@ impl MultiResults {
                 }
                 let m = self.models.get(i - 1).cloned().unwrap_or_default();
                 match m.strip_prefix(b"mito_") {
-                    Some(rest) if !rest.is_empty() && !rest.iter().any(|b| b.is_ascii_whitespace()) => {
+                    Some(rest)
+                        if !rest.is_empty() && !rest.iter().any(|b| b.is_ascii_whitespace()) =>
+                    {
                         t.add_model_hit(b"mito", rest, v, b"")
                     }
                     _ => t.add_model_hit(b"cyto", &m, v, b""),

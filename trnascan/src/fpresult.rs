@@ -11,8 +11,9 @@ use crate::io::{Io, line_at};
 use crate::perl::{chomp, num, re, split_byte};
 use crate::trna::{B, Trna};
 
-static REC: LazyLock<Regex> =
-    LazyLock::new(|| re(r"^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S+)"));
+static REC: LazyLock<Regex> = LazyLock::new(|| {
+    re(r"^(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S+)")
+});
 static SEQINFO: LazyLock<Regex> = LazyLock::new(|| re(r"Type\tCodon\tSeqID\tSeqLen"));
 
 pub const HEADER: &[u8] = b"Sequence\t\ttRNA Bounds\ttRNA\tAnti\t\nName     \ttRNA #\tBegin\tEnd\tType\tCodon\tSeqID\tSeqLen\tScore\n--------\t------\t-----\t---\t----\t-----\t-----\t------\t-----\n";
@@ -41,7 +42,10 @@ pub struct FpResult {
 
 impl FpResult {
     pub fn new() -> FpResult {
-        FpResult { current_seq: -1, ..FpResult::default() }
+        FpResult {
+            current_seq: -1,
+            ..FpResult::default()
+        }
     }
 
     /// `init_fp_result_file`
@@ -162,7 +166,11 @@ impl FpResult {
             trna.score = c[9].to_vec();
             trna.model = c[10].to_vec();
             let end = c.get(0).unwrap().end();
-            trna.hit_source = line[end..].iter().copied().filter(|&b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r' | b'\x0c')).collect();
+            trna.hit_source = line[end..]
+                .iter()
+                .copied()
+                .filter(|&b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r' | b'\x0c'))
+                .collect();
             if !seqinfo_flag {
                 trna.src_seqid = b"0".to_vec();
             }

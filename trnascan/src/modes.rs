@@ -18,9 +18,12 @@ use crate::trna::{B, Intron, Trna};
 use crate::utils::{pad_num, seg_overlap};
 
 static NO_DARM: LazyLock<Regex> = LazyLock::new(|| re(r"^([>.]+)>([.]{4,})<+.+[>.]+<[<.]+"));
-static NO_TARM: LazyLock<Regex> = LazyLock::new(|| re(r"^([>.]+<[<.]+[>.]*)>([.]{4,})<[<.]+[.]{4,}<[<.]+\z"));
-static NO_DARM2: LazyLock<Regex> = LazyLock::new(|| re(r"^([>.]+[.]{4,}[>.]+)>([.]{4,})<[<.]+\.+[>.]+<[<.]+\z"));
-static MITO_LOOP: LazyLock<Regex> = LazyLock::new(|| re(r"^([>.]+<[<.]+[>.]*)>([.]{4,})<+.+[>.]+<[<.]+"));
+static NO_TARM: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^([>.]+<[<.]+[>.]*)>([.]{4,})<[<.]+[.]{4,}<[<.]+\z"));
+static NO_DARM2: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^([>.]+[.]{4,}[>.]+)>([.]{4,})<[<.]+\.+[>.]+<[<.]+\z"));
+static MITO_LOOP: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^([>.]+<[<.]+[>.]*)>([.]{4,})<+.+[>.]+<[<.]+"));
 static MODEL_PREFIX: LazyLock<Regex> = LazyLock::new(|| re(r"^(\S+)_"));
 /// the BHB intron hit's structure: before, intron, after
 static INTRON_SS: LazyLock<Regex> =
@@ -38,22 +41,45 @@ fn mito_model_matches(model: &[u8], iso: &[u8]) -> bool {
 
 impl Run {
     /// `analyze_mito`
-    pub fn analyze_mito(&mut self, seqinfo_flag: bool, seq_ct: usize, seq_name: &[u8], curseq: &mut i64) -> Result<i64, Die> {
+    pub fn analyze_mito(
+        &mut self,
+        seqinfo_flag: bool,
+        seq_ct: usize,
+        seq_name: &[u8],
+        curseq: &mut i64,
+    ) -> Result<i64, Die> {
         self.analyze_organelle(true, seqinfo_flag, seq_ct, seq_name, curseq)
     }
 
     /// `analyze_alternate`
-    pub fn analyze_alternate(&mut self, seqinfo_flag: bool, seq_ct: usize, seq_name: &[u8], curseq: &mut i64) -> Result<i64, Die> {
+    pub fn analyze_alternate(
+        &mut self,
+        seqinfo_flag: bool,
+        seq_ct: usize,
+        seq_name: &[u8],
+        curseq: &mut i64,
+    ) -> Result<i64, Die> {
         self.analyze_organelle(false, seqinfo_flag, seq_ct, seq_name, curseq)
     }
 
     /// The two subs are the same but for the merge range of the hits (10 for mito) and the
     /// decoding of a hit. The candidates carry no sequence here (their flanking file is not
     /// read), so the CCA extension and the flanks taken from the candidate are empty.
-    fn analyze_organelle(&mut self, mito: bool, seqinfo_flag: bool, seq_ct: usize, seq_name: &[u8], curseq: &mut i64) -> Result<i64, Die> {
+    fn analyze_organelle(
+        &mut self,
+        mito: bool,
+        seqinfo_flag: bool,
+        seq_ct: usize,
+        seq_name: &[u8],
+        curseq: &mut i64,
+    ) -> Result<i64, Die> {
         let mut confirmed = 0i64;
         if self.cm.main_cm_file_path.is_empty() {
-            let m = cat(&[b"No covariance models are found for scanning ", seq_name, b". Please check the configuration file."]);
+            let m = cat(&[
+                b"No covariance models are found for scanning ",
+                seq_name,
+                b". Please check the configuration file.",
+            ]);
             self.log.error(&mut self.io, &m);
             return Ok(0);
         }
@@ -90,9 +116,17 @@ impl Run {
                         &cm.score,
                     ]);
                     self.log.broadcast(&mut self.io, &l);
-                    trna_desc.extend_from_slice(format!("(CMSearch Hit#{cms_hit_count}: {}-{}, Sc: ", cm.start, cm.end).as_bytes());
+                    trna_desc.extend_from_slice(
+                        format!(
+                            "(CMSearch Hit#{cms_hit_count}: {}-{}, Sc: ",
+                            cm.start, cm.end
+                        )
+                        .as_bytes(),
+                    );
                     trna_desc.extend_from_slice(&cm.score);
-                    trna_desc.extend_from_slice(format!(",  Len: {}) ", (cm.start - cm.end).abs() + 1).as_bytes());
+                    trna_desc.extend_from_slice(
+                        format!(",  Len: {}) ", (cm.start - cm.end).abs() + 1).as_bytes(),
+                    );
                 } else {
                     over_cutoff += 1;
                     *curseq += 1;
@@ -119,14 +153,17 @@ impl Run {
                     cm.upstream = prescan.upstream.clone();
                     cm.downstream = prescan.downstream.clone();
                     if subseq_start > 1 {
-                        cm.upstream.extend_from_slice(substr(&prescan.seq, 0, subseq_start - 1));
+                        cm.upstream
+                            .extend_from_slice(substr(&prescan.seq, 0, subseq_start - 1));
                     }
                     if subseq_end < prescan.len() {
-                        cm.downstream = cat(&[substr_from(&prescan.seq, subseq_end), &cm.downstream]);
+                        cm.downstream =
+                            cat(&[substr_from(&prescan.seq, subseq_end), &cm.downstream]);
                     }
                     let ul = num(&self.conf.gets("upstream_len")) as i64;
                     let dl = num(&self.conf.gets("downstream_len")) as i64;
-                    cm.upstream = substr_from(&cm.upstream, (len(&cm.upstream) - ul).max(0)).to_vec();
+                    cm.upstream =
+                        substr_from(&cm.upstream, (len(&cm.upstream) - ul).max(0)).to_vec();
                     cm.downstream = substr(&cm.downstream, 0, len(&cm.downstream).min(dl)).to_vec();
                     let cm_file = self.cm.main_cm_file_path.get(&cm.model).cloned();
                     if mito {
@@ -151,8 +188,14 @@ impl Run {
                 next_hit(&hits, &mut hi, &mut cm);
             }
             if over_cutoff == 0 {
-                if !self.opts.results_to_stdout && (self.opts.eufind_mode || self.opts.tscan_mode || self.opts.use_prev_ts_run) {
-                    let l = cat(&[b"CMSearch score(s) below cutoff for ", &prescan.trnascan_id, b". Skipping..."]);
+                if !self.opts.results_to_stdout
+                    && (self.opts.eufind_mode || self.opts.tscan_mode || self.opts.use_prev_ts_run)
+                {
+                    let l = cat(&[
+                        b"CMSearch score(s) below cutoff for ",
+                        &prescan.trnascan_id,
+                        b". Skipping...",
+                    ]);
                     self.log.broadcast(&mut self.io, &l);
                 }
                 if self.opts.save_falsepos {
@@ -186,8 +229,21 @@ impl Run {
 
     /// `get_tRNA_type` as the mito subs call it: the model's own file, no COVE.
     fn mito_isotype(&self, ac: &[u8], model: &[u8]) -> B {
-        let f = self.cm.main_cm_file_path.get(model).map(|v| v.as_slice()).unwrap_or(b"");
-        self.gc.trna_type(ac, f, &self.cm.pselc_cm_file_path, &self.cm.eselc_cm_file_path, model).unwrap_or_default()
+        let f = self
+            .cm
+            .main_cm_file_path
+            .get(model)
+            .map(|v| v.as_slice())
+            .unwrap_or(b"");
+        self.gc
+            .trna_type(
+                ac,
+                f,
+                &self.cm.pselc_cm_file_path,
+                &self.cm.eselc_cm_file_path,
+                model,
+            )
+            .unwrap_or_default()
     }
 
     /// `find_mito_anticodon`: (anticodon, loop start, loop end, anticodon position); looks
@@ -218,7 +274,11 @@ impl Run {
             return undef;
         }
         let le = li + ll - 1;
-        let gapless: B = substr(&t.seq, li, ll).iter().copied().filter(|&c| c != b'-').collect();
+        let gapless: B = substr(&t.seq, li, ll)
+            .iter()
+            .copied()
+            .filter(|&c| c != b'-')
+            .collect();
         let antiloop = uc(&gapless);
         let l = len(&antiloop);
         let mut ac_index: i64;
@@ -258,7 +318,11 @@ impl Run {
             anticodon = substr(&antiloop, ac_index, 3).to_vec();
             verify = uc(substr(&t.seq, ac_index + li, 3));
             let iso = self.mito_isotype(&anticodon, &model);
-            let model_iso = if len(&model) > 3 { substr(&model, 0, 3).to_vec() } else { model.clone() };
+            let model_iso = if len(&model) > 3 {
+                substr(&model, 0, 3).to_vec()
+            } else {
+                model.clone()
+            };
             if iso != model_iso {
                 verify = B::new();
                 let mut found = false;
@@ -293,7 +357,12 @@ impl Run {
 
     /// `decode_mito_tRNA_properties`: the isotype is the model's; conflicts with the anticodon
     /// are noted in the category and note.
-    fn decode_mito_trna_properties(&mut self, t: &mut Trna, prescan: &Trna, cm_file: Option<&[u8]>) -> Result<(), Die> {
+    fn decode_mito_trna_properties(
+        &mut self,
+        t: &mut Trna,
+        prescan: &Trna,
+        cm_file: Option<&[u8]>,
+    ) -> Result<(), Die> {
         let (ac, _li, _le, aci) = self.find_mito_anticodon(t);
         t.anticodon = ac.clone();
         t.add_ac_pos(aci, aci + 2);
@@ -310,7 +379,11 @@ impl Run {
                 ]);
                 let f = self.opts.odd_struct_file.clone();
                 if let Err(mut d) = self.io.append_once(&f, &b) {
-                    d.msg = cat(&[b"FATAL: Can't open ", &f, b" to save seconary structures\n\n"]);
+                    d.msg = cat(&[
+                        b"FATAL: Can't open ",
+                        &f,
+                        b" to save seconary structures\n\n",
+                    ]);
                     return Err(d);
                 }
             }
@@ -318,7 +391,13 @@ impl Run {
         // find_intron is called here too, but what it finds is not used
         let isotype = self
             .gc
-            .trna_type(&t.anticodon, cm_file.unwrap_or(b""), &self.cm.pselc_cm_file_path, &self.cm.eselc_cm_file_path, &t.model)
+            .trna_type(
+                &t.anticodon,
+                cm_file.unwrap_or(b""),
+                &self.cm.pselc_cm_file_path,
+                &self.cm.eselc_cm_file_path,
+                &t.model,
+            )
             .unwrap_or_default();
         let vert = vert_mito_type(&t.anticodon);
         let mut model_iso = t.model.clone();
@@ -381,7 +460,12 @@ impl Run {
         let fasta = self.tmp_trnaseq.clone();
         let bhb = self.cm.bhb_cm_cutoff.clone();
         let mut arr = ArrayResults::default();
-        let cms: Vec<(B, B)> = self.cm.intron_cm_file_path.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let cms: Vec<(B, B)> = self
+            .cm
+            .intron_cm_file_path
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
         for (k, path) in cms {
             let out = self.temp_file(b"_intron_", &k, format!("_rnd{round}.out").as_bytes());
             match self.exec_cmsearch(Some(&path), 5, &tmp_name, &fasta, seq_name, &out, &bhb) {
@@ -403,7 +487,12 @@ impl Run {
         let cutoff = self.cm.cm_cutoff.clone();
         let mut ok = true;
         let mut arr = ArrayResults::default();
-        let cms: Vec<(B, B)> = self.cm.main_cm_file_path.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let cms: Vec<(B, B)> = self
+            .cm
+            .main_cm_file_path
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
         for (k, path) in cms {
             let out = self.temp_file(tag, &k, b".out");
             match self.exec_cmsearch(Some(&path), 0, &tmp_name, &fasta, seq_name, &out, &cutoff) {
@@ -447,7 +536,8 @@ impl Run {
                 add_ci = true;
             } else {
                 while !ci.seqname.is_empty() && ci.seqname == name {
-                    let (ok, dup, clip, ilen) = self.check_intron_validity(&mut t, &mut ci, &padded, prev_len);
+                    let (ok, dup, clip, ilen) =
+                        self.check_intron_validity(&mut t, &mut ci, &padded, prev_len);
                     if ok {
                         padded = clip;
                         prev_len += ilen;
@@ -470,7 +560,8 @@ impl Run {
                 let mut ci2 = Trna::new();
                 next_hit(&hits2, &mut h2, &mut ci2);
                 while !ci2.seqname.is_empty() {
-                    let (ok, dup, clip, ilen) = self.check_intron_validity(&mut t, &mut ci2, &padded, prev_len);
+                    let (ok, dup, clip, ilen) =
+                        self.check_intron_validity(&mut t, &mut ci2, &padded, prev_len);
                     if ok {
                         padded = clip;
                         prev_len += ilen;
@@ -483,7 +574,10 @@ impl Run {
             }
             let introns: Vec<Intron> = t.introns.iter().map(|x| x.borrow().clone()).collect();
             let nci = introns.iter().filter(|x| x.typ == b"NCI").count();
-            let ci_index = introns.iter().rposition(|x| x.typ == b"CI").map_or(-1, |k| k as i64);
+            let ci_index = introns
+                .iter()
+                .rposition(|x| x.typ == b"CI")
+                .map_or(-1, |k| k as i64);
             if nci > 0 {
                 let mut ci_seq = B::new();
                 if ci_index > -1 && t.model != b"SeC" {
@@ -497,7 +591,12 @@ impl Run {
                     self.add_canonical_intron(&mut t, &ci_seq);
                 }
                 self.decode_nci_trna_properties(&mut t)?;
-                t.trnascan_id = cat(&[&t.seqname, format!(".tRNA{}-", t.id).as_bytes(), &t.isotype, &t.anticodon]);
+                t.trnascan_id = cat(&[
+                    &t.seqname,
+                    format!(".tRNA{}-", t.id).as_bytes(),
+                    &t.isotype,
+                    &t.anticodon,
+                ]);
                 t.set_default_scores();
                 self.sp_int.write_trna(&t);
             } else {
@@ -511,11 +610,27 @@ impl Run {
     /// `check_intron_validity`: (valid, duplicate, clipped sequence, intron length). The
     /// intron is cut out of `padded` and the rest searched with the main models; a hit that
     /// scores above the tRNA, overlaps it and is long enough makes the intron the tRNA's.
-    fn check_intron_validity(&mut self, t: &mut Trna, ci: &mut Trna, padded: &[u8], prev: i64) -> (bool, bool, B, i64) {
+    fn check_intron_validity(
+        &mut self,
+        t: &mut Trna,
+        ci: &mut Trna,
+        padded: &[u8],
+        prev: i64,
+    ) -> (bool, bool, B, i64) {
         let mut ret = true;
         let mut dup = false;
-        let Some((pre_l, int_l)) = INTRON_SS.captures(&ci.ss).map(|c| (c[1].len() as i64, c[2].len() as i64)) else {
-            let m = cat(&[b"Fail to parse intron sequence for ", &ci.seqname, b" from ", &ci.seq, b"\t", &ci.ss]);
+        let Some((pre_l, int_l)) = INTRON_SS
+            .captures(&ci.ss)
+            .map(|c| (c[1].len() as i64, c[2].len() as i64))
+        else {
+            let m = cat(&[
+                b"Fail to parse intron sequence for ",
+                &ci.seqname,
+                b" from ",
+                &ci.seq,
+                b"\t",
+                &ci.ss,
+            ]);
             self.log.warning(&mut self.io, &m);
             return (false, false, B::new(), 0);
         };
@@ -565,13 +680,23 @@ impl Run {
                 trim_cca(&mut cm);
                 let upstream_len = cm.start - 1;
                 let downstream_len = len(&clip) - cm.end;
-                let seq = substr(&padded_full, cm.start - 1, len(&padded_full) - upstream_len - downstream_len).to_vec();
+                let seq = substr(
+                    &padded_full,
+                    cm.start - 1,
+                    len(&padded_full) - upstream_len - downstream_len,
+                )
+                .to_vec();
                 let useq = uc(&seq);
                 let pos = index(&useq, &uc(&intron_seq), 0);
                 let (mut is, mut ie) = (0i64, 0i64);
                 if pos == -1 {
                     ret = false;
-                    let m = cat(&[b"Intron out of boundary for ", &t.trnascan_id, b" ", &intron_seq]);
+                    let m = cat(&[
+                        b"Intron out of boundary for ",
+                        &t.trnascan_id,
+                        b" ",
+                        &intron_seq,
+                    ]);
                     self.log.debug(&mut self.io, &m);
                 } else {
                     is = pos + 1;
@@ -582,7 +707,9 @@ impl Run {
                         .iter()
                         .map(|x| {
                             let x = x.borrow();
-                            if uc(substr(&seq, x.rel_start - 1, x.rel_end - x.rel_start + 1)) != uc(&x.seq) {
+                            if uc(substr(&seq, x.rel_start - 1, x.rel_end - x.rel_start + 1))
+                                != uc(&x.seq)
+                            {
                                 let p = index(&useq, &uc(&x.seq), 0);
                                 (p + 1, len(&x.seq) + p, x.typ.clone(), x.seq.clone())
                             } else {
@@ -595,7 +722,13 @@ impl Run {
                         let what: &[u8] = if rs == is && re_ == ie {
                             dup = true;
                             b"Duplicate intron detected for "
-                        } else if typ == b"CI" && len(s) > 40 && rs < is && re_ > is && rs < ie && re_ > ie {
+                        } else if typ == b"CI"
+                            && len(s) > 40
+                            && rs < is
+                            && re_ > is
+                            && rs < ie
+                            && re_ > ie
+                        {
                             ret = false;
                             b"Inclusion of intron "
                         } else if typ == b"CI" && rs == is && seg_overlap(rs, re_, is, ie, 0) {
@@ -632,7 +765,9 @@ impl Run {
                 {
                     let its: Vec<Intron> = t.introns.iter().map(|x| x.borrow().clone()).collect();
                     for (k, x) in its.iter().enumerate() {
-                        if uc(substr(&seq, x.rel_start - 1, x.rel_end - x.rel_start + 1)) != uc(&x.seq) {
+                        if uc(substr(&seq, x.rel_start - 1, x.rel_end - x.rel_start + 1))
+                            != uc(&x.seq)
+                        {
                             let p = index(&useq, &uc(&x.seq), 0);
                             t.set_intron(k, p + 1, len(&x.seq) + p, &x.typ, &x.seq);
                         }
@@ -667,7 +802,11 @@ impl Run {
         let mut precursor = t.seq.clone();
         let at = index(&uc(&precursor), &uc(ci_seq), 0);
         if at > -1 {
-            precursor = cat(&[substr(&precursor, 0, at), &lc(ci_seq), substr_from(&precursor, at + len(ci_seq))]);
+            precursor = cat(&[
+                substr(&precursor, 0, at),
+                &lc(ci_seq),
+                substr_from(&precursor, at + len(ci_seq)),
+            ]);
         }
         let mat = mature(&precursor, &introns);
         if uc(&mat) == uc(&t.mat_seq) {
@@ -702,7 +841,10 @@ impl Run {
         if uc(&mat) == uc(&t.mat_seq) {
             t.seq = t.mat_seq.clone();
         } else {
-            let m = cat(&[b"Mismatch mature sequence for tRNA for noncanonical intron\t", &t.trnascan_id]);
+            let m = cat(&[
+                b"Mismatch mature sequence for tRNA for noncanonical intron\t",
+                &t.trnascan_id,
+            ]);
             self.log.warning(&mut self.io, &m);
         }
         let (ac, li, le, mut aci) = find_anticodon(t);
@@ -742,7 +884,11 @@ impl Run {
                 ]);
                 let f = self.opts.odd_struct_file.clone();
                 if let Err(mut d) = self.io.append_once(&f, &b) {
-                    d.msg = cat(&[b"FATAL: Can't open ", &f, b" to save seconary structures\n\n"]);
+                    d.msg = cat(&[
+                        b"FATAL: Can't open ",
+                        &f,
+                        b" to save seconary structures\n\n",
+                    ]);
                     return Err(d);
                 }
             }
@@ -767,17 +913,35 @@ impl Run {
                 t.add_intron(is, ie, s, e, b"CI", &intron);
                 t.merge_introns();
             }
-            let f = self.cm.main_cm_file_path.get(&t.model).cloned().unwrap_or_default();
+            let f = self
+                .cm
+                .main_cm_file_path
+                .get(&t.model)
+                .cloned()
+                .unwrap_or_default();
             t.isotype = self
                 .gc
-                .trna_type(&t.anticodon, &f, &self.cm.pselc_cm_file_path, &self.cm.eselc_cm_file_path, &t.model)
+                .trna_type(
+                    &t.anticodon,
+                    &f,
+                    &self.cm.pselc_cm_file_path,
+                    &self.cm.eselc_cm_file_path,
+                    &t.model,
+                )
                 .unwrap_or_default();
         }
         // a non-canonical intron where the canonical one would be becomes canonical
         let its: Vec<Intron> = t.introns.iter().map(|x| x.borrow().clone()).collect();
         if !its.iter().any(|x| x.typ == b"CI") {
-            let want = if aci2 == 0 { aci + 2 + 2 } else { (3 - (ace1 - aci + 1)) + aci2 - 1 + 2 };
-            if let Some(k) = its.iter().position(|x| want == x.rel_start && x.typ == b"NCI") {
+            let want = if aci2 == 0 {
+                aci + 2 + 2
+            } else {
+                (3 - (ace1 - aci + 1)) + aci2 - 1 + 2
+            };
+            if let Some(k) = its
+                .iter()
+                .position(|x| want == x.rel_start && x.typ == b"NCI")
+            {
                 t.set_intron(k, its[k].rel_start, its[k].rel_end, b"CI", &its[k].seq);
             }
         }
@@ -785,7 +949,12 @@ impl Run {
         crate::perl::errno_opened();
         write_fasta(&mut self.tmp_trnaseq, &t.trnascan_id, b"", &t.seq);
         let id = t.trnascan_id.clone();
-        t.pseudo = if t.model != b"SeC" && self.is_pseudo_gene(t, &id) && !self.cm.skip_pseudo_filter { 1 } else { 0 };
+        t.pseudo =
+            if t.model != b"SeC" && self.is_pseudo_gene(t, &id) && !self.cm.skip_pseudo_filter {
+                1
+            } else {
+                0
+            };
         t.mat_seq = mat;
         t.seq = precursor;
         Ok(())
@@ -811,7 +980,9 @@ fn mature(seq: &[u8], introns: &[Intron]) -> B {
 
 /// The 3' trim of a hit without CCA whose structure ends in four unpaired bases.
 fn trim_cca(cm: &mut Trna) {
-    if uc(substr_from(&cm.seq, len(&cm.seq) - 3)) != b"CCA" && substr_from(&cm.ss, len(&cm.ss) - 4) == b"...." {
+    if uc(substr_from(&cm.seq, len(&cm.seq) - 3)) != b"CCA"
+        && substr_from(&cm.ss, len(&cm.ss) - 4) == b"...."
+    {
         if cm.strand == b"+" {
             cm.end -= 3;
         } else {
@@ -835,10 +1006,12 @@ mod tests {
         run.gc = crate::gcode::GeneticCode::read(None).unwrap();
         run.cm.pselc_cm_file_path = b"pselc.cm".to_vec();
         run.cm.eselc_cm_file_path = b"eselc.cm".to_vec();
-        let mut t = Trna::default();
-        t.model = b"Ala".to_vec();
-        t.ss = b">>.<<>>>........<<<.>>.<<.".to_vec();
-        t.seq = b"GGAACCGGTAGCGCTACCCAGGATCC".to_vec();
+        let mut t = Trna {
+            model: b"Ala".to_vec(),
+            ss: b">>.<<>>>........<<<.>>.<<.".to_vec(),
+            seq: b"GGAACCGGTAGCGCTACCCAGGATCC".to_vec(),
+            ..Trna::default()
+        };
         let (ac, start, end, pos) = run.find_mito_anticodon(&mut t);
         assert_eq!((ac.as_slice(), start, end, pos), (&b"CGC"[..], 8, 15, 12));
         assert_eq!(t.category, b"mito_ac_mislocation");

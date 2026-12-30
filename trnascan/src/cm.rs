@@ -57,7 +57,12 @@ pub struct Cm {
 
 impl Cm {
     pub fn new() -> Cm {
-        Cm { infernal_thread: -1, cmsearch_bin: b"cmsearch".to_vec(), cmscan_bin: b"cmscan".to_vec(), ..Cm::default() }
+        Cm {
+            infernal_thread: -1,
+            cmsearch_bin: b"cmsearch".to_vec(),
+            cmscan_bin: b"cmscan".to_vec(),
+            ..Cm::default()
+        }
     }
 
     pub fn infernal_mode(&self) -> bool {
@@ -116,28 +121,59 @@ impl Cm {
         };
         if o.euk_mode() {
             if inf {
-                put(&mut self.main_cm_file_path, "Domain", sub("cm", "eukaryota"));
+                put(
+                    &mut self.main_cm_file_path,
+                    "Domain",
+                    sub("cm", "eukaryota"),
+                );
                 put(&mut self.main_cm_file_path, "SeC", sub("euk_cm", "SeC"));
-                put(&mut self.main_ns_cm_file_path, "Domain", sub("cm", "eukaryota-ns"));
+                put(
+                    &mut self.main_ns_cm_file_path,
+                    "Domain",
+                    sub("cm", "eukaryota-ns"),
+                );
                 self.cove_cm_file_path = sub("cove_cm", "eukaryota");
             } else if cove {
-                put(&mut self.main_cm_file_path, "Domain", sub("cove_cm", "eukaryota"));
-                put(&mut self.main_ns_cm_file_path, "Domain", sub("cove_cm", "eukaryota-ns"));
+                put(
+                    &mut self.main_cm_file_path,
+                    "Domain",
+                    sub("cove_cm", "eukaryota"),
+                );
+                put(
+                    &mut self.main_ns_cm_file_path,
+                    "Domain",
+                    sub("cove_cm", "eukaryota-ns"),
+                );
             }
             self.isotype_cm_db_file_path = sub("isotype_cm", "eukaryota");
             if !o.mito_model.is_empty() {
-                self.mito_isotype_cm_db_file_path =
-                    c.table(b"mito_cm").and_then(|t| t.get(&o.mito_model)).cloned().unwrap_or_default();
+                self.mito_isotype_cm_db_file_path = c
+                    .table(b"mito_cm")
+                    .and_then(|t| t.get(&o.mito_model))
+                    .cloned()
+                    .unwrap_or_default();
             }
         } else if o.bact_mode() {
             if inf {
                 put(&mut self.main_cm_file_path, "Domain", sub("cm", "bacteria"));
                 put(&mut self.main_cm_file_path, "SeC", sub("bact_cm", "SeC"));
-                put(&mut self.main_ns_cm_file_path, "Domain", sub("cm", "bacteria-ns"));
+                put(
+                    &mut self.main_ns_cm_file_path,
+                    "Domain",
+                    sub("cm", "bacteria-ns"),
+                );
                 self.cove_cm_file_path = sub("cove_cm", "bacteria");
             } else if cove {
-                put(&mut self.main_cm_file_path, "Domain", sub("cove_cm", "bacteria"));
-                put(&mut self.main_ns_cm_file_path, "Domain", sub("cove_cm", "bacteria-ns"));
+                put(
+                    &mut self.main_cm_file_path,
+                    "Domain",
+                    sub("cove_cm", "bacteria"),
+                );
+                put(
+                    &mut self.main_ns_cm_file_path,
+                    "Domain",
+                    sub("cove_cm", "bacteria-ns"),
+                );
             }
             self.isotype_cm_db_file_path = sub("isotype_cm", "bacteria");
         } else if o.arch_mode() {
@@ -151,11 +187,23 @@ impl Cm {
             if inf {
                 put(&mut self.main_cm_file_path, "Domain", sub("cm", "archaea"));
                 put(&mut self.main_cm_file_path, "SeC", sub("arch_cm", "SeC"));
-                put(&mut self.main_ns_cm_file_path, "Domain", sub("cm", "archaea-ns"));
+                put(
+                    &mut self.main_ns_cm_file_path,
+                    "Domain",
+                    sub("cm", "archaea-ns"),
+                );
                 self.cove_cm_file_path = sub("cove_cm", "archaea");
             } else if o.cove_mode() {
-                put(&mut self.main_cm_file_path, "Domain", sub("cove_cm", "archaea"));
-                put(&mut self.main_ns_cm_file_path, "Domain", sub("cove_cm", "archaea-ns"));
+                put(
+                    &mut self.main_cm_file_path,
+                    "Domain",
+                    sub("cove_cm", "archaea"),
+                );
+                put(
+                    &mut self.main_ns_cm_file_path,
+                    "Domain",
+                    sub("cove_cm", "archaea-ns"),
+                );
             }
             self.isotype_cm_db_file_path = sub("isotype_cm", "archaea");
         } else if o.mito_mode() {
@@ -171,20 +219,48 @@ impl Cm {
         } else if o.general_mode() {
             if inf {
                 put(&mut self.main_cm_file_path, "general", sub("cm", "general"));
-                put(&mut self.main_ns_cm_file_path, "general", sub("cm", "general-ns"));
+                put(
+                    &mut self.main_ns_cm_file_path,
+                    "general",
+                    sub("cm", "general-ns"),
+                );
                 self.cove_cm_file_path = sub("cove_cm", "general");
             } else if cove {
-                put(&mut self.main_cm_file_path, "general", sub("cove_cm", "general"));
-                put(&mut self.main_ns_cm_file_path, "general", sub("cove_cm", "general-ns"));
+                put(
+                    &mut self.main_cm_file_path,
+                    "general",
+                    sub("cove_cm", "general"),
+                );
+                put(
+                    &mut self.main_ns_cm_file_path,
+                    "general",
+                    sub("cove_cm", "general-ns"),
+                );
             }
         } else if o.organelle_mode() {
             if inf {
-                put(&mut self.main_cm_file_path, "general", sub("cm", "general1415"));
-                put(&mut self.main_ns_cm_file_path, "general", sub("cm", "general1415-ns"));
+                put(
+                    &mut self.main_cm_file_path,
+                    "general",
+                    sub("cm", "general1415"),
+                );
+                put(
+                    &mut self.main_ns_cm_file_path,
+                    "general",
+                    sub("cm", "general1415-ns"),
+                );
                 self.cove_cm_file_path = sub("cove_cm", "general");
             } else if cove {
-                put(&mut self.main_cm_file_path, "general", sub("cove_cm", "general"));
-                put(&mut self.main_ns_cm_file_path, "general", sub("cove_cm", "general-ns"));
+                put(
+                    &mut self.main_cm_file_path,
+                    "general",
+                    sub("cove_cm", "general"),
+                );
+                put(
+                    &mut self.main_ns_cm_file_path,
+                    "general",
+                    sub("cove_cm", "general-ns"),
+                );
             }
         } else if o.alternate_mode()
             && let Some(t) = c.table(b"alt_cm")
@@ -194,7 +270,11 @@ impl Cm {
             }
         }
         if inf {
-            let s = self.main_cm_file_path.get(&b"SeC"[..]).cloned().unwrap_or_default();
+            let s = self
+                .main_cm_file_path
+                .get(&b"SeC"[..])
+                .cloned()
+                .unwrap_or_default();
             self.pselc_cm_file_path = s.clone();
             self.eselc_cm_file_path = s;
         } else if cove {
@@ -212,7 +292,13 @@ impl Cm {
             m.extend_from_slice(b" covariance model file\n\n");
             Die::new(m, crate::ERRNO_DIE)
         };
-        let one = |p: &[u8]| if !p.is_empty() && !readable(p) { Err(fail(p)) } else { Ok(()) };
+        let one = |p: &[u8]| {
+            if !p.is_empty() && !readable(p) {
+                Err(fail(p))
+            } else {
+                Ok(())
+            }
+        };
         for p in self.main_cm_file_path.values() {
             one(p)?;
         }
@@ -222,7 +308,10 @@ impl Cm {
         one(&self.cove_cm_file_path)?;
         one(&self.pselc_cm_file_path)?;
         one(&self.eselc_cm_file_path)?;
-        for db in [&self.isotype_cm_db_file_path, &self.mito_isotype_cm_db_file_path] {
+        for db in [
+            &self.isotype_cm_db_file_path,
+            &self.mito_isotype_cm_db_file_path,
+        ] {
             if !db.is_empty() {
                 let mut i1f = db.clone();
                 i1f.extend_from_slice(b".i1f");

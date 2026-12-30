@@ -10,7 +10,9 @@ fn bin() -> &'static str {
 }
 
 fn data(name: &str) -> Vec<u8> {
-    let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/cli").join(name);
+    let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/data/cli")
+        .join(name);
     std::fs::read(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
 }
 
@@ -82,11 +84,25 @@ fn answers_to_the_filter_names() {
         let o = run_in(&link, &d, &[]);
         assert_eq!(o.status.code(), Some(255), "{name}: {}", show(&o.stderr));
         assert!(o.stdout.is_empty());
-        assert!(show(&o.stderr).starts_with(&format!("Usage: {name} [options]\n")), "{name}: {}", show(&o.stderr));
+        assert!(
+            show(&o.stderr).starts_with(&format!("Usage: {name} [options]\n")),
+            "{name}: {}",
+            show(&o.stderr)
+        );
     }
-    let golden = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/hcfilter/opt.euk.noargs.golden")).unwrap();
+    let golden = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/data/hcfilter/opt.euk.noargs.golden"
+    ))
+    .unwrap();
     let o = run_in(&d.join("EukHighConfidenceFilter"), &d, &[]);
-    let want = golden.split("=== stderr 1103\n").nth(1).unwrap().split("\n=== exit").next().unwrap();
+    let want = golden
+        .split("=== stderr 1103\n")
+        .nth(1)
+        .unwrap()
+        .split("\n=== exit")
+        .next()
+        .unwrap();
     assert_eq!(show(&o.stderr), want);
 }
 
@@ -102,21 +118,48 @@ fn ts02_output_naming_an_input_is_refused() {
     std::fs::write(d.join("t.conf"), b"temp_dir: .\n").unwrap();
     std::os::unix::fs::symlink("X.fa", d.join("link.fa")).unwrap();
     let cases: [(&[&str], &str); 5] = [
-        (&["-Q", "-a", "#", "X.fa"], "FATAL: output file X.fa is also an input file;"),
-        (&["-a", "#", "X.fa"], "FATAL: output file X.fa is also an input file;"),
-        (&["-Q", "-o", "./X.fa", "X.fa"], "FATAL: output file ./X.fa is the input file X.fa;"),
-        (&["-Q", "-f", "link.fa", "X.fa"], "FATAL: output file link.fa is the input file X.fa;"),
-        (&["-Q", "-m", "t.conf", "X.fa"], "FATAL: output file t.conf is also an input file;"),
+        (
+            &["-Q", "-a", "#", "X.fa"],
+            "FATAL: output file X.fa is also an input file;",
+        ),
+        (
+            &["-a", "#", "X.fa"],
+            "FATAL: output file X.fa is also an input file;",
+        ),
+        (
+            &["-Q", "-o", "./X.fa", "X.fa"],
+            "FATAL: output file ./X.fa is the input file X.fa;",
+        ),
+        (
+            &["-Q", "-f", "link.fa", "X.fa"],
+            "FATAL: output file link.fa is the input file X.fa;",
+        ),
+        (
+            &["-Q", "-m", "t.conf", "X.fa"],
+            "FATAL: output file t.conf is also an input file;",
+        ),
     ];
     for (args, want) in cases {
         let mut a = vec!["-c", "t.conf"];
         a.extend_from_slice(args);
         let o = run_in(Path::new(bin()), &d, &a);
         assert_eq!(o.status.code(), Some(3), "{args:?}: {}", show(&o.stderr));
-        assert!(show(&o.stderr).contains(want), "{args:?}: {}", show(&o.stderr));
+        assert!(
+            show(&o.stderr).contains(want),
+            "{args:?}: {}",
+            show(&o.stderr)
+        );
         assert!(!show(&o.stderr).contains("Overwrite"), "{args:?} prompted");
-        assert_eq!(std::fs::read(d.join("X.fa")).unwrap(), fa, "{args:?} changed the input");
-        assert_eq!(std::fs::read(d.join("t.conf")).unwrap(), b"temp_dir: .\n", "{args:?} changed the conf");
+        assert_eq!(
+            std::fs::read(d.join("X.fa")).unwrap(),
+            fa,
+            "{args:?} changed the input"
+        );
+        assert_eq!(
+            std::fs::read(d.join("t.conf")).unwrap(),
+            b"temp_dir: .\n",
+            "{args:?} changed the conf"
+        );
     }
 }
 
@@ -128,10 +171,17 @@ fn legacy_searches_are_refused() {
     std::fs::write(d.join("x.fa"), b">x\nACGT\n").unwrap();
     std::fs::write(d.join("t.conf"), b"temp_dir: .\n").unwrap();
     for flag in ["-L", "-C", "-t", "-e"] {
-        let o = run_in(Path::new(bin()), &d, &["-c", "t.conf", flag, "-o", "out.txt", "x.fa"]);
+        let o = run_in(
+            Path::new(bin()),
+            &d,
+            &["-c", "t.conf", flag, "-o", "out.txt", "x.fa"],
+        );
         assert_eq!(o.status.code(), Some(3), "{flag}: {}", show(&o.stderr));
         let err = show(&o.stderr);
-        assert!(err.contains(&format!("{flag} runs tRNAscan-SE's legacy search")), "{flag}: {err}");
+        assert!(
+            err.contains(&format!("{flag} runs tRNAscan-SE's legacy search")),
+            "{flag}: {err}"
+        );
         assert!(!d.join("out.txt").exists(), "{flag} wrote out.txt");
     }
 }

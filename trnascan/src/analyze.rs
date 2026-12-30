@@ -19,7 +19,8 @@ use crate::utils::{pad_num, rev_comp_seq, seg_overlap};
 
 const REALLY_BIG_NUMBER: i64 = 1_000_000_000;
 
-static ANTILOOP: LazyLock<Regex> = LazyLock::new(|| re(r"^([>.]+<[<.]+>[>.]*)>([.]{4,})<+.+[>.]+<[<.]+"));
+static ANTILOOP: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^([>.]+<[<.]+>[>.]*)>([.]{4,})<+.+[>.]+<[<.]+"));
 static TRUNC_START: LazyLock<Regex> = LazyLock::new(|| re(r"^<\[(\d+)\]\*"));
 static TRUNC_END: LazyLock<Regex> = LazyLock::new(|| re(r"\*\[(\d+)\]>\z"));
 static ISO_PREFIX: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:arch|euk|bact)-(\S+)"));
@@ -35,7 +36,8 @@ pub(crate) fn len(s: &[u8]) -> i64 {
 
 /// `$x =~ /[acgtn][ACGTN]/` and the like: does `pat` (a list of byte classes) occur in `s`?
 fn has_run(s: &[u8], pat: &[fn(u8) -> bool]) -> bool {
-    s.windows(pat.len()).any(|w| w.iter().zip(pat).all(|(&c, f)| f(c)))
+    s.windows(pat.len())
+        .any(|w| w.iter().zip(pat).all(|(&c, f)| f(c)))
 }
 
 fn lower_base(c: u8) -> bool {
@@ -96,9 +98,12 @@ pub fn find_anticodon(t: &mut Trna) -> (B, i64, i64, i64) {
     }
     if li != 0 && ll != 0 {
         let le = li + ll - 1;
-        let loop_seq: B =
-            substr(&t.seq, li, ll).iter().copied().filter(|&c| c != b'-' && !c.is_ascii_lowercase()).collect();
-        if loop_seq.len() < 5 || loop_seq.len() % 2 == 0 {
+        let loop_seq: B = substr(&t.seq, li, ll)
+            .iter()
+            .copied()
+            .filter(|&c| c != b'-' && !c.is_ascii_lowercase())
+            .collect();
+        if loop_seq.len() < 5 || loop_seq.len().is_multiple_of(2) {
             return undef;
         }
         let ac_index = (len(&loop_seq) - 3) / 2;
@@ -151,7 +156,13 @@ impl Run {
         out_name: &[u8],
         score_cutoff: &[u8],
     ) -> Option<B> {
-        let c = cmd(flag, &self.cm.infernal_fp_cutoff, &self.cm.bhb_cm_cutoff, Some(score_cutoff), self.cm.infernal_thread);
+        let c = cmd(
+            flag,
+            &self.cm.infernal_fp_cutoff,
+            &self.cm.bhb_cm_cutoff,
+            Some(score_cutoff),
+            self.cm.infernal_thread,
+        );
         let line = cat(&[
             &self.cm.cmsearch_bin,
             b" ",
@@ -169,7 +180,14 @@ impl Run {
             Some(f) => self.engine.cmsearch(f, &c, fasta, tmp_name),
             None => Err(b"\nError: no covariance model file\n\n".to_vec()),
         };
-        let key = format!("cmsearch {} {}", c.text, String::from_utf8_lossy(cm_file.unwrap_or(b"")).rsplit('/').next().unwrap_or(""));
+        let key = format!(
+            "cmsearch {} {}",
+            c.text,
+            String::from_utf8_lossy(cm_file.unwrap_or(b""))
+                .rsplit('/')
+                .next()
+                .unwrap_or("")
+        );
         let e = self.prof.entry(key).or_default();
         e.0 += t0.elapsed().as_secs_f64();
         e.1 += 1;
@@ -194,8 +212,22 @@ impl Run {
 
     /// `exec_cmscan` (`--tblout` only: the report itself is not read): the table, or None after
     /// logging the failure.
-    pub fn exec_cmscan(&mut self, db: &[u8], flag: i32, fasta: &[u8], seq_name: &[u8], out_name: &[u8], tab_name: &[u8]) -> Option<B> {
-        let c = cmd(flag, &self.cm.infernal_fp_cutoff, &self.cm.bhb_cm_cutoff, None, self.cm.infernal_thread);
+    pub fn exec_cmscan(
+        &mut self,
+        db: &[u8],
+        flag: i32,
+        fasta: &[u8],
+        seq_name: &[u8],
+        out_name: &[u8],
+        tab_name: &[u8],
+    ) -> Option<B> {
+        let c = cmd(
+            flag,
+            &self.cm.infernal_fp_cutoff,
+            &self.cm.bhb_cm_cutoff,
+            None,
+            self.cm.infernal_thread,
+        );
         let tmp_name = self.conf.gets("tmp_trnaseq_file");
         let line = cat(&[
             &self.cm.cmscan_bin,
@@ -213,7 +245,11 @@ impl Run {
         self.log.broadcast(&mut self.io, &line);
         let t0 = std::time::Instant::now();
         let r = self.engine.cmscan_tblout(db, &c, fasta, &tmp_name);
-        let key = format!("cmscan {} {}", c.text, String::from_utf8_lossy(db).rsplit('/').next().unwrap_or(""));
+        let key = format!(
+            "cmscan {} {}",
+            c.text,
+            String::from_utf8_lossy(db).rsplit('/').next().unwrap_or("")
+        );
         let e = self.prof.entry(key).or_default();
         e.0 += t0.elapsed().as_secs_f64();
         e.1 += 1;
@@ -249,7 +285,12 @@ impl Run {
         let mut arr = ArrayResults::default();
         let tmp_name = self.conf.gets("tmp_fa");
         let cutoff = self.cm.infernal_fp_cutoff.clone();
-        let cms: Vec<(B, B)> = self.cm.main_cm_file_path.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let cms: Vec<(B, B)> = self
+            .cm
+            .main_cm_file_path
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
         for (k, path) in cms {
             let out = self.temp_file(b"_fp_cm_", &k, b".out");
             match self.exec_cmsearch(Some(&path), 3, &tmp_name, &fa, seq_name, &out, &cutoff) {
@@ -258,7 +299,8 @@ impl Run {
                     arr.merge_result_file(i, 0);
                 }
                 None => {
-                    self.log.error(&mut self.io, b"Fail to run infernal for first pass scan");
+                    self.log
+                        .error(&mut self.io, b"Fail to run infernal for first pass scan");
                     return;
                 }
             }
@@ -287,12 +329,18 @@ impl Run {
             t.ss = col(5);
             t.seq = col(6);
             t.model = col(10);
-            t.position = if t.start < t.end { t.start } else { REALLY_BIG_NUMBER - t.start + 1 };
+            t.position = if t.start < t.end {
+                t.start
+            } else {
+                REALLY_BIG_NUMBER - t.start + 1
+            };
             t.hit_source = b"0".to_vec();
             let merged = (ct < 3 || ct > count - 3) && self.merge_repeat_hit(&t);
             if !merged {
                 i = (i - 10).max(0);
-                while (i as usize) < self.fp_trnas.len() && self.fp_trnas[i as usize].position < t.position {
+                while (i as usize) < self.fp_trnas.len()
+                    && self.fp_trnas[i as usize].position < t.position
+                {
                     i += 1;
                 }
                 self.fp_trnas.insert(i as usize, t);
@@ -313,7 +361,10 @@ impl Run {
                     e.end = t.end.max(e.end);
                     e.isotype = t.isotype.clone();
                     e.score = t.score.clone();
-                    if i != n - 1 && self.fp_trnas[i + 1].strand == b"+" && self.fp_trnas[i].end >= self.fp_trnas[i + 1].start {
+                    if i != n - 1
+                        && self.fp_trnas[i + 1].strand == b"+"
+                        && self.fp_trnas[i].end >= self.fp_trnas[i + 1].start
+                    {
                         let next_end = self.fp_trnas[i + 1].end;
                         let e = &mut self.fp_trnas[i];
                         e.end = e.end.max(next_end);
@@ -346,7 +397,11 @@ impl Run {
 
     /// `run_cmsearch`: the merged hits of the main models on `tmp_trnaseq_file`, or None if a
     /// search failed.
-    pub(crate) fn run_cmsearch(&mut self, seq_name: &[u8], merge_range: i64) -> Option<Vec<MergeHit>> {
+    pub(crate) fn run_cmsearch(
+        &mut self,
+        seq_name: &[u8],
+        merge_range: i64,
+    ) -> Option<Vec<MergeHit>> {
         let fp = self.opts.tscan_mode || self.opts.eufind_mode || self.opts.infernal_fp;
         let flag = match (fp, self.opts.hmm_filter) {
             (true, false) => 0,
@@ -358,10 +413,23 @@ impl Run {
         let tmp_name = self.conf.gets("tmp_trnaseq_file");
         let fasta = self.tmp_trnaseq.clone();
         let mut arr = ArrayResults::default();
-        let cms: Vec<(B, B)> = self.cm.main_cm_file_path.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let cms: Vec<(B, B)> = self
+            .cm
+            .main_cm_file_path
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
         for (k, path) in cms {
             let out = self.temp_file(b"_cm_", &k, b".out");
-            let text = self.exec_cmsearch(Some(&path), flag, &tmp_name, &fasta, seq_name, &out, &cutoff)?;
+            let text = self.exec_cmsearch(
+                Some(&path),
+                flag,
+                &tmp_name,
+                &fasta,
+                seq_name,
+                &out,
+                &cutoff,
+            )?;
             let i = arr.add_file(text, &k);
             arr.merge_result_file(i, merge_range);
         }
@@ -369,13 +437,25 @@ impl Run {
     }
 
     fn cca_rules(&self) -> bool {
-        let d = self.cm.main_cm_file_path.get(&b"Domain"[..]).map(|v| v.as_slice()).unwrap_or(b"");
-        d != self.conf.sub("cm", "eukaryota").unwrap_or(b"") && d != self.conf.sub("cm", "general").unwrap_or(b"")
+        let d = self
+            .cm
+            .main_cm_file_path
+            .get(&b"Domain"[..])
+            .map(|v| v.as_slice())
+            .unwrap_or(b"");
+        d != self.conf.sub("cm", "eukaryota").unwrap_or(b"")
+            && d != self.conf.sub("cm", "general").unwrap_or(b"")
     }
 
     /// `analyze_with_cmsearch`: the second pass of the candidates of one sequence; the number of
     /// tRNAs confirmed.
-    pub fn analyze_with_cmsearch(&mut self, seqinfo_flag: bool, seq_ct: usize, seq_name: &[u8], curseq: &mut i64) -> Result<i64, Die> {
+    pub fn analyze_with_cmsearch(
+        &mut self,
+        seqinfo_flag: bool,
+        seq_ct: usize,
+        seq_name: &[u8],
+        curseq: &mut i64,
+    ) -> Result<i64, Die> {
         let mut confirmed = 0i64;
         let Some(hits) = self.run_cmsearch(seq_name, 0) else {
             let m = cat(&[b"Fail to run infernal for ", seq_name]);
@@ -431,9 +511,17 @@ impl Run {
                         &cm.score,
                     ]);
                     self.log.broadcast(&mut self.io, &l);
-                    trna_desc.extend_from_slice(format!("(CMSearch Hit#{cms_hit_count}: {}-{}, Sc: ", cm.start, cm.end).as_bytes());
+                    trna_desc.extend_from_slice(
+                        format!(
+                            "(CMSearch Hit#{cms_hit_count}: {}-{}, Sc: ",
+                            cm.start, cm.end
+                        )
+                        .as_bytes(),
+                    );
                     trna_desc.extend_from_slice(&cm.score);
-                    trna_desc.extend_from_slice(format!(",  Len: {}) ", (cm.start - cm.end).abs() + 1).as_bytes());
+                    trna_desc.extend_from_slice(
+                        format!(",  Len: {}) ", (cm.start - cm.end).abs() + 1).as_bytes(),
+                    );
                 } else {
                     over_cutoff += 1;
                     *curseq += 1;
@@ -467,8 +555,10 @@ impl Run {
                     let s2 = substr(&cm.seq, len(&cm.seq) - 5, 2).to_vec();
                     let s3 = substr(&cm.seq, len(&cm.seq) - 6, 3).to_vec();
                     let c1 = ss6 == b"<....." && has_run(&s2, &[lower_base, upper_base]);
-                    let c2 = ss7 == b"<......" && has_run(&s3, &[upper_base, lower_base, upper_base]);
-                    let c3 = ss7 == b"<......" && has_run(&s3, &[lower_base, lower_base, upper_base]);
+                    let c2 =
+                        ss7 == b"<......" && has_run(&s3, &[upper_base, lower_base, upper_base]);
+                    let c3 =
+                        ss7 == b"<......" && has_run(&s3, &[lower_base, lower_base, upper_base]);
                     if last3 != b"CCA" && ss4 == b"...." && cca {
                         subseq_end -= 3;
                         if plus {
@@ -500,16 +590,20 @@ impl Run {
                     cm.upstream = prescan.upstream.clone();
                     cm.downstream = prescan.downstream.clone();
                     if subseq_start > 1 {
-                        cm.upstream.extend_from_slice(substr(&prescan.seq, 0, subseq_start - 1));
+                        cm.upstream
+                            .extend_from_slice(substr(&prescan.seq, 0, subseq_start - 1));
                     }
                     if subseq_end < prescan.len() {
-                        cm.downstream = cat(&[substr_from(&prescan.seq, subseq_end), &cm.downstream]);
+                        cm.downstream =
+                            cat(&[substr_from(&prescan.seq, subseq_end), &cm.downstream]);
                     }
                     if !self.opts.tscan_mode && !self.opts.eufind_mode && !self.opts.infernal_fp {
                         let ul = num(&self.conf.gets("upstream_len")) as i64;
                         let dl = num(&self.conf.gets("downstream_len")) as i64;
-                        cm.upstream = substr_from(&cm.upstream, (len(&cm.upstream) - ul).max(0)).to_vec();
-                        cm.downstream = substr(&cm.downstream, 0, len(&cm.downstream).min(dl)).to_vec();
+                        cm.upstream =
+                            substr_from(&cm.upstream, (len(&cm.upstream) - ul).max(0)).to_vec();
+                        cm.downstream =
+                            substr(&cm.downstream, 0, len(&cm.downstream).min(dl)).to_vec();
                     }
                     let cm_file = self.cm.main_cm_file_path.get(&cm.model).cloned();
                     self.decode_trna_properties(&mut cm, &prescan, cm_file.as_deref())?;
@@ -532,8 +626,14 @@ impl Run {
                 next_hit(&hits, &mut hi, &mut cm);
             }
             if over_cutoff == 0 {
-                if !self.opts.results_to_stdout && (self.opts.eufind_mode || self.opts.tscan_mode || self.opts.use_prev_ts_run) {
-                    let l = cat(&[b"CMSearch score(s) below cutoff for ", &prescan.trnascan_id, b". Skipping..."]);
+                if !self.opts.results_to_stdout
+                    && (self.opts.eufind_mode || self.opts.tscan_mode || self.opts.use_prev_ts_run)
+                {
+                    let l = cat(&[
+                        b"CMSearch score(s) below cutoff for ",
+                        &prescan.trnascan_id,
+                        b". Skipping...",
+                    ]);
                     self.log.broadcast(&mut self.io, &l);
                 }
                 if self.opts.save_falsepos {
@@ -567,7 +667,12 @@ impl Run {
     }
 
     /// `decode_tRNA_properties`
-    pub(crate) fn decode_trna_properties(&mut self, t: &mut Trna, prescan: &Trna, cm_file: Option<&[u8]>) -> Result<(), Die> {
+    pub(crate) fn decode_trna_properties(
+        &mut self,
+        t: &mut Trna,
+        prescan: &Trna,
+        cm_file: Option<&[u8]>,
+    ) -> Result<(), Die> {
         let (ac, li, le, aci) = find_anticodon(t);
         t.anticodon = ac.clone();
         t.add_ac_pos(aci, aci + 2);
@@ -585,7 +690,11 @@ impl Run {
                 ]);
                 let f = self.opts.odd_struct_file.clone();
                 if let Err(mut d) = self.io.append_once(&f, &b) {
-                    d.msg = cat(&[b"FATAL: Can't open ", &f, b" to save seconary structures\n\n"]);
+                    d.msg = cat(&[
+                        b"FATAL: Can't open ",
+                        &f,
+                        b" to save seconary structures\n\n",
+                    ]);
                     return Err(d);
                 }
             }
@@ -616,7 +725,10 @@ impl Run {
         self.tmp_trnaseq.clear();
         crate::perl::errno_opened();
         write_fasta(&mut self.tmp_trnaseq, &prescan.trnascan_id, b"", &t.seq);
-        if t.model != b"SeC" && self.is_pseudo_gene(t, &prescan.trnascan_id) && !self.cm.skip_pseudo_filter {
+        if t.model != b"SeC"
+            && self.is_pseudo_gene(t, &prescan.trnascan_id)
+            && !self.cm.skip_pseudo_filter
+        {
             t.pseudo = 1;
         }
         Ok(())
@@ -632,20 +744,34 @@ impl Run {
         let ns_cm = self.cm.main_ns_cm_file_path.get(&t.model).cloned();
         let out = self.temp_name("_cm_hmm.out");
         let (hmm, _, _, _) = self.cmsearch_scoring(prescan_id, ns_cm.as_deref(), &out);
-        let score = t.domain_model(b"infernal").map(|d| d.score).unwrap_or_default();
+        let score = t
+            .domain_model(b"infernal")
+            .map(|d| d.score)
+            .unwrap_or_default();
         let ss = num(&score) - num(&hmm);
         let ss_b = fmt_nv(ss).into_bytes();
         t.update_domain_model(b"infernal", &score, &score, &hmm, &ss_b);
-        (ss < num(&self.cm.min_ss_score) || num(&hmm) < num(&self.cm.min_hmm_score)) && num(&score) < min
+        (ss < num(&self.cm.min_ss_score) || num(&hmm) < num(&self.cm.min_hmm_score))
+            && num(&score) < min
     }
 
     /// `cmsearch_scoring`: the best hit's score, start and end, and the number of hits, of the
     /// model on `tmp_trnaseq_file` (score 0 if the search fails or finds nothing).
-    fn cmsearch_scoring(&mut self, seq_name: &[u8], cm_file: Option<&[u8]>, out: &[u8]) -> (B, B, B, i64) {
-        let flag = if self.opts.arch_mode() || self.opts.bact_mode() { 7 } else { 0 };
+    fn cmsearch_scoring(
+        &mut self,
+        seq_name: &[u8],
+        cm_file: Option<&[u8]>,
+        out: &[u8],
+    ) -> (B, B, B, i64) {
+        let flag = if self.opts.arch_mode() || self.opts.bact_mode() {
+            7
+        } else {
+            0
+        };
         let tmp_name = self.conf.gets("tmp_trnaseq_file");
         let fasta = self.tmp_trnaseq.clone();
-        let Some(text) = self.exec_cmsearch(cm_file, flag, &tmp_name, &fasta, seq_name, out, b"0") else {
+        let Some(text) = self.exec_cmsearch(cm_file, flag, &tmp_name, &fasta, seq_name, out, b"0")
+        else {
             return (b"0".to_vec(), B::new(), B::new(), 0);
         };
         let mut best: B = b"0".to_vec();
@@ -678,12 +804,16 @@ impl Run {
 
     /// `fix_fMet`
     fn fix_fmet(&mut self, t: &mut Trna) {
-        let inf = t.domain_model(b"infernal").map(|d| d.score).unwrap_or_default();
+        let inf = t
+            .domain_model(b"infernal")
+            .map(|d| d.score)
+            .unwrap_or_default();
         if !(num(&inf) > 40.0 && t.isotype == b"Met" && self.opts.bact_mode()) {
             return;
         }
         let mut rescore = false;
-        let cca_end = substr_from(&t.seq, len(&t.seq) - 3) == b"CCA" && substr_from(&t.ss, len(&t.ss) - 5) == b".....";
+        let cca_end = substr_from(&t.seq, len(&t.seq) - 3) == b"CCA"
+            && substr_from(&t.ss, len(&t.ss) - 5) == b".....";
         let stem_end = substr_from(&t.ss, len(&t.ss) - 5) == b"<<<..";
         if cca_end || stem_end {
             if substr(&t.ss, 0, 1) != b"." {
@@ -712,7 +842,11 @@ impl Run {
                     pos71 = substr(&t.seq, len(&t.ss) - 3, 1).to_vec();
                 }
                 if rev_comp_seq(&uc(&pos71)) == uc(substr(&t.seq, 2, 1)) {
-                    t.seq = cat(&[substr(&t.seq, 1, 1), &uc(substr(&t.seq, 2, 1)), substr_from(&t.seq, 3)]);
+                    t.seq = cat(&[
+                        substr(&t.seq, 1, 1),
+                        &uc(substr(&t.seq, 2, 1)),
+                        substr_from(&t.seq, 3),
+                    ]);
                     t.ss = cat(&[substr(&t.ss, 0, 2), substr_from(&t.ss, 3)]);
                     if t.strand == b"+" {
                         t.start += 1;
@@ -736,7 +870,10 @@ impl Run {
 
     /// `fix_His`
     fn fix_his(&mut self, t: &mut Trna) {
-        let inf = t.domain_model(b"infernal").map(|d| d.score).unwrap_or_default();
+        let inf = t
+            .domain_model(b"infernal")
+            .map(|d| d.score)
+            .unwrap_or_default();
         if !(num(&inf) > 35.0 && t.isotype == b"His" && self.opts.arch_mode()) {
             return;
         }
@@ -754,8 +891,21 @@ impl Run {
         if pair {
             t.upstream.extend_from_slice(substr(&t.seq, 0, 1));
             t.downstream = cat(&[substr_from(&t.seq, sl - 1), &t.downstream]);
-            t.seq = cat(&[substr(&t.seq, 1, 3), &pos5, &mid, &pos68, substr(&t.seq, sl - 5, 4)]);
-            t.ss = cat(&[substr(&t.ss, 1, 3), b">", substr(&t.ss, 5, ssl - 11), b"<", substr(&t.ss, ssl - 5, 3), b"."]);
+            t.seq = cat(&[
+                substr(&t.seq, 1, 3),
+                &pos5,
+                &mid,
+                &pos68,
+                substr(&t.seq, sl - 5, 4),
+            ]);
+            t.ss = cat(&[
+                substr(&t.ss, 1, 3),
+                b">",
+                substr(&t.ss, 5, ssl - 11),
+                b"<",
+                substr(&t.ss, ssl - 5, 3),
+                b".",
+            ]);
             t.start += 1;
             t.end -= 1;
             for a in &t.ac_pos {
@@ -792,7 +942,12 @@ impl Run {
         let mut arr = ArrayResults::default();
         let cutoff = self.cm.cm_cutoff.clone();
         let tmp_name = self.conf.gets("tmp_trnaseq_file");
-        let cms: Vec<(B, B)> = self.cm.main_cm_file_path.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let cms: Vec<(B, B)> = self
+            .cm
+            .main_cm_file_path
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
         for (k, path) in cms {
             let (fa, count) = Run::write_trnas(&self.sp_int, true, &k);
             self.tmp_trnaseq = fa;
@@ -800,7 +955,9 @@ impl Run {
             if count > 0 {
                 let out = self.temp_file(b"_trunc_cm_", &k, b".out");
                 let fasta = self.tmp_trnaseq.clone();
-                let Some(text) = self.exec_cmsearch(Some(&path), 6, &tmp_name, &fasta, seq_name, &out, &cutoff) else {
+                let Some(text) =
+                    self.exec_cmsearch(Some(&path), 6, &tmp_name, &fasta, seq_name, &out, &cutoff)
+                else {
                     return Ok(());
                 };
                 let i = arr.add_file(text, &k);
@@ -811,7 +968,10 @@ impl Run {
         let mut hi = 0usize;
         let mut cm = Trna::new();
         let mut t = Trna::new();
-        self.sp_trunc = IntResults { file_name: self.opts.truncated_int_result_file.clone(), ..IntResults::default() };
+        self.sp_trunc = IntResults {
+            file_name: self.opts.truncated_int_result_file.clone(),
+            ..IntResults::default()
+        };
         self.sp_trunc.open_write();
         let mut cm_model = next_hit(&hits, &mut hi, &mut cm);
         let positions: Vec<usize> = self.sp_int.indexes.iter().map(|i| i.pos).collect();
@@ -882,8 +1042,12 @@ impl Run {
 
     /// `get_models_from_db`: the names of the models of a CM file, sorted.
     pub fn models_from_db(db: &[u8]) -> Result<Vec<B>, Die> {
-        let text = std::fs::read(crate::io::path(db))
-            .map_err(|e| crate::Die::new(cat(&[b"Fail to open ", db, b"\n"]), e.raw_os_error().unwrap_or(2)))?;
+        let text = std::fs::read(crate::io::path(db)).map_err(|e| {
+            crate::Die::new(
+                cat(&[b"Fail to open ", db, b"\n"]),
+                e.raw_os_error().unwrap_or(2),
+            )
+        })?;
         let mut models = Vec::new();
         let mut start = false;
         for line in text.split(|&c| c == b'\n') {
@@ -952,9 +1116,7 @@ impl Run {
                     hits = groups.next().unwrap_or_default();
                     (id, line) = iso.get_next_record();
                 } else if id < hits[0].seq {
-                    for _ in &models {
-                        line.push(b'\t');
-                    }
+                    line.extend(std::iter::repeat_n(b'\t', models.len()));
                     res.extend_from_slice(&line);
                     res.push(b'\n');
                     (id, line) = iso.get_next_record();
@@ -962,9 +1124,7 @@ impl Run {
                     hits = groups.next().unwrap_or_default();
                 }
             } else {
-                for _ in &models {
-                    line.push(b'\t');
-                }
+                line.extend(std::iter::repeat_n(b'\t', models.len()));
                 res.extend_from_slice(&line);
                 res.push(b'\n');
                 (id, line) = iso.get_next_record();

@@ -19,9 +19,17 @@ pub fn num(s: &[u8]) -> f64 {
         i += 1;
     }
     let rest = &s[i..];
-    let lower: Vec<u8> = rest.iter().take(8).map(|c| c.to_ascii_lowercase()).collect();
+    let lower: Vec<u8> = rest
+        .iter()
+        .take(8)
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
     if lower.starts_with(b"inf") {
-        return if s[start] == b'-' { f64::NEG_INFINITY } else { f64::INFINITY };
+        return if s[start] == b'-' {
+            f64::NEG_INFINITY
+        } else {
+            f64::INFINITY
+        };
     }
     if lower.starts_with(b"nan") {
         return f64::NAN;
@@ -65,7 +73,11 @@ pub fn num(s: &[u8]) -> f64 {
     } else {
         txt.to_string()
     };
-    let txt = if txt.ends_with('.') { format!("{txt}0") } else { txt };
+    let txt = if txt.ends_with('.') {
+        format!("{txt}0")
+    } else {
+        txt
+    };
     let txt = txt.replace(".e", ".0e").replace(".E", ".0E");
     txt.parse::<f64>().unwrap_or(0.0)
 }
@@ -113,7 +125,11 @@ pub fn int_of(s: &[u8]) -> i64 {
 /// `sprintf("%.{prec}f", x)` as glibc writes it.
 pub fn fixed(x: f64, prec: usize) -> String {
     if x.is_nan() {
-        return if x.is_sign_negative() { "-nan".into() } else { "nan".into() };
+        return if x.is_sign_negative() {
+            "-nan".into()
+        } else {
+            "nan".into()
+        };
     }
     if x.is_infinite() {
         return if x < 0.0 { "-inf".into() } else { "inf".into() };
@@ -282,7 +298,10 @@ pub fn index(s: &[u8], t: &[u8], from: usize) -> i64 {
     if t.is_empty() {
         return from as i64;
     }
-    s[from..].windows(t.len()).position(|w| w == t).map_or(-1, |p| (p + from) as i64)
+    s[from..]
+        .windows(t.len())
+        .position(|w| w == t)
+        .map_or(-1, |p| (p + from) as i64)
 }
 
 /// Perl's string `<=>` for numbers in strings, for sort comparators: (a <=> b).
@@ -355,8 +374,14 @@ mod tests {
     #[test]
     fn splitting() {
         let ws = re(r"\s+");
-        assert_eq!(split(&ws, b" a b  c "), vec![b"".to_vec(), b"a".to_vec(), b"b".to_vec(), b"c".to_vec()]);
-        assert_eq!(split_byte(b"a\t\tb\t\t", b'\t', false), vec![b"a".to_vec(), b"".to_vec(), b"b".to_vec()]);
+        assert_eq!(
+            split(&ws, b" a b  c "),
+            vec![b"".to_vec(), b"a".to_vec(), b"b".to_vec(), b"c".to_vec()]
+        );
+        assert_eq!(
+            split_byte(b"a\t\tb\t\t", b'\t', false),
+            vec![b"a".to_vec(), b"".to_vec(), b"b".to_vec()]
+        );
         assert_eq!(split_byte(b"a\t\tb\t\t", b'\t', true).len(), 5);
         assert!(split_byte(b"", b';', false).is_empty());
     }

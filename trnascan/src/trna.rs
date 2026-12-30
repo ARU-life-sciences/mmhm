@@ -151,9 +151,14 @@ impl Trna {
         *self = o.clone();
     }
 
-    /// `len`
+    /// `len` (a span of one base or more, so there is no `is_empty`)
+    #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> i64 {
-        if self.start < self.end { self.end - self.start + 1 } else { self.start - self.end + 1 }
+        if self.start < self.end {
+            self.end - self.start + 1
+        } else {
+            self.start - self.end + 1
+        }
     }
 
     pub fn add_ac_pos(&mut self, rel_start: i64, rel_end: i64) {
@@ -177,7 +182,15 @@ impl Trna {
     }
 
     /// `add_intron` (the sequence upper-cased).
-    pub fn add_intron(&mut self, rel_start: i64, rel_end: i64, start: i64, end: i64, typ: &[u8], seq: &[u8]) {
+    pub fn add_intron(
+        &mut self,
+        rel_start: i64,
+        rel_end: i64,
+        start: i64,
+        end: i64,
+        typ: &[u8],
+        seq: &[u8],
+    ) {
         self.introns.push(shared(Intron {
             rel_start,
             rel_end,
@@ -221,14 +234,19 @@ impl Trna {
     pub fn merge_introns(&mut self) {
         let mut last_end: i64 = -1;
         self.sort_introns();
-        let mut slots: Vec<Option<Shared<Intron>>> = self.introns.iter().cloned().map(Some).collect();
+        let mut slots: Vec<Option<Shared<Intron>>> =
+            self.introns.iter().cloned().map(Some).collect();
         let plus = self.strand == b"+";
         for ct in 0..slots.len() {
             // an undef entry reads as 0 in Perl
             let rs = slots[ct].as_ref().map_or(0, |i| i.borrow().rel_start);
             if last_end == rs - 1 {
                 let cur = slots[ct].clone().unwrap();
-                let prev = if ct > 0 { slots[ct - 1].clone() } else { slots.last().cloned().flatten() };
+                let prev = if ct > 0 {
+                    slots[ct - 1].clone()
+                } else {
+                    slots.last().cloned().flatten()
+                };
                 let (prs, pstart, pend, ptype) = match &prev {
                     Some(p) => {
                         let p = p.borrow();
@@ -265,7 +283,11 @@ impl Trna {
         match self.introns.get(i) {
             Some(it) => {
                 let it = it.borrow();
-                crate::perl::uc(crate::perl::substr(&self.seq, it.rel_start - 1, it.rel_end - it.rel_start + 1))
+                crate::perl::uc(crate::perl::substr(
+                    &self.seq,
+                    it.rel_start - 1,
+                    it.rel_end - it.rel_start + 1,
+                ))
             }
             None => B::new(),
         }
@@ -400,11 +422,17 @@ impl Trna {
         while l <= u {
             let i = (l + u) / 2;
             let m = self.multi_models[i as usize].borrow();
-            let c = m.typ.as_slice().cmp(typ).then_with(|| m.model.as_slice().cmp(name));
+            let c = m
+                .typ
+                .as_slice()
+                .cmp(typ)
+                .then_with(|| m.model.as_slice().cmp(name));
             match c {
                 std::cmp::Ordering::Less => l = i + 1,
                 std::cmp::Ordering::Greater => u = i - 1,
-                std::cmp::Ordering::Equal => return (m.model.clone(), m.score.clone(), m.ss.clone()),
+                std::cmp::Ordering::Equal => {
+                    return (m.model.clone(), m.score.clone(), m.ss.clone());
+                }
             }
         }
         (B::new(), b"0".to_vec(), B::new())
@@ -417,6 +445,11 @@ impl Trna {
         }
         self.sort_models_by_score();
         let m = self.multi_models[0].borrow();
-        (m.typ.clone(), m.model.clone(), m.score.clone(), m.ss.clone())
+        (
+            m.typ.clone(),
+            m.model.clone(),
+            m.score.clone(),
+            m.ss.clone(),
+        )
     }
 }

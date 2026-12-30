@@ -23,14 +23,16 @@ impl Conf {
         let mut c = Conf::default();
         if let Some(h) = std::env::var_os("HOME") {
             use std::os::unix::ffi::OsStrExt;
-            c.vals.insert(b"home_dir".to_vec(), ConfVal::Str(h.as_bytes().to_vec()));
+            c.vals
+                .insert(b"home_dir".to_vec(), ConfVal::Str(h.as_bytes().to_vec()));
         }
         c
     }
 
     /// `set_temp_dir`: TMPDIR, which a `temp_dir` line then does not replace.
     pub fn set_temp_dir(&mut self, d: &[u8]) {
-        self.vals.insert(b"temp_dir".to_vec(), ConfVal::Str(d.to_vec()));
+        self.vals
+            .insert(b"temp_dir".to_vec(), ConfVal::Str(d.to_vec()));
     }
 
     /// A plain value (`get`); None if unset or a table.
@@ -56,7 +58,9 @@ impl Conf {
 
     /// `get_subvalue(key, sub)`.
     pub fn sub(&self, key: &str, sub: &str) -> Option<&[u8]> {
-        self.table(key.as_bytes()).and_then(|t| t.get(sub.as_bytes())).map(|v| v.as_slice())
+        self.table(key.as_bytes())
+            .and_then(|t| t.get(sub.as_bytes()))
+            .map(|v| v.as_slice())
     }
 
     /// The text Perl interpolates for `$self->{key}`: a value, "" if unset.
@@ -77,7 +81,9 @@ impl Conf {
             if line.first() == Some(&b'#') {
                 continue;
             }
-            let Some(c) = line_re.captures(line) else { continue };
+            let Some(c) = line_re.captures(line) else {
+                continue;
+            };
             let key = c[1].to_vec();
             let mut value = c[2].to_vec();
             let mut temp = value.clone();
@@ -103,7 +109,9 @@ impl Conf {
                 value.splice(p..p + 2, pid.to_string().into_bytes());
             }
             // `^(\S+)\.(\S+)`: the last '.' with something on both sides
-            let dot = (1..key.len().saturating_sub(1)).rev().find(|&p| key[p] == b'.');
+            let dot = (1..key.len().saturating_sub(1))
+                .rev()
+                .find(|&p| key[p] == b'.');
             if let Some(p) = dot {
                 let k1 = key[..p].to_vec();
                 let k2 = key[p + 1..].to_vec();
@@ -137,7 +145,10 @@ mod tests {
         c.read(text, 42);
         assert_eq!(c.get("temp_dir"), Some(&b"/scratch"[..]));
         assert_eq!(c.get("tmp_fa"), Some(&b"/scratch/tscan42.fa"[..]));
-        assert_eq!(c.sub("cm", "eukaryota"), Some(&b"/opt/lib/models/TRNAinf-euk.cm"[..]));
+        assert_eq!(
+            c.sub("cm", "eukaryota"),
+            Some(&b"/opt/lib/models/TRNAinf-euk.cm"[..])
+        );
         assert_eq!(c.sub("eufind", "orig_intscore"), Some(&b"-31.25    "[..]));
         assert_eq!(c.sub("x.y", "z"), Some(&b"1"[..]));
         assert!(c.get("empty").is_none());

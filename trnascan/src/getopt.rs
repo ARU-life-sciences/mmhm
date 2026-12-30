@@ -43,14 +43,20 @@ pub struct Parsed {
 impl Parsed {
     /// The last value given for `name`.
     pub fn get(&self, name: &str) -> Option<&Val> {
-        self.found.iter().rev().find(|(n, _)| *n == name).map(|(_, v)| v)
+        self.found
+            .iter()
+            .rev()
+            .find(|(n, _)| *n == name)
+            .map(|(_, v)| v)
     }
 }
 
 const ARGEND: &[u8] = b"--";
 
 fn find<'a>(specs: &'a [Spec], name: &[u8]) -> Option<&'a Spec> {
-    specs.iter().find(|s| s.names.iter().any(|n| n.as_bytes() == name))
+    specs
+        .iter()
+        .find(|s| s.names.iter().any(|n| n.as_bytes() == name))
 }
 
 fn cat(a: &[u8], b: &[u8]) -> Vec<u8> {
@@ -187,7 +193,10 @@ fn find_option(
     let shown = tryopt;
     if spec.kind == Kind::Flag {
         let r = if optarg.is_some() {
-            warn(cat(b"Option ", &cat(&shown, b" does not take an argument\n")));
+            warn(cat(
+                b"Option ",
+                &cat(&shown, b" does not take an argument\n"),
+            ));
             Found::Skip
         } else {
             Found::Val(cname, Val::Flag)
@@ -224,11 +233,20 @@ fn find_option(
                 }
                 Found::Val(cname, Val::Int(v))
             } else if whole(&arg, pat_int(&arg)) {
-                Found::Val(cname, Val::Int(crate::perl::int_of(&strip_underscores(&arg))))
+                Found::Val(
+                    cname,
+                    Val::Int(crate::perl::int_of(&strip_underscores(&arg))),
+                )
             } else {
                 warn(cat(
                     b"Value \"",
-                    &cat(&arg, &cat(b"\" invalid for option ", &cat(&shown, b" (number expected)\n"))),
+                    &cat(
+                        &arg,
+                        &cat(
+                            b"\" invalid for option ",
+                            &cat(&shown, b" (number expected)\n"),
+                        ),
+                    ),
                 ));
                 if let Some(r) = &rest {
                     argv.insert(0, cat(starter, r));
@@ -249,7 +267,13 @@ fn find_option(
             } else {
                 warn(cat(
                     b"Value \"",
-                    &cat(&arg, &cat(b"\" invalid for option ", &cat(&shown, b" (real number expected)\n"))),
+                    &cat(
+                        &arg,
+                        &cat(
+                            b"\" invalid for option ",
+                            &cat(&shown, b" (real number expected)\n"),
+                        ),
+                    ),
                 ));
                 if let Some(r) = &rest {
                     argv.insert(0, cat(starter, r));
@@ -293,17 +317,39 @@ mod tests {
     use super::*;
 
     const SPECS: &[Spec] = &[
-        Spec { names: &["output", "o"], kind: Kind::Str },
-        Spec { names: &["euk", "E"], kind: Kind::Flag },
-        Spec { names: &["quiet", "q"], kind: Kind::Flag },
-        Spec { names: &["pad", "z"], kind: Kind::Int },
-        Spec { names: &["score", "X"], kind: Kind::Float },
-        Spec { names: &["fasta", "a"], kind: Kind::Str },
+        Spec {
+            names: &["output", "o"],
+            kind: Kind::Str,
+        },
+        Spec {
+            names: &["euk", "E"],
+            kind: Kind::Flag,
+        },
+        Spec {
+            names: &["quiet", "q"],
+            kind: Kind::Flag,
+        },
+        Spec {
+            names: &["pad", "z"],
+            kind: Kind::Int,
+        },
+        Spec {
+            names: &["score", "X"],
+            kind: Kind::Float,
+        },
+        Spec {
+            names: &["fasta", "a"],
+            kind: Kind::Str,
+        },
     ];
 
     fn run(args: &[&str]) -> (Parsed, String) {
         let mut w = Vec::new();
-        let p = parse(SPECS, args.iter().map(|a| a.as_bytes().to_vec()).collect(), &mut |m| w.extend(m));
+        let p = parse(
+            SPECS,
+            args.iter().map(|a| a.as_bytes().to_vec()).collect(),
+            &mut |m| w.extend(m),
+        );
         (p, String::from_utf8(w).unwrap())
     }
 
@@ -321,19 +367,28 @@ mod tests {
     #[test]
     fn warnings() {
         let (_, w) = run(&["-Y", "--nosuch", "-o"]);
-        assert_eq!(w, "Unknown option: Y\nUnknown option: nosuch\nOption o requires an argument\n");
+        assert_eq!(
+            w,
+            "Unknown option: Y\nUnknown option: nosuch\nOption o requires an argument\n"
+        );
         let (p, w) = run(&["-zabc", "x"]);
         assert_eq!(w, "Value \"abc\" invalid for option z (number expected)\n");
         // the rest of the bundle is read again: -abc is -a with value bc
         assert_eq!(p.get("fasta"), Some(&Val::Text(b"bc".to_vec())));
         let (_, w) = run(&["--euk=1", "+", "-X", "1e"]);
-        assert_eq!(w, "Option euk does not take an argument\nMissing option after +\nValue \"1e\" invalid for option X (real number expected)\n");
+        assert_eq!(
+            w,
+            "Option euk does not take an argument\nMissing option after +\nValue \"1e\" invalid for option X (real number expected)\n"
+        );
     }
 
     #[test]
     fn ends_and_dashes() {
         let (p, _) = run(&["a.fa", "--", "-E", "-"]);
-        assert_eq!(p.args, vec![b"a.fa".to_vec(), b"-E".to_vec(), b"-".to_vec()]);
+        assert_eq!(
+            p.args,
+            vec![b"a.fa".to_vec(), b"-E".to_vec(), b"-".to_vec()]
+        );
         assert!(p.get("euk").is_none());
         let (p, _) = run(&["-o", "-E", "--E", "-z1_0", "-X1_5"]);
         assert_eq!(p.get("output"), Some(&Val::Text(b"-E".to_vec())));

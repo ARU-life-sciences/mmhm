@@ -18,7 +18,10 @@ use regex::bytes::Regex;
 
 fn norm(b: &[u8]) -> Vec<u8> {
     let rules: [(&str, &[u8]); 9] = [
-        (r"scan results \(on host [^)\n]*\)", b"scan results (on host H)"),
+        (
+            r"scan results \(on host [^)\n]*\)",
+            b"scan results (on host H)",
+        ),
         (r"(?m)^Host: .*$", b"Host: H"),
         (r"(?m)^(Started: ).*$", b"${1}DATE"),
         (r"(?m)^(.* ended: ).*$", b"${1}DATE"),
@@ -30,7 +33,10 @@ fn norm(b: &[u8]) -> Vec<u8> {
     ];
     let mut v = b.to_vec();
     for (pat, rep) in rules {
-        v = Regex::new(&format!("(?-u){pat}")).unwrap().replace_all(&v, rep).into_owned();
+        v = Regex::new(&format!("(?-u){pat}"))
+            .unwrap()
+            .replace_all(&v, rep)
+            .into_owned();
     }
     v
 }
@@ -59,8 +65,17 @@ fn first_diff(name: &str, a: &[u8], b: &[u8]) -> String {
     for i in 0..la.len().max(lb.len()) {
         let (x, y) = (la.get(i), lb.get(i));
         if x != y {
-            let s = |l: Option<&&[u8]>| l.map_or("<end of file>".into(), |l| String::from_utf8_lossy(l).into_owned());
-            return format!("{name} line {}:\n  tRNAscan-SE: {}\n  port:        {}", i + 1, s(x), s(y));
+            let s = |l: Option<&&[u8]>| {
+                l.map_or("<end of file>".into(), |l| {
+                    String::from_utf8_lossy(l).into_owned()
+                })
+            };
+            return format!(
+                "{name} line {}:\n  tRNAscan-SE: {}\n  port:        {}",
+                i + 1,
+                s(x),
+                s(y)
+            );
         }
     }
     format!("{name}: differs")
@@ -70,21 +85,31 @@ fn first_diff(name: &str, a: &[u8], b: &[u8]) -> String {
 fn run_case(install: &Path, case: &str, threads: Option<&str>) -> Vec<String> {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let gold = manifest.join("tests/data/golden").join(case);
-    let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("golden-{case}-{}", threads.unwrap_or("1")));
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("golden-{case}-{}", threads.unwrap_or("1")));
     let _ = std::fs::remove_dir_all(&base);
     let (run, tmp) = (base.join("run"), base.join("tmp"));
     std::fs::create_dir_all(&run).unwrap();
     std::fs::create_dir_all(&tmp).unwrap();
     let args_text = std::fs::read_to_string(gold.join("args")).unwrap();
     let inst = install.to_str().expect("installation path is UTF-8");
-    let mut args: Vec<String> = args_text.split_whitespace().map(|a| a.replace("{INSTALL}", inst)).collect();
+    let mut args: Vec<String> = args_text
+        .split_whitespace()
+        .map(|a| a.replace("{INSTALL}", inst))
+        .collect();
     if let Some(n) = threads {
-        let i = args.iter().position(|a| a == "--thread").expect("case has --thread");
+        let i = args
+            .iter()
+            .position(|a| a == "--thread")
+            .expect("case has --thread");
         args[i + 1] = n.to_string();
     }
     let mut inputs = Vec::new();
     for a in &args {
-        if a.ends_with(".fa") && !a.starts_with('-') && manifest.join("tests/data").join(a).is_file() {
+        if a.ends_with(".fa")
+            && !a.starts_with('-')
+            && manifest.join("tests/data").join(a).is_file()
+        {
             std::fs::copy(manifest.join("tests/data").join(a), run.join(a)).unwrap();
             inputs.push(a.clone());
         }
@@ -98,9 +123,18 @@ fn run_case(install: &Path, case: &str, threads: Option<&str>) -> Vec<String> {
         .output()
         .expect("run mmhm-trnascan");
     let tmp_b = tmp.to_str().unwrap().as_bytes().to_vec();
-    let fix = |b: &[u8]| norm(&replace(&replace(b, &tmp_b, b"{TMP}"), inst.as_bytes(), b"{INSTALL}"));
+    let fix = |b: &[u8]| {
+        norm(&replace(
+            &replace(b, &tmp_b, b"{TMP}"),
+            inst.as_bytes(),
+            b"{INSTALL}",
+        ))
+    };
     let mut got: Vec<(String, Vec<u8>)> = vec![
-        ("exit".into(), format!("{}\n", o.status.code().unwrap_or(-1)).into_bytes()),
+        (
+            "exit".into(),
+            format!("{}\n", o.status.code().unwrap_or(-1)).into_bytes(),
+        ),
         ("stdout".into(), o.stdout.clone()),
         ("stderr".into(), o.stderr.clone()),
     ];
@@ -148,11 +182,17 @@ fn install() -> Option<PathBuf> {
     match std::env::var_os("MMHM_TRNASCAN_INSTALL") {
         Some(d) => {
             let d = PathBuf::from(d);
-            assert!(d.join("tRNAscan-SE.conf").is_file(), "no tRNAscan-SE.conf in MMHM_TRNASCAN_INSTALL={}", d.display());
+            assert!(
+                d.join("tRNAscan-SE.conf").is_file(),
+                "no tRNAscan-SE.conf in MMHM_TRNASCAN_INSTALL={}",
+                d.display()
+            );
             Some(d)
         }
         None => {
-            eprintln!("golden tests not run: set MMHM_TRNASCAN_INSTALL to a tRNAscan-SE 2.0.12 installation");
+            eprintln!(
+                "golden tests not run: set MMHM_TRNASCAN_INSTALL to a tRNAscan-SE 2.0.12 installation"
+            );
             None
         }
     }
@@ -160,8 +200,16 @@ fn install() -> Option<PathBuf> {
 
 fn check(cases: &[&str], threads: Option<&str>) {
     let Some(inst) = install() else { return };
-    let diffs: Vec<String> = cases.iter().flat_map(|c| run_case(&inst, c, threads)).collect();
-    assert!(diffs.is_empty(), "{} difference(s):\n{}", diffs.len(), diffs.join("\n"));
+    let diffs: Vec<String> = cases
+        .iter()
+        .flat_map(|c| run_case(&inst, c, threads))
+        .collect();
+    assert!(
+        diffs.is_empty(),
+        "{} difference(s):\n{}",
+        diffs.len(),
+        diffs.join("\n")
+    );
 }
 
 /// Eukaryotic first pass and second pass, introns, pseudogenes, SeC, isotype models, every
@@ -184,7 +232,10 @@ fn golden_organelle_and_mito() {
 /// --match and --search: which sequences are scanned, and the exit status when none is.
 #[test]
 fn golden_name_keys() {
-    check(&["feat.E_match", "feat.E_match_none", "feat.E_search"], None);
+    check(
+        &["feat.E_match", "feat.E_match_none", "feat.E_search"],
+        None,
+    );
 }
 
 /// Sequences Infernal cannot read: its error messages and Perl's `$!` in tRNAscan-SE's.
@@ -203,7 +254,10 @@ fn golden_threads() {
 /// Empty records: -E reads them and finds nothing; -O and -M on records without empty ones.
 #[test]
 fn golden_empty_records() {
-    check(&["headeronly.E", "multi_nz.O_mid", "multi_nz.M_mammal"], None);
+    check(
+        &["headeronly.E", "multi_nz.O_mid", "multi_nz.M_mammal"],
+        None,
+    );
 }
 
 /// Runs the port in a fresh dir holding copies of `inputs` (from tests/data), killing it after
@@ -252,20 +306,48 @@ fn ts01_empty_record_without_first_pass_finishes() {
     let conf = inst.join("tRNAscan-SE.conf");
     let conf = conf.to_str().unwrap();
     let outs = ["out.txt", "ss.txt", "out.bed", "out.gff", "out.fa"];
-    for (case, mode) in [("multi_nz.O_mid", &["-O", "-I", "--mid"][..]), ("multi_nz.M_mammal", &["-M", "mammal"][..])] {
+    for (case, mode) in [
+        ("multi_nz.O_mid", &["-O", "-I", "--mid"][..]),
+        ("multi_nz.M_mammal", &["-M", "mammal"][..]),
+    ] {
         let mut args = vec!["-c", conf, "--thread", "1"];
         args.extend_from_slice(mode);
-        args.extend_from_slice(&["-o", "out.txt", "-f", "ss.txt", "-m", "stats.txt", "-b", "out.bed", "-j", "out.gff", "-a", "out.fa", "syn_multi.fa"]);
+        args.extend_from_slice(&[
+            "-o",
+            "out.txt",
+            "-f",
+            "ss.txt",
+            "-m",
+            "stats.txt",
+            "-b",
+            "out.bed",
+            "-j",
+            "out.gff",
+            "-a",
+            "out.fa",
+            "syn_multi.fa",
+        ]);
         let (run, code) = run_port(case, &["syn_multi.fa"], &args, 300);
         assert_eq!(code, Some(0), "{case} on syn_multi.fa");
-        let gold = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/golden").join(case);
+        let gold = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/data/golden")
+            .join(case);
         for f in outs {
-            let (g, w) = (std::fs::read(run.join(f)).unwrap(), std::fs::read(gold.join(f)).unwrap());
+            let (g, w) = (
+                std::fs::read(run.join(f)).unwrap(),
+                std::fs::read(gold.join(f)).unwrap(),
+            );
             assert!(g == w, "{case}: {}", first_diff(f, &w, &g));
         }
         let stats = String::from_utf8(std::fs::read(run.join("stats.txt")).unwrap()).unwrap();
-        assert!(stats.contains("Sequences read:           49\n"), "{case}: the 4 empty records are read");
-        assert!(stats.contains("Bases scanned by Infernal:  4676\n"), "{case}: and not scanned");
+        assert!(
+            stats.contains("Sequences read:           49\n"),
+            "{case}: the 4 empty records are read"
+        );
+        assert!(
+            stats.contains("Bases scanned by Infernal:  4676\n"),
+            "{case}: and not scanned"
+        );
     }
     for mode in [&["-O"][..], &["-M", "vert"][..], &["-B", "--max"][..]] {
         let mut args = vec!["-c", conf, "--thread", "1"];
@@ -288,26 +370,69 @@ fn pid_file_cleanup_leaves_other_files() {
     let base = Path::new(env!("CARGO_TARGET_TMPDIR")).join("regress-pidfile");
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(base.join("tmp")).unwrap();
-    std::fs::copy(manifest.join("tests/data/syn_multi_nz.fa"), base.join("syn_multi_nz.fa")).unwrap();
+    std::fs::copy(
+        manifest.join("tests/data/syn_multi_nz.fa"),
+        base.join("syn_multi_nz.fa"),
+    )
+    .unwrap();
     std::fs::write(base.join("keep.pid"), b"not tRNAscan-SE's\n").unwrap();
     let o = Command::new(env!("CARGO_BIN_EXE_mmhm-trnascan"))
-        .args(["-c", conf, "--thread", "1", "-B", "-q", "-p", "keep", "-o", "out.txt", "syn_multi_nz.fa"])
+        .args([
+            "-c",
+            conf,
+            "--thread",
+            "1",
+            "-B",
+            "-q",
+            "-p",
+            "keep",
+            "-o",
+            "out.txt",
+            "syn_multi_nz.fa",
+        ])
         .current_dir(&base)
         .env("TMPDIR", base.join("tmp"))
         .stdin(Stdio::null())
         .output()
         .unwrap();
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
-    assert_eq!(std::fs::read(base.join("keep.pid")).unwrap(), b"not tRNAscan-SE's\n");
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    assert_eq!(
+        std::fs::read(base.join("keep.pid")).unwrap(),
+        b"not tRNAscan-SE's\n"
+    );
     // with -Y the run writes PREFIX.pid and removes it at the end, as tRNAscan-SE does
     std::fs::remove_file(base.join("keep.pid")).unwrap();
     let o = Command::new(env!("CARGO_BIN_EXE_mmhm-trnascan"))
-        .args(["-c", conf, "--thread", "1", "-B", "-q", "-Q", "-Y", "-p", "keep", "-o", "out.txt", "syn_multi_nz.fa"])
+        .args([
+            "-c",
+            conf,
+            "--thread",
+            "1",
+            "-B",
+            "-q",
+            "-Q",
+            "-Y",
+            "-p",
+            "keep",
+            "-o",
+            "out.txt",
+            "syn_multi_nz.fa",
+        ])
         .current_dir(&base)
         .env("TMPDIR", base.join("tmp"))
         .stdin(Stdio::null())
         .output()
         .unwrap();
-    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(
+        o.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     assert!(!base.join("keep.pid").exists());
 }
