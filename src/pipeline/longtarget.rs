@@ -1,18 +1,22 @@
 //! nhmmer's search (`nhmmer.c` and `p7_Pipeline_LongTarget`): one DNA query model against
 //! long target sequences on both strands, giving one hit per alignment.
 //!
-//! HMMER reads each target in blocks of 256 kb that overlap the previous block by the model's
-//! `max_length`, and runs every block through the pipeline twice, as read and reverse
-//! complemented. Here the targets are in memory, and the blocks ([`Call`]s) are cut where
-//! `esl_sqio_ReadWindow` cuts them, so the windows, hits and their order are the ones
-//! nhmmer's serial loop (`--cpu 0`) gives.
+//! [`nhmmer`] searches one model against target sequences in memory with [`LongOptions`] and
+//! gives a [`LongResult`]: hits with one domain each, E-values over the residues searched on
+//! both strands, duplicates from overlapping blocks flagged. [`super::ltstream`] searches many
+//! models against a FASTA file read once, a segment at a time.
+//!
+//! HMMER reads each target in blocks of 256 kb ([`BLOCK_LENGTH`]) that overlap the previous
+//! block by the model's `max_length` ([`max_length`]), and runs every block through the
+//! pipeline twice, as read and reverse complemented. Here the targets are in memory, and the
+//! blocks are cut where `esl_sqio_ReadWindow` cuts them, so the windows, hits and their order
+//! are the ones nhmmer's serial loop (`--cpu 0`) gives.
 //!
 //! A block's work splits in two. The filters (SSV, MSV, the bias filter and Viterbi) depend
-//! only on the model and the block, and run on all threads at once ([`LongQuery::filter_call`]).
-//! What follows (Forward and domain definition, [`LongQuery::score_call`]) also depends on the
-//! model's Forward emissions, which drift: each reparameterised envelope is reverted to
-//! emissions rebuilt from those captured at the start of the block, which differ in their last
-//! bits (see [`crate::domaindef::Reparam`]). After `g` blocks with a rescored envelope the
+//! only on the model and the block, and run on all threads at once. What follows (Forward and
+//! domain definition) also depends on the model's Forward emissions, which drift: each
+//! reparameterised envelope is reverted to emissions rebuilt from those captured at the start
+//! of the block, which differ in their last bits. After `g` blocks with a rescored envelope the
 //! profile holds generation `g` of the emissions, until the generations reach a fixed point
 //! (at once or after one step for the DNA models tried). So blocks are scored in order until
 //! the fixed point is reached, then all at once.
@@ -42,7 +46,8 @@ use crate::tophits::Hit;
 /// `eslCONST_LOG2`.
 const LOG2: f64 = LN_2;
 
-/// `NHMMER_MAX_RESIDUE_COUNT`: the length of the blocks targets are read in.
+/// `NHMMER_MAX_RESIDUE_COUNT`: the length of the blocks targets are read in (256 Ki residues),
+/// [`LongOptions::block_length`]'s default.
 pub const BLOCK_LENGTH: usize = 1024 * 256;
 
 /// Generations of drifting Forward emissions followed before giving up on a fixed point (and
@@ -52,12 +57,18 @@ const MAX_GENERATIONS: usize = 64;
 /// Which strands to search (`--watson`, `--crick`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Strands {
+    /// Both strands (the default): each block as read, then reverse complemented.
     Both,
+    /// The top strand only, as the sequence is read (`--watson`).
     Top,
+    /// The bottom strand only, the reverse complement (`--crick`).
     Bottom,
 }
 
 /// nhmmer's options that change results. The defaults are nhmmer's.
+///
+/// nhmmscan ([`super::nhmmscan`]) takes the same options, and ignores `z`, `w_length` and
+/// `w_beta` as nhmmscan does.
 #[derive(Clone, Debug)]
 pub struct LongOptions {
     /// Report hits (`-E` / `-T`).
@@ -70,10 +81,15 @@ pub struct LongOptions {
     pub z: Option<f64>,
     /// `--max`: F2 = F3 = 1 and no bias filter (F1 stays at its default, as in nhmmer).
     pub max: bool,
+    /// `--F1`: the MSV filter's P-value threshold (default 0.02; values above 1 count as 1).
     pub f1: Option<f64>,
+    /// `--F2`: the Viterbi filter's P-value threshold (default 3e-3; 1 under `max`).
     pub f2: Option<f64>,
+    /// `--F3`: the Forward filter's P-value threshold (default 3e-5; 1 under `max`).
     pub f3: Option<f64>,
+    /// `--nobias`: no bias filter.
     pub nobias: bool,
+    /// `--nonull2`: no null2 score correction.
     pub nonull2: bool,
     /// `--seed`; 0 = one arbitrary seed, never reset.
     pub seed: u32,
@@ -81,12 +97,18 @@ pub struct LongOptions {
     pub w_length: Option<usize>,
     /// `--w_beta`: the tail mass `max_length` is computed at.
     pub w_beta: Option<f64>,
+    /// `--watson` / `--crick`: the strands searched.
     pub strands: Strands,
-    /// `--block_length`.
+    /// `--block_length`: the length of the blocks targets are read in, in residues (default
+    /// [`BLOCK_LENGTH`]).
     pub block_length: usize,
-    /// `--B1`, `--B2`, `--B3`: window lengths the bias correction is scaled to.
+    /// `--B1`: the window length the MSV filter's bias correction is scaled to (default 110).
     pub b1: usize,
+    /// `--B2`: the window length the Viterbi filter's bias correction is scaled to (default
+    /// 240).
     pub b2: usize,
+    /// `--B3`: the window length the Forward filter's bias correction is scaled to (default
+    /// 1000).
     pub b3: usize,
 }
 
@@ -117,6 +139,22 @@ impl Default for LongOptions {
 
 /// `p7_Builder_MaxLength`: the length L at which the model's emitted lengths have tail mass
 /// below `emit_thresh` (at most max(M, min(20 M, 100000))).
+///
+/// This is how hmmbuild computes a model's `MAXL` (with `emit_thresh` 1e-7). The cost is
+/// O(M L).
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::HmmReader;
+/// use mmhm::pipeline::longtarget::builder_max_length;
+///
+/// # let path = "tests/data/models/MADE1.hmm";
+/// let hmm = HmmReader::open(path)?.read()?.expect("one model");
+/// assert_eq!(hmm.max_length, Some(426)); // its MAXL line
+/// assert_eq!(builder_max_length(&hmm, 1e-7), 426);
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 pub fn builder_max_length(hmm: &Hmm, emit_thresh: f64) -> usize {
     let m = hmm.m;
     if m == 1 {
@@ -184,7 +222,10 @@ pub fn builder_max_length(hmm: &Hmm, emit_thresh: f64) -> usize {
 }
 
 /// The `max_length` nhmmer gives a model: `--w_length`, else computed with `--w_beta`, else
-/// the model's `MAXL`, else computed with beta = 1e-7.
+/// the model's `MAXL`, else computed with beta = 1e-7 ([`builder_max_length`]).
+///
+/// It is the most residues a hit can span: the overlap between consecutive blocks, and the
+/// window length the E-values are scaled by.
 pub fn max_length(hmm: &Hmm, o: &LongOptions) -> usize {
     if let Some(w) = o.w_length {
         w
@@ -200,6 +241,8 @@ pub fn max_length(hmm: &Hmm, o: &LongOptions) -> usize {
 /// One block of one strand, as `esl_sqio_ReadWindow` reads it: residues `start..=end` of the
 /// sequence (1-based, top-strand coordinates), the first `ctx` of which overlap the previous
 /// block.
+// public for pipeline::ltstream, pipeline::nhmmscan and dev/p7dump_fmt.rs; not API
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Call {
     pub seq: usize,
@@ -218,6 +261,8 @@ impl Call {
 
 /// The blocks of every sequence in nhmmer's serial order: each block's top strand, then its
 /// reverse complement.
+// public for dev/p7dump_fmt.rs (examples/p7dump.rs); not API
+#[doc(hidden)]
 pub fn calls(seqs: &[Seq], max_length: usize, block: usize, strands: Strands) -> Vec<Call> {
     let mut v = Vec::new();
     for (s, sq) in seqs.iter().enumerate() {
@@ -253,6 +298,8 @@ pub fn calls(seqs: &[Seq], max_length: usize, block: usize, strands: Strands) ->
 }
 
 /// What the stages of one block did, for the reference dumps (`examples/p7dump.rs`).
+// public for the reference dumps (dev/p7dump_fmt.rs, examples/p7dump.rs); not API
+#[doc(hidden)]
 #[derive(Clone, Debug, Default)]
 pub struct Stages {
     pub ssv_thresh: u8,
@@ -264,6 +311,8 @@ pub struct Stages {
 }
 
 /// One merged SSV window through MSV, the bias filter and Viterbi.
+// public for the reference dumps (dev/p7dump_fmt.rs); not API
+#[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct MsvStage {
     pub w: Window,
@@ -276,6 +325,9 @@ pub struct MsvStage {
     pub vit: Option<VitStage>,
 }
 
+/// The Viterbi filter of one window: its filter score, threshold, and the windows it gave.
+// public for the reference dumps (dev/p7dump_fmt.rs); not API
+#[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct VitStage {
     pub filtersc: f32,
@@ -285,6 +337,8 @@ pub struct VitStage {
 }
 
 /// One Viterbi window through Forward and domain definition (window-relative domains).
+// public for the reference dumps (dev/p7dump_fmt.rs); not API
+#[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct FwdStage {
     pub start: usize,
@@ -297,6 +351,8 @@ pub struct FwdStage {
 
 /// A window that passed Viterbi: its start in the block (1-based), length, and overlap with
 /// the window before it from the same SSV window (for the residue counts).
+// public for pipeline::ltstream and pipeline::nhmmscan; not API
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Job {
     pub start: usize,
@@ -306,6 +362,8 @@ pub struct Job {
 
 /// The windows of one block that passed Viterbi, and the residues that passed each filter
 /// (`pos_past_msv`, `pos_past_bias`, `pos_past_vit`).
+// public for pipeline::ltstream and pipeline::nhmmscan; not API
+#[doc(hidden)]
 #[derive(Clone, Debug, Default)]
 pub struct Filtered {
     pub jobs: Vec<Job>,
@@ -316,6 +374,8 @@ pub struct Filtered {
 
 /// What scoring one block's windows left: whether an envelope was rescored (so the next block
 /// starts a generation later), and the residues that passed Forward (`pos_past_fwd`).
+// public for pipeline::ltstream; not API
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Scored {
     pub rescored: bool,
@@ -325,6 +385,8 @@ pub struct Scored {
 /// The generations of a query's Forward emissions (striped `rfv`): a block that rescores an
 /// envelope leaves the profile one generation on, and generation `g` stays once it is a fixed
 /// point.
+// public for pipeline::ltstream, pipeline::nhmmscan and examples/lt_gens.rs; not API
+#[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct Generations {
     m: usize,
@@ -340,6 +402,8 @@ pub struct Generations {
 
 /// One generation: its match odds, the emissions captured from them, and the generation a
 /// revert installs.
+// public for pipeline::ltstream and pipeline::nhmmscan; not API
+#[doc(hidden)]
 #[derive(Clone, Copy)]
 pub struct Gen<'a> {
     pub rfv: &'a [f32],
@@ -390,6 +454,7 @@ impl Generations {
         self.rfv.len()
     }
 
+    /// Whether there are no generations (never: generation 0 is always there).
     pub fn is_empty(&self) -> bool {
         self.rfv.is_empty()
     }
@@ -407,6 +472,8 @@ type VitProf = std::convert::Infallible;
 type VitDp = ();
 
 /// One thread's workspace.
+// public for pipeline::ltstream and pipeline::nhmmscan; not API
+#[doc(hidden)]
 pub struct Work {
     /// The profile, whose Forward emissions are the generation the last block left.
     pub om: OProfile,
@@ -440,6 +507,8 @@ thread_local! {
 /// model), and those of envelopes rescored together. [`Work::swap_ddef`] lends them to a
 /// workspace and takes them back, so that threads can share them; what they hold doesn't
 /// matter, as every call writes the cells it reads.
+// public for pipeline::matpool; not API
+#[doc(hidden)]
 #[derive(Default)]
 pub struct DdefMats {
     pub fwd: FMatrix,
@@ -475,6 +544,8 @@ fn swap_into(ddef: &mut DomainDef, m: &mut DdefMats) {
 /// `rows` residues (once the regions are known, before any full matrix is used) gives a set
 /// and what it reserved; `give` takes it back after the domains are entered. `take` may wait:
 /// the workspace holds no lent set then.
+// public for pipeline::matpool, pipeline::ltstream and pipeline::nhmmscan; not API
+#[doc(hidden)]
 pub trait MatLender: Send + Sync {
     /// Whether it lends for regions of up to `rows` residues of a model of `m` nodes; if not,
     /// the workspace uses its own matrices.
@@ -543,6 +614,9 @@ impl Drop for Work {
 
 /// A query configured for nhmmer: profile, background, score data and thresholds, and the
 /// generations of its Forward emissions.
+// public for pipeline::ltstream, pipeline::nhmmscan, examples/lt_gens.rs and
+// dev/p7dump_fmt.rs; not API
+#[doc(hidden)]
 pub struct LongQuery<'a> {
     pub hmm: &'a Hmm,
     ev: EvParams,
@@ -564,6 +638,12 @@ pub struct LongQuery<'a> {
 }
 
 impl<'a> LongQuery<'a> {
+    /// Configures `hmm` for nhmmer with `o`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Input`] when the model has no E-value parameters, is not a DNA or RNA model, or
+    /// lacks the cutoffs `o.cutoff` asks for.
     pub fn new(hmm: &'a Hmm, o: &LongOptions) -> Result<LongQuery<'a>> {
         let Some(ev) = hmm.evparams else {
             return Err(Error::Input(format!(
@@ -669,6 +749,8 @@ impl<'a> LongQuery<'a> {
         g
     }
 
+    /// A workspace for this query, taking the thread's spare domain-definition matrices if
+    /// there are any.
     pub fn work(&self) -> Work {
         let mut ddef = new_ddef(self.o.seed);
         if let Some(mut m) = SPARE.with(|s| s.borrow_mut().take()) {
@@ -938,6 +1020,10 @@ impl<'a> LongQuery<'a> {
     /// and residues), their parser Forward and Backward in batches ([`forward_batch`], two
     /// per 256-bit register): each window's hits, and whether it passed Forward, as
     /// `score_window` gives them (and the same first error).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Input`] when Forward or Backward fails for numeric range on a window.
     pub fn score_windows(
         &self,
         ws: &mut Work,
@@ -1309,31 +1395,51 @@ fn new_ddef(seed: u32) -> DomainDef {
     }
 }
 
-/// What nhmmer's pipeline statistics count: targets, residues searched (each strand counted),
-/// residues that passed each filter (`pos_past_*`), and hits before duplicates are removed.
+/// What nhmmer's pipeline statistics count for one query: targets, residues searched (each
+/// strand counted), residues that passed each filter (`pos_past_*`), and hits before
+/// duplicates are removed.
+///
+/// The residue counts follow HMMER's, including its double counting of windows that overlap.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LongCounts {
+    /// Target sequences searched.
     pub nseqs: u64,
+    /// Residues searched: each sequence's length times the strands searched.
     pub nres: u64,
+    /// Residues in windows that passed the SSV and MSV filters (`pos_past_msv`).
     pub past_msv: u64,
+    /// Residues in windows that passed the bias filter (`pos_past_bias`).
     pub past_bias: u64,
+    /// Residues in windows that passed the Viterbi filter (`pos_past_vit`).
     pub past_vit: u64,
+    /// Residues in windows that passed the Forward filter (`pos_past_fwd`).
     pub past_fwd: u64,
+    /// Hits found, before duplicates are removed.
     pub n_hits: u64,
 }
 
 /// The hits of one query against all targets, with E-values, duplicates removed (flagged),
 /// sorted and thresholded.
+///
+/// Each hit has one domain (`dcl[0]`), whose coordinates are on the top strand: a hit on the
+/// reverse complement has `iali > jali`. A hit's E-value is [`evalue`]`(hit)`, `exp(lnp)`.
 #[derive(Clone, Debug)]
 pub struct LongResult {
+    /// Every hit, duplicates included, by E-value (best first), then target name, strand (top
+    /// first) and start.
     pub hits: Vec<Hit>,
-    /// `p7_IS_DUPLICATE` per hit.
+    /// `p7_IS_DUPLICATE` per hit: a duplicate is never reported or included.
     pub dup: Vec<bool>,
+    /// The number of hits reported.
     pub nreported: usize,
+    /// The number of hits included.
     pub nincluded: usize,
-    /// The database size the E-values use (residues).
+    /// The database size the E-values use, in residues: `nres`, or `-Z` megabases (doubled for
+    /// both strands).
     pub res_cnt: i64,
+    /// The model's window length ([`max_length`]).
     pub max_length: usize,
+    /// The pipeline statistics.
     pub counts: LongCounts,
 }
 
@@ -1348,8 +1454,45 @@ pub(crate) fn pair_windows() -> bool {
     *OK.get_or_init(|| std::env::var_os("MMHM_NOPAIR").is_none())
 }
 
-/// Searches one query against every target on the current rayon pool, giving what nhmmer's
-/// serial loop (`--cpu 0`) gives, whatever the number of threads.
+/// Searches one DNA or RNA query model against every target, on the current rayon pool:
+/// what nhmmer's serial loop (`--cpu 0`) gives, whatever the number of threads.
+///
+/// The targets' residues are digital codes of the model's alphabet ([`Seq::dsq`]), as
+/// [`crate::seqfile::read_fasta`] reads them. A hit's coordinates are 1-based on the top
+/// strand of its target ([`crate::tophits::Hit::seqidx`] is the target's index in `seqs`).
+///
+/// # Errors
+///
+/// [`Error::Input`] when the model is not a DNA or RNA model, has no E-value parameters, or
+/// lacks the cutoffs `o.cutoff` asks for, or when Forward or Backward fails for numeric range
+/// (HMMER's `eslERANGE`) on a window.
+///
+/// # Examples
+///
+/// The Dfam model MADE1 against 4 kb of the test target, both strands:
+///
+/// ```
+/// use mmhm::HmmReader;
+/// use mmhm::pipeline::longtarget::{LongOptions, evalue, nhmmer};
+/// use mmhm::seqfile::{Seq, read_fasta};
+///
+/// # let (hmm_path, seq_path) = ("tests/data/models/MADE1.hmm", "tests/data/seqs/dna_target.fa");
+/// let hmm = HmmReader::open(hmm_path)?.read()?.expect("one model");
+/// let target = &read_fasta(seq_path, hmm.alphabet)?[0];
+/// // residues 300,001..=304,000 (1-based)
+/// let part = Seq {
+///     name: "part".into(),
+///     desc: String::new(),
+///     dsq: target.dsq[300_000..304_000].to_vec(),
+/// };
+/// let res = nhmmer(&hmm, &[part], &LongOptions::default())?;
+/// assert_eq!(res.counts.nres, 8_000); // both strands
+/// let top = &res.hits[0];
+/// let d = &top.dcl[0];
+/// assert_eq!((d.iali, d.jali), (2390, 2466)); // top strand: 302,390..=302,466 of the target
+/// assert!(evalue(top) < 1e-10);
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 pub fn nhmmer(hmm: &Hmm, seqs: &[Seq], o: &LongOptions) -> Result<LongResult> {
     nhmmer_with(hmm, seqs, o, pair_windows())
 }
@@ -1495,6 +1638,8 @@ fn nhmmer_with(hmm: &Hmm, seqs: &[Seq], o: &LongOptions, batch: bool) -> Result<
 /// nhmmer's post-processing: E-values over the database size, then
 /// `p7_tophits_SortBySeqidxAndAlipos`, `p7_tophits_RemoveDuplicates`,
 /// `p7_tophits_SortBySortkey` and `p7_tophits_Threshold`.
+// public for pipeline::ltstream; not API
+#[doc(hidden)]
 pub fn finish(q: &LongQuery, hits: Vec<Hit>, counts: LongCounts) -> LongResult {
     let th = &q.th;
     let res_cnt = match q.o.z {
@@ -1638,7 +1783,8 @@ pub(crate) fn remove_duplicates(v: &mut [(Hit, bool)], using_bit_cutoffs: bool) 
     }
 }
 
-/// The E-value nhmmer prints: `exp(lnP)`, already over the whole database.
+/// The E-value nhmmer and nhmmscan print for a hit: `exp(lnP)`, the search space being in
+/// `lnp` already.
 pub fn evalue(h: &Hit) -> f64 {
     exp(h.lnp)
 }

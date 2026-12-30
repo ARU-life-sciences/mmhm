@@ -1,15 +1,38 @@
 //! nhmmer over a target read a segment at a time, for every query of a batch at once.
 //!
+//! [`nhmmer_stream`] searches several DNA models against a FASTA file, reading the file once,
+//! and gives each model's [`LongResult`] as [`nhmmer`](super::longtarget::nhmmer) on the whole
+//! file would. This is how `mmhm nhmmer` searches a genome.
+//!
 //! nhmmer reads a target sequence in blocks (`esl_sqio_ReadWindow`): new residues
 //! `jB+1 ..= (j+1)B` with up to `max_length` residues of the previous block before them. The
 //! new-residue ranges don't depend on the query, so the target is cut into segments of whole
 //! blocks (with the tail of the previous segment's sequence kept as context), and each query
-//! makes its own blocks of each segment exactly as [`calls`](super::longtarget::calls) makes
-//! them of whole sequences. Every block's filters, then every query's Forward and domain
-//! definition, run on the thread pool; hits come out in each query's block order, so the
-//! results are those of [`nhmmer`](super::longtarget::nhmmer) on the whole target, with the
-//! memory of a few segments instead of the genome. The bottom strand of a segment is
-//! complemented once, for every query.
+//! makes its own blocks of each segment exactly as it makes them of whole sequences. Every
+//! block's filters, then every query's Forward and domain definition, run on the thread pool;
+//! hits come out in each query's block order, so the results are those of
+//! [`nhmmer`](super::longtarget::nhmmer) on the whole target, with the memory of a few segments
+//! instead of the genome. The bottom strand of a segment is complemented once, for every query.
+//!
+//! # Examples
+//!
+//! ```
+//! use mmhm::HmmReader;
+//! use mmhm::pipeline::longtarget::LongOptions;
+//! use mmhm::pipeline::ltstream::nhmmer_stream;
+//!
+//! # let (db_path, target) = ("tests/data/models/MADE1.hmm", "tests/data/seqs/scan_query.fa");
+//! let hmms = HmmReader::open(db_path)?.read_all()?; // one model
+//! let res = nhmmer_stream(&hmms, target, hmms[0].alphabet, &LongOptions::default())?;
+//! let made1 = res.into_iter().next().unwrap()?; // MADE1's result
+//! assert_eq!(made1.counts.nseqs, 8);
+//! assert_eq!(made1.counts.nres, 2 * 119_525); // both strands
+//! let top = &made1.hits[0]; // the best hit, on a reverse strand: iali > jali
+//! assert_eq!(top.name, "humanchr1_frag_piece_b_revcomp"); // the target sequence
+//! assert_eq!((top.dcl[0].iali, top.dcl[0].jali), (7611, 7535));
+//! assert!(top.reported);
+//! # Ok::<(), mmhm::Error>(())
+//! ```
 
 use std::sync::{Arc, mpsc};
 
@@ -26,7 +49,8 @@ use crate::hmm::Hmm;
 use crate::seqfile::{Event, FastaStream, Seq};
 use crate::tophits::Hit;
 
-/// New residues per segment, in blocks: what [`nhmmer_stream`] passes to [`nhmmer_segments`].
+/// New residues per segment, in blocks of [`BLOCK_LENGTH`](super::longtarget::BLOCK_LENGTH):
+/// what [`nhmmer_stream`] passes to [`nhmmer_segments`].
 pub const SEG_BLOCKS: usize = 64;
 /// Bytes of FASTA text digitised at a time.
 const TEXT: usize = 1 << 22;
@@ -34,6 +58,8 @@ const TEXT: usize = 1 << 22;
 /// A stretch of one target sequence: residues `top_off + 1 ..= top_off + top.len()` (1-based),
 /// of which those from `new_start` on are new here; the ones before are context, the end of
 /// the previous stretch.
+// public for crate::cm::search (the Infernal side's segment reader); not API
+#[doc(hidden)]
 pub struct Piece {
     pub seq: usize,
     pub top_off: usize,
@@ -60,6 +86,8 @@ impl Piece {
 
 /// Whole blocks of one or more sequences.
 #[derive(Default)]
+// public for crate::cm::search (the Infernal side's segment reader); not API
+#[doc(hidden)]
 pub struct Segment {
     pub pieces: Vec<Piece>,
     /// Sequences that start in this segment, in order: (name, description).
@@ -70,6 +98,8 @@ pub struct Segment {
 }
 
 /// Cuts a FASTA target into segments.
+// public for crate::cm::search (the Infernal side's segment reader); not API
+#[doc(hidden)]
 pub struct SegmentReader {
     s: FastaStream,
     comp: [u8; 256],
@@ -93,6 +123,9 @@ pub struct SegmentReader {
 }
 
 impl SegmentReader {
+    /// A reader of `s` in segments of `seg_blocks` blocks of `block` new residues, each with
+    /// up to `ctx` residues of context before it, complemented when `strands` asks for the
+    /// bottom strand.
     pub fn new(
         s: FastaStream,
         abc: Alphabet,
@@ -133,6 +166,10 @@ impl SegmentReader {
     }
 
     /// The next segment, or `None` at the end of the target.
+    ///
+    /// # Errors
+    ///
+    /// When the target can't be read or has an illegal residue.
     pub fn next_segment(&mut self) -> Result<Option<Segment>> {
         let budget = self.seg_blocks * self.block;
         let mut seg = Segment::default();
@@ -376,8 +413,19 @@ fn work_for(cache: &mut Option<(usize, Work)>, i: usize, make: impl FnOnce() -> 
 }
 
 /// Searches each query against the target file, reading the file once, on the current rayon
-/// pool: the results of [`nhmmer`](super::longtarget::nhmmer) for each query (an error for a
-/// query that fails), or the error that stopped the target being read.
+/// pool: the results of [`nhmmer`](super::longtarget::nhmmer) for each query, in order (an
+/// error for a query that fails), or the error that stopped the target being read.
+///
+/// The file is FASTA, plain or compressed (gzip, BGZF or zstd; `-` for stdin), read as
+/// residues of `abc`. Memory is that of a few segments of the target, not the whole target.
+///
+/// # Errors
+///
+/// The outer error when the target can't be opened or read, or has an illegal residue
+/// ([`Error::Io`] or [`Error::Input`]). A query that fails (as [`nhmmer`] fails) has its own
+/// error in the list and leaves the others' results unchanged.
+///
+/// [`nhmmer`]: super::longtarget::nhmmer
 pub fn nhmmer_stream(
     hmms: &[Hmm],
     target: &str,
@@ -390,6 +438,10 @@ pub fn nhmmer_stream(
 }
 
 /// [`nhmmer_stream`] on an open target, in segments of `seg_blocks` blocks.
+///
+/// # Errors
+///
+/// As [`nhmmer_stream`], once the target is open.
 pub fn nhmmer_segments(
     hmms: &[Hmm],
     stream: FastaStream,
@@ -408,9 +460,14 @@ pub fn nhmmer_segments(
     )
 }
 
-/// [`nhmmer_segments`], calling `done` with each segment's [`Segment::text_end`] once every
-/// query has searched it: how far through the target's text the search has got, for a
-/// progress line (the target is read a segment or two ahead of the search).
+/// [`nhmmer_segments`], calling `done` with how far through the target's text (in bytes, as
+/// read from the file) the reader had got when it cut each segment, once every query has
+/// searched that segment: for a progress line (the target is read a segment or two ahead of
+/// the search).
+///
+/// # Errors
+///
+/// As [`nhmmer_stream`], once the target is open.
 pub fn nhmmer_segments_progress(
     hmms: &[Hmm],
     stream: FastaStream,

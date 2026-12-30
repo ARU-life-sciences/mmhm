@@ -1,23 +1,46 @@
-//! State paths (`P7_TRACE`, `p7_trace.c`): built backwards by a traceback, then reversed.
+//! State paths (`P7_TRACE`, `p7_trace.c`): a traceback through a profile's states, built
+//! backwards and then reversed.
+//!
+//! A [`Trace`] is how an alignment of a sequence to a model is held: each step a state
+//! ([`St`]), its model node and the residue it emits. Each hmmsearch or hmmscan domain keeps
+//! its optimal accuracy trace ([`crate::domaindef::Domain::tr`]), and hmmalign makes one per
+//! sequence.
 
-/// `p7t_statetype_e`.
+/// A state of the profile (`p7t_statetype_e`, with the same numbers).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum St {
+    /// Match state (`p7T_M`): emits a residue aligned to a node.
     M = 1,
+    /// Delete state (`p7T_D`): a node with no residue.
     D = 2,
+    /// Insert state (`p7T_I`): emits a residue between two nodes.
     I = 3,
+    /// Start state (`p7T_S`).
     S = 4,
+    /// N state (`p7T_N`): unaligned residues before the first domain.
     N = 5,
+    /// Begin state (`p7T_B`): the start of a domain.
     B = 6,
+    /// End state (`p7T_E`): the end of a domain.
     E = 7,
+    /// C state (`p7T_C`): unaligned residues after the last domain.
     C = 8,
+    /// Terminal state (`p7T_T`).
     T = 9,
+    /// J state (`p7T_J`): unaligned residues between two domains.
     J = 10,
 }
 
+/// A state path through a profile for one sequence (`P7_TRACE`): parallel vectors of states,
+/// nodes, residues and posterior probabilities, one entry per step.
+///
+/// A traceback appends steps from the end ([`append`](Self::append)), then
+/// [`reverse`](Self::reverse) puts them in order, S first and T last. [`index`](Self::index)
+/// then finds each domain's span. Residues are numbered from 1.
 #[derive(Clone, Debug, Default)]
 pub struct Trace {
+    /// The state of each step.
     pub st: Vec<St>,
     /// Model node for M, D, I; else 0.
     pub k: Vec<i32>,
@@ -25,21 +48,50 @@ pub struct Trace {
     pub i: Vec<i32>,
     /// Posterior probability of each emitted residue, when built with one.
     pub pp: Vec<f32>,
+    /// Whether `pp` is kept (a trace made with posterior probabilities).
     pub with_pp: bool,
+    /// The model's length in nodes (`tr->M`), set by the traceback.
     pub m: usize,
+    /// The length of the sequence the traceback ran on (`tr->L`). A domain's trace runs on its
+    /// envelope, so this can be shorter than the target.
     pub l: usize,
     /// Domain index (`p7_trace_Index`): trace positions of each B and E, and the first and
     /// last M's residue and node.
     pub ndom: usize,
+    /// The trace position of each domain's B state ([`index`](Self::index)).
     pub tfrom: Vec<usize>,
+    /// The trace position of each domain's E state.
     pub tto: Vec<usize>,
+    /// The residue of each domain's first M state.
     pub sqfrom: Vec<i32>,
+    /// The residue of each domain's last M state.
     pub sqto: Vec<i32>,
+    /// The node of each domain's first M state.
     pub hmmfrom: Vec<i32>,
+    /// The node of each domain's last M state.
     pub hmmto: Vec<i32>,
 }
 
 impl Trace {
+    /// An empty trace, keeping posterior probabilities if `with_pp`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mmhm::trace::{St, Trace};
+    ///
+    /// // S N B M1(x1) M2(x2) E C T, appended backwards as a traceback does
+    /// let mut tr = Trace::new(false);
+    /// for (st, k, i) in [(St::T, 0, 0), (St::C, 0, 0), (St::E, 0, 0), (St::M, 2, 2),
+    ///                    (St::M, 1, 1), (St::B, 0, 0), (St::N, 0, 0), (St::S, 0, 0)] {
+    ///     tr.append(st, k, i, 0.0);
+    /// }
+    /// tr.reverse();
+    /// tr.index();
+    /// assert_eq!(tr.st[0], St::S);
+    /// assert_eq!((tr.ndom, tr.sqfrom[0], tr.sqto[0]), (1, 1, 2));
+    /// assert_eq!(tr.first_domain_span(), Some((3, 4)));
+    /// ```
     pub fn new(with_pp: bool) -> Trace {
         Trace {
             with_pp,
@@ -47,15 +99,17 @@ impl Trace {
         }
     }
 
+    /// The number of steps.
     pub fn len(&self) -> usize {
         self.st.len()
     }
 
+    /// Whether the trace has no steps.
     pub fn is_empty(&self) -> bool {
         self.st.is_empty()
     }
 
-    /// `p7_trace_Reuse`.
+    /// Empties the trace for reuse, keeping its memory (`p7_trace_Reuse`).
     pub fn reuse(&mut self) {
         self.st.clear();
         self.k.clear();
@@ -66,7 +120,9 @@ impl Trace {
         self.l = 0;
     }
 
-    /// `p7_trace_Append` / `p7_trace_AppendWithPP`.
+    /// Appends a step (`p7_trace_Append` / `p7_trace_AppendWithPP`): state `st` at node `k`
+    /// emitting residue `i` with posterior probability `pp`. Node and residue are kept only
+    /// where the state has them (see the fields), and `pp` only if the trace keeps them.
     pub fn append(&mut self, st: St, k: i32, i: i32, pp: f32) {
         let repeat = self.st.last() == Some(&st);
         let (ii, kk, p) = match st {
@@ -116,7 +172,13 @@ impl Trace {
         }
     }
 
-    /// `p7_trace_Index`.
+    /// Finds each domain (`p7_trace_Index`): fills `ndom`, `tfrom`, `tto`, `sqfrom`, `sqto`,
+    /// `hmmfrom` and `hmmto` from a reversed trace.
+    ///
+    /// # Panics
+    ///
+    /// If an M or E state lies outside a domain (not after a B state), which no traceback
+    /// produces.
     pub fn index(&mut self) {
         self.ndom = 0;
         self.tfrom.clear();

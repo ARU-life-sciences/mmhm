@@ -1,6 +1,51 @@
 //! `--tblout` and `--domtblout` as HMMER writes them (`p7_tophits_TabularTargets`,
 //! `p7_tophits_TabularDomains`, `p7_tophits_TabularTail`), byte for byte: the same column
 //! widths (from every hit in the list, reported or not), and C's `printf` rounding.
+//!
+//! | Program | Per-target table | Per-domain table | Trailer |
+//! |---|---|---|---|
+//! | hmmsearch | [`targets`] | [`domains`] | [`tail`] |
+//! | hmmscan | [`targets`] | [`domains`] | [`tail_scan`] |
+//! | nhmmer | [`targets_long`] | none | [`tail`] |
+//! | nhmmscan | [`targets_scan`] | none | [`tail_scan`] |
+//!
+//! Each table function writes one query's lines, with the column headers when `header` is
+//! true (for the first query); the trailer comes once, after the last query. Only reported
+//! hits, and reported domains of reported hits, are written.
+//!
+//! # Examples
+//!
+//! hmmsearch's tables for HMMER's tutorial model fn3 against 7LESS_DROME, the same as HMMER
+//! 3.4's:
+//!
+//! ```
+//! use mmhm::HmmReader;
+//! use mmhm::pipeline::Options;
+//! use mmhm::pipeline::search::search;
+//! use mmhm::seqfile::read_fasta;
+//! use mmhm::tblout::{self, Query};
+//!
+//! # let (hmm_path, seq_path) = ("tests/data/models/fn3.hmm", "tests/data/seqs/7LESS_DROME.fa");
+//! let hmm = HmmReader::open(hmm_path)?.read()?.expect("one model");
+//! let seqs = read_fasta(seq_path, hmm.alphabet)?;
+//! let res = search(&hmm, &seqs, &Options::default())?;
+//!
+//! let q = Query { name: &hmm.name, acc: hmm.acc.as_deref() };
+//! let (mut tbl, mut domtbl) = (Vec::new(), Vec::new());
+//! tblout::targets(&mut tbl, &q, &res, true)?;
+//! tblout::domains(&mut domtbl, &q, &res, true)?;
+//! tblout::tail(&mut tbl, "hmmsearch", hmm_path, seq_path, "-", "-", "-")?;
+//!
+//! // HMMER's tables, up to the trailer (whose options, folder and date vary)
+//! # let golden = |ext| std::fs::read_to_string(format!("tests/data/golden/p02_fn3_7less.{ext}"));
+//! let (want, want_dom) = (golden("tbl")?, golden("domtbl")?);
+//! let upto_tail =
+//!     |s: &str| s.lines().take_while(|l| *l != "#").map(String::from).collect::<Vec<_>>();
+//! assert_eq!(upto_tail(&String::from_utf8_lossy(&tbl)), upto_tail(&want));
+//! assert_eq!(upto_tail(&String::from_utf8_lossy(&domtbl)), upto_tail(&want_dom));
+//! assert_eq!(upto_tail(&want_dom).len(), 3 + 9); // 9 fn3 domains reported
+//! # Ok::<(), mmhm::Error>(())
+//! ```
 // the header lines pass their labels as arguments, as the C does
 #![allow(clippy::write_literal)]
 
@@ -13,9 +58,12 @@ use crate::pipeline::search::QueryResult;
 /// `eslCONST_LOG2R` (1.44269504088896341, the same double).
 const LOG2R: f64 = std::f64::consts::LOG2_E;
 
-/// The query's name and accession, as the tables print them.
+/// The query's name and accession, as the tables print them: the model's for hmmsearch and
+/// nhmmer, the sequence's for hmmscan and nhmmscan (with no accession).
 pub struct Query<'a> {
+    /// The query's name.
     pub name: &'a str,
+    /// The query's accession; `None` or empty prints as `-`.
     pub acc: Option<&'a str>,
 }
 
@@ -60,8 +108,19 @@ fn qacc<'a>(q: &Query<'a>) -> &'a str {
     }
 }
 
-/// `p7_tophits_TabularTargets` (hmmsearch): the per-sequence table of one query, with the
-/// three header lines when `header` (the first query).
+/// Writes one query's per-target table (`p7_tophits_TabularTargets`, `--tblout`) for
+/// hmmsearch or hmmscan: one line per reported hit, with the three header lines when `header`
+/// (the first query).
+///
+/// The E-values are over `res.z`; the "best 1 domain" columns are the hit's `best_domain`.
+///
+/// # Errors
+///
+/// Any error from writing to `o`.
+///
+/// # Panics
+///
+/// If a reported hit has no domains, which no search produces.
 pub fn targets(o: &mut impl Write, q: &Query, res: &QueryResult, header: bool) -> io::Result<()> {
     let w = widths(q, res);
     if header {
@@ -150,7 +209,16 @@ pub fn targets(o: &mut impl Write, q: &Query, res: &QueryResult, header: bool) -
     Ok(())
 }
 
-/// `p7_tophits_TabularDomains` (hmmsearch): the per-domain table of one query.
+/// Writes one query's per-domain table (`p7_tophits_TabularDomains`, `--domtblout`) for
+/// hmmsearch or hmmscan: one line per reported domain of each reported hit, with the three
+/// header lines when `header` (the first query).
+///
+/// The conditional E-value (`c-Evalue`) is over `res.dom_z` and the independent one
+/// (`i-Evalue`) over `res.z`; `acc` is the domain's `oasc` per envelope residue.
+///
+/// # Errors
+///
+/// Any error from writing to `o`.
 pub fn domains(o: &mut impl Write, q: &Query, res: &QueryResult, header: bool) -> io::Result<()> {
     let w = widths(q, res);
     if header {
@@ -257,9 +325,21 @@ pub fn domains(o: &mut impl Write, q: &Query, res: &QueryResult, header: bool) -
     Ok(())
 }
 
-/// `p7_tophits_TabularTargets` for nhmmer (long targets): one line per reported hit, with
-/// its model and sequence coordinates and strand, and the two header lines when `header`.
-/// The widths come from every hit in the list, duplicates and unreported ones included.
+/// Writes one query's table for nhmmer (`p7_tophits_TabularTargets` with long targets,
+/// `--tblout`): one line per reported hit, with its model and sequence coordinates and strand,
+/// and the two header lines when `header` (the first query).
+///
+/// The widths come from every hit in the list, duplicates and unreported ones included. A hit
+/// on the reverse strand has strand `-` and its `alifrom` and `envfrom` greater than its
+/// `ali to` and `env to`. E-values are `exp(lnp)`, the search space being in already.
+///
+/// # Errors
+///
+/// Any error from writing to `o`.
+///
+/// # Panics
+///
+/// If a hit has no domains, which no search produces.
 pub fn targets_long(
     o: &mut impl Write,
     q: &Query,
@@ -351,7 +431,16 @@ pub fn targets_long(
     Ok(())
 }
 
-/// `p7_tophits_TabularTail`. `options` is the command line as it should be recorded.
+/// Writes the trailer HMMER ends a search's table file with (`p7_tophits_TabularTail`,
+/// `# Pipeline mode:   SEARCH`), for hmmsearch and nhmmer.
+///
+/// `program`, the query file `qfile`, the target file `tfile`, the command line as it should be
+/// recorded (`options`), the current folder `cwd` and the date `date` are written as given; the
+/// version line is HMMER's, `3.4 (Aug 2023)`.
+///
+/// # Errors
+///
+/// Any error from writing to `o`.
 pub fn tail(
     o: &mut impl Write,
     program: &str,
@@ -373,10 +462,19 @@ pub fn tail(
     writeln!(o, "# [ok]")
 }
 
-/// `p7_tophits_TabularTargets` for nhmmscan (long targets, scan mode): one line per
-/// reported hit of a query sequence, the target being the model (its length in the `modlen`
-/// column), and the two header lines when `header` (the first query sequence). The widths
-/// come from every hit in the list, duplicates and unreported ones included.
+/// Writes one query sequence's table for nhmmscan (`p7_tophits_TabularTargets` with long
+/// targets, in scan mode): one line per reported hit, the target being the model (its length in
+/// the `modlen` column), and the two header lines when `header` (the first query sequence).
+///
+/// The widths come from every hit in the list, duplicates and unreported ones included.
+///
+/// # Errors
+///
+/// Any error from writing to `o`.
+///
+/// # Panics
+///
+/// If a hit has no domains, which no search produces.
 pub fn targets_scan(
     o: &mut impl Write,
     q: &Query,
@@ -479,11 +577,17 @@ fn long_table(
     Ok(())
 }
 
-/// `p7_tophits_TabularTail` for the scan programs, hmmscan and nhmmscan
-/// (`# Pipeline mode:   SCAN`): the query file is the sequence file and the target file the
-/// model database, as HMMER records them. hmmscan's tables are [`targets`] and [`domains`] of
-/// hits whose targets are models (`Hit::l` the model's length, `Hit::m` the sequence's: see
-/// `pipeline::scan`); nhmmscan's is [`targets_scan`].
+/// Writes the trailer for the scan programs, hmmscan and nhmmscan (`p7_tophits_TabularTail`,
+/// `# Pipeline mode:   SCAN`).
+///
+/// The query file is the sequence file and the target file the model database, as HMMER
+/// records them; the other arguments are as [`tail`]'s. hmmscan's tables are [`targets`] and
+/// [`domains`] of hits whose targets are models (`Hit::l` the model's length, `Hit::m` the
+/// sequence's); nhmmscan's is [`targets_scan`].
+///
+/// # Errors
+///
+/// Any error from writing to `o`.
 pub fn tail_scan(
     o: &mut impl Write,
     program: &str,

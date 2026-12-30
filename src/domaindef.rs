@@ -1,6 +1,15 @@
-//! Domain definition (`p7_domaindef.c`, the protein path): regions from posterior decoding,
-//! multi-domain regions split by clustering stochastic tracebacks, and each envelope rescored
-//! with full Forward/Backward, an optimal accuracy alignment and a null2 bias correction.
+//! Domains and domain definition (`p7_domaindef.c`): where in a target the model matches, and
+//! each match's scores.
+//!
+//! Every hit of every search carries its domains as [`Domain`]s
+//! ([`crate::tophits::Hit::dcl`]): each an envelope and its alignment, with coordinates
+//! 1-based and inclusive, a bit score and a P-value. hmmsearch and hmmscan define them as HMMER
+//! does on proteins: regions from posterior decoding, multi-domain regions split by clustering
+//! stochastic tracebacks, and each envelope rescored with full Forward/Backward, an optimal
+//! accuracy alignment and a null2 bias correction. nhmmer's variant (`long_target`) rescores
+//! each envelope with the model's emissions reparameterised to its composition.
+//!
+//! The workspace that does this (`DomainDef`) is internal to the searches.
 
 use crate::dp::decoding::domain_decoding;
 use crate::dp::fwdback::{
@@ -16,27 +25,50 @@ use crate::rng::Rng;
 use crate::spensemble::{LinkParams, SpEnsemble};
 use crate::trace::Trace;
 
-/// One domain (`P7_DOMAIN`). Coordinates are 1-based and inclusive.
+/// One domain of a hit (HMMER's `P7_DOMAIN`): an envelope, its optimal accuracy alignment, and
+/// its scores.
+///
+/// Coordinates are 1-based and inclusive: residues of the sequence searched (the target of
+/// hmmsearch and nhmmer, the query of hmmscan and nhmmscan), and nodes of the model for
+/// `hmmfrom` and `hmmto`. nhmmer and nhmmscan number residues on the top strand: a hit on the
+/// reverse complement has `iali > jali` and `ienv > jenv`.
 #[derive(Clone, Debug)]
 pub struct Domain {
+    /// The envelope's first residue (`ienv`).
     pub ienv: usize,
+    /// The envelope's last residue (`jenv`).
     pub jenv: usize,
+    /// The alignment's first residue (`iali`).
     pub iali: usize,
+    /// The alignment's last residue (`jali`).
     pub jali: usize,
+    /// The alignment's first model node.
     pub hmmfrom: usize,
+    /// The alignment's last model node.
     pub hmmto: usize,
     /// Forward score of the envelope, nats, without null2.
     pub envsc: f32,
     /// null2 score of the envelope, nats.
     pub domcorrection: f32,
+    /// The bias correction taken off the domain's score, nats (`dombias`: `FLogsum(0,
+    /// log(omega) + domcorrection)`; nhmmer's is `domcorrection` itself). The tables' domain
+    /// `bias` column is this in bits.
     pub dombias: f32,
     /// Expected number of correctly aligned residues.
     pub oasc: f32,
+    /// The domain's bit score, bias-corrected, as if it were the only domain in the target
+    /// (`bitscore`).
     pub bitscore: f32,
+    /// The natural-log P-value of `bitscore` (`lnP`). For nhmmer and nhmmscan it is the hit's
+    /// [`lnp`](crate::tophits::Hit::lnp), with the search space in.
     pub lnp: f64,
+    /// Whether the domain passes the domain reporting threshold (`is_reported`). The
+    /// `--domtblout` table lists the reported domains of reported hits.
     pub is_reported: bool,
+    /// Whether the domain passes the domain inclusion threshold (`is_included`).
     pub is_included: bool,
-    /// The optimal accuracy trace, residue numbers in the full sequence, with posteriors.
+    /// The optimal accuracy trace, residue numbers in the full sequence, with posteriors
+    /// (hmmsearch and hmmscan). nhmmer and nhmmscan domains leave it empty.
     pub tr: Trace,
 }
 
@@ -50,6 +82,9 @@ struct Envelope {
 }
 
 /// `P7_DOMAINDEF`: reusable work space, thresholds and the results for one sequence.
+// public for the long-target pipeline's plumbing and dev/p7dump_fmt.rs (examples/p7dump.rs),
+// not API: callers get domains in `Hit::dcl`
+#[doc(hidden)]
 pub struct DomainDef {
     pub mocc: Vec<f32>,
     pub btot: Vec<f32>,
@@ -135,6 +170,10 @@ impl DomainDef {
     /// `p7_domaindef_ByPosteriorHeuristics` (not long_target): `oxf` and `oxb` are the Forward
     /// and Backward parser matrices of `dsq` (unpadded, residue i at `dsq[i-1]`). `om` is left
     /// in the mode and length it came in.
+    ///
+    /// # Errors
+    ///
+    /// [`DpRange`] when posterior decoding overflows (HMMER's `eslERANGE`).
     pub fn by_posterior_heuristics(
         &mut self,
         dsq: &[u8],
@@ -502,4 +541,6 @@ impl DomainDef {
 }
 
 mod longtarget;
+// nhmmer's domain definition plumbing, public for `pipeline::longtarget`; not API
+#[doc(hidden)]
 pub use longtarget::{LongPlan, LongRegions, Reparam, fwd_emission_array, update_fwd_emissions};

@@ -26,6 +26,8 @@ use crate::trace::Trace;
 /// The emission probabilities HMMER captures from a profile's Forward match odds
 /// (`p7_oprofile_GetFwdEmissionArray`): `[k * Kp + x] = rfv(k, x) * f[x]` for nodes 1..=M and
 /// canonical residues (the only entries anything reads).
+// public for pipeline::longtarget (Forward emission generations); not API
+#[doc(hidden)]
 pub fn fwd_emission_array(m: usize, abc: Alphabet, rfv: &[f32], bgf: &[f32]) -> Vec<f32> {
     let (k, kp) = (abc.k(), abc.kp());
     let nq = nqf(m);
@@ -42,6 +44,8 @@ pub fn fwd_emission_array(m: usize, abc: Alphabet, rfv: &[f32], bgf: &[f32]) -> 
 /// `p7_oprofile_UpdateFwdEmissionScores`: Forward match odds (striped `rfv`) from emission
 /// probabilities `fwd_em` and background `bgf`; degenerate codes get the expected score, and
 /// masked positions (`mm[k] == 'm'`) score 0.
+// public for pipeline::longtarget (Forward emission generations); not API
+#[doc(hidden)]
 pub fn update_fwd_emissions(
     m: usize,
     abc: Alphabet,
@@ -158,7 +162,10 @@ fn composition(abc: Alphabet, dsq: &[u8]) -> Vec<f32> {
 
 /// What `reparameterize_model` works from during one LongTarget call (one strand of one
 /// sequence block).
+// public for pipeline::longtarget's window scoring; not API
+#[doc(hidden)]
 pub struct Reparam<'a> {
+    /// The model's alphabet.
     pub abc: Alphabet,
     /// The background frequencies (`bg->f`).
     pub bgf: &'a [f32],
@@ -838,6 +845,7 @@ struct Aligned {
 /// One envelope of a [`LongPlan`]: its residues in the window, whether it came from a
 /// multi-domain region (and is that region's first), and once rescored, its domain.
 #[derive(Clone, Debug)]
+#[doc(hidden)]
 pub struct LongEnv {
     i: usize,
     j: usize,
@@ -849,6 +857,8 @@ pub struct LongEnv {
 /// A window's regions ([`DomainDef::regions_long`]): residues i..j and whether each needs
 /// clustering, with the expected number of domains and the window's length (`om.l`).
 #[derive(Clone, Debug, Default)]
+// public for pipeline::longtarget's window scoring; not API
+#[doc(hidden)]
 pub struct LongRegions {
     nexpected: f32,
     len: usize,
@@ -858,6 +868,8 @@ pub struct LongRegions {
 /// One window's domain definition between finding its envelopes
 /// ([`DomainDef::plan_long`]) and entering their domains ([`DomainDef::finish_long`]).
 #[derive(Clone, Debug, Default)]
+// public for pipeline::longtarget's window scoring; not API
+#[doc(hidden)]
 pub struct LongPlan {
     nexpected: f32,
     nregions: usize,
