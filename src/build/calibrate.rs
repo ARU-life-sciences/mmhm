@@ -2,6 +2,11 @@
 //! MSV and Viterbi Gumbel locations and the Forward exponential tail, each fitted to the
 //! scores of random sequences drawn from the background with Easel's generator, reseeded for
 //! every model as hmmbuild does, so that the results are reproducible and HMMER's.
+//!
+//! [`calibrate`] is `p7_Calibrate`; [`Builder::build`](super::Builder::build) calls it for
+//! every model. It is public for callers who change a model's parameters and need new
+//! E-value parameters ([`crate::hmm::EvParams`]), as the `STATS LOCAL` lines of a `.hmm`
+//! file hold them.
 
 use super::model::mean_match_relative_entropy;
 use super::vec::{exp, log};
@@ -17,15 +22,31 @@ use crate::rng::Rng;
 const LOG2: f64 = std::f64::consts::LN_2;
 const PI: f64 = std::f64::consts::PI;
 
-/// The calibration settings (`--EmL` .. `--Eft`).
+/// The calibration settings: hmmbuild's `--EmL` to `--Eft`. [`Default`] gives HMMER's.
+///
+/// The cost of [`calibrate`] is about `emn * eml` residues through the MSV filter,
+/// `evn * evl` through Viterbi and `efn * efl` through Forward.
 #[derive(Clone, Copy, Debug)]
 pub struct CalOpts {
+    /// `--EmL`: the length of the random sequences for the MSV Gumbel location fit. Default
+    /// 200.
     pub eml: usize,
+    /// `--EmN`: the number of random sequences for the MSV Gumbel location fit. Default 200.
     pub emn: usize,
+    /// `--EvL`: the length of the random sequences for the Viterbi Gumbel location fit.
+    /// Default 200.
     pub evl: usize,
+    /// `--EvN`: the number of random sequences for the Viterbi Gumbel location fit. Default
+    /// 200.
     pub evn: usize,
+    /// `--EfL`: the length of the random sequences for the Forward exponential tail fit.
+    /// Default 100.
     pub efl: usize,
+    /// `--EfN`: the number of random sequences for the Forward exponential tail fit. Default
+    /// 200.
     pub efn: usize,
+    /// `--Eft`: the tail mass (between 0 and 1) the Forward exponential tail is fitted to.
+    /// Default 0.04.
     pub eft: f64,
 }
 
@@ -206,6 +227,38 @@ const TAU_BATCH: usize = 32;
 
 /// `p7_Calibrate`: the model's E-value parameters. `bg` is the worker's null model (its
 /// length is changed).
+///
+/// The three lambdas are the same value, `log(2) + 1.44 / (M H)` for a model of `M` match
+/// states whose mean match relative entropy is `H` bits. The locations (`msv_mu`, `vit_mu`)
+/// and `fwd_tau` are fitted to the scores of random sequences drawn from `bg`'s residue
+/// frequencies with `cr`, which is first reseeded unless it was made with seed 0. The model
+/// is configured in local multihit mode, as for hmmsearch. The work runs on the calling
+/// thread; its size is set by `o` ([`CalOpts`]).
+///
+/// # Errors
+///
+/// HMMER's "failed to determine msv mu", "failed to determine vit mu" or "failed to
+/// determine fwd tau" when a fit has one sample or fewer (`o.emn`, `o.evn` or `o.efn` below
+/// 2), a Forward score is out of range, or the Gumbel fit for tau does not converge.
+///
+/// # Panics
+///
+/// If `bg`'s residue frequencies are all zero or hold a NaN.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::build::calibrate::{CalOpts, CalRng, calibrate};
+/// use mmhm::{Bg, HmmReader};
+///
+/// # let path = "tests/data/fetch/mixed_abc.hmm";
+/// let text = std::fs::read(path).unwrap();
+/// let hmm = HmmReader::new(&text[..]).read().unwrap().unwrap();
+/// let mut bg = Bg::new(hmm.alphabet);
+/// let ev = calibrate(&hmm, &mut bg, &mut CalRng::new(42), &CalOpts::default()).unwrap();
+/// assert_eq!((ev.msv_lambda, ev.vit_lambda), (ev.fwd_lambda, ev.fwd_lambda));
+/// assert!(ev.msv_mu < 0.0 && ev.fwd_tau < 0.0);
+/// ```
 pub fn calibrate(hmm: &Hmm, bg: &mut Bg, cr: &mut CalRng, o: &CalOpts) -> Result<EvParams, String> {
     if cr.reseed {
         cr.rng.reinit();

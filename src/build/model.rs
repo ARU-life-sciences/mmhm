@@ -6,6 +6,32 @@
 //!
 //! Every float/double conversion and every order of summation follows the C code, so that the
 //! probabilities are bit-identical and the calibration that simulates from them agrees.
+//!
+//! [`Builder::build`](super::Builder::build) runs these steps in order; they are public for
+//! callers who need one of them alone, such as [`pb_weights`] for position-based weights or
+//! [`set_consensus`] for a model read without a consensus line. In order: [`validate`],
+//! [`pb_weights`], [`fast_matassign`] or [`hand_matassign`], [`matassign2hmm`],
+//! [`effective_seqnumber`], [`parameter_estimation`], [`set_composition`],
+//! [`set_consensus`] and, for DNA and RNA, [`max_length`].
+//!
+//! # Examples
+//!
+//! Position-based weights: the third sequence, unlike the other two, gets the largest weight.
+//!
+//! ```
+//! use mmhm::Alphabet;
+//! use mmhm::build::{model, msa::MsaFile};
+//!
+//! let afa = b">a\nACGTACGT\n>b\nACGTACGA\n>c\nTTTTACGT\n".to_vec();
+//! let mut msa = MsaFile::from_bytes(afa, None, None, Some(Alphabet::Dna))
+//!     .unwrap()
+//!     .read()
+//!     .unwrap()
+//!     .unwrap();
+//! model::pb_weights(&mut msa, false).unwrap();
+//! assert!((msa.wgt.iter().sum::<f64>() - 3.0).abs() < 1e-12); // they sum to nseq
+//! assert!(msa.wgt[2] > msa.wgt[0]);
+//! ```
 #![allow(clippy::needless_range_loop)] // HMMER's loops over parallel arrays, kept as written
 
 use super::msa::Msa;
@@ -19,23 +45,39 @@ use crate::hmm::{Cutoffs, Format, Hmm, tr};
 // eslCONST_LOG2R: the same double as std's
 const LOG2R: f64 = std::f64::consts::LOG2_E;
 
-/// Relative weighting schemes (`--wpb` .. `--wgiven`).
+/// Relative weighting schemes: hmmbuild's `--wpb`, `--wnone` and `--wgiven`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Weighting {
+    /// `--wpb` (the default): Henikoff position-based weights ([`pb_weights`]), summing to
+    /// the number of sequences.
     Pb,
+    /// `--wnone`: every sequence weighs 1.
     None,
+    /// `--wgiven`: the weights as read ([`Msa::wgt`]): the file's `#=GS WT` lines, or 1 for
+    /// every sequence if it has none.
     Given,
 }
 
-/// Effective sequence number schemes (`--eent`, `--enone`, `--eset`).
+/// Effective sequence number schemes: hmmbuild's `--eent`, `--enone` and `--eset`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Effn {
+    /// `--eent` (the default, `p7_EntropyWeight`): the effective sequence number is lowered
+    /// until the mean relative entropy per match position reaches the target (see
+    /// [`effective_seqnumber`]); it stays the number of sequences if the model is already at
+    /// or below it.
     Entropy,
+    /// `--enone`: the effective sequence number is the number of sequences.
     None,
+    /// `--eset X`: the effective sequence number is `X`.
     Set(f64),
 }
 
 /// `validate_msa`: missing data (`~`) is allowed only at the ends of a sequence.
+///
+/// # Errors
+///
+/// hmmbuild's message naming the alignment and the first sequence with missing data between
+/// residues.
 pub fn validate(msa: &Msa) -> Result<(), String> {
     let missing = msa.abc.missing();
     for (i, s) in msa.ax.iter().enumerate() {
@@ -63,6 +105,17 @@ pub fn validate(msa: &Msa) -> Result<(), String> {
 /// `esl_msaweight_PB_adv` with hmmbuild's configuration (Easel's defaults, RF consensus
 /// columns only with `--hand`). Alignments of more than 50,000 sequences, where Easel picks
 /// the consensus columns from a random sample, are refused.
+///
+/// Sets [`Msa::wgt`]: Henikoff position-based weights over the consensus columns,
+/// normalised to sum to the number of sequences. With `use_rf` and an RF line, the consensus
+/// columns are those RF marks; otherwise the columns where fewer than half of the symbols are
+/// gaps (the end gaps of fragments not counted), or every column if there are none. A single
+/// sequence weighs 1.
+///
+/// # Errors
+///
+/// A message when the alignment has more than 50,000 sequences and the consensus columns do
+/// not come from an RF line.
 pub fn pb_weights(msa: &mut Msa, use_rf: bool) -> Result<(), String> {
     let nseq = msa.nseq();
     let alen = msa.alen;
@@ -167,6 +220,7 @@ fn is_gap_char(c: u8) -> bool {
 
 /// `p7_Fastmodelmaker`'s column assignment: a column is a match column when its weighted
 /// fraction of residues among residues and gaps is at least `symfrac` (missing data ignored).
+/// The result is indexed by column, 1-based (`alen + 1` entries; entry 0 is unused).
 pub fn fast_matassign(msa: &Msa, symfrac: f32) -> Vec<bool> {
     let abc = msa.abc;
     let mut m = vec![false; msa.alen + 1];
@@ -186,7 +240,9 @@ pub fn fast_matassign(msa: &Msa, symfrac: f32) -> Vec<bool> {
     m
 }
 
-/// `p7_Handmodelmaker`'s column assignment: the columns RF marks as consensus.
+/// `p7_Handmodelmaker`'s column assignment: the columns RF marks as consensus (any character
+/// but `.`, `-` and `_`), indexed by column, 1-based (entry 0 unused). `None` if the alignment
+/// has no RF line.
 pub fn hand_matassign(msa: &Msa) -> Option<Vec<bool>> {
     let rf = msa.rf.as_ref()?;
     let mut m = vec![false; msa.alen + 1];
@@ -570,7 +626,18 @@ fn entropy_weight(hmm: &Hmm, bg: &Bg, pri: Option<&Prior>, etarget: f64) -> Resu
     Ok(x)
 }
 
-/// `effective_seqnumber`: sets `eff_nseq` and scales the counts to it.
+/// `effective_seqnumber`: sets `hmm.eff_nseq` and scales the counts to it.
+///
+/// `hmm` is a count model ([`matassign2hmm`]) and `effn` the scheme. For [`Effn::Entropy`],
+/// the target is `re_target` bits per match position (hmmbuild's `--ere`, by default 0.59 for
+/// protein and 0.62 for DNA/RNA), raised to `(esigma - log2(2 / (M (M + 1)))) / M` if that is
+/// larger; the match emissions are estimated with `pri` during the search, as they will be
+/// afterwards, and measured against `bg`.
+///
+/// # Errors
+///
+/// HMMER's "internal failure in entropy weighting algorithm" when the bisection for
+/// [`Effn::Entropy`] does not bracket or converge.
 pub fn effective_seqnumber(
     hmm: &mut Hmm,
     bg: &Bg,
@@ -726,6 +793,10 @@ pub fn set_consensus(hmm: &mut Hmm) {
 /// The C code's cells, each the same double: a column's match and insert cells depend only on
 /// the previous column, so they are computed in one vectorisable pass, then the delete chain
 /// and the surviving mass in k order.
+///
+/// # Panics
+///
+/// If `hmm.t` does not have `hmm.m + 1` rows, or `hmm.m` is 0.
 pub fn max_length(hmm: &Hmm, emit_thresh: f64) -> usize {
     let ml = hmm.m;
     if ml == 1 {
@@ -840,6 +911,8 @@ impl Col {
 }
 
 /// The sum of match emission counts in node `k`, as `esl_vec_FSum` gives it.
+// unused (dead code kept public so that 0.1.x stays semver-compatible); not API
+#[doc(hidden)]
 #[allow(dead_code)]
 pub fn mat_count(hmm: &Hmm, k: usize) -> f32 {
     fsum(hmm.mat(k))

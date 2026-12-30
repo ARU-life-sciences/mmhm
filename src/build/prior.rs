@@ -4,13 +4,35 @@
 //! The log-Gamma terms that don't depend on the counts are computed once per prior; the
 //! values and the order in which they are summed are the C code's, so the estimates are
 //! bit-identical.
+//!
+//! [`Prior`] holds one [`MixDchlet`] per parameter group; [`Prior::default_for`] gives
+//! hmmbuild's default for an alphabet, which
+//! [`model::parameter_estimation`](super::model::parameter_estimation) applies to a count model.
+//!
+//! # Examples
+//!
+//! ```
+//! use mmhm::build::prior::Prior;
+//!
+//! // posterior mean match emissions for a DNA column with 5 A, 1 G and no C or T
+//! let pri = Prior::nucleic();
+//! let mut p = [0.0; 4];
+//! pri.em.mp_parameters(&[5.0, 0.0, 1.0, 0.0], &mut p);
+//! assert!((p.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+//! assert!(p[0] > p[2] && p[2] > p[1]);
+//! ```
 
 use super::vec::{dlog_norm, dnorm, dsum, log, log_gamma, log_gamma_n};
 use crate::alphabet::Alphabet;
 
 /// A mixture Dirichlet (`ESL_MIXDCHLET`), with the count-independent terms cached.
+///
+/// The mixtures in use are the ones [`Prior`]'s constructors make; there is no public
+/// constructor for others.
 #[derive(Clone, Debug)]
 pub struct MixDchlet {
+    /// The number of probabilities each component covers: the alphabet size for emissions,
+    /// 3 for match transitions and 2 for insert and delete transitions.
     pub k: usize,
     q: Vec<f64>,
     alpha: Vec<Vec<f64>>,
@@ -56,6 +78,12 @@ impl MixDchlet {
     }
 
     /// `esl_mixdchlet_MPParameters`: the posterior mean probabilities `p` given counts `c`.
+    ///
+    /// `c` and `p` both hold [`MixDchlet::k`] values; `p` sums to 1.
+    ///
+    /// # Panics
+    ///
+    /// If `c` has fewer than `k` values (for a mixture of more than one component).
     pub fn mp_parameters(&self, c: &[f64], p: &mut [f64]) {
         let k = self.k;
         debug_assert!(c.len() == k && p.len() == k);
@@ -153,12 +181,20 @@ impl MixDchlet {
 
 /// A `P7_PRIOR`: priors on match transitions, insert transitions, delete transitions, match
 /// emissions and insert emissions.
+///
+/// [`Builder`](super::Builder) chooses one from [`BuildOpts::prior`](super::BuildOpts::prior).
 #[derive(Clone, Debug)]
 pub struct Prior {
+    /// The prior on each node's match transitions (M->M, M->I, M->D).
     pub tm: MixDchlet,
+    /// The prior on each node's insert transitions (I->M, I->I).
     pub ti: MixDchlet,
+    /// The prior on each node's delete transitions (D->M, D->D).
     pub td: MixDchlet,
+    /// The prior on match emissions: a 9-component mixture for protein, 4 components for
+    /// DNA and RNA.
     pub em: MixDchlet,
+    /// The prior on insert emissions.
     pub ei: MixDchlet,
 }
 
@@ -228,7 +264,8 @@ const NUCLEIC_M: [[f64; 4]; 4] = [
 ];
 
 impl Prior {
-    /// `p7_prior_CreateAmino`.
+    /// `p7_prior_CreateAmino`: hmmbuild's default prior for protein, with a 9-component
+    /// mixture on the match emissions.
     pub fn amino() -> Prior {
         let m: Vec<&[f64]> = AMINO_M.iter().map(|r| &r[..]).collect();
         Prior {
@@ -240,7 +277,8 @@ impl Prior {
         }
     }
 
-    /// `p7_prior_CreateNucleic`.
+    /// `p7_prior_CreateNucleic`: hmmbuild's default prior for DNA and RNA, with a 4-component
+    /// mixture on the match emissions.
     pub fn nucleic() -> Prior {
         let m: Vec<&[f64]> = NUCLEIC_M.iter().map(|r| &r[..]).collect();
         Prior {
@@ -252,7 +290,7 @@ impl Prior {
         }
     }
 
-    /// `p7_prior_CreateLaplace`: +1 on everything.
+    /// `p7_prior_CreateLaplace`: one pseudocount on every parameter (hmmbuild's `--plaplace`).
     pub fn laplace(abc: Alphabet) -> Prior {
         let k = abc.k();
         Prior {
@@ -264,7 +302,8 @@ impl Prior {
         }
     }
 
-    /// The default prior for `abc`.
+    /// The default prior for `abc`: [`Prior::amino`] for protein, [`Prior::nucleic`] for DNA
+    /// and RNA.
     pub fn default_for(abc: Alphabet) -> Prior {
         match abc {
             Alphabet::Amino => Prior::amino(),

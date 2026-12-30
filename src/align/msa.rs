@@ -3,13 +3,22 @@
 //! unaligned tails (`--trim`), with `#=GC RF`, `#=GC MM` (when the model has an MM line),
 //! `#=GR PP` and `#=GC PP_cons`, and the inserts between two match columns split half left,
 //! half right (the N-terminal ones right-justified).
+//!
+//! [`build`] makes a [`TextMsa`] from [`Row`]s and their traces ([`super::trace`]);
+//! [`super::write::write`] writes it.
 
 use crate::alphabet::Alphabet;
 use crate::trace::{St, Trace};
 
 /// An alignment in text mode (`ESL_MSA` without an alphabet), as Easel's writers see it.
+///
+/// Match (consensus) columns hold upper-case residues and `-` for deletions; insert columns
+/// hold lower-case residues and `.` where a sequence has no insertion. Every row and
+/// annotation line is `alen` bytes long, and `names`, `descs`, `aseq` and `pp` have one entry
+/// per sequence, in input order.
 #[derive(Clone, Debug, Default)]
 pub struct TextMsa {
+    /// Sequence names, in input order.
     pub names: Vec<String>,
     /// Descriptions (`#=GS name DE`); `None` where the sequence has none.
     pub descs: Vec<Option<String>>,
@@ -17,20 +26,31 @@ pub struct TextMsa {
     pub aseq: Vec<Vec<u8>>,
     /// Posterior probability rows (`#=GR PP`).
     pub pp: Vec<Vec<u8>>,
+    /// `#=GC PP_cons`: for each match column, the mean posterior probability of the residues
+    /// aligned to it ([`encode_pp`]); `.` in insert columns and where no residue is aligned.
     pub pp_cons: Vec<u8>,
+    /// `#=GC RF`: `x` in match (consensus) columns, `.` in insert columns.
     pub rf: Vec<u8>,
+    /// `#=GC MM`: the model's MM line in the match columns of nodes 1 to M-1 (`.` elsewhere,
+    /// node M included, as HMMER writes it); `None` when the model has no MM line.
     pub mm: Option<Vec<u8>>,
+    /// The number of columns.
     pub alen: usize,
 }
 
 /// One sequence to align: its name, description (empty if none) and digital residues.
 pub struct Row<'a> {
+    /// The sequence name.
     pub name: &'a str,
+    /// The description; empty for none.
     pub desc: &'a str,
+    /// The residues as digital codes of the model's alphabet, unpadded (as
+    /// [`crate::seqfile::Seq::dsq`]).
     pub dsq: &'a [u8],
 }
 
-/// `p7_alidisplay_EncodePostProb`: one character for a posterior probability.
+/// `p7_alidisplay_EncodePostProb`: one character for a posterior probability: `0` to `9` for
+/// the probability rounded to the nearest tenth (0.0 to 0.9), `*` for 0.95 and above.
 pub fn encode_pp(p: f32) -> u8 {
     let x = p as f64 + 0.05;
     if x >= 1.0 {
@@ -77,6 +97,39 @@ fn map_new_msa(trs: &[Trace], m: usize, trim: bool) -> (Vec<usize>, Vec<usize>, 
 /// The alignment of `rows` by their traces `trs` (one each, from the same model of `m` nodes;
 /// an empty trace for an empty sequence), in `abc`. `mm` is the model's MM line (1..=M), if
 /// it has one.
+///
+/// `mm` is indexed as [`crate::Hmm::mm`] is (entry 0 unused), so `hmm.mm.as_deref()` passes
+/// it. `trim` is `hmmalign --trim`: the unaligned tails (the residues before the first and
+/// after the last aligned state) are left out.
+///
+/// # Panics
+///
+/// If `rows` and `trs` differ in length, if a trace has a J state (a multihit trace; those
+/// [`super::trace`] makes never do), or if a trace does not belong to its row and to a model
+/// of `m` nodes.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::align::msa::{self, Row};
+/// use mmhm::align::{self, Work};
+/// use mmhm::{Bg, HmmReader, Mode, OProfile, Profile};
+///
+/// # let path = "tests/data/fetch/mixed_abc.hmm";
+/// let text = std::fs::read(path).unwrap();
+/// let hmm = HmmReader::new(&text[..]).read().unwrap().unwrap(); // XYPPX, 5 nodes
+/// let gm = Profile::config(&hmm, &Bg::new(hmm.alphabet), 100, Mode::UniLocal);
+/// let mut om = OProfile::convert(&gm);
+/// let mut work = Work::new();
+///
+/// let mut dsq = Vec::new();
+/// hmm.alphabet.digitize_fasta(b"MKAGYPPQSG", &mut dsq).unwrap();
+/// let (tr, _) = align::trace(&gm, &mut om, &dsq, &mut work).unwrap();
+/// let rows = [Row { name: "seq1", desc: "", dsq: &dsq }];
+/// let ali = msa::build(&rows, &[tr], hmm.m, hmm.alphabet, hmm.mm.as_deref(), true);
+/// assert_eq!(ali.alen, 5); // trimmed: the five match columns
+/// assert_eq!(ali.rf, b"xxxxx");
+/// ```
 pub fn build(
     rows: &[Row],
     trs: &[Trace],
