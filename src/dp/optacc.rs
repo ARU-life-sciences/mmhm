@@ -1,5 +1,36 @@
 //! Optimal accuracy alignment (`impl_sse/optacc.c`): the path maximising the summed posterior
 //! probability of its residues, from a posterior matrix, and its traceback.
+//!
+//! HMMER aligns each domain this way: Forward and Backward (full matrices), posterior
+//! decoding, [`optimal_accuracy`], then [`oa_trace`] for the [`Trace`].
+//!
+//! ```
+//! use mmhm::dp::decoding::decoding;
+//! use mmhm::dp::fwdback::{FMatrix, backward, forward};
+//! use mmhm::dp::optacc::{oa_trace, optimal_accuracy};
+//! use mmhm::trace::Trace;
+//! use mmhm::{Bg, HmmReader, Mode, OProfile, Profile, seqfile};
+//!
+//! # let (hmm_path, fasta) = ("tests/data/models/globins4.hmm", "tests/data/seqs/globins45.fa");
+//! let hmm = HmmReader::open(hmm_path)?.read()?.unwrap();
+//! let seq = &seqfile::read_fasta(fasta, hmm.alphabet)?[0]; // MYG_ESCGI, 153 residues
+//! let gm = Profile::config(&hmm, &Bg::new(hmm.alphabet), 100, Mode::Local);
+//! let mut om = OProfile::convert(&gm);
+//! om.reconfig_length(seq.dsq.len());
+//! let (mut fwd, mut bck, mut ox) = (FMatrix::new(), FMatrix::new(), FMatrix::new());
+//! forward(&om, &seq.dsq, &mut fwd, true).unwrap();
+//! backward(&om, &seq.dsq, &fwd, &mut bck, true).unwrap();
+//! decoding(&om, &fwd, &mut bck).unwrap(); // bck now holds the posteriors
+//! let expected = optimal_accuracy(&om, &bck, &mut ox);
+//! let mut tr = Trace::new(true);
+//! oa_trace(&om, &bck, &ox, &mut tr);
+//! tr.index();
+//! assert_eq!(tr.ndom, 1);
+//! // hmmsearch aligns MYG_ESCGI 1..147 to globins4 2..149
+//! assert_eq!((tr.sqfrom[0], tr.sqto[0], tr.hmmfrom[0], tr.hmmto[0]), (1, 147, 2, 149));
+//! assert!(expected > 140.0 && expected <= 153.0);
+//! # Ok::<(), mmhm::Error>(())
+//! ```
 
 use crate::dp::f4::F4;
 use crate::dp::fwdback::{DpRange, FMatrix, tvec, xc};
@@ -18,7 +49,12 @@ fn fmax(a: f32, b: f32) -> f32 {
 }
 
 /// `p7_OptimalAccuracy`: fills `ox` (full, same size as `pp`) and returns the expected number of
-/// correctly aligned residues of the best path.
+/// correctly aligned residues of the best path. `pp` is a posterior matrix, as
+/// [`decoding`](crate::dp::decoding::decoding) leaves it.
+///
+/// # Panics
+///
+/// If `pp` is not a full matrix for `om`'s model size.
 #[allow(clippy::needless_range_loop)]
 pub fn optimal_accuracy(om: &OProfile, pp: &FMatrix, ox: &mut FMatrix) -> f32 {
     let l = pp.l;
@@ -420,7 +456,11 @@ impl Ctx<'_> {
 }
 
 /// `p7_OATrace`: the optimal accuracy path from the OA matrix `ox` and posteriors `pp`, into the
-/// empty trace `tr` (built with posteriors).
+/// empty trace `tr` (built with posteriors), in forward order, with each residue's posterior.
+///
+/// # Panics
+///
+/// If `tr` is not empty or was not made with posteriors ([`Trace::new`]`(true)`).
 pub fn oa_trace(om: &OProfile, pp: &FMatrix, ox: &FMatrix, tr: &mut Trace) {
     assert!(tr.is_empty() && tr.with_pp);
     let c = Ctx {

@@ -1,4 +1,33 @@
 //! Stochastic traceback of a full Forward matrix (`impl_sse/stotrace.c`).
+//!
+//! [`stochastic_trace`] samples one state path in proportion to its probability. HMMER's
+//! domain definition samples 200 paths of a region (the generator seeded with `--seed`, 42
+//! by default, and reseeded for each sequence) to decide how many domains it holds and where
+//! they lie.
+//!
+//! ```
+//! use mmhm::dp::fwdback::{FMatrix, forward};
+//! use mmhm::dp::stotrace::stochastic_trace;
+//! use mmhm::rng::Rng;
+//! use mmhm::trace::Trace;
+//! use mmhm::{Bg, HmmReader, Mode, OProfile, Profile, seqfile};
+//!
+//! # let (hmm_path, fasta) = ("tests/data/models/globins4.hmm", "tests/data/seqs/globins45.fa");
+//! let hmm = HmmReader::open(hmm_path)?.read()?.unwrap();
+//! let seq = &seqfile::read_fasta(fasta, hmm.alphabet)?[0];
+//! let gm = Profile::config(&hmm, &Bg::new(hmm.alphabet), 100, Mode::Local);
+//! let mut om = OProfile::convert(&gm);
+//! om.reconfig_length(seq.dsq.len());
+//! let mut fwd = FMatrix::new();
+//! forward(&om, &seq.dsq, &mut fwd, true).unwrap();
+//! let mut rng = Rng::new(42);
+//! let mut tr = Trace::new(false);
+//! stochastic_trace(&mut rng, &om, &fwd, &mut tr);
+//! tr.index();
+//! assert_eq!((tr.m, tr.l), (149, seq.dsq.len()));
+//! assert!(tr.ndom >= 1);
+//! # Ok::<(), mmhm::Error>(())
+//! ```
 
 use crate::dp::f4::F4;
 use crate::dp::fwdback::{FMatrix, tvec, xc};
@@ -250,7 +279,12 @@ impl Ctx<'_> {
 }
 
 /// `p7_StochasticTrace`: a state path sampled from the full Forward matrix `ox` of a sequence of
-/// length `ox.l`, into the empty trace `tr`.
+/// length `ox.l`, into the empty trace `tr`, in forward order. Paths are drawn with their
+/// posterior probability; the same `rng` state gives the same path.
+///
+/// # Panics
+///
+/// If `ox` is not a full matrix or `tr` is not empty.
 pub fn stochastic_trace(rng: &mut Rng, om: &OProfile, ox: &FMatrix, tr: &mut Trace) {
     assert!(ox.full && tr.is_empty());
     let c = Ctx {
@@ -415,6 +449,8 @@ impl CellCache {
     }
 }
 
+// stochastic_trace without building traces, for src/domaindef's region clustering; not API
+#[doc(hidden)]
 /// [`stochastic_trace`] then [`Trace::index`], many times from one full Forward matrix, without
 /// building the traces: each sample's domains (and, for null2, the residues each domain's
 /// nodes emitted), from the same random numbers as the traces, so the same domains.

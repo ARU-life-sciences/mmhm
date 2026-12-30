@@ -4,6 +4,11 @@
 //! Layouts follow HMMER's, so values can be compared with it directly: `tsc[k]` holds the eight
 //! transition scores out of node `k` (index [`ts`]; `BM` is stored off by one, `tsc[k-1][BM]` being
 //! the entry into `M_k`), and `rsc` the match and insert emission scores of every digital code.
+//!
+//! [`Profile::config`] builds a [`Profile`] from a [`crate::Hmm`] and a [`crate::Bg`]; the
+//! vector filters and Forward/Backward need it striped, as [`crate::OProfile::convert`] makes
+//! it. All scores are natural-log odds (nats); `-inf` marks an impossible transition or
+//! emission.
 
 use crate::alphabet::Alphabet;
 use crate::bg::Bg;
@@ -12,24 +17,38 @@ use crate::hmm::{Hmm, tr};
 
 /// Indices into a [`Profile::tsc`] row (`p7p_tsc_e`).
 pub mod ts {
+    /// M_k to M_k+1 (`p7P_MM`).
     pub const MM: usize = 0;
+    /// I_k to M_k+1 (`p7P_IM`).
     pub const IM: usize = 1;
+    /// D_k to M_k+1 (`p7P_DM`).
     pub const DM: usize = 2;
+    /// B to M_k+1, stored in row k (`p7P_BM`): `tsc[k-1][BM]` is the entry into M_k.
     pub const BM: usize = 3;
+    /// M_k to D_k+1 (`p7P_MD`).
     pub const MD: usize = 4;
+    /// D_k to D_k+1 (`p7P_DD`).
     pub const DD: usize = 5;
+    /// M_k to I_k (`p7P_MI`).
     pub const MI: usize = 6;
+    /// I_k to I_k (`p7P_II`).
     pub const II: usize = 7;
 }
 
 /// Special states, the first index of [`Profile::xsc`] (`p7p_xstates_e`).
 pub mod xs {
+    /// The end state E (`p7P_E`).
     pub const E: usize = 0;
+    /// The N state, which emits unaligned residues before the first domain (`p7P_N`).
     pub const N: usize = 1;
+    /// The J state, which emits residues between domains (`p7P_J`).
     pub const J: usize = 2;
+    /// The C state, which emits unaligned residues after the last domain (`p7P_C`).
     pub const C: usize = 3;
-    /// Second index: the special state's self-loop and its move onward (`p7p_xtransitions_e`).
+    /// Second index: the special state's self-loop (`p7P_LOOP`): E to J, N to N, J to J, C to C.
     pub const LOOP: usize = 0;
+    /// Second index: the special state's move onward (`p7P_MOVE`): E to C, N to B, J to B,
+    /// C to T.
     pub const MOVE: usize = 1;
 }
 
@@ -47,24 +66,51 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// True for the local modes ([`Mode::Local`], [`Mode::UniLocal`]): alignments may start
+    /// and end anywhere in the model.
     pub fn is_local(self) -> bool {
         matches!(self, Mode::Local | Mode::UniLocal)
     }
+    /// True for the multihit modes ([`Mode::Local`], [`Mode::Glocal`]): the J state allows
+    /// more than one domain per target.
     pub fn is_multihit(self) -> bool {
         matches!(self, Mode::Local | Mode::Glocal)
     }
 }
 
-/// A configured profile.
+/// A configured profile (HMMER's `P7_PROFILE`): log-odds scores in nats for one mode and one
+/// target length.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::{Bg, HmmReader, Mode, Profile};
+/// use mmhm::profile::xs;
+///
+/// # let path = "tests/data/models/globins4.hmm";
+/// let hmm = HmmReader::open(path)?.read()?.unwrap();
+/// let bg = Bg::new(hmm.alphabet);
+/// let mut gm = Profile::config(&hmm, &bg, 100, Mode::Local);
+/// assert_eq!((gm.m, gm.l, gm.nj), (149, 100, 1.0));
+/// // multihit: E moves to C or loops to J with probability 1/2 each
+/// assert_eq!(gm.xsc[xs::E], [-std::f32::consts::LN_2; 2]);
+/// gm.reconfig_length(300);
+/// assert_eq!(gm.l, 300);
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 #[derive(Clone, Debug)]
 pub struct Profile {
+    /// The alphabet.
     pub abc: Alphabet,
+    /// Number of match states (model length).
     pub m: usize,
+    /// The alignment mode.
     pub mode: Mode,
     /// The target length the N, C and J transitions are configured for.
     pub l: usize,
     /// Expected uses of J: 1 for multihit, 0 for unihit.
     pub nj: f32,
+    /// Upper bound on the length of a hit, the model's `MAXL` ([`crate::Hmm::max_length`]).
     pub max_length: Option<usize>,
     /// Transition scores, nodes 0..M-1 (node 0 has only its `BM`).
     pub tsc: Vec<[f32; 8]>,
@@ -76,12 +122,20 @@ pub struct Profile {
 
 impl Profile {
     /// Match emission score of code `x` at node `k`.
+    ///
+    /// # Panics
+    ///
+    /// If `k > M` or `x` is not a code of the alphabet.
     #[inline]
     pub fn msc(&self, k: usize, x: usize) -> f32 {
         self.rsc[(x * (self.m + 1) + k) * 2]
     }
 
     /// Insert emission score of code `x` at node `k`.
+    ///
+    /// # Panics
+    ///
+    /// If `k > M` or `x` is not a code of the alphabet.
     #[inline]
     pub fn isc(&self, k: usize, x: usize) -> f32 {
         self.rsc[(x * (self.m + 1) + k) * 2 + 1]
@@ -89,6 +143,12 @@ impl Profile {
 
     /// `p7_ProfileConfig`: configure `hmm` against the null model `bg` for mode `mode` and target
     /// length `l`. hmmsearch uses `l = 100` (a placeholder until each target sets its length).
+    /// Degenerate residues score the background-weighted mean of the residues they stand for.
+    ///
+    /// # Panics
+    ///
+    /// If `hmm` is inconsistent (`m` is 0, or its arrays are shorter than `m` implies), or `bg`
+    /// has fewer residues than `hmm`'s alphabet.
     pub fn config(hmm: &Hmm, bg: &Bg, l: usize, mode: Mode) -> Profile {
         let m = hmm.m;
         let abc = hmm.alphabet;
@@ -211,13 +271,15 @@ impl Profile {
         self.l = l;
     }
 
-    /// `p7_ReconfigMultihit`.
+    /// `p7_ReconfigMultihit`: switch to multihit (E to C and E to J at 1/2 each, `nj` = 1)
+    /// and reconfigure for target length `l`.
     pub fn reconfig_multihit(&mut self, l: usize) {
         self.set_multihit();
         self.reconfig_length(l);
     }
 
-    /// `p7_ReconfigUnihit`.
+    /// `p7_ReconfigUnihit`: switch to unihit (E to C only, `nj` = 0) and reconfigure for
+    /// target length `l`.
     pub fn reconfig_unihit(&mut self, l: usize) {
         self.set_unihit();
         self.reconfig_length(l);

@@ -3,7 +3,18 @@
 //! HMMER 3.4's `impl_Init()` switches on flush-to-zero (FTZ) and denormals-are-zero (DAZ) before
 //! anything else runs, so every float and double operation in the reference treats subnormal
 //! numbers as zero, both as results and as inputs. Rust can't change MXCSR safely, so mmhm
-//! applies the same rule explicitly wherever a value could become subnormal.
+//! applies the same rule explicitly wherever a value could become subnormal: [`ftz`] and
+//! [`ftz64`] flush a result, and [`expf`], [`logf`] and [`log`] are the C library's functions
+//! with their input and result flushed.
+//!
+//! ```
+//! use mmhm::float::{ftz, prob_from_neglog};
+//!
+//! assert_eq!(ftz(1e-40), 0.0); // subnormal in single precision
+//! assert_eq!(ftz(1.5), 1.5);
+//! // a model file's `90.0` is exp(-90), subnormal as a float: HMMER reads it as 0
+//! assert_eq!(prob_from_neglog(90.0), 0.0);
+//! ```
 
 use std::hint::black_box;
 

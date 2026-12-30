@@ -2,6 +2,20 @@
 //! MSV and Viterbi scores follow a Gumbel, Forward scores an exponential tail. Doubles
 //! throughout; `exp` is glibc's, as in the C, and its subnormal results are flushed to zero,
 //! as under HMMER's FTZ.
+//!
+//! The parameters come from a model's `STATS LOCAL` lines ([`crate::hmm::EvParams`]), and the
+//! score is in bits. HMMER turns a Forward bit score into a log P-value with [`exp_logsurv`]
+//! and an E-value with [`evalue`]:
+//!
+//! ```
+//! use mmhm::evd::{evalue, exp_logsurv};
+//!
+//! // 30 bits against globins4's Forward tail (tau -4.1637, lambda 0.70957), 45 targets
+//! let lnp = exp_logsurv(30.0, -4.1637, 0.70957);
+//! assert!((lnp - -24.2415).abs() < 1e-3);
+//! let e = evalue(lnp, 45.0);
+//! assert!(e > 1e-10 && e < 1e-8);
+//! ```
 
 use crate::float::{ftz64, log};
 

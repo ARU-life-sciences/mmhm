@@ -5,19 +5,43 @@
 //! the missing-data symbol `~`. The order of the symbols, the synonyms (`U` read as `T` in DNA,
 //! `X` as `N`, ...) and the degeneracies are Easel's, because profile scores for degenerate
 //! residues are averages over exactly these sets.
+//!
+//! [`Alphabet`] is the type to start from: it gives the sizes ([`Alphabet::k`],
+//! [`Alphabet::kp`]), the special codes, the input maps and [`Alphabet::digitize_fasta`]. The
+//! byte constants [`SENTINEL`], [`ILLEGAL`] and [`IGNORED`] are the values Easel's input maps
+//! use for bytes that are not residues.
+//!
+//! ```
+//! use mmhm::Alphabet;
+//!
+//! let abc = Alphabet::Dna;
+//! assert_eq!((abc.k(), abc.kp()), (4, 18));
+//! let mut dsq = Vec::new();
+//! abc.digitize_fasta(b"ACGTN\nacgu", &mut dsq).unwrap();
+//! assert_eq!(dsq, [0, 1, 2, 3, 15, 0, 1, 2, 3]); // U is read as T in DNA
+//! assert_eq!(abc.symbols()[dsq[4] as usize], b'N');
+//! assert_eq!(dsq[4], abc.any());
+//! ```
 
-/// Sentinel byte at positions 0 and L+1 of a digital sequence (`eslDSQ_SENTINEL`).
+/// Sentinel byte at positions 0 and L+1 of a digital sequence (`eslDSQ_SENTINEL`). The
+/// sequences [`crate::seqfile`] reads are unpadded and hold no sentinels.
 pub const SENTINEL: u8 = 255;
 /// An input byte that is not a residue (`eslDSQ_ILLEGAL`).
 pub const ILLEGAL: u8 = 254;
 /// An input byte that is skipped, such as whitespace (`eslDSQ_IGNORED`).
 pub const IGNORED: u8 = 253;
 
-/// A biological alphabet as Easel defines it.
+/// A biological alphabet as Easel defines it (`eslAMINO`, `eslDNA`, `eslRNA`).
+///
+/// A model's alphabet comes from its `ALPH` line ([`crate::Hmm::alphabet`]); sequences are
+/// digitised with the alphabet of the model they are searched with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Alphabet {
+    /// Protein: 20 canonical residues `ACDEFGHIKLMNPQRSTVWY`, 29 codes in all (`eslAMINO`).
     Amino,
+    /// DNA: canonical residues `ACGT`, 18 codes in all; `U` is read as `T` (`eslDNA`).
     Dna,
+    /// RNA: canonical residues `ACGU`, 18 codes in all; `T` is read as `U` (`eslRNA`).
     Rna,
 }
 
@@ -42,7 +66,8 @@ impl Alphabet {
         }
     }
 
-    /// The symbols in digital-code order.
+    /// The symbols in digital-code order: `symbols()[x]` is the upper-case character of code
+    /// `x`, for every code `0..Kp`.
     pub const fn symbols(self) -> &'static [u8] {
         match self {
             Alphabet::Amino => AMINO_SYM,
@@ -109,7 +134,9 @@ impl Alphabet {
         (x as usize) < self.k() || ((x as usize) > self.k() && (x as usize) < self.kp() - 2)
     }
 
-    /// Easel's input map: ASCII byte to digital code, or [`ILLEGAL`].
+    /// Easel's input map: ASCII byte to digital code, or [`ILLEGAL`]. Both cases map to the
+    /// same code, and the synonyms (`U`/`T`, `X`/`N`, `I` as `A` in DNA and RNA, `_` and `.`
+    /// as the gap) are filled in.
     pub fn inmap(self) -> &'static [u8; 256] {
         match self {
             Alphabet::Amino => &AMINO_INMAP,
@@ -130,6 +157,10 @@ impl Alphabet {
 
     /// The canonical residues that degenerate code `x` stands for, as a bit mask over `0..K`.
     /// Canonical codes stand for themselves; gap, `*` and `~` stand for none.
+    ///
+    /// # Panics
+    ///
+    /// If `x` is not a code of this alphabet (`x >= kp()`).
     pub fn degeneracy(self, x: u8) -> u32 {
         match self {
             Alphabet::Amino => AMINO_DEGEN[x as usize],
@@ -138,11 +169,21 @@ impl Alphabet {
     }
 
     /// Number of canonical residues code `x` stands for (`abc->ndegen[x]`).
+    ///
+    /// # Panics
+    ///
+    /// If `x` is not a code of this alphabet (`x >= kp()`).
     pub fn ndegen(self, x: u8) -> u32 {
         self.degeneracy(x).count_ones()
     }
 
     /// The complement of a nucleotide code (`abc->complement`); `None` for amino acids.
+    /// Degenerate codes complement to the code for the complemented set (R to Y, N to N);
+    /// gap, `*` and `~` complement to themselves.
+    ///
+    /// # Panics
+    ///
+    /// For DNA and RNA, if `x` is not a code of this alphabet (`x >= kp()`).
     pub fn complement(self, x: u8) -> Option<u8> {
         match self {
             Alphabet::Amino => None,
@@ -151,7 +192,28 @@ impl Alphabet {
     }
 
     /// Digitise residues read from FASTA (with or without line breaks), appending codes to `out`.
-    /// Returns the offset and byte of the first character the FASTA reader would reject.
+    /// Bytes are mapped with [`fasta_inmap`](Self::fasta_inmap): whitespace is skipped, `*` is
+    /// kept as the nonresidue code, and `.` and `_` give the gap code, as Easel's FASTA reader
+    /// gives them.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Err((offset, byte))` for the first byte the FASTA reader would reject: `-`, a
+    /// digit, or any other byte that is not a residue or synonym of this alphabet. `offset` is
+    /// the byte's index in `seq`; the codes before it have been appended to `out`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mmhm::Alphabet;
+    ///
+    /// let mut dsq = Vec::new();
+    /// Alphabet::Amino.digitize_fasta(b"MKV\nLA", &mut dsq).unwrap();
+    /// assert_eq!(dsq.len(), 5);
+    /// dsq.clear();
+    /// assert_eq!(Alphabet::Dna.digitize_fasta(b"AC-GT", &mut dsq), Err((2, b'-')));
+    /// assert_eq!(dsq, [0, 1]);
+    /// ```
     pub fn digitize_fasta(self, seq: &[u8], out: &mut Vec<u8>) -> Result<(), (usize, u8)> {
         let map = self.fasta_inmap();
         out.reserve(seq.len());

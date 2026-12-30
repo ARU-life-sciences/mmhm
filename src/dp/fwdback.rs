@@ -5,24 +5,56 @@
 //! special states of every row, which is all domain decoding needs. With `full = true` they
 //! are `p7_Forward` / `p7_Backward`, keeping every row for posterior decoding and traceback.
 //!
-//! Each kernel is written as row steps (begin, one row, end), so that [`forward_batch`] and
-//! [`backward_batch`] can run two problems at once in the halves of 256-bit registers
-//! ([`crate::dp::fwdpair`]) and finish an unpaired one on the 4-lane rows here. The paired rows
+//! Each kernel is written as row steps (begin, one row, end), so that `forward_batch` and
+//! `backward_batch` can run two problems at once in the halves of 256-bit registers
+//! (`crate::dp::fwdpair`) and finish an unpaired one on the 4-lane rows here. The paired rows
 //! do each half's arithmetic exactly as these do, so a problem's result doesn't depend on
 //! whether, or with what, it was paired.
+//!
+//! For library users: [`forward`] and [`backward`] score an unpadded digital sequence against
+//! an [`OProfile`] configured for its length, in nats, filling an [`FMatrix`] that can be
+//! reused for the next sequence. Full matrices go on to posterior decoding
+//! ([`crate::dp::decoding`]) and alignment ([`crate::dp::optacc`]). The scores are HMMER's
+//! bit for bit, on every CPU.
+//!
+//! ```
+//! use mmhm::dp::fwdback::{FMatrix, backward, forward};
+//! use mmhm::{Bg, HmmReader, Mode, OProfile, Profile, seqfile};
+//!
+//! # let (hmm_path, fasta) = ("tests/data/models/fn3.hmm", "tests/data/seqs/7LESS_DROME.fa");
+//! let hmm = HmmReader::open(hmm_path)?.read()?.unwrap();
+//! let seq = &seqfile::read_fasta(fasta, hmm.alphabet)?[0];
+//! let gm = Profile::config(&hmm, &Bg::new(hmm.alphabet), 100, Mode::Local);
+//! let mut om = OProfile::convert(&gm);
+//! om.reconfig_length(seq.dsq.len());
+//! let (mut fwd, mut bck) = (FMatrix::new(), FMatrix::new());
+//! let f = forward(&om, &seq.dsq, &mut fwd, true).unwrap();
+//! let b = backward(&om, &seq.dsq, &fwd, &mut bck, true).unwrap();
+//! // Forward and Backward sum over the same paths: the same score but for rounding
+//! assert!((f - b).abs() < 1e-3 * f.abs());
+//! assert_eq!(fwd.xmx.len(), seq.dsq.len() + 1);
+//! # Ok::<(), mmhm::Error>(())
+//! ```
 
 use crate::dp::f4::F4;
 use crate::float::{ftz, log, to_f32};
 use crate::oprofile::{OProfile, nqf, ots, oxs};
 use crate::profile::xs;
 
-/// Special-state cells per row (`p7X_NXCELLS`): E N J B C and the row's scale factor.
+/// Special-state cells per row (`p7X_NXCELLS`): E N J B C and the row's scale factor, the
+/// columns of [`FMatrix::xmx`].
 pub mod xc {
+    /// The end state E (`p7X_E`).
     pub const E: usize = 0;
+    /// The N state (`p7X_N`).
     pub const N: usize = 1;
+    /// The J state (`p7X_J`).
     pub const J: usize = 2;
+    /// The begin state B (`p7X_B`).
     pub const B: usize = 3;
+    /// The C state (`p7X_C`).
     pub const C: usize = 4;
+    /// The row's scale factor (`p7X_SCALE`): the row's values were divided by it.
     pub const SCALE: usize = 5;
 }
 
@@ -32,6 +64,11 @@ pub type Xf = [[f32; 2]; 4];
 
 /// A striped float DP matrix (`P7_OMX`'s float part): per row, `Q` vectors each of M, D and I
 /// (interleaved by q, as HMMER's `MMO/DMO/IMO`), and the special states of rows 0..=L.
+///
+/// Values are probabilities, scaled row by row (sparse rescaling); a row's scale factor is in
+/// its `xmx[i][xc::SCALE]`, and their log product in `totscale`. Make one with
+/// [`FMatrix::new`] and reuse it: each fill resizes it for the model and sequence, growing
+/// the allocation only when needed. A full matrix holds `(L+1) * 3 * Q` four-float vectors.
 #[derive(Clone, Debug, Default)]
 pub struct FMatrix {
     /// Vectors per row segment (`p7O_NQF(M)`).
@@ -42,6 +79,9 @@ pub struct FMatrix {
     pub full: bool,
     /// Sequence length of the last fill.
     pub l: usize,
+    // the cells as the kernels' 4-lane vectors (crate::dp::f4::F4), read by src/dp, src/align
+    // and src/domaindef; not API
+    #[doc(hidden)]
     pub dp: Vec<F4>,
     /// Special states per row 0..=L.
     pub xmx: Vec<[f32; 6]>,
@@ -52,6 +92,7 @@ pub struct FMatrix {
 }
 
 impl FMatrix {
+    /// An empty matrix; [`forward`] and [`backward`] size it.
     pub fn new() -> FMatrix {
         FMatrix::default()
     }
@@ -77,12 +118,16 @@ impl FMatrix {
         if self.full { i } else { i & 1 }
     }
 
+    // index into the hidden `dp`, for src/dp and src/align; not API
+    #[doc(hidden)]
     /// Index of row `r`'s M vector at segment `q` (D and I follow).
     #[inline(always)]
     pub fn at(&self, r: usize, q: usize) -> usize {
         (r * self.q + q) * 3
     }
 
+    // F4 vectors of the hidden `dp`, for src/dp and src/align; not API
+    #[doc(hidden)]
     /// Sequence row `i`'s M, D, I vectors at segment `q` (full matrices).
     #[inline(always)]
     pub fn mdi(&self, i: usize, q: usize) -> [F4; 3] {
@@ -91,11 +136,15 @@ impl FMatrix {
     }
 }
 
-/// Forward or Backward failed in a way HMMER reports as `eslERANGE`.
+/// Forward or Backward failed in a way HMMER reports as `eslERANGE`: the final score is not a
+/// finite, positive probability.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DpRange {
+    /// The score is NaN ("forward score is NaN").
     Nan,
+    /// The score underflowed to 0 for a nonempty target ("forward score underflow").
     Underflow,
+    /// The score overflowed to infinity ("forward score overflow").
     Overflow,
 }
 
@@ -1010,12 +1059,28 @@ pub(crate) fn fwd_end(xf: &Xf, mx: &FMatrix, x: &FwdX, l: usize) -> Result<f32, 
     Ok(to_f32(mx.totscale as f64 + log(end as f64)))
 }
 
-/// `forward_engine`: the Forward score in nats.
+/// `forward_engine`: the Forward score of `dsq` (digital, unpadded) in nats, summed over all
+/// alignments to `om` as configured (mode, target length). Subtract [`crate::Bg::null_one`]
+/// and divide by ln 2 for HMMER's bit score before null2.
+///
+/// With `full = false` this is `p7_ForwardParser` (two DP rows kept, enough for
+/// [`crate::dp::decoding::domain_decoding`]); with `full = true` it is `p7_Forward`, keeping
+/// every row for [`backward`], posterior decoding and traceback. `om` should be configured
+/// for `dsq.len()` ([`OProfile::reconfig_length`]).
+///
+/// # Errors
+///
+/// [`DpRange`] if the score is NaN, underflows or overflows, as HMMER's `eslERANGE`.
 pub fn forward(om: &OProfile, dsq: &[u8], mx: &mut FMatrix, full: bool) -> Result<f32, DpRange> {
     forward_xf(om, &om.xf, dsq, mx, full)
 }
 
-/// [`forward`] with the special transitions `xf` in place of `om`'s.
+/// [`forward`] with the special transitions `xf` in place of `om`'s (as
+/// [`OProfile::xf`]), so one profile serves targets of several lengths.
+///
+/// # Errors
+///
+/// As [`forward`].
 pub fn forward_xf(
     om: &OProfile,
     xf: &Xf,
@@ -1026,6 +1091,9 @@ pub fn forward_xf(
     forward_with(om, &om.rf4, xf, dsq, mx, full)
 }
 
+// takes the match odds as the kernels' F4 vectors: public for src/domaindef and
+// src/pipeline (nhmmer's per-hit odds); not API
+#[doc(hidden)]
 /// [`forward`] with the match odds `rf` (laid out as `om.rf4`) and the special transitions
 /// `xf` in place of `om`'s.
 pub fn forward_with(
@@ -1378,6 +1446,13 @@ pub(crate) fn bck_end(
 
 /// `backward_engine`: the Backward score in nats. Uses `fwd`'s scale factors (only its special
 /// rows are read), unless Backward outgrows them and switches to its own (`has_own_scales`).
+///
+/// `fwd` must come from [`forward`] on the same `om` and `dsq`, with `full` as here. The score
+/// equals Forward's but for rounding; [`crate::dp::decoding`] combines the two matrices.
+///
+/// # Errors
+///
+/// [`DpRange`] if the score is NaN, underflows or overflows, as HMMER's `eslERANGE`.
 pub fn backward(
     om: &OProfile,
     dsq: &[u8],
@@ -1389,6 +1464,10 @@ pub fn backward(
 }
 
 /// [`backward`] with the special transitions `xf` in place of `om`'s.
+///
+/// # Errors
+///
+/// As [`backward`].
 pub fn backward_xf(
     om: &OProfile,
     xf: &Xf,
@@ -1400,6 +1479,8 @@ pub fn backward_xf(
     backward_with(om, &om.rf4, xf, dsq, fwd, bck, full)
 }
 
+// takes the match odds as the kernels' F4 vectors: public for src/domaindef; not API
+#[doc(hidden)]
 /// [`backward`] with the match odds `rf` (laid out as `om.rf4`) and the special transitions
 /// `xf` in place of `om`'s.
 pub fn backward_with(
@@ -1461,6 +1542,9 @@ pub(crate) fn backward_impl(
 // ---------------------------------------------------------------------------------------------
 // Batches
 
+// the batch kernels' jobs carry F4 odds: public for src/pipeline, src/domaindef, src/cm,
+// src/build and examples/bench_fwdback.rs; not API
+#[doc(hidden)]
 /// One Forward problem of a batch: a sequence, its own special transitions (target length)
 /// and, if it has them, its own match odds (laid out as `om.rf4`; `None`: the model's), its
 /// matrix, and where its score goes.
@@ -1472,6 +1556,8 @@ pub struct FwdJob<'a> {
     pub sc: Result<f32, DpRange>,
 }
 
+// see FwdJob; not API
+#[doc(hidden)]
 /// One Backward problem of a batch, with the Forward matrix whose scale factors it uses.
 pub struct BckJob<'a> {
     pub dsq: &'a [u8],
@@ -1492,6 +1578,8 @@ fn pair_ok() -> bool {
     })
 }
 
+// runs FwdJobs (see FwdJob); not API
+#[doc(hidden)]
 /// [`forward_xf`] on every job (same model `om`, each with its own `xf`), two at a time in the
 /// halves of 256-bit registers where AVX2 is available. Every score and matrix is the one
 /// [`forward_xf`] gives.
@@ -1507,6 +1595,8 @@ pub fn forward_batch(om: &OProfile, jobs: &mut [FwdJob], full: bool) {
     }
 }
 
+// runs BckJobs (see FwdJob); not API
+#[doc(hidden)]
 /// [`backward_xf`] on every job, as [`forward_batch`].
 pub fn backward_batch(om: &OProfile, jobs: &mut [BckJob], full: bool) {
     #[cfg(x86simd)]

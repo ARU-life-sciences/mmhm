@@ -1,4 +1,7 @@
-//! Posterior decoding (`impl_sse/decoding.c`).
+//! Posterior decoding (`impl_sse/decoding.c`): from a Forward and Backward pair, the
+//! posterior probability of each state at each residue ([`decoding`]), or only where domains
+//! start and end ([`domain_decoding`]), which is how HMMER's domain definition finds regions.
+//! [`crate::dp::optacc`] aligns from the posteriors.
 
 use crate::dp::f4::F4;
 use crate::dp::fwdback::{DpRange, FMatrix, xc};
@@ -14,6 +17,19 @@ fn fm(a: f32, b: f32) -> f32 {
 /// `p7_Decoding` as HMMER calls it, in place: the full Backward matrix `bck` becomes the
 /// posterior probabilities of M and I (D zero), and of N, J and C in the special rows (E and B
 /// zero; the scale column keeps Backward's factors, as HMMER's does).
+///
+/// `fwd` and `bck` are full matrices from [`crate::dp::fwdback::forward`] and
+/// [`crate::dp::fwdback::backward`] on the same `om` and sequence.
+///
+/// # Errors
+///
+/// [`DpRange::Overflow`] if the posteriors overflow (the scale product is infinite), as
+/// HMMER's `eslERANGE`; the matrix is then meaningless.
+///
+/// # Panics
+///
+/// If `fwd` or `bck` is not full, or they differ in sequence length or model size from each
+/// other or from `om`.
 pub fn decoding(om: &OProfile, fwd: &FMatrix, bck: &mut FMatrix) -> Result<(), DpRange> {
     let l = fwd.l;
     let nq = nqf(om.m);
@@ -60,7 +76,37 @@ pub fn decoding(om: &OProfile, fwd: &FMatrix, bck: &mut FMatrix) -> Result<(), D
 
 /// `p7_DomainDecoding`: from the special rows of Forward and Backward (parsers suffice), the
 /// cumulative expected domain starts `btot[i]` and ends `etot[i]` at or before i, and the
-/// probability `mocc[i]` that residue i is in a domain. Each has L+1 values.
+/// probability `mocc[i]` that residue i is in a domain. Each has L+1 values; the vectors are
+/// cleared and refilled.
+///
+/// # Errors
+///
+/// [`DpRange::Overflow`] if the scale product overflows, as HMMER's `eslERANGE`.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::dp::decoding::domain_decoding;
+/// use mmhm::dp::fwdback::{FMatrix, backward, forward};
+/// use mmhm::{Bg, HmmReader, Mode, OProfile, Profile, seqfile};
+///
+/// # let (hmm_path, fasta) = ("tests/data/models/globins4.hmm", "tests/data/seqs/globins45.fa");
+/// let hmm = HmmReader::open(hmm_path)?.read()?.unwrap();
+/// let seq = &seqfile::read_fasta(fasta, hmm.alphabet)?[0];
+/// let gm = Profile::config(&hmm, &Bg::new(hmm.alphabet), 100, Mode::Local);
+/// let mut om = OProfile::convert(&gm);
+/// om.reconfig_length(seq.dsq.len());
+/// let (mut fwd, mut bck) = (FMatrix::new(), FMatrix::new());
+/// forward(&om, &seq.dsq, &mut fwd, false).unwrap();
+/// backward(&om, &seq.dsq, &fwd, &mut bck, false).unwrap();
+/// let (mut btot, mut etot, mut mocc) = (Vec::new(), Vec::new(), Vec::new());
+/// domain_decoding(&om, &fwd, &bck, &mut btot, &mut etot, &mut mocc).unwrap();
+/// let l = seq.dsq.len();
+/// // one globin domain: about one expected start and one end over the whole sequence
+/// assert!((btot[l] - 1.0).abs() < 0.05 && (etot[l] - 1.0).abs() < 0.05);
+/// assert!(mocc[l / 2] > 0.99);
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 pub fn domain_decoding(
     om: &OProfile,
     fwd: &FMatrix,
