@@ -369,6 +369,9 @@ mod tests {
         // start before the string: the length counts from the unclamped start (checked with perl 5.34)
         assert_eq!(substr(b"abc", -5, 2), b"");
         assert_eq!(substr(b"abc", -5, 4), b"ab");
+        // both ends before the string: undef in Perl (empty here), not a slice from 0
+        assert_eq!(substr(b"abc", -5, 1), b"");
+        assert_eq!(substr(b"abc", -5, -4), b"");
         assert_eq!(substr(b"abcdef", 1, -2), b"bcd");
         assert_eq!(substr(b"abc", 2, -3), b"");
         assert_eq!(substr(b"abc", 3, 1), b"");

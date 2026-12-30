@@ -391,11 +391,6 @@ impl Run {
         v
     }
 
-    /// `set_options`. Ok(None) to go on; Ok(Some(code)) to stop with that exit status.
-    ///
-    /// tRNAscan-SE creates the output files as it reads the options. When the options ask for
-    /// a legacy search, the files wait until the options are read: a run the port refuses
-    /// creates none, and any other outcome (an error included) creates them in the same order.
     /// An output file that is one of the run's inputs is refused before it is prompted for or
     /// opened. tRNAscan-SE has no such check: a default name ("#") can be the input itself
     /// (`-a #` on X.fa names X.fa), and it then asks for ever whether to overwrite it once
@@ -417,6 +412,11 @@ impl Run {
         Err(Die::new(m, 3))
     }
 
+    /// `set_options`. Ok(None) to go on; Ok(Some(code)) to stop with that exit status.
+    ///
+    /// tRNAscan-SE creates the output files as it reads the options. When the options ask for
+    /// a legacy search, the files wait until the options are read: a run the port refuses
+    /// creates none, and any other outcome (an error included) creates them in the same order.
     pub fn set_options(&mut self, args: Vec<B>) -> Result<Option<i32>, Die> {
         let r = self.set_options_inner(args);
         let Some(pending) = self.deferred_outputs.take() else { return r };

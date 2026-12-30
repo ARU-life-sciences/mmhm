@@ -16,7 +16,7 @@ import sys
 # (id, file under trnascan/src, old text, new text, what it breaks)
 MUTANTS = [
     ("M01", "stats.rs", "let mut vivified = !intron_ac_ar.is_empty();", "let mut vivified = false;",
-     "stats '|' line only with introns (TS-11 not reproduced)"),
+     "stats '|' line only with introns (TP-11 in the review notes)"),
     ("M02", "stats.rs", "            vivified = true;\n", "",
      "same, the other half"),
     ("M03", "perl.rs", 'ENOTTY => "Inappropriate ioctl for device",', 'ENOTTY => "",',

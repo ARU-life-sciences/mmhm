@@ -821,3 +821,26 @@ fn trim_cca(cm: &mut Trna) {
         cm.ss = substr(&cm.ss, 0, len(&cm.ss) - 3).to_vec();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An anticodon loop of even length (8) has no middle triplet: find_mito_anticodon tries
+    /// offsets 2, 3, 1, 4, 0, 5 (CM.pm), so of two triplets that fit the model (AGC at 1 and
+    /// CGC at 3, both Ala; GCG at 2 is Arg) the one at 3 wins.
+    #[test]
+    fn mito_even_loop_search_order() {
+        let mut run = Run::new();
+        run.gc = crate::gcode::GeneticCode::read(None).unwrap();
+        run.cm.pselc_cm_file_path = b"pselc.cm".to_vec();
+        run.cm.eselc_cm_file_path = b"eselc.cm".to_vec();
+        let mut t = Trna::default();
+        t.model = b"Ala".to_vec();
+        t.ss = b">>.<<>>>........<<<.>>.<<.".to_vec();
+        t.seq = b"GGAACCGGTAGCGCTACCCAGGATCC".to_vec();
+        let (ac, start, end, pos) = run.find_mito_anticodon(&mut t);
+        assert_eq!((ac.as_slice(), start, end, pos), (&b"CGC"[..], 8, 15, 12));
+        assert_eq!(t.category, b"mito_ac_mislocation");
+    }
+}
