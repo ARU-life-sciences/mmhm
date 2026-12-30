@@ -5,9 +5,11 @@
 //!
 //! Both are one routine, generic over how a cell combines its terms: the maximum (CYK) or the
 //! float log-sum (`FLogsum`, Inside); local begins take the maximum in both, as in Infernal.
-//! The fill of the states below the root, [`fill`], is shared with the HMM banded alignment
+//! The fill of the states below the root, `fill`, is shared with the HMM banded alignment
 //! (`cm_InsideAlignHB()` and `cm_CYKInsideAlignHB()` fill the same cells the same way).
 
+// public for dev/cmdump_hb_fmt.rs (tests/cm_hb_ref.rs, examples/cmdump_hb.rs), not API
+#![doc(hidden)]
 #![allow(
     clippy::needless_range_loop,
     clippy::too_many_arguments,

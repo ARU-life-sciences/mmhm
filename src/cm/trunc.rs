@@ -7,6 +7,12 @@
 //! its 3' end (mode L) or both (mode T, rooted at a bifurcation). Infernal searches the ends
 //! of every target again for such hits, with the first and/or final residue of the target
 //! forced into the hit, and a truncated begin into any state scores a penalty.
+//!
+//! The [`pass`] constants number the passes, as [`CmHit::pass`](crate::cm::search::CmHit::pass)
+//! and cmsearch's `--tblout` `pass` column give them, and [`enforces_first_res`],
+//! [`enforces_final_res`] and [`allows_truncation`] say what each pass allows. The rest of the
+//! module (modes, penalties, the truncated profiles of the filter HMM) is the search engine's
+//! and hidden from the documentation.
 
 #![allow(clippy::needless_range_loop)]
 
@@ -16,30 +22,59 @@ use super::{Cm, IMPOSSIBLE, nd, not_impossible, sid, st};
 use crate::float::{ftz, log, logf_via_double, to_f32};
 use crate::profile::{Mode, Profile, ts, xs};
 
-/// Pipeline passes (`PLI_PASS_*`). 0 sums the others in the statistics.
+/// Pipeline passes (`PLI_PASS_*` in `infernal.h`), the values of
+/// [`CmHit::pass`](crate::cm::search::CmHit::pass). 0 sums the others in the statistics.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::cm::trunc::{allows_truncation, enforces_first_res, pass};
+///
+/// assert!(!allows_truncation(pass::STD_ANY));
+/// assert!(allows_truncation(pass::P5_ONLY_FORCE) && enforces_first_res(pass::P5_ONLY_FORCE));
+/// assert!(!allows_truncation(pass::HMM_ONLY_ANY));
+/// ```
 pub mod pass {
+    /// The statistics summed over every CM pass (`PLI_PASS_CM_SUMMED`); no hit has it.
     pub const CM_SUMMED: usize = 0;
+    /// The standard pass over whole windows: no truncated hits (`PLI_PASS_STD_ANY`).
     pub const STD_ANY: usize = 1;
+    /// Hits truncated at the 5' end, which must include the target's first residue: the first
+    /// maxW residues of each target (`PLI_PASS_5P_ONLY_FORCE`).
     pub const P5_ONLY_FORCE: usize = 2;
+    /// Hits truncated at the 3' end, which must include the target's final residue: the last
+    /// maxW residues of each target (`PLI_PASS_3P_ONLY_FORCE`).
     pub const P3_ONLY_FORCE: usize = 3;
+    /// Hits truncated at both ends, which must include the first and the final residue: a
+    /// target no longer than maxW (`PLI_PASS_5P_AND_3P_FORCE`).
     pub const P5_AND_3P_FORCE: usize = 4;
+    /// Hits truncated anywhere, at either or both ends (`--anytrunc`,
+    /// `PLI_PASS_5P_AND_3P_ANY`).
     pub const P5_AND_3P_ANY: usize = 5;
+    /// The HMM-only pipeline's pass (`--hmmonly`, or a local search of a model without base
+    /// pairs; `PLI_PASS_HMM_ONLY_ANY`). Its hits are reported as `hmm` and never as
+    /// truncated.
     pub const HMM_ONLY_ANY: usize = 6;
     /// Number of passes (`NPLI_PASSES`).
     pub const N: usize = 7;
 }
 
-/// `cm_pli_PassEnforcesFirstRes()`: hits of this pass must include the first residue.
+/// Whether hits of pass `p` must include the window's first residue
+/// (`cm_pli_PassEnforcesFirstRes()`): passes [`pass::P5_ONLY_FORCE`] and
+/// [`pass::P5_AND_3P_FORCE`].
 pub fn enforces_first_res(p: usize) -> bool {
     matches!(p, pass::P5_ONLY_FORCE | pass::P5_AND_3P_FORCE)
 }
 
-/// `cm_pli_PassEnforcesFinalRes()`: hits of this pass must include the final residue.
+/// Whether hits of pass `p` must include the window's final residue
+/// (`cm_pli_PassEnforcesFinalRes()`): passes [`pass::P3_ONLY_FORCE`] and
+/// [`pass::P5_AND_3P_FORCE`].
 pub fn enforces_final_res(p: usize) -> bool {
     matches!(p, pass::P3_ONLY_FORCE | pass::P5_AND_3P_FORCE)
 }
 
-/// `cm_pli_PassAllowsTruncation()`.
+/// Whether pass `p` looks for truncated hits with the CM (`cm_pli_PassAllowsTruncation()`):
+/// passes 2 to 5. The HMM-only pass is not one of them.
 pub fn allows_truncation(p: usize) -> bool {
     matches!(
         p,
@@ -50,6 +85,8 @@ pub fn allows_truncation(p: usize) -> bool {
 /// Truncation modes of parse tree nodes and DP matrices (Infernal's values): T (both halves
 /// missing, a bifurcation's children both truncated), R (left half missing), L (right half
 /// missing), J (joint, not truncated).
+// public for cm::display and the truncated scanners and alignment, not API
+#[doc(hidden)]
 pub mod trmode {
     pub const T: u8 = 0;
     pub const R: u8 = 1;
@@ -58,6 +95,8 @@ pub mod trmode {
     pub const UNKNOWN: u8 = 4;
 }
 
+// public for the truncated scanners and alignment, not API
+#[doc(hidden)]
 /// `cm_TrFillFromPassIdx()`: which of the L, R and T matrices a truncated pass fills;
 /// None for a pass without truncation.
 pub fn fill_from_pass(p: usize) -> Option<(bool, bool, bool)> {
@@ -69,6 +108,8 @@ pub fn fill_from_pass(p: usize) -> Option<(bool, bool, bool)> {
     }
 }
 
+// public for the truncated scanners and alignment, not API
+#[doc(hidden)]
 /// `cm_TrFillFromMode()`: which of the L, R and T matrices an alignment in mode `mode` fills.
 pub fn fill_from_mode(mode: u8) -> (bool, bool, bool) {
     match mode {
@@ -80,11 +121,19 @@ pub fn fill_from_mode(mode: u8) -> (bool, bool, bool) {
 }
 
 /// Indices of the penalty arrays (`TRPENALTY_*`).
+// public for the search engine, not API
+#[doc(hidden)]
 pub const TRPENALTY_5P_AND_3P: usize = 0;
+// public for the search engine, not API
+#[doc(hidden)]
 pub const TRPENALTY_5P_ONLY: usize = 1;
+// public for the search engine, not API
+#[doc(hidden)]
 pub const TRPENALTY_3P_ONLY: usize = 2;
 
 /// `cm_tr_penalties_IdxForPass()`.
+// public for the search engine, not API
+#[doc(hidden)]
 pub fn penalty_idx_for_pass(p: usize) -> Option<usize> {
     match p {
         pass::P5_ONLY_FORCE => Some(TRPENALTY_5P_ONLY),
@@ -96,6 +145,8 @@ pub fn penalty_idx_for_pass(p: usize) -> Option<usize> {
 
 /// Truncated begin penalties in bits (`CM_TR_PENALTIES`): `g[idx][v]` in glocal mode,
 /// `l[idx][v]` in local mode, `IMPOSSIBLE` where no truncated begin into v is allowed.
+// public for cm::search and dev/cmdump_hb_fmt.rs (tests/cm_hb_ref.rs), not API
+#[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct TrPenalties {
     pub g: [Vec<f32>; 3],
@@ -227,6 +278,8 @@ impl TrPenalties {
     }
 }
 
+// public for the search engine, not API
+#[doc(hidden)]
 /// `InsertsGivenNodeIndex()`: the insert states of node `n`.
 pub fn inserts_given_node_index(cm: &Cm, n: usize) -> (Option<usize>, Option<usize>) {
     let v = cm.nodemap[n];
@@ -239,11 +292,15 @@ pub fn inserts_given_node_index(cm: &Cm, n: usize) -> (Option<usize>, Option<usi
     }
 }
 
+// public for the search engine, not API
+#[doc(hidden)]
 /// `StateIsDetached()`: an insert state just before an END_E, which no parse can use.
 pub fn state_is_detached(cm: &Cm, v: usize) -> bool {
     v + 1 < cm.m && cm.stid[v + 1] == sid::END_E
 }
 
+// public for cm::search and dev/cmdump_hb_fmt.rs (tests/cm_hb_ref.rs), not API
+#[doc(hidden)]
 /// The CP9 HMM that pass `p` derives bands from (`cp9_Seq2Bands()`): `std` (`cm->cp9`) for
 /// the standard pass, else of `tr` (`[Lcp9, Rcp9, Tcp9]`, [`Cp9::truncated`]) Rcp9 for 5'
 /// truncation, Lcp9 for 3' and Tcp9 for both.
@@ -263,6 +320,8 @@ pub fn cp9_for_pass<'a>(std: &'a Cp9, tr: &'a [Cp9; 3], p: usize) -> &'a Cp9 {
 /// residue and ends at node M; Lgm begins at node 1 (with the glocal wing retraction) and ends
 /// anywhere at the window's final residue; Tgm is the local profile, made to begin at the
 /// first residue and end at the final one.
+// public for cm::p7filter, not API
+#[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct TruncProfiles {
     pub rgm: Profile,
@@ -284,6 +343,8 @@ impl TruncProfiles {
     }
 }
 
+// public for the filter HMM's set-up, not API
+#[doc(hidden)]
 /// `p7_ProfileConfig5PrimeTrunc(gm, L)` on a glocal profile: uniform entry 1/M into every
 /// match state, unihit (no J), and no N->N loop, so the hit starts at the first residue; the
 /// mode is `p7_UNIGLOCAL` so ends are only out of node M. `nj` stays as it was (1, multihit),
@@ -304,6 +365,8 @@ pub fn config_5p_trunc(gm: &mut Profile, l: usize) {
     reconfig_length_5p_trunc(gm, l);
 }
 
+// public for the filter HMM's set-up, not API
+#[doc(hidden)]
 /// `p7_ProfileConfig3PrimeTrunc(hmm, gm, L)` on a glocal profile: glocal entry (the wing
 /// retraction this recomputes is the one `gm` already has, the same code on the same HMM),
 /// unihit, no C->C loop so the hit ends at the final residue, and mode `p7_UNILOCAL` so it may
@@ -319,6 +382,8 @@ pub fn config_3p_trunc(gm: &mut Profile, l: usize) {
     reconfig_length_3p_trunc(gm, l);
 }
 
+// public for the filter HMM's set-up, not API
+#[doc(hidden)]
 /// `p7_ProfileConfig5PrimeAnd3PrimeTrunc(gm, L)` on a local profile: unihit, no N->N or C->C
 /// loops, `nj` 0 and no length configuration.
 pub fn config_5p_and_3p_trunc(gm: &mut Profile, l: usize) {
@@ -339,6 +404,8 @@ fn trunc_length_probs(nj: f32, l: usize) -> (f32, f32) {
     (pmove, 1.0 - pmove)
 }
 
+// public for the filter HMM's set-up, not API
+#[doc(hidden)]
 /// `p7_ReconfigLength5PrimeTrunc(gm, L)`: C (and J) transitions for a target of length `l`.
 pub fn reconfig_length_5p_trunc(gm: &mut Profile, l: usize) {
     debug_assert!(gm.mode == Mode::UniGlocal);
@@ -349,6 +416,8 @@ pub fn reconfig_length_5p_trunc(gm: &mut Profile, l: usize) {
     gm.l = l;
 }
 
+// public for the filter HMM's set-up, not API
+#[doc(hidden)]
 /// `p7_ReconfigLength3PrimeTrunc(gm, L)`: N (and J) transitions for a target of length `l`.
 pub fn reconfig_length_3p_trunc(gm: &mut Profile, l: usize) {
     debug_assert!(gm.mode == Mode::UniLocal);

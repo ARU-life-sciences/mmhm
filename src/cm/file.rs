@@ -1,5 +1,10 @@
 //! Reading Infernal 1.1 `.cm` files (`INFERNAL1/a`), as `read_asc_1p1_cm()` in `cm_file.c`.
 //!
+//! [`read_cms`] reads every model of a file; [`CmReader`] reads them one at a time, from a file
+//! or any [`BufRead`]. Each model is a [`Cm`], with its filter HMM kept as text
+//! ([`Cm::fp7_text`]). Files must be plain text: `cmpress`'s binary files and compressed files
+//! are not read.
+//!
 //! The file stores scores in bits, rounded to three decimals; Infernal turns them back into
 //! probabilities (`ascii2prob`) and renormalises them (`CMRenormalize`). Both steps are copied
 //! here with Infernal's float and double arithmetic.
@@ -110,7 +115,28 @@ fn unique_state(ndtype: u8, sttype: u8) -> Option<u8> {
     })
 }
 
-/// Reads models one at a time from an Infernal 1.1 `.cm` file.
+/// Reads models one at a time from an Infernal 1.1 `.cm` file (`INFERNAL1/a`), from any
+/// [`BufRead`].
+///
+/// [`CmReader::open`] opens a file; [`CmReader::new`] wraps a reader. [`CmReader::read`] gives
+/// the next model, or `None` after the last.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::cm::CmReader;
+///
+/// # fn main() -> mmhm::Result<()> {
+/// # let path = "tests/data/cm/tRNA.c.cm";
+/// let mut reader = CmReader::open(path)?;
+/// let mut names = Vec::new();
+/// while let Some(cm) = reader.read()? {
+///     names.push(cm.name);
+/// }
+/// assert_eq!(names, ["tRNA"]);
+/// # Ok(())
+/// # }
+/// ```
 pub struct CmReader<R> {
     r: R,
     line: String,
@@ -120,6 +146,25 @@ pub struct CmReader<R> {
 }
 
 impl CmReader<BufReader<File>> {
+    /// Opens an Infernal 1.1 `.cm` file for reading, with a 1 MiB buffer.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Input`] if the file cannot be opened; the message names the path.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mmhm::cm::CmReader;
+    ///
+    /// # fn main() -> mmhm::Result<()> {
+    /// # let path = "tests/data/cm/tRNA.c.cm";
+    /// let cm = CmReader::open(path)?.read()?.expect("one model");
+    /// assert_eq!((cm.name.as_str(), cm.acc.as_deref()), ("tRNA", Some("RF00005")));
+    /// assert!(CmReader::open("no/such/file.cm").is_err());
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn open<P: AsRef<Path>>(path: P) -> Result<Self> {
         let p = path.as_ref();
         let f = File::open(p).map_err(|e| Error::Input(format!("{}: {e}", p.display())))?;
@@ -127,7 +172,33 @@ impl CmReader<BufReader<File>> {
     }
 }
 
-/// Every model in a file.
+/// Reads every model in an Infernal 1.1 `.cm` file, in file order.
+///
+/// The whole file is read before the first model is returned; [`CmReader`] reads one model
+/// at a time.
+///
+/// # Errors
+///
+/// [`Error::Input`] if the file cannot be opened, [`Error::Io`] if reading fails (including
+/// text that is not UTF-8), and [`Error::Format`] with the line number if the file is not an
+/// Infernal 1.1 CM file or a model in it is malformed. An empty file gives no models and no
+/// error.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::cm::read_cms;
+///
+/// # fn main() -> mmhm::Result<()> {
+/// # let path = "tests/data/cm/tRNA.c.cm";
+/// let cms = read_cms(path)?;
+/// assert_eq!(cms.len(), 1);
+/// let cm = &cms[0];
+/// assert_eq!((cm.clen, cm.m, cm.nodes, cm.w), (71, 227, 60, 218));
+/// assert!(cm.exp.is_some()); // calibrated: E-values can be computed
+/// # Ok(())
+/// # }
+/// ```
 pub fn read_cms<P: AsRef<Path>>(path: P) -> Result<Vec<Cm>> {
     let mut r = CmReader::open(path)?;
     let mut v = Vec::new();
@@ -138,6 +209,26 @@ pub fn read_cms<P: AsRef<Path>>(path: P) -> Result<Vec<Cm>> {
 }
 
 impl<R: BufRead> CmReader<R> {
+    /// Wraps a reader of the text of an Infernal 1.1 `.cm` file.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mmhm::Error;
+    /// use mmhm::cm::CmReader;
+    ///
+    /// # fn main() -> mmhm::Result<()> {
+    /// # let path = "tests/data/cm/tRNA.c.cm";
+    /// let text = std::fs::read(path)?;
+    /// let cm = CmReader::new(&text[..]).read()?.expect("one model");
+    /// assert_eq!(cm.name, "tRNA");
+    ///
+    /// // an HMMER file is not a CM file: the error gives the line
+    /// let err = CmReader::new(&b"HMMER3/f [3.4 | Aug 2023]\n"[..]).read().unwrap_err();
+    /// assert!(matches!(err, Error::Format { line: 1, .. }));
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn new(r: R) -> Self {
         CmReader {
             r,
@@ -179,7 +270,19 @@ impl<R: BufRead> CmReader<R> {
         }
     }
 
-    /// Read the next model, or None at the end of the file.
+    /// Reads the next model, or `None` at the end of the input.
+    ///
+    /// Blank lines between models are skipped. Each model must be followed by its filter HMM
+    /// (`HMMER3/f` ... `//`), as Infernal writes it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Io`] if reading fails (including text that is not UTF-8), and
+    /// [`Error::Format`] with the 1-based line number if the next model is malformed: not an
+    /// `INFERNAL1/a` model (older Infernal formats are refused), an alphabet other than RNA
+    /// or DNA, a missing header line (`NAME`, `ALPH`, `NULL`, `ELSELF`, `EFP7GF`, `STATES`,
+    /// `NODES`, `CLEN`, `W`), some but not all four `ECM..` lines, a bad node or state line,
+    /// or a missing filter HMM.
     pub fn read(&mut self) -> Result<Option<Cm>> {
         if self.next_line()?.is_none() {
             return Ok(None);

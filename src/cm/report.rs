@@ -2,6 +2,59 @@
 //! (`output_header()` in `cmsearch.c`), and per model the hit list (`cm_tophits_Targets()`),
 //! the hit alignments (`cm_tophits_HitAlignments()`), the pipeline statistics
 //! (`cm_pli_Statistics()`) and the CPU time line.
+//!
+//! Each function appends its part to a `String`. `mmhm cmsearch` writes a report in this order:
+//!
+//! 1. the run header: [`banner`], one [`header_line`] per setting, [`header_threads`] and
+//!    [`header_end`];
+//! 2. for each model: [`query`], [`targets`] and a blank line, [`hit_alignments`] (unless
+//!    `--noali`) and a blank line, [`statistics`] (or [`hmmonly_statistics`] for a model
+//!    searched with its filter HMM alone), [`cpu_time`], then `//`;
+//! 3. `[ok]` after the last model.
+//!
+//! [`process_cpu`] reads the process's CPU time for the CPU time line; `mmhm hmmbuild` and
+//! mmhm-trnascan use it too. cmscan's report is in [`crate::cm::cmscan`].
+//!
+//! # Examples
+//!
+//! The hit list of `cmsearch -g --nohmm -E 1000`, as Infernal 1.1.5 writes it:
+//!
+//! ```
+//! use mmhm::Alphabet;
+//! use mmhm::cm::report::{self, Layout};
+//! use mmhm::cm::search::{SearchOpts, cmsearch};
+//! use mmhm::cm::{config::configure, read_cms};
+//! use mmhm::seqfile::read_fasta;
+//!
+//! # fn main() -> mmhm::Result<()> {
+//! # let (cm_path, fa_path) = ("tests/data/cm/tRNA5.c.cm", "tests/data/cm/targets.fa");
+//! let cm = read_cms(cm_path)?.remove(0);
+//! let opts = SearchOpts { e: 1000.0, ..SearchOpts::default() };
+//! let c = configure(&cm, opts.mode, Some((1e-7, 1e-15)))?;
+//! let seqs = read_fasta(fa_path, Alphabet::Rna)?;
+//! let res = cmsearch(&cm, &c, &seqs, &opts)?;
+//!
+//! let mut text = String::new();
+//! let lay = Layout { textw: 120, show_acc: false };
+//! report::query(&mut text, &cm.name, cm.clen, cm.acc.as_deref(), cm.desc.as_deref());
+//! report::targets(&mut text, &res, &res.ali, &seqs, lay);
+//! let lines: Vec<&str> = text.lines().collect();
+//! assert_eq!(lines[0], "Query:       tRNA5  [CLEN=72]");
+//! assert_eq!(lines[1], "Hit scores:");
+//! assert_eq!(
+//!     lines[4],
+//!     "  (1) !   4.2e-16   81.3   0.0  trna_flank      301    373 +  cm    no 0.53  a tRNA \
+//!      between random flanks"
+//! );
+//!
+//! // the alignments need each sequence's length, as a streamed search gives them
+//! let lens: Vec<usize> = seqs.iter().map(|s| s.dsq.len()).collect();
+//! text.clear();
+//! report::hit_alignments(&mut text, &res, &res.ali, &seqs, &lens, lay);
+//! assert!(text.starts_with("Hit alignments:\n>> trna_flank  a tRNA between random flanks\n"));
+//! # Ok(())
+//! # }
+//! ```
 
 use std::fmt::Write as _;
 
@@ -12,8 +65,11 @@ use crate::seqfile::Seq;
 
 const DASHES: &str = "# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -";
 
-/// The banner (`cm_banner()`). Infernal's has its version, copyright and licence on lines 2 to
-/// 4; mmhm's names itself there, on as many lines, so that readers that count lines still work.
+/// Appends the banner that starts the report (`cm_banner()`): the program line, three lines
+/// of version and licence, and a dashed line.
+///
+/// Infernal's banner has its version, copyright and licence on lines 2 to 4; mmhm's names
+/// itself there, on as many lines, so that readers that count lines still work.
 pub fn banner(out: &mut String) {
     out.push_str("# cmsearch :: search CM(s) against a sequence database\n");
     // "INFERNAL 1.1.5 " as Infernal writes it, for readers that check the version
@@ -28,7 +84,18 @@ pub fn banner(out: &mut String) {
     out.push('\n');
 }
 
-/// One `# label: value` line of the run header, in Infernal's alignment.
+/// Appends one `# label: value` line of the run header, in Infernal's alignment (the label
+/// and its colon padded to 39 columns).
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::cm::report::header_line;
+///
+/// let mut text = String::new();
+/// header_line(&mut text, "CM configuration", "glocal");
+/// assert_eq!(text, "# CM configuration:                      glocal\n");
+/// ```
 pub fn header_line(out: &mut String, label: &str, value: &str) {
     let _ = writeln!(out, "# {:<39}{value}", format!("{label}:"));
 }
@@ -69,7 +136,7 @@ pub fn header_threads(out: &mut String, cpu: Option<usize>) {
     header_line(out, "number of worker threads", &format!("{ncpus}{used}"));
 }
 
-/// The end of the run header.
+/// Appends the end of the run header: a dashed line and a blank line.
 pub fn header_end(out: &mut String) {
     out.push_str(DASHES);
     out.push_str("\n\n");
@@ -88,7 +155,8 @@ fn int_width(n: i64) -> usize {
     }
 }
 
-/// `Query:` lines at the top of a model's report.
+/// Appends the `Query:` lines at the top of a model's report: name and consensus length, then
+/// `Accession:` and `Description:` lines if the model has them.
 pub fn query(out: &mut String, name: &str, clen: usize, acc: Option<&str>, desc: Option<&str>) {
     let _ = writeln!(out, "Query:       {name}  [CLEN={clen}]");
     if let Some(a) = acc {
@@ -99,10 +167,13 @@ pub fn query(out: &mut String, name: &str, clen: usize, acc: Option<&str>, desc:
     }
 }
 
-/// The text width of output lines: `--textw` (default 120), 0 for `--notextw`.
+/// How the report lays out its lines: the text width and whether accessions are shown.
 #[derive(Clone, Copy, Debug)]
 pub struct Layout {
+    /// Width of output lines (`--textw`, default 120), to which descriptions are cut and
+    /// alignments wrapped; 0 for no limit (`--notextw`).
     pub textw: usize,
+    /// Show accessions instead of names where there are any (`--acc`).
     pub show_acc: bool,
 }
 
@@ -110,7 +181,17 @@ fn rank_width(nreported: usize) -> usize {
     4usize.max(int_width(nreported as i64) + 2)
 }
 
-/// `cm_tophits_Targets()`
+/// Appends the hit list of one model's search (`cm_tophits_Targets()`): `Hit scores:`, the
+/// column headers, then a line per reported hit in E-value order, with the inclusion
+/// threshold line before the first hit that is not included.
+///
+/// `ali` is the search's alignments ([`CmResult::ali`]); `seqs` the sequences searched (or
+/// [`crate::cm::search::Streamed::seqs`]). Column widths come from every hit, reported or
+/// not, as Infernal's do. See the [module example](self).
+///
+/// # Panics
+///
+/// If a reported hit has no alignment in `ali`, or a hit's sequence index is not in `seqs`.
 pub fn targets(
     out: &mut String,
     res: &CmResult,
@@ -230,8 +311,18 @@ fn prefix(s: &str, n: usize) -> &str {
     &s[..n]
 }
 
-/// `cm_tophits_HitAlignments()`; `lens[i]` is the length of `seqs[i]` (`hit->srcL`), whose
-/// residues may not be held.
+/// Appends the hit alignments of one model's search (`cm_tophits_HitAlignments()`):
+/// `Hit alignments:`, then for each reported hit in E-value order its `>>` line, its scores
+/// and coordinates and its alignment ([`crate::cm::display::print_alidisplay`]).
+///
+/// `lens[i]` is the length of `seqs[i]` (`hit->srcL`), whose residues may not be held: it
+/// decides the `[` and `]` marks of hits that reach a sequence's ends. See the
+/// [module example](self).
+///
+/// # Panics
+///
+/// If a reported hit has no alignment in `ali`, or a hit's sequence index is not in `seqs`
+/// or `lens`.
 pub fn hit_alignments(
     out: &mut String,
     res: &CmResult,
@@ -377,38 +468,81 @@ pub type Filter = Option<(u64, u64, f64)>;
 
 /// What the statistics summary reports for one model's search (`CM_PLI_ACCT` of the summed
 /// pass, and the pipeline's settings).
+///
+/// `mmhm cmsearch` fills it from the search's [`CmResult`]: `clen` from the model, `nseqs`,
+/// `nres` and `nres_researched` from [`CmResult::nseqs`], [`CmResult::nres_searched`] and
+/// [`CmResult::nres_researched`], each filter from [`CmResult::th`] (on or off, and its
+/// threshold) and [`CmResult::counts`], `cyk` from [`CmResult::past_cyk`] and
+/// [`CmResult::past_cyk_res`], and the output counts from the reported or included hits.
 #[derive(Clone, Debug, Default)]
 pub struct Stats {
+    /// Consensus length of the model.
     pub clen: usize,
+    /// Number of target sequences.
     pub nseqs: usize,
     /// Residues searched by every pass, both strands (`nres_top` + `nres_bot` of the summed
     /// pass), and those of them searched again for truncated hits.
     pub nres: u64,
+    /// Residues searched again for truncated hits (included in `nres`).
     pub nres_researched: u64,
     /// Whether truncated hits were looked for (at the ends of the targets).
     pub trunc: bool,
+    /// The local SSV filter (F1).
     pub ssv: Filter,
+    /// The local Viterbi filter (F2).
     pub vit: Filter,
+    /// The local Viterbi bias filter (F2b).
     pub vitbias: Filter,
+    /// The local Forward filter (F3).
     pub fwd: Filter,
+    /// The local Forward bias filter (F3b).
     pub fwdbias: Filter,
+    /// The glocal Forward filter (F4).
     pub gfwd: Filter,
+    /// The glocal Forward bias filter (F4b).
     pub gfwdbias: Filter,
+    /// The glocal envelope definition filter (F5): envelopes, not windows.
     pub edef: Filter,
+    /// The CM CYK filter (F6): envelopes, not windows.
     pub cyk: Filter,
+    /// The model was searched in glocal mode (the CYK filter's line says `glocal`, else
+    /// `local`).
     pub glocal: bool,
     /// Hits reported or included, and the residues in them; and those found by the passes
     /// of truncated hits.
     pub n_output: u64,
+    /// Residues in the hits reported or included.
     pub pos_output: u64,
+    /// Hits reported or included that the passes of truncated hits found (passes 2 to 5).
     pub n_output_trunc: u64,
+    /// Residues in those truncated hits.
     pub pos_output_trunc: u64,
 }
 
-/// `cm_pli_Statistics()` (`pli_pass_statistics()` for the summed pass), up to and including
-/// the blank line before the CPU time line. The fractions are of every residue searched,
-/// re-searched ones included, and the hits' one counts the truncated hits' residues twice,
-/// as Infernal does.
+/// Appends the statistics summary of one model's search (`cm_pli_Statistics()`,
+/// `pli_pass_statistics()` for the summed pass), up to and including the blank line before
+/// the CPU time line.
+///
+/// The fractions are of every residue searched, re-searched ones included, and the hits'
+/// one counts the truncated hits' residues twice, as Infernal does.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::cm::report::{Stats, statistics};
+///
+/// let s = Stats {
+///     clen: 72,
+///     nseqs: 38,
+///     nres: 7756,
+///     cyk: Some((11, 843, 1e-4)),
+///     ..Stats::default()
+/// };
+/// let mut text = String::new();
+/// statistics(&mut text, &s);
+/// assert!(text.starts_with("Internal CM pipeline statistics summary:\n"));
+/// assert!(text.contains("filter:              11  (0.1087); expected (0.0001)\n"));
+/// ```
 pub fn statistics(out: &mut String, s: &Stats) {
     let frac = |pos: u64| {
         if s.nres == 0 {
@@ -497,7 +631,8 @@ pub fn statistics(out: &mut String, s: &Stats) {
 }
 
 /// What the HMM-only pipeline's statistics summary reports (`CM_PLI_ACCT` of
-/// `PLI_PASS_HMM_ONLY_ANY`, and the pipeline's settings).
+/// `PLI_PASS_HMM_ONLY_ANY`, and the pipeline's settings), for models searched with their
+/// filter HMM alone.
 #[derive(Clone, Debug, Default)]
 pub struct HmmOnlyStats {
     /// cmscan's summary (query sequences, target models), not cmsearch's.
@@ -506,20 +641,31 @@ pub struct HmmOnlyStats {
     pub always: bool,
     /// CM models were searched too: the lines are spaced as the CM summary's.
     pub match_cm: bool,
+    /// Number of models searched with their filter HMM alone.
     pub nmodels: u64,
+    /// Consensus positions of those models, summed.
     pub nnodes: u64,
+    /// Number of sequences searched.
     pub nseqs: usize,
     /// Residues searched, both strands (`nres_top` + `nres_bot`).
     pub nres: u64,
+    /// The SSV filter, always on: windows that passed, the residues in them, and its P-value
+    /// threshold.
     pub ssv: (u64, u64, f64),
+    /// The MSV bias filter.
     pub msvbias: Filter,
+    /// The Viterbi filter.
     pub vit: Filter,
+    /// The Forward filter.
     pub fwd: Filter,
+    /// Hits reported or included.
     pub n_output: u64,
+    /// Residues in the hits reported or included.
     pub pos_output: u64,
 }
 
-/// `pli_hmmonly_pass_statistics()`, and the blank line after it.
+/// Appends the HMM-only pipeline's statistics summary (`pli_hmmonly_pass_statistics()`) and
+/// the blank line after it.
 pub fn hmmonly_statistics(out: &mut String, s: &HmmOnlyStats) {
     let frac = |pos: u64| {
         if s.nres == 0 {
@@ -608,8 +754,18 @@ pub fn hmmonly_statistics(out: &mut String, s: &HmmOnlyStats) {
     out.push('\n');
 }
 
-/// `esl_stopwatch_Display(ofp, w, "# CPU time: ")`: process CPU time (user, system) and the
-/// wall time, in seconds.
+/// Appends the CPU time line (`esl_stopwatch_Display(ofp, w, "# CPU time: ")`): process CPU
+/// time (user, system) and the wall time, in seconds.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::cm::report::cpu_time;
+///
+/// let mut text = String::new();
+/// cpu_time(&mut text, 1.5, 0.25, 3661.0);
+/// assert_eq!(text, "# CPU time: 1.50u 0.25s 00:00:01.75 Elapsed: 01:01:01.00\n");
+/// ```
 pub fn cpu_time(out: &mut String, user: f64, sys: f64, elapsed: f64) {
     let _ = writeln!(
         out,

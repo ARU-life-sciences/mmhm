@@ -12,6 +12,8 @@
 //! The integer DP is Infernal's, in the same order, with wrapping arithmetic (as gcc's code
 //! behaves): the scaled-integer log-sum is not associative.
 
+// public for dev/cmdump_hb_fmt.rs (tests/cm_hb_ref.rs, examples/cmdump_hb.rs), not API
+#![doc(hidden)]
 #![allow(clippy::needless_range_loop, clippy::too_many_arguments)]
 
 use super::config::{Configured, prob2score, sre_exp2};
@@ -344,7 +346,7 @@ pub struct Bands {
     pub imax: Vec<i32>,
     pub jmin: Vec<i32>,
     pub jmax: Vec<i32>,
-    /// d bands per state and j (index j - jmin[v]).
+    /// d bands per state and j (index `j - jmin[v]`).
     pub hdmin: Vec<Vec<i32>>,
     pub hdmax: Vec<Vec<i32>>,
     /// Truncated passes: the occupancy thresholds (raised and lowered as tau is),

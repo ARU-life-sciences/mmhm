@@ -4,6 +4,9 @@
 //! (`--null2` off by default) and without alignments, so each envelope keeps only its
 //! coordinates and its glocal Forward score.
 
+// an engine module of cm::search, public but not API
+#![doc(hidden)]
+
 use super::gdp::{GMatrix, g_domain_decoding, g_forward, g_stochastic_trace};
 use crate::error::{Error, Result};
 use crate::float::ftz;

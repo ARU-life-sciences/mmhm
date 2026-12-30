@@ -8,10 +8,12 @@
 //!
 //! Infernal has a banded (`*_b`) and an unbanded copy of every routine. The unbanded one is the
 //! banded one with `dmin[v]` the number of residues state `v` emits and no `dmax`, except in
-//! two places, kept here behind [`Dnc::nonbanded`]: the generic splitter's search for a local
+//! two places, kept here behind `Dnc::nonbanded`: the generic splitter's search for a local
 //! end takes the longest of equal-scoring spans, and Outside sets local-begin scores outside
 //! the bands.
 
+// an engine module of cm::search, public but not API
+#![doc(hidden)]
 #![allow(
     clippy::needless_range_loop,
     clippy::manual_memcpy,

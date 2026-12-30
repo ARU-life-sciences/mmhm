@@ -18,6 +18,8 @@
 //! residues run out inside the model) adds no node: the last node's subtree simply stops,
 //! as with a local end that emits nothing, but no EL node is added.
 
+// public for dev/cmdump_hb_fmt.rs (tests/cm_hb_ref.rs, examples/cmdump_hb.rs), not API
+#![doc(hidden)]
 #![allow(
     clippy::needless_range_loop,
     clippy::too_many_arguments,

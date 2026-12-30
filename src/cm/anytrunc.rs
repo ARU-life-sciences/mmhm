@@ -8,7 +8,10 @@
 //! the penalties of 5' and 3' truncation, the truncated scanners), with no residue forced
 //! into its hits.
 //!
-//! [`define_domains`] is shared with the HMM-only pass ([`super::hmmonly`]).
+//! `define_domains` is shared with the HMM-only pass ([`super::hmmonly`]).
+
+// an engine module of cm::search, public but not API
+#![doc(hidden)]
 
 use super::p7filter::{Counts, Envelope, FilterWork, LocalDef, P7Filter};
 use crate::domaindef::DomainDef;

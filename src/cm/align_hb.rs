@@ -11,7 +11,7 @@
 //! The HMM banded path of cmsearch's pipeline, for one envelope `i0..=j0` of a strand `dsq`
 //! (residue p is `dsq[p-1]`), `cm` the model as read and `c` its configured form:
 //!
-//! ```ignore
+//! ```text
 //! let h = Cp9::for_model(&cm, &c);                       // once per model
 //! let mut b = Bands::new(h.m, c.cm.m);
 //! let mut bw = BandWork::default();
@@ -29,6 +29,8 @@
 //! }
 //! ```
 
+// public for dev/cmdump_hb_fmt.rs (tests/cm_hb_ref.rs, examples/cmdump_hb.rs), not API
+#![doc(hidden)]
 #![allow(
     clippy::needless_range_loop,
     clippy::too_many_arguments,
@@ -72,7 +74,7 @@ pub struct AlignWork {
     /// Outside, then posteriors (`cm->hb_omx`).
     pub omx: HbMx,
     /// Shadow matrices: `ysh` laid out as `mx`; `ksh` only for the B states' cells
-    /// (`cm->kshadow`), state v's from `kstart[v]` (see [`AlignWork::grow_shadows`]).
+    /// (`cm->kshadow`), state v's from `kstart[v]` (see `AlignWork::grow_shadows`).
     pub ysh: Vec<u8>,
     pub ksh: Vec<i32>,
     pub kstart: Vec<usize>,

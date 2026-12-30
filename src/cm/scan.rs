@@ -9,6 +9,8 @@
 //! cells outside a state's bands keep whatever an earlier row left there, as in Infernal: the
 //! bands of a state and its children need not agree, and such cells are read.
 
+// public for tests/cm_ref.rs, examples/cmdump.rs and dev/cmdump*_fmt.rs, not API
+#![doc(hidden)]
 #![allow(clippy::needless_range_loop, clippy::too_many_arguments)]
 
 use std::collections::BTreeMap;

@@ -3,6 +3,14 @@
 //! for hits truncated at the ends of the targets (the HMM pipelines only; see
 //! [`super::trunc`]).
 //!
+//! [`cmsearch`] searches sequences held in memory with one model, [`cmsearch_stream`] a
+//! target read from a file a few windows at a time, and [`cmsearch_cached`] keeps per-model
+//! set-up ([`SearchCache`]) between calls. [`SearchOpts`] holds cmsearch's options and
+//! [`Strategy`] its pipelines; a search returns a [`CmResult`] of [`CmHit`]s with their
+//! alignments, which [`crate::cm::report`], [`crate::cm::tblout`] and [`crate::cm::cmscan`]
+//! write as Infernal does. The search's own description follows, for readers comparing it
+//! with Infernal.
+//!
 //! Each target sequence is read in windows of 100,000 new residues with up to `maxW` residues
 //! of the window before as context (`esl_sqio_ReadWindow()`), and each window is searched on
 //! both strands. With `--nohmm`, a CYK scan with the tight bands (beta 1e-7) and a cutoff of
@@ -11,7 +19,7 @@
 //! the whole window is scanned with Inside, without bands. Hits are kept above the score that
 //! the reporting E-value implies, with the null3 correction.
 //!
-//! The other pipelines start with the filter HMM ([`P7Filter`]), whose envelopes go to the CM
+//! The other pipelines start with the filter HMM (`P7Filter`), whose envelopes go to the CM
 //! stages with HMM bands from the model's CP9 HMM (`pli_cyk_env_filter()`,
 //! `pli_final_stage()`): banded CYK at tau 1e-4 keeps an envelope if its best score has
 //! P <= F6 and narrows it to where the subsequences with P <= 10 F6 lie; banded Inside at
@@ -25,10 +33,10 @@
 //! truncated at both (pass 4). These passes use the truncated profiles of the filter HMM,
 //! the truncated CP9s for bands and the truncated CM scanners and alignment. With
 //! `--anytrunc`, every window is searched once more, whole, for hits truncated anywhere
-//! (pass 5, [`super::anytrunc`]).
+//! (pass 5, `super::anytrunc`).
 //!
 //! A local search of a model without base pairs, and of every model with `--hmmonly`, uses
-//! the filter HMM alone ([`super::hmmonly`]), unless `--nohmmonly`.
+//! the filter HMM alone (`super::hmmonly`), unless `--nohmmonly`.
 //!
 //! Windows are searched on the thread pool and their hits put back in Infernal's order (window
 //! by window, top strand then bottom), which decides ties when the hits are sorted. Then, as
@@ -71,10 +79,14 @@ use crate::pipeline::longtarget::Strands;
 use crate::pipeline::ltstream::{Piece, Segment, SegmentReader};
 use crate::seqfile::{FastaStream, Seq};
 
-/// New residues per window (`CM_MAX_RESIDUE_COUNT`).
+/// New residues per window (`CM_MAX_RESIDUE_COUNT`): targets are searched in windows of this
+/// many residues, each with up to [`CmResult::max_w`] residues of the window before.
 pub const WINDOW: usize = 100_000;
 
-/// Which of cmsearch's pipelines.
+/// Which of cmsearch's pipelines a search runs: its acceleration options.
+///
+/// [`Strategy::Default`] is cmsearch's default. The HMM pipelines (all but `Max` and `NoHmm`)
+/// screen each window with the model's filter HMM before the CM stages run.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Strategy {
     /// `--max`: Inside over every window, no bands.
@@ -90,6 +102,8 @@ pub enum Strategy {
 }
 
 impl Strategy {
+    /// The filter settings of this pipeline ([`Pipeline`]), from which the filters'
+    /// thresholds are set ([`Thresholds::new`]).
     pub fn pipeline(self) -> Pipeline {
         match self {
             Strategy::Max => Pipeline::Max,
@@ -115,22 +129,57 @@ const MAXTAU: f64 = 0.05;
 const CYKENVX: f64 = 10.0;
 
 /// cmsearch's options that this pipeline offers.
+///
+/// The [`Default`] is cmsearch `-g --nohmm --notrunc` (glocal, the query-dependent banded CYK
+/// filter and Inside, no truncated hits), with cmsearch's default thresholds (`-E 10`,
+/// `--incE 0.01`) on both strands.
+///
+/// # Examples
+///
+/// cmsearch's own defaults (local, the HMM filter pipeline, truncated hits at the ends):
+///
+/// ```
+/// use mmhm::cm::Mode;
+/// use mmhm::cm::search::{SearchOpts, Strategy};
+///
+/// let opts = SearchOpts {
+///     strategy: Strategy::Default,
+///     mode: Mode::Local,
+///     trunc: true,
+///     ..SearchOpts::default()
+/// };
+/// assert!(opts.by_e && opts.e == 10.0 && opts.top && opts.bottom);
+/// ```
 #[derive(Clone, Debug)]
 pub struct SearchOpts {
+    /// The pipeline: `--max`, `--nohmm`, `--mid`, `--rfam` or the default.
     pub strategy: Strategy,
+    /// Local (cmsearch's default) or glocal (`-g`): the mode to configure the model in
+    /// ([`crate::cm::config::configure`]). The search itself goes by the mode of the
+    /// [`Configured`] model it is given.
     pub mode: Mode,
     /// Report by E-value (`-E`, the default) or by bit score (`-T`).
     pub by_e: bool,
+    /// Reporting E-value threshold (`-E`, default 10): hits with an E-value at most this are
+    /// reported, when `by_e`.
     pub e: f64,
+    /// Reporting bit score threshold (`-T`): hits scoring at least this are reported, when not
+    /// `by_e`.
     pub t: f64,
-    /// Inclusion thresholds. As Infernal (`cm_pli_TargetIncludable()`), the E-value one applies
-    /// when reporting is by E-value and the score one (default 0) when it is by score.
+    /// Inclusion E-value threshold (`--incE`, default 0.01). As Infernal
+    /// (`cm_pli_TargetIncludable()`), the E-value threshold applies when reporting is by
+    /// E-value and the score one (`inc_t`) when it is by score.
     pub inc_e: f64,
+    /// Inclusion bit score threshold (`--incT`, default 0), used when reporting is by score.
     pub inc_t: f64,
-    /// Search space size in residues (`-Z` times 1e6); default both strands of the target.
+    /// Search space size in residues (`-Z` times 1e6); by default the target's residues times
+    /// the number of strands searched.
     pub z: Option<i64>,
+    /// Search the top strand (`false`: `--bottomonly`).
     pub top: bool,
+    /// Search the bottom strand, the reverse complement (`false`: `--toponly`).
     pub bottom: bool,
+    /// Correct hit scores with the null3 model (`false`: `--nonull3`).
     pub null3: bool,
     /// P-value threshold of the CYK filter (`--F6`), if not the pipeline's.
     pub f6: Option<f64>,
@@ -145,18 +194,30 @@ pub struct SearchOpts {
     pub hmmonly: HmmOnlyOpts,
 }
 
-/// cmsearch's options of the HMM-only pipeline ([`super::hmmonly`]): `--hmmonly` (every
-/// model), `--nohmmonly` (none, not even those without base pairs), and `--hmmF1`, `--hmmF2`,
-/// `--hmmF3`, `--hmmmax`, `--hmmnobias`, `--hmmnonull2`.
+/// cmsearch's options of the HMM-only pipeline, which searches a model with its filter HMM
+/// alone: `--hmmonly` (every model), `--nohmmonly` (none, not even those without base pairs),
+/// and `--hmmF1`, `--hmmF2`, `--hmmF3`, `--hmmmax`, `--hmmnobias`, `--hmmnonull2`.
+///
+/// The default is cmsearch's: the HMM-only pipeline for models without base pairs, in local
+/// searches with the HMM pipelines ([`SearchOpts::hmmonly_for`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct HmmOnlyOpts {
+    /// `--hmmonly`: search every model with its filter HMM alone (in local searches with the
+    /// HMM pipelines).
     pub always: bool,
+    /// `--nohmmonly`: never search a model with its filter HMM alone.
     pub never: bool,
+    /// `--hmmF1`: P-value threshold of the HMM-only SSV and MSV bias filters (default 0.02).
     pub f1: Option<f64>,
+    /// `--hmmF2`: P-value threshold of the HMM-only Viterbi filter (default 1e-3).
     pub f2: Option<f64>,
+    /// `--hmmF3`: P-value threshold of the HMM-only Forward filter (default 1e-5).
     pub f3: Option<f64>,
+    /// `--hmmmax`: no Viterbi, Forward or bias filter, and SSV at P <= 0.3.
     pub max: bool,
+    /// `--hmmnobias`: no bias filter.
     pub nobias: bool,
+    /// `--hmmnonull2`: no null2 correction of the hits' scores.
     pub nonull2: bool,
 }
 
@@ -195,23 +256,38 @@ impl Default for SearchOpts {
     }
 }
 
-/// A hit, in the target's coordinates: `start > stop` on the bottom strand.
+/// One hit of a model to a target sequence (Infernal's `CM_HIT`), in the target's
+/// coordinates.
+///
+/// Coordinates are 1-based and inclusive; on the bottom strand `start > stop`, both counted
+/// on the top strand. A hit's E-value is its P-value times the expected number of hits in
+/// the search space ([`crate::cm::ExpInfo::eff_dbsize`]).
 #[derive(Clone, Debug)]
 pub struct CmHit {
-    /// Index of the target sequence.
+    /// Index of the target sequence (into the sequences searched, or [`Streamed::seqs`]).
     pub seq: usize,
+    /// First residue of the hit (the greater coordinate on the bottom strand).
     pub start: i64,
+    /// Last residue of the hit (the smaller coordinate on the bottom strand).
     pub stop: i64,
+    /// Found on the bottom strand (the reverse complement).
     pub in_rc: bool,
+    /// Bit score: the final stage's Inside score, minus the null3 correction `bias` when
+    /// `null3` is on; for a hit of the filter HMM alone (pass 6), the filter HMM's score.
     pub score: f32,
-    /// The null3 correction of the whole hit (`hit->bias`).
+    /// The null3 correction of the whole hit in bits (`hit->bias`; 0 with `--nonull3`).
     pub bias: f32,
     /// G+C fraction of the hit.
     pub gc: f32,
-    /// First and last model positions of the alignment (`cfrom_emit`, `cto_emit`).
+    /// First model (consensus) position of the alignment (`cfrom_emit`); 0 for a hit without
+    /// an alignment.
     pub cfrom: i32,
+    /// Last model (consensus) position of the alignment (`cto_emit`); 0 for a hit without an
+    /// alignment.
     pub cto: i32,
+    /// P-value of the score.
     pub pvalue: f64,
+    /// E-value: the expected number of hits scoring this well by chance in the search space.
     pub evalue: f64,
     /// The pipeline pass that found it (`pass_idx`): 1 for the standard pass, 2 to 4 for
     /// hits truncated 5', 3' or both at the target's ends, 5 for hits truncated anywhere, 6
@@ -219,7 +295,9 @@ pub struct CmHit {
     pub pass: usize,
     /// Removed as overlapping a better hit.
     pub removed: bool,
+    /// Passed the reporting threshold (and not removed).
     pub reported: bool,
+    /// Passed the inclusion threshold (and reported).
     pub included: bool,
 }
 
@@ -234,33 +312,46 @@ impl CmHit {
     }
 }
 
-/// What a search of one model found.
+/// What a search of one model found: the hits, their order, their alignments, and the
+/// pipeline's counts for the statistics summary.
+///
+/// Read the hits in report order with `order`: `for &i in &res.order { let h = &res.hits[i];
+/// ... }`, skipping hits that are not `reported`.
 pub struct CmResult {
     /// Every hit in Infernal's order of discovery (`th->unsrt`), duplicates included.
     pub hits: Vec<CmHit>,
     /// Indexes into `hits`, sorted by E-value (`th->hit` after `cm_tophits_SortByEvalue`).
     pub order: Vec<usize>,
+    /// Number of hits reported.
     pub nreported: usize,
+    /// Number of hits included.
     pub nincluded: usize,
     /// `maxW`, the context kept between windows.
     pub max_w: usize,
     /// The bit score a hit had to reach (`pli->T`).
     pub t: f64,
+    /// The search space in residues, which the filters' thresholds and the E-values used
+    /// (`pli->Z`).
     pub z: i64,
+    /// Number of target sequences.
     pub nseqs: usize,
+    /// Number of residues in the target sequences (one strand).
     pub nres: u64,
     /// Windows that passed the CYK filter, and the residues in them (both strands).
     pub past_cyk: u64,
+    /// Residues in the windows that passed the CYK filter (both strands).
     pub past_cyk_res: u64,
     /// The filters' switches and thresholds, and what passed the HMM stages.
     pub th: Thresholds,
+    /// Windows and envelopes that passed each HMM filter stage, and the residues in them.
     pub counts: Counts,
     /// Residues searched, by every pass: each residue once per strand searched, and the
     /// residues searched again for truncated hits.
     pub nres_searched: u64,
     /// The residues searched again for truncated hits (the passes after the first).
     pub nres_researched: u64,
-    /// The alignment of each reported hit, by index into `hits`.
+    /// The alignment of each hit, by index into `hits`: `Some` for every reported hit (the HMM
+    /// pipelines align every hit, `--nohmm` and `--max` only the reported ones).
     pub ali: Vec<Option<AliDisplay>>,
     /// Searched with the filter HMM alone: the hits are pass 6's, `t` and the E-values the
     /// filter HMM's, and `counts` the HMM-only pipeline's.
@@ -346,8 +437,12 @@ struct TrStages {
 
 /// What [`cmsearch`] sets up for a configured model before its HMM banded stages (the filter
 /// HMM for given thresholds, the CP9 HMM, the display's model lines), kept for a caller that
-/// searches one model many times, as cmscan does ([`cmsearch_cached`]): one per configured
-/// model, small (a few times the model's size); the results are the same without it.
+/// searches one model many times, as cmscan does ([`cmsearch_cached`]).
+///
+/// Use one cache per configured model, and only with that model: what it holds is not
+/// checked against the model it is given. It is small (a few times the model's size), can be
+/// shared between threads, and starts empty ([`SearchCache::default`]). The results are the
+/// same without it.
 #[derive(Default)]
 pub struct SearchCache {
     cp9: OnceLock<Arc<Cp9>>,
@@ -1283,14 +1378,94 @@ impl<'a> Plan<'a> {
     }
 }
 
-/// Searches `seqs` (digital RNA) with one model, `raw` as read and `c` configured, as
-/// cmsearch does.
+/// Searches `seqs` with one model as cmsearch does: `raw` the model as read, `c` the same
+/// model configured ([`crate::cm::config::configure`]), `o` the options.
+///
+/// `seqs` are digital RNA or DNA sequences ([`Alphabet::Rna`] codes, as
+/// [`crate::seqfile::read_fasta`] reads them with that alphabet), searched on both strands
+/// unless `o` says otherwise, in windows of [`WINDOW`] residues. The search space is `o.z`,
+/// or the residues of `seqs` times the strands searched. Each window and strand is a task on
+/// the current rayon thread pool; the result does not depend on the number of threads.
+/// cmsearch's statistics summary and reports are written from the result by
+/// [`crate::cm::report`] and [`crate::cm::tblout`].
+///
+/// # Errors
+///
+/// [`Error::Input`] if the model has no E-value parameters (no `ECM` lines: it was not
+/// calibrated with cmcalibrate) and is not searched with its filter HMM alone; if the HMM
+/// pipelines need its filter HMM and it is missing, has no `STATS LOCAL` lines or no `MAXL`
+/// line, or is not an RNA model; or if aligning a hit needs a matrix more than twice the
+/// size limit its search used. [`Error::Format`] if the filter HMM's text cannot be parsed.
+///
+/// # Examples
+///
+/// cmsearch `-g --nohmm --notrunc` (the [`SearchOpts`] default), whose hits Infernal 1.1.5
+/// gives as these:
+///
+/// ```
+/// use mmhm::Alphabet;
+/// use mmhm::cm::search::{SearchOpts, cmsearch};
+/// use mmhm::cm::{config::configure, read_cms};
+/// use mmhm::seqfile::read_fasta;
+///
+/// # fn main() -> mmhm::Result<()> {
+/// # let (cm_path, fa_path) = ("tests/data/cm/tRNA5.c.cm", "tests/data/cm/targets.fa");
+/// let cm = read_cms(cm_path)?.remove(0);
+/// let opts = SearchOpts::default();
+/// let c = configure(&cm, opts.mode, Some((1e-7, 1e-15)))?;
+/// let seqs = read_fasta(fa_path, Alphabet::Rna)?;
+/// let res = cmsearch(&cm, &c, &seqs, &opts)?;
+/// assert_eq!((res.nreported, res.nincluded), (11, 11));
+/// let best = &res.hits[res.order[0]];
+/// assert_eq!(seqs[best.seq].name, "trna_flank");
+/// assert_eq!((best.start, best.stop, best.in_rc), (301, 373, false));
+/// assert_eq!(format!("{:.1} {:.1e}", best.score, best.evalue), "81.3 4.2e-16");
+/// // the alignment of every reported hit
+/// let ali = res.ali[res.order[0]].as_ref().expect("reported");
+/// assert_eq!((ali.cfrom_emit, ali.cto_emit), (1, 72));
+/// # Ok(())
+/// # }
+/// ```
 pub fn cmsearch(raw: &Cm, c: &Configured, seqs: &[Seq], o: &SearchOpts) -> Result<CmResult> {
     cmsearch_cached(&SearchCache::default(), raw, c, seqs, o)
 }
 
-/// [`cmsearch`], keeping what it sets up for the model in `cache` (one per configured model)
-/// from one call to the next.
+/// [`cmsearch`], keeping what it sets up for the model in `cache` from one call to the next.
+///
+/// The results are those of [`cmsearch`]. Use one [`SearchCache`] per configured model: a
+/// search of many short sequences one at a time with one model (as cmscan's) then sets the
+/// model up once.
+///
+/// # Errors
+///
+/// As [`cmsearch`].
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::Alphabet;
+/// use mmhm::cm::search::{SearchCache, SearchOpts, Strategy, cmsearch_cached};
+/// use mmhm::cm::{config::configure, read_cms};
+/// use mmhm::seqfile::read_fasta;
+///
+/// # fn main() -> mmhm::Result<()> {
+/// # let (cm_path, fa_path) = ("tests/data/cm/tRNA5.c.cm", "tests/data/cm/targets.fa");
+/// let cm = read_cms(cm_path)?.remove(0);
+/// let opts = SearchOpts { strategy: Strategy::Default, ..SearchOpts::default() };
+/// let c = configure(&cm, opts.mode, None)?;
+/// let cache = SearchCache::default();
+/// // each sequence searched on its own, the model set up once
+/// let mut with_hits = Vec::new();
+/// for sq in &read_fasta(fa_path, Alphabet::Rna)?[..10] {
+///     let res = cmsearch_cached(&cache, &cm, &c, std::slice::from_ref(sq), &opts)?;
+///     if res.nreported > 0 {
+///         with_hits.push(sq.name.clone());
+///     }
+/// }
+/// assert!(with_hits.iter().any(|n| n == "mrum-tRNA.1"));
+/// # Ok(())
+/// # }
+/// ```
 pub fn cmsearch_cached(
     cache: &SearchCache,
     raw: &Cm,
@@ -1330,9 +1505,14 @@ pub fn cmsearch_cached(
 /// How [`cmsearch_stream`] reads its target: segments of `seg_windows` windows (of
 /// [`WINDOW`] new residues; a segment may hold many short sequences), up to `in_flight` of
 /// them searched at once while the next is read.
+///
+/// The results do not depend on these settings; memory use and speed do. Make one with
+/// [`StreamOpts::for_threads`].
 #[derive(Clone, Copy, Debug)]
 pub struct StreamOpts {
+    /// Windows per segment (at least 1 is used).
     pub seg_windows: usize,
+    /// Segments searched at once while the next is read (at least 1 is used).
     pub in_flight: usize,
 }
 
@@ -1356,12 +1536,16 @@ impl StreamOpts {
 /// for every 150; one for every window took snR75 x 166 Mb in 2 kb pieces from 3.6 to 7.8 s).
 const WORK_RESIDUES: usize = 3 * WINDOW;
 
-/// What [`cmsearch_stream`] found.
+/// What [`cmsearch_stream`] found: the search's result and the target sequences its hits
+/// are on.
 pub struct Streamed {
+    /// The result, as [`cmsearch`] gives it for the whole target, except that each hit's
+    /// [`CmHit::seq`] indexes `seqs`.
     pub res: CmResult,
     /// The target sequences that have hits, which `res.hits[i].seq` indexes: names and
     /// descriptions, without their residues, and their lengths in `lens`.
     pub seqs: Vec<Seq>,
+    /// Length in residues of each sequence in `seqs`.
     pub lens: Vec<usize>,
 }
 
@@ -1424,13 +1608,50 @@ impl Drop for Done<'_> {
 
 /// [`cmsearch_cached`] on a target read from `stream` a segment at a time, as cmsearch reads
 /// its target in windows (`esl_sqio_ReadWindow()`), so that it is never held whole: the same
-/// results, with the sequences of the hits ([`Streamed::seqs`]). `nres` is the target's size
-/// in residues from a first pass over it ([`FastaStream::count`]), which the search space
-/// needs before any search (`dbsize_and_seq_lengths()`); a target that then reads differently
-/// is an error. Each window and strand is a task on the current rayon pool, started as soon
-/// as its segment is read; the calling thread reads, and waits while `so.in_flight` segments
-/// are searched (best not one of the pool's threads, which then runs the pool's tasks while
-/// it waits). `progress` is called with [`FastaStream::text_read`] as segments are read.
+/// results, with the sequences of the hits ([`Streamed::seqs`]).
+///
+/// `nres` is the target's size in residues from a first pass over it
+/// ([`FastaStream::count`]), which the search space needs before any search
+/// (`dbsize_and_seq_lengths()`). Each window and strand is a task on the current rayon pool,
+/// started as soon as its segment is read; the calling thread reads, and waits while
+/// `so.in_flight` segments are searched (best not one of the pool's threads, which then runs
+/// the pool's tasks while it waits). Memory use is a few segments of the target and one work
+/// space per thread. `progress` is called with [`FastaStream::text_read`] as segments are
+/// read.
+///
+/// # Errors
+///
+/// As [`cmsearch`]; and the errors of reading `stream` ([`Error::Io`], or the FASTA errors
+/// of [`crate::seqfile::parse_fasta`]), which are reported before an error of the search;
+/// and [`Error::Input`] if the target holds another number of residues than `nres` (the
+/// file changed between the two passes).
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::Alphabet;
+/// use mmhm::cm::search::{SearchCache, SearchOpts, StreamOpts, Strategy, cmsearch_stream};
+/// use mmhm::cm::{config::configure, read_cms};
+/// use mmhm::seqfile::FastaStream;
+///
+/// # fn main() -> mmhm::Result<()> {
+/// # let (cm_path, fa_path) = ("tests/data/cm/tRNA5.c.cm", "tests/data/cm/targets.fa");
+/// let cm = read_cms(cm_path)?.remove(0);
+/// let opts = SearchOpts { strategy: Strategy::Default, ..SearchOpts::default() };
+/// let c = configure(&cm, opts.mode, None)?;
+/// // the first pass counts the residues, the second searches
+/// let (_nseqs, nres) = FastaStream::open(fa_path, Alphabet::Rna)?.count(|_| {})?;
+/// let stream = FastaStream::open(fa_path, Alphabet::Rna)?;
+/// let so = StreamOpts::for_threads(4);
+/// let cache = SearchCache::default();
+/// let found = cmsearch_stream(&cache, &cm, &c, stream, nres, &opts, so, &mut |_| {})?;
+/// let best = &found.res.hits[found.res.order[0]];
+/// assert_eq!(found.seqs[best.seq].name, "trna_flank");
+/// assert_eq!(found.lens[best.seq], 676);
+/// assert_eq!((best.start, best.stop), (301, 373));
+/// # Ok(())
+/// # }
+/// ```
 #[allow(clippy::too_many_arguments)]
 pub fn cmsearch_stream(
     cache: &SearchCache,
