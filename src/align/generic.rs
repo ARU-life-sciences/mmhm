@@ -15,6 +15,9 @@
 //! `1.0`), so the main states are maxima of double products stored as floats, while the special
 //! states use float factors.
 
+// the fallback behind align::trace (its only caller); not API
+#![doc(hidden)]
+
 use crate::cm::gdp::{GMatrix, g_backward, g_forward, gx};
 use crate::profile::{Profile, ts, xs};
 use crate::trace::{St, Trace};

@@ -1,4 +1,8 @@
 //! `p7_hmmfile_WriteASCII` in HMMER3/f format: a model as hmmbuild 3.4 saves it.
+//!
+//! [`hmm_ascii`] gives the text of one model; hmmbuild and hmmfetch write it to their output.
+//! A model read with [`crate::HmmReader`] is written as HMMER's `hmmfetch` writes it, which
+//! for a file saved by HMMER 3.4 is the original text.
 
 use std::fmt::Write;
 
@@ -18,8 +22,34 @@ fn prob(out: &mut String, p: f32) {
     }
 }
 
-/// The text of `hmm` in HMMER3/f format, as `p7_hmmfile_WriteASCII` writes it. Errors when
-/// the RF line has a space in a match column (HMMER refuses to write that).
+/// The text of `hmm` in HMMER3/f format, as `p7_hmmfile_WriteASCII` writes it: the header
+/// lines from the model's fields (optional ones only when set), then the probabilities as
+/// `-log` values with 5 decimals, ending with `//` and a newline. Concatenated texts make a
+/// multi-model file.
+///
+/// # Errors
+///
+/// HMMER's "input alignment contains an RF line with spaces" when the RF line has a space in a
+/// match column (HMMER refuses to write that).
+///
+/// # Panics
+///
+/// If the model's parameter or annotation vectors are shorter than its length `m` needs
+/// (as [`crate::Hmm`] describes them).
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::HmmReader;
+/// use mmhm::build::write::hmm_ascii;
+///
+/// # let path = "tests/data/fetch/mixed_abc.hmm";
+/// let text = std::fs::read_to_string(path).unwrap(); // written by HMMER 3.4
+/// let hmm = HmmReader::new(text.as_bytes()).read().unwrap().unwrap();
+/// let out = hmm_ascii(&hmm).unwrap();
+/// assert!(out.starts_with("HMMER3/f [3.4 | Aug 2023]\nNAME  XYPPX\n"));
+/// assert!(text.starts_with(&out)); // the first model, byte for byte
+/// ```
 pub fn hmm_ascii(hmm: &Hmm) -> Result<String, String> {
     let abc = hmm.alphabet;
     let k = abc.k();

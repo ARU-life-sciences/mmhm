@@ -9,6 +9,9 @@
 //! [`crate::dp::optacc::decoding_optacc`] with plain products (the fill itself only adds,
 //! compares and masks); the traceback is the search programs' own.
 
+// kernels behind align::trace (their only caller outside this module's tests); not API
+#![doc(hidden)]
+
 use crate::dp::f4::F4;
 use crate::dp::fwdback::{DpRange, FMatrix, odds_in, row_mut, rows2, trans, tvec, xc};
 use crate::oprofile::{OProfile, nqf, ots, oxs};

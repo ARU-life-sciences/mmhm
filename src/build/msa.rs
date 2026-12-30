@@ -3,24 +3,54 @@
 //! guessing, its line rules (`\n` or `\r\n` ends a line) and its error messages.
 //!
 //! Other formats Easel reads (A2M, Clustal, PHYLIP, SELEX, PSI-BLAST) are refused with a message.
+//!
+//! [`MsaFile`] opens a file ([`MsaFile::open`]) or bytes in memory ([`MsaFile::from_bytes`]);
+//! [`MsaFile::read`] returns its alignments one by one as [`Msa`]s, which
+//! [`Builder::build`](super::Builder::build) turns into models.
+//!
+//! # Examples
+//!
+//! ```
+//! use mmhm::Alphabet;
+//! use mmhm::build::msa::{Format, MsaFile};
+//!
+//! let afa = b">seq1 first\nAC-GT\n>seq2\nACGGT\n".to_vec();
+//! let mut afp = MsaFile::from_bytes(afa, None, None, Some(Alphabet::Dna)).unwrap();
+//! assert_eq!(afp.format, Format::Afa);
+//! let msa = afp.read().unwrap().expect("one alignment");
+//! assert_eq!((msa.nseq(), msa.alen), (2, 5));
+//! assert_eq!(msa.sqname, ["seq1", "seq2"]);
+//! assert!(afp.read().unwrap().is_none());
+//! ```
 
 use std::collections::HashMap;
 use std::io::Read;
 
 use crate::alphabet::{Alphabet, IGNORED, ILLEGAL, SENTINEL};
 
-/// Alignment file formats (`eslMSAFILE_*`); only some are read.
+/// Alignment file formats (`eslMSAFILE_*`). Only [`Format::Stockholm`], [`Format::Pfam`] and
+/// [`Format::Afa`] are read; the others are named so that the messages can name them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
+    /// Stockholm 1.0 (Pfam and Rfam alignments), read.
     Stockholm,
+    /// Pfam: Stockholm with each sequence on one line, read as Stockholm.
     Pfam,
+    /// Aligned FASTA, read.
     Afa,
+    /// UCSC A2M, not read.
     A2m,
+    /// Clustal, not read.
     Clustal,
+    /// Clustal-like (a `multiple sequence alignment` header line), not read.
     ClustalLike,
+    /// Interleaved PHYLIP, not read.
     Phylip,
+    /// Sequential PHYLIP, not read.
     Phylips,
+    /// SELEX, not read.
     Selex,
+    /// PSI-BLAST, not read.
     Psiblast,
 }
 
@@ -64,34 +94,61 @@ impl Format {
     }
 }
 
-/// Indices of [`Msa::cutoff`] (`eslMSA_GA1` ..).
+/// Indices of [`Msa::cutoff`] (`eslMSA_GA1` ..): the Pfam cutoffs, in bits.
 pub mod cut {
+    /// `#=GF GA`'s first value: the gathering threshold for sequence scores.
     pub const GA1: usize = 0;
+    /// `#=GF GA`'s second value: the gathering threshold for domain scores.
     pub const GA2: usize = 1;
+    /// `#=GF TC`'s first value: the trusted cutoff for sequence scores.
     pub const TC1: usize = 2;
+    /// `#=GF TC`'s second value: the trusted cutoff for domain scores.
     pub const TC2: usize = 3;
+    /// `#=GF NC`'s first value: the noise cutoff for sequence scores.
     pub const NC1: usize = 4;
+    /// `#=GF NC`'s second value: the noise cutoff for domain scores.
     pub const NC2: usize = 5;
 }
 
 /// A digital alignment (`ESL_MSA` in digital mode, with what hmmbuild uses of it).
+///
+/// [`MsaFile::read`] makes one; the fields are public so that callers can inspect or adjust it
+/// before [`Builder::build`](super::Builder::build). They must stay consistent: `sqname`, `ax`
+/// and `wgt` have one entry per sequence, every `ax` row is `alen + 2` codes long, and the
+/// annotation lines are `alen` bytes long. The functions that take an `Msa` index these fields
+/// and panic where they are not.
 #[derive(Clone, Debug)]
 pub struct Msa {
+    /// The alphabet of the digital codes in `ax`.
     pub abc: Alphabet,
+    /// The alignment's name (`#=GF ID`); `None` if the file gives none, as aligned FASTA never
+    /// does.
     pub name: Option<String>,
+    /// The alignment's description (`#=GF DE`).
     pub desc: Option<String>,
+    /// The alignment's accession (`#=GF AC`).
     pub acc: Option<String>,
+    /// The sequence names, in file order.
     pub sqname: Vec<String>,
     /// Aligned digital sequences, each `alen + 2` codes with a sentinel at both ends, so that
     /// columns are 1-based as in Easel.
     pub ax: Vec<Vec<u8>>,
-    /// Relative weights; -1 until set.
+    /// Relative sequence weights, one per sequence. [`MsaFile::read`] sets them to 1.0 unless
+    /// the file gives `#=GS WT` weights ([`Msa::has_wgts`]); a Stockholm file that weights some
+    /// sequences must weight all. [`Builder::build`](super::Builder::build) replaces them as
+    /// [`BuildOpts::wgt`](super::BuildOpts::wgt) says.
     pub wgt: Vec<f64>,
+    /// The number of columns.
     pub alen: usize,
-    /// `#=GC RF`, `#=GC MM`, `#=GC SS_cons`, `#=GC SA_cons` (0-based text, `alen` long).
+    /// `#=GC RF`, the reference annotation (0-based text, `alen` long).
     pub rf: Option<Vec<u8>>,
+    /// `#=GC MM`, the model mask (0-based text, `alen` long). hmmbuild refuses alignments with
+    /// one.
     pub mm: Option<Vec<u8>>,
+    /// `#=GC SS_cons`, the consensus secondary structure (0-based text, `alen` long); it becomes
+    /// the model's CS line.
     pub ss_cons: Option<Vec<u8>>,
+    /// `#=GC SA_cons`, the consensus surface accessibility (0-based text, `alen` long).
     pub sa_cons: Option<Vec<u8>>,
     /// Pfam cutoffs from `#=GF GA/TC/NC` (index [`cut`]).
     pub cutoff: [Option<f32>; 6],
@@ -119,6 +176,7 @@ impl Msa {
         }
     }
 
+    /// The number of sequences.
     pub fn nseq(&self) -> usize {
         self.sqname.len()
     }
@@ -146,6 +204,10 @@ impl Msa {
     }
 
     /// `esl_abc_dsqrlen` of sequence `i`: its residues, canonical or degenerate.
+    ///
+    /// # Panics
+    ///
+    /// If `i` is not below [`Msa::nseq`].
     pub fn rlen(&self, i: usize) -> usize {
         self.ax[i][1..=self.alen]
             .iter()
@@ -181,8 +243,13 @@ impl Msa {
 }
 
 /// An alignment file open for reading, held in memory.
+///
+/// [`MsaFile::read`] returns its alignments one by one, so a Stockholm file can hold several.
 pub struct MsaFile {
+    /// The file's format, given to [`MsaFile::open`] or guessed. It is always one that is read
+    /// (Stockholm, Pfam or aligned FASTA).
     pub format: Format,
+    /// The alphabet the sequences are read in, given to [`MsaFile::open`] or guessed.
     pub abc: Alphabet,
     /// The file name as given (`None` for stdin), for model names and messages.
     pub filename: Option<String>,
@@ -197,6 +264,8 @@ pub struct MsaFile {
 /// `esl_msafile_OpenFailure` / `esl_msafile_ReadFailure` print it.
 #[derive(Debug)]
 pub struct MsaError {
+    /// The message, several lines: what failed, the reason, and for parse errors the file and
+    /// line, as in `Alignment input parse error:\n   missing // terminator after MSA\n ...`.
     pub msg: String,
 }
 
@@ -298,6 +367,8 @@ fn mem_is_real(p: &[u8]) -> bool {
 }
 
 /// C's `strtod` on a token: the longest prefix that parses as a decimal number (0 if none).
+// public by accident: only this module's Stockholm parser uses it; not API
+#[doc(hidden)]
 pub fn strtod(p: &[u8]) -> f64 {
     let s = p
         .iter()
@@ -412,8 +483,36 @@ fn guess_alphabet_from_counts(ct: &[i64; 26]) -> Option<Alphabet> {
 }
 
 impl MsaFile {
-    /// `esl_msafile_Open`: reads `path` (`-` for stdin; gzip, BGZF or zstd decompressed), and
-    /// guesses the format (unless `format` is given) and the alphabet (unless `abc` is given).
+    /// Opens the alignment file `path` (`esl_msafile_Open`): `-` reads stdin, and gzip, BGZF
+    /// or zstd input is decompressed. The whole file is read into memory.
+    ///
+    /// The format is guessed unless `format` is given: Stockholm from a `# STOCKHOLM` first
+    /// line (Pfam if the file name ends in `.pfam`), aligned FASTA from a `>` (A2M, which is
+    /// refused, if the name ends in `.a2m`). The alphabet is guessed from the residues unless
+    /// `abc` is given; guessing needs more than 10 residues.
+    ///
+    /// # Errors
+    ///
+    /// An [`MsaError`] with Easel's message when the file is missing or unreadable, its format
+    /// can't be guessed or is one mmhm does not read (A2M, Clustal, PHYLIP, SELEX,
+    /// PSI-BLAST), or its alphabet can't be guessed.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mmhm::Alphabet;
+    /// use mmhm::build::msa::{Format, MsaFile};
+    ///
+    /// # let path = "tests/data/build/globins4.sto";
+    /// let mut afp = MsaFile::open(path, None, None).unwrap();
+    /// assert_eq!((afp.format, afp.abc), (Format::Stockholm, Alphabet::Amino));
+    /// let msa = afp.read().unwrap().unwrap();
+    /// assert_eq!(msa.nseq(), 4);
+    /// assert_eq!(msa.name, None); // no #=GF ID line: hmmbuild names it after the file
+    ///
+    /// let err = MsaFile::open("no/such/file.sto", None, None).err().unwrap();
+    /// assert!(err.msg.starts_with("Alignment input open failed."));
+    /// ```
     pub fn open(
         path: &str,
         format: Option<Format>,
@@ -440,7 +539,28 @@ impl MsaFile {
         Self::from_bytes(data, filename, format, abc)
     }
 
-    /// [`open`](Self::open) on bytes already in memory.
+    /// [`open`](Self::open) on bytes already in memory. `filename`, if any, is used for format
+    /// guessing (its suffix) and in messages; `None` words them as for stdin.
+    ///
+    /// # Errors
+    ///
+    /// As [`open`](Self::open), except for the file errors.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mmhm::Alphabet;
+    /// use mmhm::build::msa::MsaFile;
+    ///
+    /// let sto = b"# STOCKHOLM 1.0\n#=GF ID x\n#=GF GA 25.0 20.0\na AC-GT\nb ACGGT\n//\n".to_vec();
+    /// let mut afp = MsaFile::from_bytes(sto, None, None, Some(Alphabet::Dna)).unwrap();
+    /// let msa = afp.read().unwrap().unwrap();
+    /// assert_eq!(msa.name.as_deref(), Some("x"));
+    /// assert_eq!(msa.cutoff[mmhm::build::msa::cut::GA1], Some(25.0));
+    ///
+    /// // too few residues to guess the alphabet
+    /// assert!(MsaFile::from_bytes(b">a\nACGT\n".to_vec(), None, None, None).is_err());
+    /// ```
     pub fn from_bytes(
         data: Vec<u8>,
         filename: Option<String>,
@@ -519,6 +639,19 @@ impl MsaFile {
     }
 
     /// `esl_msafile_Read`: the next alignment, or `None` at the end of the file.
+    ///
+    /// Weights are 1.0 unless the file gives `#=GS WT` lines ([`Msa::wgt`]). An aligned FASTA
+    /// file holds one alignment; a Stockholm file holds any number, each ending with `//`.
+    ///
+    /// # Errors
+    ///
+    /// An [`MsaError`] with Easel's parse error message and the line number, for example a
+    /// missing Stockholm header or `//`, blocks with different sequences or lengths, sequences
+    /// of different lengths in aligned FASTA, or a character that is not in the alphabet.
+    ///
+    /// # Panics
+    ///
+    /// If [`MsaFile::format`] was changed after opening to a format that is not read.
     pub fn read(&mut self) -> Result<Option<Msa>, MsaError> {
         match self.format {
             Format::Stockholm | Format::Pfam => self.read_stockholm(),

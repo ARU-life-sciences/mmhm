@@ -1,23 +1,43 @@
 //! Easel's alignment writers (`esl_msafile_*.c`, Easel 0.49) for a text-mode alignment: all ten
 //! output formats `hmmalign --outformat` takes, byte for byte.
+//!
+//! [`write`](fn@write) writes a [`TextMsa`] (from [`super::msa::build`]) in a [`Format`];
+//! [`Format::from_name`] parses `--outformat`'s names.
 
 use std::collections::HashSet;
 use std::io::{self, Write};
 
 use super::msa::TextMsa;
 
-/// `eslMSAFILE_*` output formats.
+/// `eslMSAFILE_*` output formats: the ten `hmmalign --outformat` takes.
+///
+/// Only Stockholm and Pfam carry the posterior probability lines (`#=GR PP`, `#=GC PP_cons`)
+/// and the `#=GC RF` and `MM` lines; SELEX has RF and MM lines but no posteriors; A2M and
+/// PSI-BLAST use the RF line to tell match from insert columns; the others hold the rows
+/// only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
+    /// Stockholm 1.0 in blocks of 200 columns (hmmalign's default).
     Stockholm,
+    /// Pfam: Stockholm with each sequence on one line.
     Pfam,
+    /// UCSC A2M: match columns upper case or `-`, insert residues lower case, insert gaps
+    /// dropped; 60 columns per line.
     A2m,
+    /// PSI-BLAST's alignment input: blocks of 60 columns, `-` for every gap.
     Psiblast,
+    /// SELEX: blocks of 60 columns with `#=RF` (and `#=MM`) lines.
     Selex,
+    /// Aligned FASTA, 60 columns per line.
     Afa,
+    /// Clustal, with the `CLUSTAL 2.1 multiple sequence alignment` header and a `*`
+    /// conservation line.
     Clustal,
+    /// Clustal layout with Easel's `EASEL (0.49) multiple sequence alignment` header.
     ClustalLike,
+    /// Interleaved PHYLIP, names cut to 10 characters.
     Phylip,
+    /// Sequential PHYLIP, names cut to 10 characters.
     Phylips,
 }
 
@@ -48,6 +68,44 @@ impl Format {
 
 /// `esl_msafile_Write`. `comment` (a whole line, with its newline) goes after the first line
 /// of a Stockholm or Pfam file.
+///
+/// The other formats have no place for a comment, and ignore `comment`. Sequence names that
+/// are not unique get a `<seq#>|` prefix in Stockholm and Pfam, as Easel writes them.
+///
+/// # Errors
+///
+/// The first I/O error from `w`.
+///
+/// # Panics
+///
+/// If `msa`'s fields are inconsistent (see [`TextMsa`]): fewer `descs`, `aseq` or `pp` rows
+/// than `names`, or an `rf` line shorter than `alen`.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::align::msa::TextMsa;
+/// use mmhm::align::write::{Format, write};
+///
+/// let msa = TextMsa {
+///     names: vec!["s1".into(), "s2".into()],
+///     descs: vec![None, Some("second".into())],
+///     aseq: vec![b"AC-GT".to_vec(), b"ACgGT".to_vec()],
+///     pp: vec![b"99.99".to_vec(), b"99999".to_vec()],
+///     pp_cons: b"99.99".to_vec(),
+///     rf: b"xx.xx".to_vec(),
+///     mm: None,
+///     alen: 5,
+/// };
+/// let mut out = Vec::new();
+/// write(&mut out, &msa, Format::Afa, None).unwrap();
+/// assert_eq!(out, b">s1\nAC-GT\n>s2 second\nACgGT\n");
+///
+/// let fmt = Format::from_name("stockholm").unwrap();
+/// let mut out = Vec::new();
+/// write(&mut out, &msa, fmt, Some("# a comment\n")).unwrap();
+/// assert!(out.starts_with(b"# STOCKHOLM 1.0\n# a comment\n\n#=GS s2 DE second\n"));
+/// ```
 pub fn write(
     w: &mut dyn Write,
     msa: &TextMsa,
