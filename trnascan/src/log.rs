@@ -24,10 +24,12 @@ impl Default for Log {
     }
 }
 
-/// Perl's scalar `localtime`, as "Tue Dec 29 10:00:00 2026".
+/// Perl's scalar `localtime`, as "Tue Dec 29 10:00:00 2026": English names whatever the
+/// locale, as Perl's are, so `date` runs in the C locale.
 pub fn localtime() -> B {
     let out = std::process::Command::new("date")
         .arg("+%a %b %e %H:%M:%S %Y")
+        .env("LC_ALL", "C")
         .output();
     match out {
         Ok(o) => {
