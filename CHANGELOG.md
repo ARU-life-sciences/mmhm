@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 (Seidlitzia)
 
 - New subcommand `hmmbuild`: HMMER 3.4's hmmbuild for Stockholm (multi-alignment, Pfam) and
   aligned FASTA input, with HMMER's construction, weighting (`--wpb`, `--wnone`, `--wgiven`),
@@ -73,6 +73,7 @@
   kernels, DP matrices, band and truncation machinery, pipeline plumbing) are hidden from the
   docs; nothing was made private, so 0.1.x code still builds. `MsaError`, `BuildError` and
   `AlignError` implement `std::error::Error`.
+- Compressed input is read with mmft 0.10.0 (what is read does not change).
 
 ## 0.1.4 (Euryops)
 

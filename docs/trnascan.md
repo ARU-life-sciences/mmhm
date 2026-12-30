@@ -35,7 +35,7 @@ for tools that run HMMER's programs by name. mmhm doesn't add a command to make 
 - `cmsearch ARGS` runs as `mmhm cmsearch ARGS`: the same options, output and exit codes. Any
   other name (`mmhm`, a renamed binary) leaves mmhm as it is.
 - tRNAscan-SE checks its Infernal with `cmsearch -h | grep INFERNAL` against `INFERNAL
-  1.1.(\d+) `; mmhm's help starts with `# mmhm 0.1.4, reimplementing INFERNAL 1.1.5 (Sep 2023)`,
+  1.1.(\d+) `; mmhm's help starts with `# mmhm 0.1.5, reimplementing INFERNAL 1.1.5 (Sep 2023)`,
   which passes.
 - Help and errors name `mmhm cmsearch`; the trailer of `--tblout` names the program as it was
   run (the link's path), as Infernal's does.
