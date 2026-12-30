@@ -55,6 +55,14 @@
   22-31% faster (1,000 Pfam seed alignments: 43.4 to 30.8 s on one thread; HMMER 117.7 s), and
   hmmsearch with long models 17-22%. hmmbuild's calibration scores its Forward samples 32 at a
   time, which costs `--dna` 10 MB more.
+- mmhm-trnascan (`trnascan/`): tRNAscan-SE 2.0.12 ported to Rust, its Infernal searches run
+  in-process on mmhm. It is a separate GPL-3.0-or-later crate, not published, and not in mmhm's
+  package or binaries. In every Infernal-based mode its output files, messages and exit codes
+  are tRNAscan-SE's byte for byte: 0 of 2,498 files differ in 295 corpus runs, at 1 and at 4
+  threads. At 4 threads it is 2.2 to 3.3 times as fast as tRNAscan-SE on Infernal 1.1.5 on
+  bacterial, archaeal and eukaryotic inputs (1.3 times on a plant mitogenome). It is also
+  tRNAscan-SE's two high-confidence filters (837 of 837 runs identical). The legacy `-L`, `-C`,
+  `-t` and `-e` searches are refused.
 
 ## 0.1.4 (Euryops)
 

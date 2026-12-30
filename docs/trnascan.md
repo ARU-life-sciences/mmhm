@@ -4,7 +4,8 @@ tRNAscan-SE 2 runs Infernal's `cmsearch` and `cmscan` from the directory that th
 `infernal_dir` line of its configuration file names. mmhm run under the name of one of its
 subcommands (through a link named `cmsearch` or `cmscan`) is that program, so a directory of two
 links to mmhm, named in a copy of the configuration file, runs every tRNAscan-SE search on mmhm.
-Nothing in the tRNAscan-SE install changes.
+Nothing in the tRNAscan-SE install changes. [`trnascan/`](../trnascan/README.md) has a Rust
+port of tRNAscan-SE itself (mmhm-trnascan), which needs neither Perl nor links.
 
 ## Set up
 

@@ -152,6 +152,8 @@ and hmmalign's alignments match in all 210 cases compared, in every output forma
   `MMHM_PORTABLE=1 cargo build` builds only those on x86_64.
 - [`docs/trnascan.md`](docs/trnascan.md): running tRNAscan-SE on mmhm through links;
   [`dev/trnascan/`](dev/trnascan/) has the checks.
+- [`trnascan/`](trnascan/README.md): mmhm-trnascan, tRNAscan-SE 2.0.12 ported to Rust on mmhm,
+  with tRNAscan-SE's output byte for byte and no Perl or links.
 - [`docs/scope.md`](docs/scope.md) and [`docs/design.md`](docs/design.md): scope, the
   compatibility contract, and how results are kept bit-identical.
 
@@ -177,3 +179,4 @@ three-clause licensed; their licences are in [`LICENSE-HMMER`](LICENSE-HMMER), w
 every copy of mmhm's source and binaries. The covariance-model code (`src/cm/`) reimplements parts
 of [Infernal 1.1.5](http://eddylab.org/infernal/) (Eric P. Nawrocki, Sean R. Eddy and others), also
 BSD three-clause licensed; its licence is in [`LICENSE-INFERNAL`](LICENSE-INFERNAL).
+mmhm-trnascan (`trnascan/`), a port of tRNAscan-SE, is GPL-3.0-or-later and is not part of mmhm.

@@ -1,6 +1,7 @@
 # The test suite on Linux x86_64 (with and without the x86 vector code) and on macOS (Apple
 # silicon and Intel). The golden tests compare whole tables with HMMER 3.4's, so a pass on a Mac
-# runner means byte-identical output there.
+# runner means byte-identical output there. mmhm-trnascan's tests run too; its golden runs need a
+# tRNAscan-SE installation (MMHM_TRNASCAN_INSTALL) and return at once here.
 name: test
 
 on:
@@ -29,3 +30,6 @@ jobs:
         run: |
           if [ -n "${{ matrix.portable }}" ]; then export MMHM_PORTABLE=1; fi
           cargo test --locked --no-fail-fast
+      - name: cargo test -p mmhm-trnascan
+        shell: bash
+        run: cargo test --locked --no-fail-fast -p mmhm-trnascan
