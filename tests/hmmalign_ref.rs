@@ -65,7 +65,12 @@ fn mmhm(dir: &Path, args: &[&str], stdin: Option<&[u8]>) -> Output {
         Some(input) => {
             c.stdin(Stdio::piped());
             let mut child = c.spawn().unwrap();
-            child.stdin.take().unwrap().write_all(input).unwrap();
+            // a run that refuses its arguments exits without reading stdin, and the write may
+            // then meet a closed pipe (timing-dependent; seen once on CI): that is not an error
+            match child.stdin.take().unwrap().write_all(input) {
+                Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
+                r => r.unwrap(),
+            }
             child.wait_with_output().unwrap()
         }
         None => c.stdin(Stdio::null()).output().unwrap(),
