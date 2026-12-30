@@ -61,14 +61,18 @@ it this way. tRNAscan-SE runs on two such links ([`docs/trnascan.md`](docs/trnas
 
 ### Library
 
-The crate's library holds the searches' parts: model and sequence readers, profiles and the filter
-pipeline. There is no single search function. API docs: [docs.rs/mmhm](https://docs.rs/mmhm).
+The library has a search function per program, the readers, and writers for every table and
+report. API docs, with a guide and a cookbook: [docs.rs/mmhm](https://docs.rs/mmhm).
 
 ```rust
+use mmhm::pipeline::{Options, search::search};
+
 fn main() -> mmhm::Result<()> {
-    let models = mmhm::HmmReader::open("Pfam-A.hmm")?.read_all()?;
-    for m in &models {
-        println!("{}\t{} match states", m.name, m.m);
+    let hmm = mmhm::HmmReader::open("globins4.hmm")?.read()?.expect("a model");
+    let seqs = mmhm::seqfile::read_fasta("globins45.fa", hmm.alphabet)?;
+    let res = search(&hmm, &seqs, &Options::default())?;
+    for hit in &res.hits.hits {
+        println!("{}\t{:.1} bits", hit.name, hit.score);
     }
     Ok(())
 }

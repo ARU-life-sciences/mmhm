@@ -1,7 +1,8 @@
 # The test suite on Linux x86_64 (with and without the x86 vector code) and on macOS (Apple
 # silicon and Intel). The golden tests compare whole tables with HMMER 3.4's, so a pass on a Mac
 # runner means byte-identical output there. mmhm-trnascan's tests run too; its golden runs need a
-# tRNAscan-SE installation (MMHM_TRNASCAN_INSTALL) and return at once here.
+# tRNAscan-SE installation (MMHM_TRNASCAN_INSTALL) and return at once here. The docs job builds
+# the library's API docs with warnings as errors.
 name: test
 
 on:
@@ -33,3 +34,17 @@ jobs:
       - name: cargo test -p mmhm-trnascan
         shell: bash
         run: cargo test --locked --no-fail-fast -p mmhm-trnascan
+
+  # The library's API docs as docs.rs builds them, with warnings as errors: a public item
+  # without docs (missing_docs) or a broken link fails. The doctests run in cargo test above.
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo doc
+        run: cargo doc --locked --no-deps --lib --no-default-features
+        env:
+          RUSTDOCFLAGS: -D warnings

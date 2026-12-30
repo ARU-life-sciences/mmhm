@@ -38,6 +38,10 @@ default = ["cli"]
 # the mmhm command (the library needs none of this)
 cli = ["dep:clap", "dep:mm-io"]
 
+[package.metadata.docs.rs]
+# the library's docs; the command (feature cli) adds nothing to them
+no-default-features = true
+
 [[bin]]
 name = "mmhm"
 path = "src/main.rs"
