@@ -91,6 +91,136 @@
 //!   `std::result::Result<T, Error>`.
 //! - **Panics** are bugs, except where an item's `# Panics` section says otherwise.
 //!
+//! # Cookbook
+//!
+//! The examples read small files from the repository's `tests/data`; each runs in well under
+//! a second.
+//!
+//! ## Read every model in a file
+//!
+//! [`HmmReader`] reads HMMER3 text files, `HMMER3/a` to `HMMER3/f`, one model at a time.
+//!
+//! ```
+//! use mmhm::{Alphabet, HmmReader};
+//!
+//! # let path = "tests/data/models/mixed_protein.hmm";
+//! let mut names = Vec::new();
+//! for hmm in HmmReader::open(path)? {
+//!     let hmm = hmm?;
+//!     assert_eq!(hmm.alphabet, Alphabet::Amino);
+//!     names.push((hmm.name, hmm.m));
+//! }
+//! assert_eq!(names.len(), 8);
+//! assert_eq!(names[0], ("globins4".to_string(), 149));
+//! # Ok::<(), mmhm::Error>(())
+//! ```
+//!
+//! ## Read sequences
+//!
+//! [`seqfile::read_fasta`] parses FASTA as HMMER's sequence reader (Easel) does, plain, gzip,
+//! BGZF or zstd, into digital sequences; [`seqfile::FastaStream`] reads a file in pieces
+//! instead, for genomes that should not be held in memory at once.
+//!
+//! ```
+//! use mmhm::{Alphabet, seqfile};
+//!
+//! # let path = "tests/data/seqs/globins45.fa";
+//! let seqs = seqfile::read_fasta(path, Alphabet::Amino)?;
+//! assert_eq!(seqs.len(), 45);
+//! assert_eq!(seqs[0].name, "MYG_ESCGI");
+//! // residues are codes in the alphabet's order: V L S ...
+//! assert_eq!(&seqs[0].dsq[..3], &[17, 9, 15]);
+//! assert_eq!(Alphabet::Amino.symbols()[seqs[0].dsq[0] as usize], b'V');
+//! # Ok::<(), mmhm::Error>(())
+//! ```
+//!
+//! ## Score one sequence with one model
+//!
+//! Below the searches are HMMER's building blocks: a model is configured into a
+//! [`Profile`], then an [`OProfile`] for the DP kernels in [`dp`]. This is one sequence's
+//! Forward score before the null2 correction, which is hmmsearch's score plus its bias column.
+//!
+//! ```
+//! use mmhm::dp::fwdback::{FMatrix, forward};
+//! use mmhm::{Bg, HmmReader, Mode, OProfile, Profile, seqfile};
+//!
+//! # let (hmm_path, fasta) = ("tests/data/models/globins4.hmm", "tests/data/seqs/globins45.fa");
+//! let hmm = HmmReader::open(hmm_path)?.read()?.expect("a model");
+//! let seq = &seqfile::read_fasta(fasta, hmm.alphabet)?[0]; // MYG_ESCGI
+//! let mut bg = Bg::new(hmm.alphabet);
+//! let gm = Profile::config(&hmm, &bg, 100, Mode::Local);
+//! let mut om = OProfile::convert(&gm);
+//! let l = seq.dsq.len();
+//! bg.set_length(l);
+//! om.reconfig_length(l);
+//! let fwd = forward(&om, &seq.dsq, &mut FMatrix::new(), false).expect("in range");
+//! let bits = (fwd - bg.null_one(l)) / std::f32::consts::LN_2;
+//! // hmmsearch: score 215.6 plus bias 2.9
+//! assert!((bits - 218.5).abs() < 0.1);
+//! # Ok::<(), mmhm::Error>(())
+//! ```
+//!
+//! ## Build a model and align sequences to it
+//!
+//! hmmbuild and hmmalign: a model from a Stockholm alignment, with hmmbuild's defaults and
+//! calibration, written as HMMER 3 text; then three sequences aligned to it. The model's
+//! statistics and the alignment are those of HMMER 3.4's programs on the same input.
+//!
+//! ```
+//! use mmhm::align::msa::{self, Row};
+//! use mmhm::align::write::{self, Format};
+//! use mmhm::align::{self, Work};
+//! use mmhm::build::msa::MsaFile;
+//! use mmhm::build::{BuildOpts, Builder, write::hmm_ascii};
+//! use mmhm::{Alphabet, Bg, Mode, OProfile, Profile, seqfile};
+//!
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! // hmmbuild --dna
+//! let sto = b"# STOCKHOLM 1.0\n#=GF ID tiny\n\
+//!     seq1 ACGTACGTACGTAC\nseq2 ACGTTCGTACG-AC\nseq3 ACGAACGTAC-TAC\nseq4 ACGTACCTACGTAC\n//\n";
+//! let mut afp = MsaFile::from_bytes(sto.to_vec(), None, None, Some(Alphabet::Dna))?;
+//! let mut msa = afp.read()?.expect("one alignment");
+//! let mut builder = Builder::new(afp.abc, &BuildOpts::default());
+//! let hmm = builder.build(&mut msa, "Wed Dec 30 12:00:00 2026")?;
+//! let text = hmm_ascii(&hmm)?;
+//! assert!(text.starts_with("HMMER3/f [3.4 | Aug 2023]\nNAME  tiny\nLENG  14\nMAXL  75\n"));
+//! assert!(text.contains("\nSTATS LOCAL MSV       -6.8516  0.79052\n"));
+//!
+//! // hmmalign
+//! let fasta = b">s1\nACGTACGTACGTAC\n>s2 second sequence\nACGTACTTTGTACGTAC\n>s3\nCGTACGTAC\n";
+//! let seqs = seqfile::parse_fasta(fasta, hmm.alphabet)?;
+//! let bg = Bg::new(hmm.alphabet);
+//! let gm = Profile::config(&hmm, &bg, seqs[0].dsq.len(), Mode::UniLocal);
+//! let mut om = OProfile::convert(&gm);
+//! let mut work = Work::new();
+//! let mut traces = Vec::new();
+//! for s in &seqs {
+//!     traces.push(align::trace(&gm, &mut om, &s.dsq, &mut work)?.0);
+//! }
+//! let rows: Vec<Row> =
+//!     seqs.iter().map(|s| Row { name: &s.name, desc: &s.desc, dsq: &s.dsq }).collect();
+//! let ali = msa::build(&rows, &traces, hmm.m, hmm.alphabet, hmm.mm.as_deref(), false);
+//! let mut out = Vec::new();
+//! write::write(&mut out, &ali, Format::Stockholm, None)?;
+//! let want = [
+//!     "# STOCKHOLM 1.0",
+//!     "",
+//!     "#=GS s2 DE second sequence",
+//!     "",
+//!     "s1           .ACGTAC...GTACGTAC",
+//!     "#=GR s1 PP   .79****...*****997",
+//!     "s2           a-CGTACtttGTACGTAC",
+//!     "#=GR s2 PP   5.6666544467888876",
+//!     "s3           .-----C...GTACGTAC",
+//!     "#=GR s3 PP   ......4...55666554",
+//!     "#=GC PP_cons .778886...77888876",
+//!     "#=GC RF      .xxxxxx...xxxxxxxx",
+//!     "//\n",
+//! ];
+//! assert_eq!(String::from_utf8(out)?, want.join("\n"));
+//! # Ok(()) }
+//! ```
+//!
 //! # Minimum Rust version and stability
 //!
 //! mmhm builds with Rust 1.89 or later. Under 0.x, a minor version (0.2) may change the API;

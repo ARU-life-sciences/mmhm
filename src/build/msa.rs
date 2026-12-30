@@ -275,6 +275,8 @@ impl std::fmt::Display for MsaError {
     }
 }
 
+impl std::error::Error for MsaError {}
+
 /// Iterates over the lines of `data` from `pos` as Easel's buffer does: a line ends at `\n`,
 /// a `\r` just before it is dropped; the last line need not end with a newline.
 fn next_line(data: &[u8], pos: &mut usize) -> Option<(usize, usize)> {

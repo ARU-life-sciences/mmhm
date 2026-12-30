@@ -223,6 +223,8 @@ impl std::fmt::Display for BuildError {
     }
 }
 
+impl std::error::Error for BuildError {}
+
 /// `esl_strchop`: drops trailing whitespace.
 fn chop(s: &str) -> String {
     s.trim_end_matches(|c: char| c.is_ascii_whitespace() || c == '\x0b')

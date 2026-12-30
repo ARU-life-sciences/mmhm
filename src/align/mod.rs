@@ -162,6 +162,14 @@ pub struct AlignError(
     pub String,
 );
 
+impl std::fmt::Display for AlignError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for AlignError {}
+
 /// The dynamic programming matrices [`trace`] works in, kept between calls.
 ///
 /// Use one per thread. The matrices grow to the largest sequence and model aligned (Forward
