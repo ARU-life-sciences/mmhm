@@ -58,7 +58,7 @@
 //! |---|---|---|
 //! | hmmsearch | `mmhm hmmsearch` | [`pipeline::search::search`], or a [`pipeline::search::Searcher`] fed in batches |
 //! | hmmscan | `mmhm hmmscan` | [`pipeline::scan::scan`], or a [`pipeline::scan::ScanDb`] kept for many queries |
-//! | nhmmer | `mmhm nhmmer` | [`pipeline::longtarget::nhmmer`] with [`pipeline::longtarget::LongOptions`] |
+//! | nhmmer | `mmhm nhmmer` | [`pipeline::ltstream::nhmmer_stream`] over a file, or [`pipeline::longtarget::nhmmer`]; both take [`pipeline::longtarget::LongOptions`] |
 //! | nhmmscan | `mmhm nhmmscan` | [`pipeline::nhmmscan::nhmmscan`], or a [`pipeline::nhmmscan::ScanDb`] |
 //! | hmmpress | `mmhm hmmpress` | [`press::press`] writes the cache; [`press::load_models`] reads it |
 //! | hmmbuild | `mmhm hmmbuild` | [`build`] |
@@ -131,6 +131,81 @@
 //! // residues are codes in the alphabet's order: V L S ...
 //! assert_eq!(&seqs[0].dsq[..3], &[17, 9, 15]);
 //! assert_eq!(Alphabet::Amino.symbols()[seqs[0].dsq[0] as usize], b'V');
+//! # Ok::<(), mmhm::Error>(())
+//! ```
+//!
+//! ## Scan a sequence against a database of models (hmmscan)
+//!
+//! [`pipeline::scan::scan`] searches every sequence against every model; the search space `Z`
+//! is the number of models, as in hmmscan. For many queries, keep a
+//! [`pipeline::scan::ScanDb`] instead: it configures each model once, and
+//! [`pipeline::scan::ScanDb::open`] reads the [`press`] cache when there is one.
+//!
+//! ```
+//! use mmhm::HmmReader;
+//! use mmhm::pipeline::{Options, scan::scan};
+//! use mmhm::seqfile::read_fasta;
+//!
+//! # let (db_path, seq_path) = ("tests/data/models/mixed_protein.hmm", "tests/data/seqs/globins45.fa");
+//! let models = HmmReader::open(db_path)?.read_all()?; // 8 models
+//! let seqs = read_fasta(seq_path, models[0].alphabet)?;
+//! let out = scan(&models, &seqs[..1], &Options::default())?; // MYG_ESCGI
+//! let res = &out.results[0];
+//! assert_eq!(res.z, 8.0);
+//! let top = &res.hits.hits[0]; // hits are models here
+//! assert_eq!(top.name, "globins4");
+//! assert_eq!(format!("{:.1e}", top.lnp.exp() * res.z), "1.6e-67");
+//! # Ok::<(), mmhm::Error>(())
+//! ```
+//!
+//! ## Search DNA (nhmmer, nhmmscan)
+//!
+//! nhmmer searches both strands of long targets in overlapping windows.
+//! [`pipeline::ltstream::nhmmer_stream`] reads a FASTA file once for any number of models,
+//! a piece at a time, as `mmhm nhmmer` does with a genome; [`pipeline::longtarget::nhmmer`]
+//! takes sequences already in memory. A hit on the reverse strand has its start after its end.
+//!
+//! ```
+//! use mmhm::HmmReader;
+//! use mmhm::pipeline::longtarget::{LongOptions, evalue};
+//! use mmhm::pipeline::ltstream::nhmmer_stream;
+//!
+//! # let (db_path, target) = ("tests/data/models/MADE1.hmm", "tests/data/seqs/scan_query.fa");
+//! let hmms = HmmReader::open(db_path)?.read_all()?;
+//! let res = nhmmer_stream(&hmms, target, hmms[0].alphabet, &LongOptions::default())?;
+//! let made1 = res.into_iter().next().unwrap()?; // one result per model
+//! assert_eq!(made1.counts.nres, 2 * 119_525); // both strands of 8 sequences
+//! let top = &made1.hits[0];
+//! assert_eq!(top.name, "humanchr1_frag_piece_b_revcomp"); // the target sequence
+//! assert_eq!((top.dcl[0].iali, top.dcl[0].jali), (7611, 7535)); // reverse strand
+//! assert!(top.reported && evalue(top) < 1e-5);
+//! # Ok::<(), mmhm::Error>(())
+//! ```
+//!
+//! nhmmscan's database is a [`pipeline::nhmmscan::ScanDb`], kept for any number of queries;
+//! its example scans part of a DNA sequence against five models.
+//!
+//! ## Keep a model cache (hmmpress)
+//!
+//! [`press::press`] writes `DB.mmhm` next to a model file: the models in a binary form that
+//! loads faster than the text, with the profiles hmmscan searches with. [`press::load_models`]
+//! then reads the cache, and parses the text when the cache is missing or out of date
+//! ([`press::LoadedFrom`] says which).
+//!
+//! ```
+//! use mmhm::press::{self, LoadedFrom};
+//!
+//! let dir = std::env::temp_dir().join(format!("mmhm-doc-guide-press-{}", std::process::id()));
+//! # let _ = std::fs::remove_dir_all(&dir);
+//! std::fs::create_dir_all(&dir)?;
+//! let db = dir.join("globins4.hmm");
+//! std::fs::copy("tests/data/models/globins4.hmm", &db)?;
+//! let db = db.to_str().unwrap();
+//!
+//! press::press(db, false)?;
+//! let (models, from) = press::load_models(db, true)?;
+//! assert_eq!((models[0].name.as_str(), from), ("globins4", LoadedFrom::Cache));
+//! std::fs::remove_dir_all(&dir)?;
 //! # Ok::<(), mmhm::Error>(())
 //! ```
 //!
@@ -293,6 +368,9 @@ pub mod press;
 pub mod profile;
 pub mod rng;
 pub mod seqfile;
+// sampled-ensemble domain definition, used by the searches; public for the binary and
+// tests, not API (the module is hidden in its own file too)
+#[doc(hidden)]
 pub mod spensemble;
 pub mod tblout;
 pub mod tophits;

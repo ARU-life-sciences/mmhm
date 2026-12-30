@@ -66,6 +66,13 @@
   bacterial, archaeal and eukaryotic inputs (1.3 times on a plant mitogenome). It is also
   tRNAscan-SE's two high-confidence filters (837 of 837 runs identical). The legacy `-L`, `-C`,
   `-t` and `-e` searches are refused.
+- The library is documented: a guide and a cookbook on the crate's front page (hmmsearch,
+  hmmscan, nhmmer, nhmmscan, hmmpress, hmmbuild, hmmalign and cmsearch, each a tested example
+  against HMMER's or Infernal's output), and every public item, with `# Errors` and `# Panics`
+  sections and 92 doctests. Items public only for the command, tests and benchmarks (SIMD
+  kernels, DP matrices, band and truncation machinery, pipeline plumbing) are hidden from the
+  docs; nothing was made private, so 0.1.x code still builds. `MsaError`, `BuildError` and
+  `AlignError` implement `std::error::Error`.
 
 ## 0.1.4 (Euryops)
 
