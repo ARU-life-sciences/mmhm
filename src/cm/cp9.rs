@@ -8,6 +8,8 @@
 //! with Infernal's mix of float and double arithmetic so the scores are bit-identical
 //! (`dev/ref/cmref_hb.c` dumps Infernal's for comparison).
 
+// public for dev/cmdump_hb_fmt.rs (tests/cm_hb_ref.rs, examples/cmdump_hb.rs), not API
+#![doc(hidden)]
 #![allow(clippy::needless_range_loop)]
 
 use super::config::{Configured, KP, prob2score, sre_exp2};

@@ -1,6 +1,9 @@
 //! Parse trees (`Parsetree_t`, `cm_parsetree.c`): the alignment of a CM to a sequence as a
 //! tree of states, each with the residues it spans.
 
+// public for dev/cmdump_hb_fmt.rs (tests/cm_hb_ref.rs, examples/cmdump_hb.rs), not API
+#![doc(hidden)]
+
 /// `TRACE_LEFT_CHILD`, `TRACE_RIGHT_CHILD`: where a node is attached to its parent.
 pub const LEFT: i32 = 1;
 pub const RIGHT: i32 = 2;

@@ -5,17 +5,20 @@
 //! Each strand of each window goes through the HMM-only pipeline's local stages
 //! ([`P7Filter::hmmonly_windows`]: SSV and the MSV bias filter at `--hmmF1` 0.02, Viterbi at
 //! `--hmmF2` 1e-3, Forward at `--hmmF3` 1e-5), and the windows that survive through HMMER's
-//! local domain definition ([`super::anytrunc::define_domains`]). Each domain is scored as
+//! local domain definition (`super::anytrunc::define_domains`). Each domain is scored as
 //! nhmmer scores its hits (`pli_final_stage_hmmonly()`: as though it came from a window of the
 //! filter HMM's `MAXL` residues, with HMMER's null2 correction) and is a hit if it reaches the
 //! threshold; a domain that overlaps the one before it in its window is not, and the residues
 //! it adds are searched again as a window of their own once all windows are done. A hit spans
 //! its alignment, not its envelope; its P-value comes from the local Forward statistics and
-//! its E-value from a search space of Z / `MAXL` hits ([`e2score`], [`eff_dbsize`]).
+//! its E-value from a search space of Z / `MAXL` hits (`e2score`, `eff_dbsize`).
 //!
 //! The alignment display is HMMER's (`p7_alidisplay_Create()`) made into Infernal's
 //! (`cm_alidisplay_CreateFromP7()`): the filter HMM's consensus, RF and CS lines, no NC line,
 //! model coordinates of the HMM's match states.
+
+// an engine module of cm::search, public but not API
+#![doc(hidden)]
 
 use super::Cm;
 use super::anytrunc::define_domains;

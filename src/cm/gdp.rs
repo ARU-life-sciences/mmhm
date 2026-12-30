@@ -10,6 +10,9 @@
 //! that close to zero without being zero (the smallest nonzero step of the logsum table is
 //! about 1e-7).
 
+// public for crate::align::generic and cm::p7envdef, not API
+#![doc(hidden)]
+
 use crate::float::{expf, ftz, logf, to_f32};
 use crate::logsum::flogsum;
 use crate::profile::{Profile, ts, xs};

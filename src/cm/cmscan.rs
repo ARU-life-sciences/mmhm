@@ -27,9 +27,13 @@ const DASHES: &str = "# - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
 /// A model of the database, as the report and tables show it.
 #[derive(Clone, Debug)]
 pub struct Target {
+    /// The model's name (`NAME`).
     pub name: String,
+    /// The model's accession (`ACC`), if it has one.
     pub acc: Option<String>,
+    /// The model's description (`DESC`), if it has one.
     pub desc: Option<String>,
+    /// The model's consensus length (`CLEN`).
     pub clen: usize,
     /// Its clan (`clan_idx`), from `--clanin`.
     pub clan: Option<usize>,
@@ -51,14 +55,17 @@ impl Target {
 pub struct ScanHit {
     /// The model (`cm_idx`).
     pub model: usize,
+    /// The hit as the model's search found it: coordinates on the query, scores, E-value and
+    /// flags.
     pub hit: CmHit,
     /// The alignment display, for every reported hit.
     pub ali: Option<AliDisplay>,
     /// Overlaps a better hit to another model (`CM_HIT_IS_MARKED_OVERLAP`).
     pub marked: bool,
-    /// The best hit it overlaps (`any_oidx`) and the best of those that overlaps no better hit
-    /// itself (`win_oidx`), by index into [`QueryHits::hits`].
+    /// The best hit it overlaps (`any_oidx`), by index into [`QueryHits::hits`].
     pub any: Option<usize>,
+    /// The best of the hits it overlaps that overlaps no better hit itself (`win_oidx`), by
+    /// index into [`QueryHits::hits`].
     pub win: Option<usize>,
 }
 
@@ -68,7 +75,9 @@ pub struct QueryHits {
     pub hits: Vec<ScanHit>,
     /// Indexes into `hits`, sorted by E-value (`th->hit` after `cm_tophits_SortByEvalue()`).
     pub order: Vec<usize>,
+    /// Hits reported (duplicates removed).
     pub nreported: usize,
+    /// Hits included (duplicates removed).
     pub nincluded: usize,
     /// The query's length (`srcL`).
     pub qlen: i64,
@@ -90,25 +99,40 @@ pub struct Totals {
     pub nres_researched: u64,
     /// Truncated hits were looked for (`do_trunc_ends`, `do_trunc_any`).
     pub trunc: bool,
+    /// The thresholds of the CM pipeline (the first model's search's).
     pub th: Thresholds,
+    /// Windows and residues that passed each HMM filter stage, summed over the models
+    /// searched with their CM.
     pub counts: Counts,
+    /// Envelopes that passed the CYK filter, summed over those models.
     pub past_cyk: u64,
+    /// Residues in the envelopes that passed the CYK filter.
     pub past_cyk_res: u64,
+    /// The models were searched in glocal mode (`-g`).
     pub glocal: bool,
     /// Hits reported or included, and the residues in them; and those of them found by the
     /// truncated passes.
     pub n_output: u64,
+    /// Residues in the hits reported or included.
     pub pos_output: u64,
+    /// Hits reported or included that the passes of truncated hits found.
     pub n_output_trunc: u64,
+    /// Residues in those truncated hits.
     pub pos_output_trunc: u64,
-    /// The same for the models searched with their filter HMM alone (`nmodels_hmmonly`,
-    /// `nnodes_hmmonly`, `acct[PLI_PASS_HMM_ONLY_ANY]`); `--hmmonly` was given.
+    /// Models searched with their filter HMM alone (`nmodels_hmmonly`).
     pub hmm_nmodels: usize,
+    /// Consensus positions of those models (`nnodes_hmmonly`).
     pub hmm_nnodes: usize,
+    /// Residues searched by those models, both strands.
     pub hmm_nres: u64,
+    /// Windows and residues that passed each stage of the HMM-only pipeline
+    /// (`acct[PLI_PASS_HMM_ONLY_ANY]`).
     pub hmm_counts: Counts,
+    /// Hits reported or included from those models.
     pub hmm_n_output: u64,
+    /// Residues in those hits.
     pub hmm_pos_output: u64,
+    /// `--hmmonly` was given (every model searched with its filter HMM alone).
     pub hmm_always: bool,
 }
 
@@ -117,6 +141,63 @@ pub struct Totals {
 /// (`--oclan`: only within a clan; `models` has the clans), sorted by E-value, and the totals
 /// for the statistics (`trunc`: the searches looked for truncated hits; `hmm_always`:
 /// `--hmmonly`).
+///
+/// For cmscan's E-values, search with `z` set to cmscan's search space: the number of models
+/// times the query's length, times 2 when both strands are searched (or `-Z` times 1e6).
+///
+/// # Panics
+///
+/// If `results` is empty, or `models` has fewer entries than `results`.
+///
+/// # Examples
+///
+/// `cmscan -g --notrunc` of one tRNA against two tRNA models, as Infernal 1.1.5 reports it
+/// (the database had a third model, so the search space counts three):
+///
+/// ```
+/// use mmhm::Alphabet;
+/// use mmhm::cm::cmscan::{self, Target};
+/// use mmhm::cm::report::Layout;
+/// use mmhm::cm::search::{SearchOpts, Strategy, cmsearch};
+/// use mmhm::cm::{Mode, config::configure, read_cms};
+/// use mmhm::seqfile::read_fasta;
+///
+/// # fn main() -> mmhm::Result<()> {
+/// # let paths = ["tests/data/cm/tRNA5.c.cm", "tests/data/cm/tRNA.c.cm"];
+/// # let fa_path = "tests/data/cm/hb_targets.fa";
+/// let query = read_fasta(fa_path, Alphabet::Rna)?.remove(0);
+/// let qlen = query.dsq.len();
+/// let opts = SearchOpts {
+///     strategy: Strategy::Default,
+///     mode: Mode::Glocal,
+///     z: Some(3 * 2 * qlen as i64),
+///     ..SearchOpts::default()
+/// };
+/// let (mut models, mut results) = (Vec::new(), Vec::new());
+/// for path in paths {
+///     let cm = read_cms(path)?.remove(0);
+///     let c = configure(&cm, opts.mode, None)?;
+///     results.push(cmsearch(&cm, &c, std::slice::from_ref(&query), &opts)?);
+///     let (name, acc, desc, clen) = (cm.name, cm.acc, cm.desc, cm.clen);
+///     models.push(Target { name, acc, desc, clen, clan: None });
+/// }
+/// let (q, _totals) = cmscan::collect(results, &models, qlen as i64, false, true, false, false);
+/// assert_eq!(q.nreported, 2);
+///
+/// let mut text = String::new();
+/// cmscan::targets(&mut text, &q, &models, Layout { textw: 120, show_acc: false });
+/// let lines: Vec<&str> = text.lines().collect();
+/// assert_eq!(
+///     lines[3],
+///     "  (1) !   1.7e-15   71.5   0.0  tRNA5          1     72 +  cm    no 0.50  -"
+/// );
+/// assert_eq!(
+///     lines[4],
+///     "  (2) !     3e-14   68.5   0.0  tRNA           1     72 +  cm    no 0.50  tRNA"
+/// );
+/// # Ok(())
+/// # }
+/// ```
 pub fn collect(
     results: Vec<CmResult>,
     models: &[Target],
@@ -371,7 +452,7 @@ fn sort_by_evalue(q: &mut QueryHits) {
     q.order = order;
 }
 
-/// The banner (`cm_banner()`); lines 2 to 4 name mmhm, as cmsearch's do.
+/// Appends cmscan's banner (`cm_banner()`); lines 2 to 4 name mmhm, as cmsearch's do.
 pub fn banner(out: &mut String) {
     out.push_str("# cmscan :: search sequence(s) against a CM database\n");
     let _ = writeln!(
@@ -385,7 +466,8 @@ pub fn banner(out: &mut String) {
     out.push('\n');
 }
 
-/// `Query:` lines at the top of a query's report.
+/// Appends the `Query:` lines at the top of a query's report: name and length, then a
+/// `Description:` line if `desc` is not empty.
 pub fn query(out: &mut String, name: &str, len: usize, desc: &str) {
     let _ = writeln!(out, "Query:       {name}  [L={len}]");
     if !desc.is_empty() {
@@ -431,7 +513,14 @@ fn pos_width(q: &QueryHits) -> usize {
         .unwrap_or(0)
 }
 
-/// `cm_tophits_Targets()` in scan mode.
+/// Appends the hit list of one query (`cm_tophits_Targets()` in scan mode): `Hit scores:`,
+/// the column headers, then a line per reported hit in E-value order (model names in place
+/// of sequence names), with the inclusion threshold line before the first hit that is not
+/// included. See [`collect`] for an example.
+///
+/// # Panics
+///
+/// If a reported hit has no alignment, or a hit's model index is not in `models`.
 pub fn targets(out: &mut String, q: &QueryHits, models: &[Target], lay: Layout) {
     // every hit's name, removed ones too (cm_tophits_GetMaxNameLength(), ...ShownLength())
     let namew = 9usize.max(
@@ -525,7 +614,13 @@ pub fn targets(out: &mut String, q: &QueryHits, models: &[Target], lay: Layout) 
     }
 }
 
-/// `cm_tophits_HitAlignments()` in scan mode.
+/// Appends the hit alignments of one query (`cm_tophits_HitAlignments()` in scan mode): for
+/// each reported hit in E-value order its `>>` line (model name and description), its scores
+/// and coordinates and its alignment.
+///
+/// # Panics
+///
+/// If a reported hit has no alignment, or a hit's model index is not in `models`.
 pub fn hit_alignments(out: &mut String, q: &QueryHits, models: &[Target], lay: Layout) {
     let rankw = rank_width(q.nreported);
     out.push_str("Hit alignments:\n");
@@ -913,9 +1008,14 @@ fn row_middle(s: &mut String, sh: &ScanHit, w: &TabWidths) {
     );
 }
 
-/// `cm_tophits_TabularTargets1()` (`--fmt 1`) or `cm_tophits_TabularTargets3()` (`--fmt 3`,
-/// with the model and query lengths), in scan mode: the header lines when `header` (the first
-/// query).
+/// Appends one query's `--tblout` lines in format 1 (`cm_tophits_TabularTargets1()`), or with
+/// `fmt3` in format 3 (`cm_tophits_TabularTargets3()`, with the model and query lengths), in
+/// scan mode: the header lines when `header` (the first query), then a line per reported hit
+/// in E-value order.
+///
+/// # Panics
+///
+/// If a hit's model index is not in `models`.
 pub fn tabular13(
     out: &mut String,
     fmt3: bool,
@@ -1006,9 +1106,18 @@ pub fn tabular13(
     }
 }
 
-/// `cm_tophits_TabularTargets2()` (`--fmt 2`): format 1's columns with the clan, the overlap
-/// annotation and the model and query lengths. `clans` are the clan names (`--clanin`);
-/// `oskip` leaves out hits that overlap a better hit which is not itself marked.
+/// Appends one query's `--tblout` lines in format 2 (`cm_tophits_TabularTargets2()`, `--fmt
+/// 2`): format 1's columns with the hit's index, clan, overlap annotation and the model and
+/// query lengths. `clans` are the clan names (`--clanin`; [`Clans::names`]); `oskip` leaves
+/// out hits that overlap a better hit which is not itself marked.
+///
+/// # Errors
+///
+/// Infernal's message if a model's clan index is not in `clans`.
+///
+/// # Panics
+///
+/// If a hit's model index is not in `models`.
 pub fn tabular2(
     out: &mut String,
     qname: &str,
@@ -1207,8 +1316,9 @@ pub fn tabular2(
     Ok(())
 }
 
-/// `cm_tophits_TabularTail()` for cmscan. `options` is the command line as it should be
-/// recorded.
+/// Appends the end of cmscan's `--tblout` (`cm_tophits_TabularTail()`, pipeline mode `SCAN`).
+/// `qfile` is the query sequence file and `tfile` the model database; `options` is the
+/// command line as it should be recorded and `date` the time in `ctime()` form.
 pub fn tail(out: &mut String, qfile: &str, tfile: &str, options: &str, cwd: &str, date: &str) {
     out.push_str("#\n");
     out.push_str("# Program:         cmscan\n");
@@ -1232,9 +1342,29 @@ pub struct Clans {
     pub of: HashMap<String, usize>,
 }
 
-/// Reads a clan file for the models named `models`. As Infernal: every model listed must be
-/// in the database, and in one clan only. A clan named twice is refused (Infernal would give
-/// the second one a clan index with no name).
+/// Reads a clan file (`--clanin`) for the models named `models`. As Infernal: every model
+/// listed must be in the database, and in one clan only. A clan named twice is refused
+/// (Infernal would give the second one a clan index with no name).
+///
+/// The file has one clan per line: its name, then the names of its models, separated by
+/// spaces or tabs. Clan indexes follow the order of the lines.
+///
+/// # Errors
+///
+/// A message naming the file if it cannot be read, a clan is listed twice, a model is not in
+/// `models` or is listed twice, or there are no clans.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::cm::cmscan::read_clans;
+///
+/// # let path = "tests/data/cm/trio.clanin";
+/// let clans = read_clans(path, &["tRNA5", "tRNA", "snR75"]).unwrap();
+/// assert_eq!(clans.names, ["CL00001"]);
+/// assert_eq!((clans.of["tRNA"], clans.of.get("snR75")), (0, None));
+/// assert!(read_clans(path, &["tRNA5"]).is_err());
+/// ```
 pub fn read_clans(path: &str, models: &[&str]) -> Result<Clans, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("failed to open {path} for reading clan information: {e}"))?;

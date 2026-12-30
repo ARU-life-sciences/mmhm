@@ -13,6 +13,8 @@
 //! Infernal's do. Hits are reported greedily with their mode (`ReportHitsGreedily()` with
 //! `cm_hit_AllowTruncation()`), then overlaps are removed.
 
+// public for dev/cmdump_hb_fmt.rs (tests/cm_hb_ref.rs, examples/cmdump_hb.rs), not API
+#![doc(hidden)]
 #![allow(clippy::too_many_arguments, clippy::needless_range_loop)]
 
 use super::config::{Configured, KP};

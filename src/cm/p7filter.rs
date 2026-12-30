@@ -1,7 +1,14 @@
 //! The HMM filter stages of cmsearch's default pipeline (Infernal 1.1.5, `cm_pipeline.c`): the
 //! filter HMM stored with each CM screens a window of target sequence before any CM stage runs.
 //!
-//! [`P7Filter::envelopes`] is `pli_p7_filter()` followed by `pli_p7_env_def()` for the standard
+//! The API part of the module is the pipelines' settings and counters: [`Pipeline`] (from
+//! [`Strategy::pipeline`](crate::cm::search::Strategy::pipeline)), the single-filter options
+//! ([`Overrides`]), the thresholds a search used ([`Thresholds`], in
+//! [`CmResult::th`](crate::cm::search::CmResult::th)) and the windows and residues that passed
+//! each stage ([`Counts`], in [`CmResult::counts`](crate::cm::search::CmResult::counts)). The
+//! filter itself (`P7Filter`) is the search engine's and hidden from the documentation.
+//!
+//! `P7Filter::envelopes` is `pli_p7_filter()` followed by `pli_p7_env_def()` for the standard
 //! pass (no truncated hits): SSV over the window (HMMER's long-target scan, windows extended,
 //! merged and split into pieces of at most 2W), then on each piece the Viterbi filter, local
 //! Forward and their bias filters; the surviving pieces merged; then on each merged window the
@@ -10,14 +17,14 @@
 //! F1..F5 come from the search space size and the options ([`Thresholds::new`]), as in
 //! `cm_pipeline_Create()`.
 //!
-//! [`P7Filter::envelopes_pass`] does the same for any pass of `cm_Pipeline()`: the passes that
+//! `P7Filter::envelopes_pass` does the same for any pass of `cm_Pipeline()`: the passes that
 //! look for hits truncated at the ends of the target define envelopes with the truncated
-//! profiles ([`TruncProfiles`]), only in windows that reach the end(s) of the target the pass
+//! profiles (`TruncProfiles`), only in windows that reach the end(s) of the target the pass
 //! forces into its hits, and score them with the local Forward statistics; the pass that
 //! allows truncated hits anywhere (`--anytrunc`) defines them in local mode
-//! ([`super::anytrunc`]). [`P7Filter::hmmonly_windows`] runs the local stages with the
+//! (`super::anytrunc`). `P7Filter::hmmonly_windows` runs the local stages with the
 //! HMM-only pipeline's settings, for models searched with the filter HMM alone
-//! ([`super::hmmonly`]).
+//! (`super::hmmonly`).
 //!
 //! Not covered: `--null2`, `--localenv` and `--seed 0`.
 //!
@@ -71,32 +78,60 @@ pub enum Pipeline {
 /// `--hmmF2`, `--hmmF3`, `--hmmmax`, `--hmmnobias` and `--hmmnonull2`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Overrides {
+    /// `--F1`: the SSV filter's P-value threshold (and turns the filter on).
     pub f1: Option<f64>,
+    /// `--F1b`: the SSV bias filter's threshold (and turns it on).
     pub f1b: Option<f64>,
+    /// `--F2`: the Viterbi filter's threshold (and turns it on).
     pub f2: Option<f64>,
+    /// `--F2b`: the Viterbi bias filter's threshold.
     pub f2b: Option<f64>,
+    /// `--F3`: the local Forward filter's threshold.
     pub f3: Option<f64>,
+    /// `--F3b`: the local Forward bias filter's threshold.
     pub f3b: Option<f64>,
+    /// `--F4`: the glocal Forward filter's threshold.
     pub f4: Option<f64>,
+    /// `--F4b`: the glocal Forward bias filter's threshold.
     pub f4b: Option<f64>,
+    /// `--F5`: the envelope definition filter's threshold.
     pub f5: Option<f64>,
+    /// `--F5b`: the envelope definition bias filter's threshold.
     pub f5b: Option<f64>,
+    /// `--F6`: the CYK filter's threshold.
     pub f6: Option<f64>,
+    /// `--noF1`: no SSV filter.
     pub no_f1: bool,
+    /// `--noF2`: no Viterbi filter.
     pub no_f2: bool,
+    /// `--noF3`: no local Forward filter.
     pub no_f3: bool,
+    /// `--noF4`: the glocal Forward filter reported as off (F4 still applies, as in Infernal).
     pub no_f4: bool,
+    /// `--noF6`: no CYK filter.
     pub no_f6: bool,
+    /// `--doF1b`: the SSV bias filter on (off by default).
     pub do_f1b: bool,
+    /// `--noF2b`: no Viterbi bias filter.
     pub no_f2b: bool,
+    /// `--noF3b`: no local Forward bias filter.
     pub no_f3b: bool,
+    /// `--noF4b`: no glocal Forward bias filter.
     pub no_f4b: bool,
+    /// `--doF5b`: the envelope definition bias filter on (off by default).
     pub do_f5b: bool,
+    /// `--hmmF1`: the HMM-only pipeline's SSV threshold (default 0.02).
     pub hmm_f1: Option<f64>,
+    /// `--hmmF2`: the HMM-only pipeline's Viterbi threshold (default 1e-3).
     pub hmm_f2: Option<f64>,
+    /// `--hmmF3`: the HMM-only pipeline's Forward threshold (default 1e-5).
     pub hmm_f3: Option<f64>,
+    /// `--hmmmax`: the HMM-only pipeline with SSV at 0.3, no bias filter, and Viterbi and
+    /// Forward at 1.
     pub hmm_max: bool,
+    /// `--hmmnobias`: no MSV bias filter in the HMM-only pipeline.
     pub hmm_nobias: bool,
+    /// `--hmmnonull2`: no null2 correction of the HMM-only pipeline's scores.
     pub hmm_nonull2: bool,
 }
 
@@ -106,11 +141,17 @@ pub struct Overrides {
 /// and the null2 correction of the hits' scores.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HmmOnly {
+    /// `--hmmmax` was given (`pli->do_max_hmmonly`).
     pub do_max: bool,
+    /// The MSV bias filter is on (`pli->do_bias_hmmonly`).
     pub do_bias: bool,
+    /// Hit scores get HMMER's null2 correction (`pli->do_null2_hmmonly`).
     pub do_null2: bool,
+    /// SSV and MSV bias filter P-value threshold (`pli->F1_hmmonly`).
     pub f1: f64,
+    /// Viterbi filter P-value threshold (`pli->F2_hmmonly`).
     pub f2: f64,
+    /// Forward filter P-value threshold (`pli->F3_hmmonly`).
     pub f3: f64,
 }
 
@@ -121,29 +162,50 @@ pub struct HmmOnly {
 /// `do_edef` is on; with `--max` and `--nohmm` the CM stages see whole windows.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Thresholds {
+    /// The SSV filter (F1) is on.
     pub do_msv: bool,
+    /// The SSV bias filter (F1b) is on.
     pub do_msvbias: bool,
+    /// The local Viterbi filter (F2) is on.
     pub do_vit: bool,
+    /// The local Viterbi bias filter (F2b) is on.
     pub do_vitbias: bool,
+    /// The local Forward filter (F3) is on.
     pub do_fwd: bool,
+    /// The local Forward bias filter (F3b) is on.
     pub do_fwdbias: bool,
+    /// The glocal Forward filter (F4) is reported as on (see above).
     pub do_gfwd: bool,
+    /// The glocal Forward bias filter (F4b) is on.
     pub do_gfwdbias: bool,
+    /// Envelope definition (F5) is on; off means no HMM stages at all.
     pub do_edef: bool,
+    /// The envelope definition bias filter (F5b) is on.
     pub do_edefbias: bool,
     /// The CYK filter, and its threshold `f6`: CM stages, set here as `cm_pipeline_Create()`
     /// sets them.
     pub do_fcyk: bool,
+    /// SSV P-value threshold.
     pub f1: f64,
+    /// SSV bias filter P-value threshold.
     pub f1b: f64,
+    /// Viterbi P-value threshold.
     pub f2: f64,
+    /// Viterbi bias filter P-value threshold.
     pub f2b: f64,
+    /// Local Forward P-value threshold.
     pub f3: f64,
+    /// Local Forward bias filter P-value threshold.
     pub f3b: f64,
+    /// Glocal Forward P-value threshold.
     pub f4: f64,
+    /// Glocal Forward bias filter P-value threshold.
     pub f4b: f64,
+    /// Envelope definition P-value threshold.
     pub f5: f64,
+    /// Envelope definition bias filter P-value threshold.
     pub f5b: f64,
+    /// CYK filter P-value threshold.
     pub f6: f64,
     /// The HMM-only pipeline's, which models without base pairs use (`cm_pipeline_Create()`).
     pub hmmonly: HmmOnly,
@@ -153,6 +215,26 @@ impl Thresholds {
     /// `cm_pipeline_Create()`'s settings for `pipeline`, with `z` the search space in residues
     /// (`pli->Z`: both strands of the target unless `--toponly` or `--bottomonly`, or `-Z`
     /// times 1e6), `fz` the `--FZ` size in Mb if given, and the single-filter options `ov`.
+    ///
+    /// The default pipeline's F1 to F5 step with the search space in Mb (`--FZ`, else
+    /// `z` / 1e6): below 2 Mb F1 0.35, no Viterbi filter, F3 to F5 0.02; 20,000 Mb and more
+    /// F1 0.06, F2 0.02, F3 to F5 2e-4, as `--rfam`. F6 is 1e-4 in every pipeline but `--max`.
+    /// Thresholds given in `ov` are capped at 1.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mmhm::cm::p7filter::{Overrides, Pipeline, Thresholds};
+    ///
+    /// // both strands of 7,756 residues
+    /// let th = Thresholds::new(Pipeline::Default, 2 * 7756, None, &Overrides::default());
+    /// assert_eq!((th.f1, th.f3, th.f6), (0.35, 0.02, 1e-4));
+    /// assert!(th.do_msv && !th.do_vit && th.do_edef);
+    ///
+    /// let ov = Overrides { f3: Some(1e-3), ..Overrides::default() };
+    /// let th = Thresholds::new(Pipeline::Rfam, 0, None, &ov);
+    /// assert_eq!((th.f1, th.f2, th.f3, th.f4), (0.06, 0.02, 1e-3, 2e-4));
+    /// ```
     pub fn new(pipeline: Pipeline, z: i64, fz: Option<f64>, ov: &Overrides) -> Thresholds {
         let mut t = Thresholds {
             do_msv: true,
@@ -315,29 +397,50 @@ impl Thresholds {
 /// Windows and envelopes passing each stage, and the residues in them (`CM_PLI_ACCT`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
+    /// Windows that passed SSV.
     pub n_past_msv: u64,
+    /// Windows that passed the SSV bias filter.
     pub n_past_msvbias: u64,
+    /// Windows that passed Viterbi.
     pub n_past_vit: u64,
+    /// Windows that passed the Viterbi bias filter.
     pub n_past_vitbias: u64,
+    /// Windows that passed local Forward.
     pub n_past_fwd: u64,
+    /// Windows that passed the local Forward bias filter.
     pub n_past_fwdbias: u64,
+    /// Windows that passed glocal Forward.
     pub n_past_gfwd: u64,
+    /// Windows that passed the glocal Forward bias filter.
     pub n_past_gfwdbias: u64,
+    /// Envelopes that passed envelope definition.
     pub n_past_edef: u64,
+    /// Envelopes that passed the envelope definition bias filter.
     pub n_past_edefbias: u64,
+    /// Residues in the windows that passed SSV.
     pub pos_past_msv: i64,
+    /// Residues in the windows that passed the SSV bias filter.
     pub pos_past_msvbias: i64,
+    /// Residues in the windows that passed Viterbi.
     pub pos_past_vit: i64,
+    /// Residues in the windows that passed the Viterbi bias filter.
     pub pos_past_vitbias: i64,
+    /// Residues in the windows that passed local Forward.
     pub pos_past_fwd: i64,
+    /// Residues in the windows that passed the local Forward bias filter.
     pub pos_past_fwdbias: i64,
+    /// Residues in the windows that passed glocal Forward.
     pub pos_past_gfwd: i64,
+    /// Residues in the windows that passed the glocal Forward bias filter.
     pub pos_past_gfwdbias: i64,
+    /// Residues in the envelopes that passed envelope definition.
     pub pos_past_edef: i64,
+    /// Residues in the envelopes that passed the envelope definition bias filter.
     pub pos_past_edefbias: i64,
 }
 
 impl Counts {
+    /// Adds `o`'s counts to these, field by field (summing windows or passes).
     pub fn add(&mut self, o: &Counts) {
         self.n_past_msv += o.n_past_msv;
         self.n_past_msvbias += o.n_past_msvbias;
@@ -390,6 +493,8 @@ impl Counts {
 
 /// An envelope for the CM stages: residues `start..=end` of the window (1-based), and its
 /// score in bits (`eb`, what its P-value was computed from).
+// public for the search engine, not API
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Envelope {
     pub start: i64,
@@ -398,6 +503,8 @@ pub struct Envelope {
 }
 
 /// The filter HMM's E-value parameters (`cm->fp7_evparam`, `CM_p7_*`).
+// public for the search engine and dev/cmp7dump_fmt.rs, not API
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EvParam {
     pub lmmu: f32,
@@ -411,6 +518,8 @@ pub struct EvParam {
 }
 
 /// What each stage saw, for comparison with Infernal's internals (see `dev/ref`).
+// public for dev/cmp7dump_fmt.rs (tests/cm_p7_ref.rs, examples/cmp7dump.rs), not API
+#[doc(hidden)]
 #[derive(Clone, Debug, Default)]
 pub struct Detail {
     /// Every SSV window (after the split into pieces of at most 2W), with the stages it
@@ -424,6 +533,8 @@ pub struct Detail {
     pub glocal: Vec<GlocalDetail>,
 }
 
+// public for dev/cmp7dump_fmt.rs (tests/cm_p7_ref.rs, examples/cmp7dump.rs), not API
+#[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct WinDetail {
     pub ws: i64,
@@ -435,6 +546,8 @@ pub struct WinDetail {
     pub filtersc: Option<f32>,
 }
 
+// public for dev/cmp7dump_fmt.rs (tests/cm_p7_ref.rs, examples/cmp7dump.rs), not API
+#[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct GlocalDetail {
     pub i: usize,
@@ -452,6 +565,8 @@ pub struct GlocalDetail {
     pub doms: Vec<DomDetail>,
 }
 
+// public for dev/cmp7dump_fmt.rs (tests/cm_p7_ref.rs, examples/cmp7dump.rs), not API
+#[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct DomDetail {
     /// Residues of the window, and the unihit glocal Forward score in nats.
@@ -470,6 +585,9 @@ pub struct DomDetail {
 const FWD_CHUNK: usize = 32;
 
 /// One model's filter HMM, configured as `setup_hmm_filter()` and `cm_pli_NewModel()` do.
+// public for the search engine and dev/cmp7dump_fmt.rs (tests/cm_p7_ref.rs,
+// examples/cmp7dump.rs), not API
+#[doc(hidden)]
 pub struct P7Filter {
     pub th: Thresholds,
     pub ev: EvParam,
@@ -491,7 +609,9 @@ pub struct P7Filter {
     pub seed: u32,
 }
 
-/// Reusable work space for [`P7Filter::envelopes`] (one per thread).
+/// Reusable work space for `P7Filter::envelopes` (one per thread).
+// public for the search engine and dev/cmp7dump_fmt.rs, not API
+#[doc(hidden)]
 pub struct FilterWork {
     pub(super) om: OProfile,
     gm: Profile,

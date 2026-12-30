@@ -1,6 +1,38 @@
 //! Hit alignments as cmsearch shows them: the emit map and consensus structure of a model
 //! (`CreateEmitMap()`, `CreateCMConsensus()` in `display.c`) and the alignment display built
 //! from a parse tree (`cm_alidisplay_Create()`, `cm_alidisplay_Print()` in `cm_alidisplay.c`).
+//!
+//! A search returns an [`AliDisplay`] for each reported hit
+//! ([`CmResult::ali`](crate::cm::search::CmResult::ali)); [`print_alidisplay`] writes it as
+//! the report's alignment block. [`consensus`] and [`emit_map`] give a model's consensus
+//! sequence and structure and its nodes' consensus positions. Building a display from a
+//! parse tree is the search engine's and hidden from the documentation.
+//!
+//! # Examples
+//!
+//! ```
+//! use mmhm::cm::display::{consensus, emit_map};
+//! use mmhm::cm::{Mode, config::configure, read_cms};
+//!
+//! # fn main() -> mmhm::Result<()> {
+//! # let path = "tests/data/cm/tRNA5.c.cm";
+//! let cm = read_cms(path)?.remove(0);
+//! let c = configure(&cm, Mode::Glocal, None)?;
+//! let cons = consensus(&c);
+//! assert_eq!(
+//!     String::from_utf8_lossy(&cons.cstr),
+//!     "(((((((,,<<<<_______>>>>,<<<<<_______>>>>>,,,,,<<<<<_______>>>>>))))))):"
+//! );
+//! assert_eq!(
+//!     String::from_utf8_lossy(&cons.cseq),
+//!     "gCcggcAUAGcgcAgUGGuAgcgCgccagccUgucAagcuggAGgUCCgggGUUCGAUUCcccGUgccgGca"
+//! );
+//! // the root spans the whole consensus
+//! let emap = emit_map(&c);
+//! assert_eq!((emap.lpos[0], emap.rpos[0]), (0, cm.clen as i32 + 1));
+//! # Ok(())
+//! # }
+//! ```
 
 use super::config::{Configured, favg, fcount};
 use super::parsetree::Parsetree;
@@ -11,15 +43,26 @@ use std::fmt::Write as _;
 
 const ABC: Alphabet = Alphabet::Rna;
 
-/// Per-node consensus coordinates (`CMEmitMap_t`): `lpos`/`rpos` are 1-based consensus
-/// positions of a node's left and right emissions (or the positions they fall between).
+/// Per-node consensus coordinates of a model (`CMEmitMap_t`): `lpos`/`rpos` are 1-based
+/// consensus positions of a node's left and right emissions (or the positions they fall
+/// between). Indexed by node, `0..cm.nodes`.
 #[derive(Clone, Debug)]
 pub struct EmitMap {
+    /// Per node, the consensus position (1-based) of its left emission; for a node that emits
+    /// nothing on the left, the position before its subtree (0 for the root).
     pub lpos: Vec<i32>,
+    /// Per node, the consensus position of its right emission; for a node that emits nothing
+    /// on the right, the position after its subtree (`clen + 1` for the root).
     pub rpos: Vec<i32>,
 }
 
-/// `CreateEmitMap()`.
+/// Computes the consensus positions of every node of a model (`CreateEmitMap()`), walking
+/// the guide tree in preorder. See the [module example](self).
+///
+/// # Panics
+///
+/// Not for a model from [`crate::cm::config::configure`]; a hand-built model whose node and
+/// state tables disagree can index out of bounds.
 pub fn emit_map(c: &Configured) -> EmitMap {
     let cm = &c.cm;
     let n = cm.nodes;
@@ -61,13 +104,22 @@ pub fn emit_map(c: &Configured) -> EmitMap {
     EmitMap { lpos, rpos }
 }
 
-/// The consensus of a model (`CMConsensus_t`): sequence and structure strings, and each
-/// node's 0-based positions in them.
+/// The consensus of a model (`CMConsensus_t`): sequence and structure strings, one byte per
+/// consensus position, and each node's 0-based positions in them.
 #[derive(Clone, Debug)]
 pub struct Consensus {
+    /// Consensus sequence, one residue per consensus position (RNA letters): the best
+    /// emission of each match state, upper case where it scores at least 3 bits (a pair) or 1
+    /// bit (a single residue), else lower case.
     pub cseq: Vec<u8>,
+    /// Consensus structure in WUSS, one character per consensus position: `<>`, `()`, `[]` or
+    /// `{}` for base pairs by the levels of multifurcation they enclose, `_` hairpin loops,
+    /// `-` bulges and interior loops, `,` multifurcation loops and `:` unpaired positions
+    /// outside any helix.
     pub cstr: Vec<u8>,
+    /// Per node, the 0-based index in `cseq` of its left emission (or where it would be).
     pub lpos: Vec<i32>,
+    /// Per node, the 0-based index in `cseq` of its right emission (or where it would be).
     pub rpos: Vec<i32>,
 }
 
@@ -160,7 +212,13 @@ fn argmax(v: &[f32]) -> usize {
     best
 }
 
-/// `CreateCMConsensus()`, from the configured emission scores.
+/// Computes a model's consensus sequence and structure from its configured emission scores
+/// (`CreateCMConsensus()`). See the [module example](self).
+///
+/// # Panics
+///
+/// Not for a model from [`crate::cm::config::configure`]; a hand-built model whose node and
+/// state tables disagree can index out of bounds.
 pub fn consensus(c: &Configured) -> Consensus {
     const PDA_RESIDUE: i64 = 0;
     const PDA_STATE: i64 = 1;
@@ -278,6 +336,8 @@ pub fn consensus(c: &Configured) -> Consensus {
 }
 
 /// What a model needs for alignment displays, computed once per model.
+// public for cm::search, cm::cmscan and cm::hmmonly, not API
+#[doc(hidden)]
 #[derive(Clone, Debug)]
 pub struct ModelDisplay {
     pub emap: EmitMap,
@@ -320,6 +380,8 @@ impl ModelDisplay {
 /// Model coordinates of a parse tree (`ParsetreeToCMBounds()` for the standard pass):
 /// `(cfrom_span, cto_span, cfrom_emit, cto_emit)`, the span of the node the tree is rooted at
 /// and the first and last consensus positions its states account for.
+// public for the search engine, not API
+#[doc(hidden)]
 pub fn tr_bounds(c: &Configured, md: &ModelDisplay, tr: &Parsetree) -> (i32, i32, i32, i32) {
     cm_bounds(c, md, tr, TrInfo::STD)
 }
@@ -327,6 +389,8 @@ pub fn tr_bounds(c: &Configured, md: &ModelDisplay, tr: &Parsetree) -> (i32, i32
 /// How a hit was found, which its display depends on: the pipeline pass (`tr->pass_idx`)
 /// and whether the alignment includes the first (`have_i0`) and the final (`have_j0`)
 /// residue of the sequence that pass searched.
+// public for the search engine, not API
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrInfo {
     pub pass: usize,
@@ -351,6 +415,8 @@ fn mode_emits_right(mode: u8) -> bool {
     mode == trmode::J || mode == trmode::R
 }
 
+// public for the search engine, not API
+#[doc(hidden)]
 /// `ParsetreeToCMBounds(cm, tr, have_i0, have_j0, ...)`: `(cfrom_span, cto_span, cfrom_emit,
 /// cto_emit)`. The emitted span counts each state only on the sides its truncation mode
 /// emits. For a truncated alignment the span is a guess at the full hit's: for a hit
@@ -463,30 +529,89 @@ fn bp_is_canonical(l: u8, r: u8) -> bool {
     )
 }
 
-/// A hit's alignment display (`CM_ALIDISPLAY`).
+/// A hit's alignment display (`CM_ALIDISPLAY`): the lines of the report's alignment block,
+/// all the same length, and the hit's coordinates and scores.
+///
+/// Every reported hit of a search has one, in
+/// [`CmResult::ali`](crate::cm::search::CmResult::ali). [`print_alidisplay`] writes it.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::Alphabet;
+/// use mmhm::cm::search::{SearchOpts, cmsearch};
+/// use mmhm::cm::{config::configure, read_cms};
+/// use mmhm::seqfile::read_fasta;
+///
+/// # fn main() -> mmhm::Result<()> {
+/// # let (cm_path, fa_path) = ("tests/data/cm/tRNA5.c.cm", "tests/data/cm/targets.fa");
+/// let cm = read_cms(cm_path)?.remove(0);
+/// let opts = SearchOpts::default();
+/// let c = configure(&cm, opts.mode, Some((1e-7, 1e-15)))?;
+/// let seqs = read_fasta(fa_path, Alphabet::Rna)?;
+/// let res = cmsearch(&cm, &c, &seqs, &opts)?;
+/// let best = res.order[0];
+/// let ad = res.ali[best].as_ref().expect("reported hits have an alignment");
+/// assert_eq!((ad.sqname.as_str(), ad.sqfrom, ad.sqto), ("trna_flank", 301, 373));
+/// assert_eq!((ad.cfrom_emit, ad.cto_emit, ad.trunc_str()), (1, 72, "no"));
+/// assert_eq!(ad.aseq.len(), ad.model.len());
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Clone, Debug)]
 pub struct AliDisplay {
+    /// The model's reference annotation (`RF`) over the alignment, if the model has one.
     pub rfline: Option<Vec<u8>>,
+    /// The NC line: `v` under each base pair whose residues are not canonical (Watson-Crick or
+    /// G-U) and score negatively, and under a pair state that aligns one residue only; `?`
+    /// where a truncation hides the partner; blank elsewhere.
     pub ncline: Vec<u8>,
+    /// The consensus structure over the alignment (from [`Consensus::cstr`]), with `.` at
+    /// inserts and the truncation and local-end marks.
     pub csline: Vec<u8>,
+    /// The model's consensus sequence over the alignment (from [`Consensus::cseq`]), with `.`
+    /// at inserts.
     pub model: Vec<u8>,
+    /// The match line: the residue where it is the consensus residue (of either case), `:` for
+    /// a base pair that scores 0 or more, `+` for a single residue that scores more than 0,
+    /// blank otherwise.
     pub mline: Vec<u8>,
+    /// The aligned target residues: upper case at consensus positions, lower case in inserts,
+    /// `-` for deletions, and the marks of local ends (`*[n]*`) and truncated begins.
     pub aseq: Vec<u8>,
+    /// Posterior probability codes of the aligned residues (`0` to `9` and `*`, as HMMER's),
+    /// if the alignment has posteriors.
     pub ppline: Option<Vec<u8>>,
-    /// Alignment score (CYK, null3-corrected) and average posterior probability.
+    /// Alignment score in bits (CYK, null3-corrected): the report's `cyksc` column.
     pub sc: f32,
+    /// Average posterior probability of the aligned residues (0 without posteriors).
     pub avgpp: f32,
+    /// The model's name.
     pub cmname: String,
+    /// The model's accession, or empty.
     pub cmacc: String,
+    /// The target sequence's name.
     pub sqname: String,
+    /// The target sequence's accession, or empty (FASTA targets have none).
     pub sqacc: String,
+    /// First aligned residue in the target, 1-based; on the bottom strand the larger
+    /// coordinate.
     pub sqfrom: i64,
+    /// Last aligned residue in the target, 1-based.
     pub sqto: i64,
+    /// First consensus position the alignment accounts for (1-based).
     pub cfrom_emit: i32,
+    /// Last consensus position the alignment accounts for.
     pub cto_emit: i32,
+    /// First consensus position of the predicted whole hit: `cfrom_emit` unless the hit is
+    /// truncated at its 5' end.
     pub cfrom_span: i32,
+    /// Last consensus position of the predicted whole hit: `cto_emit` unless the hit is
+    /// truncated at its 3' end.
     pub cto_span: i32,
+    /// Consensus length of the model.
     pub clen: i32,
+    /// G+C fraction of the aligned target residues, from 0 to 1.
     pub gc: f32,
     /// An alignment of the filter HMM (`cm_alidisplay_CreateFromP7()`): no NC line, and
     /// "-" for its truncation.
@@ -494,7 +619,9 @@ pub struct AliDisplay {
 }
 
 impl AliDisplay {
-    /// `cm_alidisplay_TruncString()`.
+    /// The hit's truncation as the report and `--tblout` show it
+    /// (`cm_alidisplay_TruncString()`): `no`, `5'`, `3'` or `5'&3'` from where the emitted
+    /// and spanned consensus positions differ, or `-` for an HMM-only hit.
     pub fn trunc_str(&self) -> &'static str {
         if self.hmmonly {
             return "-";
@@ -510,6 +637,8 @@ impl AliDisplay {
     }
 }
 
+// public for the search engine, not API
+#[doc(hidden)]
 /// `cm_alidisplay_Create()` for a standard-pass alignment of the hit residues `hs`
 /// (digital, the strand searched) shown at sequence coordinates `sqfrom..sqto`.
 #[allow(clippy::too_many_arguments)]
@@ -540,6 +669,8 @@ pub fn alidisplay(
     )
 }
 
+// public for the search engine, not API
+#[doc(hidden)]
 /// `cm_alidisplay_Create()` for an alignment found in the pipeline pass that `tri` gives:
 /// states show only the halves their truncation mode emits, and a truncated begin is shown
 /// as `<[n]*` before the alignment (5' truncation) or `*[n]>` after it (3'), `n` the
@@ -973,7 +1104,18 @@ fn int_width(mut n: i64) -> usize {
     w
 }
 
-/// `cm_alidisplay_Print(fp, ad, min_aliwidth, linewidth, show_accessions)`.
+/// Appends a hit's alignment block as the report shows it (`cm_alidisplay_Print(fp, ad,
+/// min_aliwidth, linewidth, show_accessions)`): the NC (not for HMM-only hits), CS, model,
+/// match, sequence and PP lines, wrapped into blocks separated by blank lines.
+///
+/// `linewidth` is the width of output lines (0: no wrapping) and `min_aliwidth` the fewest
+/// alignment columns per block whatever the width (the report uses 40). `show_acc` shows
+/// the accessions instead of the names where there are any.
+///
+/// # Panics
+///
+/// If one of the display's lines is shorter than [`AliDisplay::aseq`], or a truncation or
+/// local-end mark in it is malformed; displays that a search returns are well formed.
 pub fn print_alidisplay(
     out: &mut String,
     ad: &AliDisplay,

@@ -1,6 +1,9 @@
 //! Configuring a model for search: local or glocal mode and the log-odds score tables, as
 //! `cm_Configure()` (`cm_modelconfig.c`) and `CMLogoddsify()` (`cm.c`) compute them.
 //!
+//! [`configure`] turns a [`Cm`] as read into a [`Configured`] model for a search in a given
+//! [`Mode`]; every search function takes both.
+//!
 //! Infernal keeps two copies of every score: float bits for CYK and integers scaled by
 //! [`INTSCALE`] for Inside. Both are made here with Infernal's float/double arithmetic, so the
 //! tables are bit-identical (checked with `dev/ref/cmref.c`). Loops index arrays as the C
@@ -13,48 +16,79 @@ use super::{Cm, IMPOSSIBLE, IMPOSSIBLE_D, INTSCALE, MAXCONNECT, NEG_INFTY, nd, s
 use crate::alphabet::Alphabet;
 use crate::error::{Error, Result};
 
-/// Size of the digital RNA alphabet (`Kp`).
+/// Size of the digital RNA alphabet with its special codes (Easel's `Kp`): the 4 residues, the
+/// gap, 11 degenerate codes, the nonresidue `*` and the missing-data symbol `~`.
 pub const KP: usize = 18;
 const K: usize = 4;
 const ABC: Alphabet = Alphabet::Rna;
 
-/// Search mode: glocal (`-g`, the whole model) or local (default: local begins and ends).
+/// Search mode: glocal (the whole model aligns to each hit) or local (hits may begin and end
+/// inside the model).
+///
+/// Local is cmsearch's default; glocal is its `-g`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
+    /// The whole model aligns to each hit, with no local begins or ends (cmsearch `-g`).
     Glocal,
+    /// Local begins and ends: a hit may cover part of the model (cmsearch's default).
     Local,
 }
 
-/// A configured model: the model, possibly localised, and its score tables.
+/// A model configured for search (Infernal's `CM_t` after `cm_Configure()`): the model,
+/// localised in local mode, and its log-odds score tables.
+///
+/// Every score comes twice: in bits as `f32` (for CYK), and in bits times [`INTSCALE`],
+/// rounded, as `i32` (the fields with an `i` prefix, for Inside). Impossible scores are
+/// [`IMPOSSIBLE`] and [`NEG_INFTY`]. Per-state vectors are indexed by state, `0..cm.m`.
+/// Made by [`configure`].
 #[derive(Clone, Debug)]
 pub struct Configured {
     /// The model; in local mode its transitions are rescaled for local ends.
     pub cm: Cm,
+    /// The mode the model was configured for.
     pub mode: Mode,
-    /// Maximum hit length.
+    /// Maximum hit length in residues (the model's `W`).
     pub w: usize,
     /// Local begin probabilities (all 0 in glocal mode).
     pub begin: Vec<f32>,
     /// Local end probabilities (all 0 in glocal mode).
     pub end: Vec<f32>,
+    /// Score in bits of the local-end state's self transition: the model's
+    /// [`Cm::el_selfsc`], raised if needed so that `W` of them stay above [`IMPOSSIBLE`].
     pub el_selfsc: f32,
+    /// `el_selfsc` as a scaled integer.
     pub iel_selfsc: i32,
+    /// Transition scores in bits (log2 of the probabilities), `cnum` of them per state.
     pub tsc: Vec<[f32; MAXCONNECT]>,
+    /// Transition scores as scaled integers.
     pub itsc: Vec<[i32; MAXCONNECT]>,
+    /// Emission log-odds scores in bits: 4 for singlets, 16 (left*4+right) for pairs.
     pub esc: Vec<[f32; 16]>,
+    /// Emission log-odds scores as scaled integers.
     pub iesc: Vec<[i32; 16]>,
     /// Emission scores for every digital residue (`oesc`): `KP` per singlet state, `KP*KP`
     /// (left*KP+right) per pair state, none for other states.
     pub oesc: Vec<Vec<f32>>,
+    /// `oesc` as scaled integers.
     pub ioesc: Vec<Vec<i32>>,
-    /// Marginal left and right emission scores, used by truncated alignment.
+    /// Marginal left emission scores in bits for every digital residue, used by truncated
+    /// alignment: a pair state's left residue summed over the right one.
     pub lmesc: Vec<[f32; KP]>,
+    /// Marginal right emission scores in bits for every digital residue, used by truncated
+    /// alignment.
     pub rmesc: Vec<[f32; KP]>,
+    /// `lmesc` as scaled integers.
     pub ilmesc: Vec<[i32; KP]>,
+    /// `rmesc` as scaled integers.
     pub irmesc: Vec<[i32; KP]>,
+    /// Local begin scores in bits, from the root into each state ([`IMPOSSIBLE`] where there
+    /// is none, and everywhere in glocal mode).
     pub beginsc: Vec<f32>,
+    /// Local end scores in bits, from each state into the local end state.
     pub endsc: Vec<f32>,
+    /// `beginsc` as scaled integers.
     pub ibeginsc: Vec<i32>,
+    /// `endsc` as scaled integers.
     pub iendsc: Vec<i32>,
 }
 
@@ -211,10 +245,40 @@ fn localize(cm: &mut Cm, begin: &mut [f32], end: &mut [f32]) {
     }
 }
 
-/// Configure `cm` for search in `mode`, as `cm_Configure()` does for `cmsearch --max` or
-/// `--nohmm` (no HMM bands, no truncated hits). `betas`, if given, are the CYK-filter and
-/// final-stage QDB betas the search needs (`--fbeta`, `--beta`); the bands stored in the file
-/// must have been computed with them.
+/// Configures `cm` for a search in `mode`, as `cm_Configure()` does: in local mode, local
+/// begins and ends (`pbegin`, `pend`), then the log-odds score tables in bits and scaled
+/// integers.
+///
+/// The CP9 HMM for HMM bands and the truncated-begin penalties, which `cm_Configure()` also
+/// makes, are made by the search from the model as read ([`crate::cm::search`]). `betas`, if
+/// given, are the CYK filter's and the final stage's query-dependent band betas the search
+/// needs (`--fbeta`, `--beta`; cmsearch `--nohmm` needs `(1e-7, 1e-15)`): the bands stored in
+/// the file must have been computed with them, as they are not recomputed. The model itself
+/// is cloned, not changed.
+///
+/// # Errors
+///
+/// [`Error::Input`] if `betas` differ from the betas of the bands stored with the model
+/// ([`Cm::beta1`], [`Cm::beta2`]).
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::cm::{Mode, config::configure, read_cms};
+///
+/// # fn main() -> mmhm::Result<()> {
+/// # let path = "tests/data/cm/tRNA.c.cm";
+/// let cm = read_cms(path)?.remove(0);
+/// let c = configure(&cm, Mode::Local, None)?;
+/// assert!(c.local());
+/// assert_eq!(c.tsc.len(), cm.m);
+///
+/// // the file's bands were computed with beta 1e-7 and 1e-15, as cmsearch --nohmm needs
+/// assert!(configure(&cm, Mode::Glocal, Some((1e-7, 1e-15))).is_ok());
+/// assert!(configure(&cm, Mode::Glocal, Some((1e-6, 1e-15))).is_err());
+/// # Ok(())
+/// # }
+/// ```
 pub fn configure(cm: &Cm, mode: Mode, betas: Option<(f64, f64)>) -> Result<Configured> {
     if let Some((b1, b2)) = betas
         && ((cm.beta1 - b1).abs() > 1e-20 || (cm.beta2 - b2).abs() > 1e-20)
