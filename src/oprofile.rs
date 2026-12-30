@@ -10,6 +10,11 @@
 //!
 //! The integer filters give the same answer at any vector width, so wider kernels can re-stripe
 //! the byte and word scores; the float layout must stay 4-wide to reproduce HMMER's sums.
+//!
+//! An [`OProfile`] is made from a configured [`Profile`] by [`OProfile::convert`], and is what
+//! the filters ([`crate::dp::Filters`]) and Forward/Backward ([`crate::dp::fwdback`]) read.
+//! [`nqb`], [`nqw`] and [`nqf`] give the number of vectors `Q` per row of each layout; [`ots`]
+//! and [`oxs`] index the striped transitions and special states.
 
 use crate::alphabet::Alphabet;
 use crate::dp::f4::F4;
@@ -19,45 +24,91 @@ use crate::profile::{Mode, Profile, length_probs, ts, xs};
 /// Extra SSV vectors past `Q`, wrapping around (`p7O_EXTRA_SB`).
 pub const EXTRA_SB: usize = 17;
 
-/// Indices of a striped transition block (`p7o_tsc_e`).
+/// Indices of a striped transition block (`p7o_tsc_e`): the order of the seven per-segment
+/// vectors of [`OProfile::twv`] and [`OProfile::tfv`], and of the arguments to
+/// [`OProfile::tw`]. `BM`, `MM`, `IM` and `DM` are transitions into a node; `MD`, `MI`, `II`
+/// and `DD` transitions out of it.
 pub mod ots {
+    /// B to M_k (`p7O_BM`).
     pub const BM: usize = 0;
+    /// M_k-1 to M_k (`p7O_MM`).
     pub const MM: usize = 1;
+    /// I_k-1 to M_k (`p7O_IM`).
     pub const IM: usize = 2;
+    /// D_k-1 to M_k (`p7O_DM`).
     pub const DM: usize = 3;
+    /// M_k to D_k+1 (`p7O_MD`).
     pub const MD: usize = 4;
+    /// M_k to I_k (`p7O_MI`).
     pub const MI: usize = 5;
+    /// I_k to I_k (`p7O_II`).
     pub const II: usize = 6;
+    /// D_k to D_k+1 (`p7O_DD`); stored after the other seven, in a block of its own.
     pub const DD: usize = 7;
 }
 
 /// Second index of [`OProfile::xw`] and [`OProfile::xf`] (`p7o_xtransitions_e`): note the order
-/// is the reverse of the generic profile's.
+/// is the reverse of the generic profile's ([`crate::profile::xs`]).
 pub mod oxs {
+    /// The move onward out of the special state (`p7O_MOVE`).
     pub const MOVE: usize = 0;
+    /// The special state's self-loop (`p7O_LOOP`).
     pub const LOOP: usize = 1;
 }
 
-/// Vectors per row for 16 byte lanes (`p7O_NQB`).
+/// Vectors per row for 16 byte lanes (`p7O_NQB`): `max(2, ceil(M / 16))`, the MSV layout.
 pub fn nqb(m: usize) -> usize {
     2.max((m.max(1) - 1) / 16 + 1)
 }
-/// Vectors per row for 8 word lanes (`p7O_NQW`).
+/// Vectors per row for 8 word lanes (`p7O_NQW`): `max(2, ceil(M / 8))`, the Viterbi layout.
 pub fn nqw(m: usize) -> usize {
     2.max((m.max(1) - 1) / 8 + 1)
 }
-/// Vectors per row for 4 float lanes (`p7O_NQF`).
+/// Vectors per row for 4 float lanes (`p7O_NQF`): `max(2, ceil(M / 4))`, the Forward/Backward
+/// layout.
 pub fn nqf(m: usize) -> usize {
     2.max((m.max(1) - 1) / 4 + 1)
 }
 
+/// A profile striped for the vector filters and Forward/Backward (HMMER's `P7_OPROFILE`),
+/// made from a configured [`Profile`] by [`OProfile::convert`].
+///
+/// It holds three copies of the profile's scores: MSV/SSV bytes (`*_b` fields, `rbv`,
+/// `sbv`), Viterbi words (`*_w` fields, `rwv`, `twv`, `xw`) and Forward/Backward
+/// probabilities (`rfv`, `tfv`, `xf`). Striped arrays are indexed `[x][q][lane]`, node
+/// `k = q + 1 + lane * Q` (see the [module docs](crate::oprofile)); slots past node M hold
+/// the layout's "impossible" value. Like the profile, it is configured for one target length
+/// at a time ([`OProfile::reconfig_length`]).
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::{Bg, HmmReader, Mode, OProfile, Profile};
+///
+/// # let path = "tests/data/models/globins4.hmm";
+/// let hmm = HmmReader::open(path)?.read()?.unwrap();
+/// let bg = Bg::new(hmm.alphabet);
+/// let gm = Profile::config(&hmm, &bg, 100, Mode::Local);
+/// let mut om = OProfile::convert(&gm);
+/// assert_eq!((om.m, om.l), (149, 100));
+/// assert_eq!(om.rfv.len(), om.abc.kp() * mmhm::oprofile::nqf(149) * 4);
+/// om.reconfig_length(400); // for a 400-residue target
+/// assert_eq!(om.l, 400);
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 #[derive(Clone, Debug)]
 pub struct OProfile {
+    /// The alphabet.
     pub abc: Alphabet,
+    /// Number of match states (model length).
     pub m: usize,
+    /// The alignment mode copied from the profile; HMMER's filters assume a local mode.
     pub mode: Mode,
+    /// The target length the length-dependent scores are configured for.
     pub l: usize,
+    /// Expected uses of J: 1 for multihit, 0 for unihit.
     pub nj: f32,
+    /// Upper bound on the length of a hit (the model's `MAXL`), copied from the profile.
     pub max_length: Option<usize>,
 
     // MSV / SSV
@@ -65,11 +116,18 @@ pub struct OProfile {
     pub rbv: Vec<u8>,
     /// SSV match scores `[x][q][16]` for q < Q + EXTRA_SB, as signed bytes (`rbv - bias`).
     pub sbv: Vec<u8>,
+    /// Constant B to M_k cost, the scaled log of 2/(M(M+1)).
     pub tbm_b: u8,
+    /// Constant E to C cost, the scaled log of 0.5.
     pub tec_b: u8,
+    /// N, C and J move cost, the scaled log of 3/(L+3); set by
+    /// [`OProfile::reconfig_msv_length`].
     pub tjb_b: u8,
+    /// Byte score units per nat: 3 / ln 2, so bytes are in third-bits.
     pub scale_b: f32,
+    /// Offset of the byte scores: 190.
     pub base_b: u8,
+    /// Bias added to the match costs to make them all nonnegative.
     pub bias_b: u8,
 
     // Viterbi filter
@@ -77,11 +135,15 @@ pub struct OProfile {
     pub rwv: Vec<i16>,
     /// Transition scores: for each q, the seven vectors BM MM IM DM MD MI II; then Q DD vectors.
     pub twv: Vec<i16>,
-    /// `[E, N, J, C][MOVE, LOOP]`.
+    /// Special-state scores `[E, N, J, C][MOVE, LOOP]` ([`crate::profile::xs`], [`oxs`]).
     pub xw: [[i16; 2]; 4],
+    /// Word score units per nat: 500 / ln 2, so words are in 1/500 bits.
     pub scale_w: f32,
+    /// Offset of the word scores: 12000.
     pub base_w: i16,
+    /// The bound that decides when the Viterbi filter evaluates D to D paths (Farrar's lazy F).
     pub ddbound_w: i16,
+    /// Precision lost on the N, C and J loops by rounding; 0, as HMMER leaves it.
     pub ncj_roundoff: f32,
 
     // Forward / Backward
@@ -89,10 +151,14 @@ pub struct OProfile {
     pub rfv: Vec<f32>,
     /// Transition probabilities, laid out as `twv`.
     pub tfv: Vec<f32>,
-    /// `[E, N, J, C][MOVE, LOOP]`.
+    /// Special-state transition probabilities `[E, N, J, C][MOVE, LOOP]`.
     pub xf: [[f32; 2]; 4],
+    // copies of rfv and tfv as the kernels' 4-lane vectors (crate::dp::f4::F4), for
+    // src/dp, src/domaindef, src/align and src/press; not API
+    #[doc(hidden)]
     /// `rfv` as vectors: Q per residue code.
     pub rf4: Vec<F4>,
+    #[doc(hidden)]
     /// `tfv` as vectors: 7 per segment (`ots` order), then the Q DD vectors.
     pub tf4: Vec<F4>,
     /// What lets Forward and Backward skip the flush (`crate::dp::fwdback::FbBounds`: the
@@ -244,6 +310,11 @@ mod expf4 {
         }
     }
 
+    /// [`super::sse_expf4`] with SSE2 intrinsics.
+    ///
+    /// # Safety
+    ///
+    /// The CPU must have SSE2, which every x86_64 CPU has.
     #[allow(clippy::excessive_precision)] // the constants as Easel writes them
     pub unsafe fn sse_expf4(x: [f32; 4]) -> [f32; 4] {
         unsafe {
@@ -330,6 +401,7 @@ mod expf4_neon {
         }
     }
 
+    /// [`super::sse_expf4`] with NEON intrinsics.
     #[allow(clippy::excessive_precision)] // the constants as Easel writes them
     pub fn sse_expf4(x: [f32; 4]) -> [f32; 4] {
         const P: [f32; 6] = [
@@ -377,7 +449,8 @@ mod expf4_neon {
 }
 
 impl OProfile {
-    /// `p7_oprofile_Convert`.
+    /// `p7_oprofile_Convert`: the striped profile of `gm`, with its mode, target length and
+    /// scores. Costs time and memory in proportion to M times Kp.
     pub fn convert(gm: &Profile) -> OProfile {
         let m = gm.m;
         let abc = gm.abc;
@@ -580,6 +653,10 @@ impl OProfile {
 
     /// Replace the Forward match odds (`rfv`, striped) and everything built from them; nhmmer
     /// reparameterises them for each hit's composition (`p7_oprofile_UpdateFwdEmissionScores`).
+    ///
+    /// # Panics
+    ///
+    /// If `rfv.len()` differs from `self.rfv.len()`.
     pub fn set_rfv(&mut self, rfv: &[f32]) {
         self.rfv.copy_from_slice(rfv);
         for (v, c) in self.rf4.iter_mut().zip(rfv.as_chunks::<4>().0) {
@@ -589,6 +666,10 @@ impl OProfile {
     }
 
     /// MSV match cost of code `x` at node `k` (1..=M), read from the striped layout.
+    ///
+    /// # Panics
+    ///
+    /// If `k` is 0, or `k` or `x` is past the end of the layout.
     #[inline]
     pub fn rb(&self, k: usize, x: usize) -> u8 {
         let nq = nqb(self.m);
@@ -596,7 +677,11 @@ impl OProfile {
         self.rbv[(x * nq + q) * 16 + z]
     }
 
-    /// SSV match score byte of code `x` at node `k`.
+    /// SSV match score byte of code `x` at node `k` (1..=M).
+    ///
+    /// # Panics
+    ///
+    /// If `k` is 0, or `k` or `x` is past the end of the layout.
     #[inline]
     pub fn sb(&self, k: usize, x: usize) -> u8 {
         let nq = nqb(self.m);
@@ -604,7 +689,11 @@ impl OProfile {
         self.sbv[(x * (nq + EXTRA_SB) + q) * 16 + z]
     }
 
-    /// Viterbi match score of code `x` at node `k`.
+    /// Viterbi match score of code `x` at node `k` (1..=M).
+    ///
+    /// # Panics
+    ///
+    /// If `k` is 0, or `k` or `x` is past the end of the layout.
     #[inline]
     pub fn rw(&self, k: usize, x: usize) -> i16 {
         let nq = nqw(self.m);
@@ -615,6 +704,10 @@ impl OProfile {
     /// Viterbi transition score `t` ([`ots`]) of the striped slot for node `k` (1..=M): `BM`,
     /// `MM`, `IM` and `DM` are the transitions into node k, `MD`, `MI`, `II` and `DD` those out
     /// of it; -32768 where the transition doesn't exist.
+    ///
+    /// # Panics
+    ///
+    /// If `k` is 0, `k` is past the end of the layout, or `t > 7`.
     #[inline]
     pub fn tw(&self, k: usize, t: usize) -> i16 {
         let nq = nqw(self.m);
@@ -633,12 +726,14 @@ impl OProfile {
         self.reconfig_rest_length(l);
     }
 
-    /// `p7_oprofile_ReconfigMSVLength`.
+    /// `p7_oprofile_ReconfigMSVLength`: MSV's N, C and J move cost ([`OProfile::tjb_b`]) for a
+    /// target of length `l`.
     pub fn reconfig_msv_length(&mut self, l: usize) {
         self.tjb_b = unbiased_byteify(self.scale_b, logf(ftz(3.0 / (l as i32 + 3) as f32)));
     }
 
-    /// `p7_oprofile_ReconfigRestLength`.
+    /// `p7_oprofile_ReconfigRestLength`: the Viterbi and Forward/Backward N, C and J
+    /// transitions for a target of length `l`, which [`OProfile::l`] then records.
     pub fn reconfig_rest_length(&mut self, l: usize) {
         let (pmove, ploop) = length_probs(self.nj, l);
         let mv = wordify(self.scale_w, logf(pmove));
@@ -649,7 +744,8 @@ impl OProfile {
         self.l = l;
     }
 
-    /// `p7_oprofile_ReconfigMultihit`.
+    /// `p7_oprofile_ReconfigMultihit`: switch to multihit (E to J allowed, `nj` = 1) and
+    /// reconfigure for target length `l`.
     pub fn reconfig_multihit(&mut self, l: usize) {
         self.xf[xs::E] = [0.5, 0.5];
         self.nj = 1.0;
@@ -658,7 +754,8 @@ impl OProfile {
         self.reconfig_length(l);
     }
 
-    /// `p7_oprofile_ReconfigUnihit`.
+    /// `p7_oprofile_ReconfigUnihit`: switch to unihit (no E to J, `nj` = 0) and reconfigure
+    /// for target length `l`. HMMER's domain definition processes each domain this way.
     pub fn reconfig_unihit(&mut self, l: usize) {
         self.xf[xs::E] = [1.0, 0.0];
         self.nj = 0.0;

@@ -33,6 +33,27 @@ const BATCH: usize = 1 << 25;
 
 /// Reads models from a HMMER3 text file, one at a time ([`read`](Self::read), or as an
 /// iterator) or all at once in parallel ([`read_all`](Self::read_all)).
+///
+/// Every model in a file must have the same alphabet. Pressed binary databases (`.h3m`) and
+/// HMMER2 files are not read; mmhm's own cache is read by [`crate::press`].
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::{Alphabet, HmmReader};
+///
+/// # let path = "tests/data/models/mixed_protein.hmm";
+/// let mut names = Vec::new();
+/// for hmm in HmmReader::open(path)? {
+///     let hmm = hmm?;
+///     assert_eq!(hmm.alphabet, Alphabet::Amino);
+///     names.push((hmm.name, hmm.m));
+/// }
+/// assert_eq!(names.len(), 8);
+/// assert_eq!(names[0], ("globins4".to_string(), 149));
+/// assert_eq!(names[6], ("M1".to_string(), 1));
+/// # Ok::<(), mmhm::Error>(())
+/// ```
 pub struct HmmReader<R> {
     r: R,
     buf: Vec<u8>,
@@ -46,7 +67,27 @@ pub struct HmmReader<R> {
 }
 
 impl HmmReader<Box<dyn Read + Send>> {
-    /// Open a model file; `-` reads standard input.
+    /// Open a model file; `-` reads standard input. The file is plain text (no compression).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Input`] if the file can't be opened, with its path in the message. Nothing
+    /// is read until the first [`read`](Self::read).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mmhm::{Alphabet, HmmReader};
+    ///
+    /// # let path = "tests/data/models/MADE1.hmm";
+    /// let mut r = HmmReader::open(path)?;
+    /// let hmm = r.read()?.expect("a model");
+    /// assert_eq!((hmm.name.as_str(), hmm.m, hmm.max_length), ("MADE1", 80, Some(426)));
+    /// assert_eq!(r.alphabet(), Some(Alphabet::Dna));
+    /// assert!(r.read()?.is_none());
+    /// assert!(HmmReader::open("no/such/file.hmm").is_err());
+    /// # Ok::<(), mmhm::Error>(())
+    /// ```
     pub fn open<P: AsRef<Path>>(path: P) -> Result<Self> {
         let path = path.as_ref();
         let inner: Box<dyn Read + Send> = if path.as_os_str() == "-" {
@@ -61,6 +102,21 @@ impl HmmReader<Box<dyn Read + Send>> {
 }
 
 impl<R: Read> HmmReader<R> {
+    /// A reader over the text of a model file from any [`Read`], such as a file opened
+    /// elsewhere or bytes in memory.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mmhm::HmmReader;
+    ///
+    /// # let path = "tests/data/models/globins4.hmm";
+    /// let text = std::fs::read(path)?;
+    /// let models = HmmReader::new(&text[..]).read_all()?;
+    /// assert_eq!(models.len(), 1);
+    /// assert_eq!(models[0].name, "globins4");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn new(r: R) -> Self {
         HmmReader {
             r,
@@ -105,6 +161,14 @@ impl<R: Read> HmmReader<R> {
     }
 
     /// Read the next model, or `None` at the end of the file.
+    ///
+    /// # Errors
+    ///
+    /// - [`Error::Io`] if reading fails.
+    /// - [`Error::Format`] if the model is malformed (no `HMMER3/a`-`f` tag, a HMMER2 model, a
+    ///   missing `NAME`, `LENG` or `ALPH` line, a field that is not a number, too few fields,
+    ///   no closing `//` ...), with the file's line number.
+    /// - [`Error::Input`] if its alphabet differs from the earlier models'.
     pub fn read(&mut self) -> Result<Option<Hmm>> {
         loop {
             if let Some(end) = model_end(&self.buf[..self.end], self.pos, self.eof) {
@@ -165,6 +229,30 @@ impl<R: Read> HmmReader<R> {
     /// the models before it, as [`read`](Self::read) one at a time would have given them.
     /// A short batch leaves what follows its last model (trailing text, or a model cut off)
     /// for the next call, so the file is done only when a call adds no model.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`](Self::read): the first error in file order.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mmhm::HmmReader;
+    ///
+    /// # let path = "tests/data/models/mixed_dna.hmm";
+    /// let mut r = HmmReader::open(path)?;
+    /// let mut sizes = Vec::new();
+    /// loop {
+    ///     let mut batch = Vec::new();
+    ///     r.read_batch(2, &mut batch)?;
+    ///     if batch.is_empty() {
+    ///         break;
+    ///     }
+    ///     sizes.push(batch.len());
+    /// }
+    /// assert_eq!(sizes, [2, 2, 1]);
+    /// # Ok::<(), mmhm::Error>(())
+    /// ```
     pub fn read_batch(&mut self, n: usize, out: &mut Vec<Hmm>) -> Result<()> {
         let cache = exp_cache();
         // complete models, as offsets from `pos` (which `fill` may move)
@@ -218,6 +306,23 @@ impl<R: Read + Send> HmmReader<R> {
     /// Read every remaining model. Batches of models are parsed in parallel on rayon's thread
     /// pool while the next batch is read. The models come back in file order, and the first
     /// error in file order is the one reported.
+    ///
+    /// # Errors
+    ///
+    /// As [`read`](Self::read); the models before the error are dropped.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use mmhm::{Alphabet, HmmReader};
+    ///
+    /// # let path = "tests/data/models/mixed_dna.hmm";
+    /// let models = HmmReader::open(path)?.read_all()?;
+    /// let names: Vec<&str> = models.iter().map(|h| h.name.as_str()).collect();
+    /// assert_eq!(names, ["MADE1", "3box", "PSE", "ecori", "2OG-FeII_Oxy_3"]);
+    /// assert!(models.iter().all(|h| h.alphabet == Alphabet::Dna));
+    /// # Ok::<(), mmhm::Error>(())
+    /// ```
     pub fn read_all(&mut self) -> Result<Vec<Hmm>> {
         let cache = exp_cache();
         let mut out = Vec::new();

@@ -2,7 +2,9 @@
 //!
 //! Rust's float formatting rounds the exact binary value to nearest, ties to even, as glibc
 //! does; `%g` is built from it with C's rules (style chosen from the exponent after rounding,
-//! trailing zeros removed, at least two exponent digits).
+//! trailing zeros removed, at least two exponent digits). The tests compare both with glibc
+//! 2.35's output on 200,000 values (`dev/cfmt_ref.sh`). Use [`g`] for E-values (`%9.2g`) and
+//! [`f`] for scores (`%6.1f`).
 
 fn special(x: f64) -> Option<String> {
     if x.is_nan() {
@@ -30,7 +32,20 @@ fn strip_zeros(s: &str) -> &str {
     }
 }
 
-/// `%{width}.{prec}g`
+/// C's `%{width}.{prec}g`: `x` with `prec` significant digits (at least 1), in fixed or
+/// exponent style as C chooses, trailing zeros removed, right-aligned in `width` columns.
+/// NaN and infinities print as glibc prints them (`nan`, `-nan`, `inf`, `-inf`).
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::cfmt::g;
+///
+/// assert_eq!(g(0.000125, 9, 2), "  0.00013");
+/// assert_eq!(g(1.5e-5, 9, 2), "  1.5e-05");
+/// assert_eq!(g(123456.0, 9, 2), "  1.2e+05");
+/// assert_eq!(g(99.5, 9, 2), "    1e+02");
+/// ```
 pub fn g(x: f64, width: usize, prec: usize) -> String {
     if let Some(s) = special(x) {
         return pad(s, width);
@@ -49,7 +64,17 @@ pub fn g(x: f64, width: usize, prec: usize) -> String {
     pad(s, width)
 }
 
-/// `%{width}.{prec}f`
+/// C's `%{width}.{prec}f`: `x` with `prec` decimals, right-aligned in `width` columns (wider
+/// if it needs more). NaN and infinities print as [`g`] prints them.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::cfmt::f;
+///
+/// assert_eq!(f(0.25, 5, 1), "  0.2"); // ties to even on the exact binary value
+/// assert_eq!(f(-0.04, 5, 1), " -0.0");
+/// ```
 pub fn f(x: f64, width: usize, prec: usize) -> String {
     if let Some(s) = special(x) {
         return pad(s, width);

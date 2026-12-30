@@ -1,5 +1,9 @@
 //! The null2 model (`impl_sse/null2.c`): residue odds f'(x)/f(x) of the composition a domain's
 //! alignment used, for the bias correction.
+//!
+//! Both functions return Kp odds, one per digital code (canonical residues, then gap,
+//! degenerate codes, `*` and `~`), as HMMER's `null2` arrays. Domain definition turns them
+//! into the per-domain correction that hmmsearch reports in its `bias` columns.
 
 use crate::dp::f4::F4;
 use crate::dp::fwdback::{FMatrix, rvec, xc};
@@ -65,6 +69,8 @@ fn degenerate_odds(om: &OProfile, null2: &mut [f32]) {
     null2[kp - 1] = 1.0;
 }
 
+// scratch for null2_by_trace_into, kept by src/domaindef between calls; not API
+#[doc(hidden)]
 /// Room for [`null2_by_trace_into`], kept between calls: domain definition computes null2 for
 /// every domain of every sampled trace (200 samples a region), so allocating it each time was
 /// most of what nhmmer allocated.
@@ -79,8 +85,9 @@ pub struct Null2Work {
     null2: Vec<f32>,
 }
 
-/// `p7_Null2_ByExpectation`: from a posterior matrix (as `decoding` leaves it), weighting each
-/// emission vector by its expected use over the domain's residues.
+/// `p7_Null2_ByExpectation`: from a posterior matrix (as
+/// [`decoding`](crate::dp::decoding::decoding) leaves it), weighting each emission vector by
+/// its expected use over the domain's residues.
 pub fn null2_by_expectation(om: &OProfile, pp: &FMatrix) -> Vec<f32> {
     let (l, nq) = (pp.l, nqf(om.m));
     let row = |i: usize, s: usize| -> Vec<F4> { (0..nq).map(|q| pp.dp[pp.at(i, q) + s]).collect() };
@@ -109,13 +116,16 @@ pub fn null2_by_expectation(om: &OProfile, pp: &FMatrix) -> Vec<f32> {
 }
 
 /// `p7_Null2_ByTrace`: from the states one sampled trace used between trace positions
-/// `zstart..=zend`. As in HMMER, residues emitted by I_k are counted with M_k.
+/// `zstart..=zend` (as [`crate::trace::Trace::tfrom`] and `tto` give a domain's). As in HMMER,
+/// residues emitted by I_k are counted with M_k.
 pub fn null2_by_trace(om: &OProfile, tr: &Trace, zstart: usize, zend: usize) -> Vec<f32> {
     let mut w = Null2Work::default();
     null2_by_trace_into(om, tr, zstart, zend, &mut w);
     w.null2
 }
 
+// null2_by_trace with scratch kept between calls, for src/domaindef; not API
+#[doc(hidden)]
 /// [`null2_by_trace`] in `w`'s room, which it keeps for the next call: the odds, `w`'s until
 /// then.
 ///

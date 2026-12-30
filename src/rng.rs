@@ -1,6 +1,9 @@
 //! Easel's "fast" random number generator (`esl_randomness_CreateFast`): Knuth's 32-bit linear
 //! congruential generator, the one HMMER's pipeline seeds (default 42) and resets for every
 //! region it samples, so that results are reproducible.
+//!
+//! [`Rng`] draws the same numbers as Easel's generator from the same seed, so stochastic
+//! tracebacks ([`crate::dp::stotrace`]) choose what HMMER's choose.
 
 /// `esl_mix3`: Bob Jenkins' 96-bit mix, used to disperse the seed.
 pub fn mix3(mut a: u32, mut b: u32, mut c: u32) -> u32 {
@@ -16,6 +19,21 @@ pub fn mix3(mut a: u32, mut b: u32, mut c: u32) -> u32 {
     c
 }
 
+/// Easel's fast generator (`ESL_RANDOMNESS` of type `eslRND_FAST`): a seed and the 32-bit
+/// state it is reset to.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::rng::Rng;
+///
+/// let mut r = Rng::new(42);
+/// let a = r.random();
+/// assert!((0.0..1.0).contains(&a));
+/// r.reinit(); // back to the seeded state, as HMMER does for every region
+/// assert_eq!(r.random(), a);
+/// assert_eq!(r.fchoose(&[0.0, 1.0, 0.0]), 1);
+/// ```
 #[derive(Clone, Debug)]
 pub struct Rng {
     seed: u32,
@@ -24,6 +42,10 @@ pub struct Rng {
 
 impl Rng {
     /// `esl_randomness_CreateFast(seed)`; seed 0 (Easel's "arbitrary seed") is not supported.
+    ///
+    /// # Panics
+    ///
+    /// If `seed` is 0.
     pub fn new(seed: u32) -> Rng {
         assert!(
             seed != 0,
@@ -42,6 +64,7 @@ impl Rng {
         }
     }
 
+    /// The seed the generator was made with.
     pub fn seed(&self) -> u32 {
         self.seed
     }
@@ -53,6 +76,10 @@ impl Rng {
     }
 
     /// `esl_rnd_FChoose`: an index drawn with probabilities `p` (normalised in double).
+    ///
+    /// # Panics
+    ///
+    /// If no index is chosen: `p` is empty, sums to zero, or holds a NaN.
     pub fn fchoose(&mut self, p: &[f32]) -> usize {
         let norm: f64 = p.iter().fold(0.0, |s, &v| s + v as f64);
         let roll = self.random();

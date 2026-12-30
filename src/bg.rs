@@ -4,6 +4,11 @@
 //! Every value is computed with HMMER's types and order of operations: where the C code mixes
 //! float and double (`(float) L * log(p1)`), so does this, and float results are flushed as
 //! HMMER's FTZ/DAZ setting flushes them.
+//!
+//! A search makes one [`Bg`] per query alphabet, configures a [`crate::Profile`] against it,
+//! and calls [`Bg::set_length`] and [`Bg::null_one`] for each target: a score in bits is
+//! `(score_nats - null_one) / ln 2`. [`FilterHmm`] is the bias filter, set up by
+//! [`Bg::set_filter`] and scored by [`Bg::filter_score`].
 
 use crate::alphabet::Alphabet;
 use crate::float::{ftz, log, logf, to_f32};
@@ -16,15 +21,32 @@ const AMINO_FREQ: [f64; 20] = [
     0.0540687, 0.0673417, 0.0114135, 0.0304133,
 ];
 
-/// The null model.
+/// The null model (HMMER's `P7_BG`): i.i.d. residues at background frequencies, with a
+/// geometric length distribution (null1), and the bias filter's two-state HMM.
+///
+/// # Examples
+///
+/// ```
+/// use mmhm::{Alphabet, Bg};
+///
+/// let mut bg = Bg::new(Alphabet::Dna);
+/// assert_eq!(bg.f, [0.25; 4]);
+/// bg.set_length(1000);
+/// assert_eq!(bg.p1, 1000.0 / 1001.0);
+/// // null1's log-likelihood of a 1000-residue target, in nats
+/// let null = bg.null_one(1000);
+/// assert!((null - -7.909).abs() < 1e-3);
+/// ```
 #[derive(Clone, Debug)]
 pub struct Bg {
+    /// The alphabet the frequencies are over.
     pub abc: Alphabet,
     /// Background frequencies of the K canonical residues.
     pub f: Vec<f32>,
-    /// null1's self-transition probability, set from the target length by [`Bg::set_length`].
+    /// null1's self-transition probability, set from the target length by [`Bg::set_length`]:
+    /// `L / (L + 1)`. [`Bg::new`] sets it to 350/351.
     pub p1: f32,
-    /// Prior on the null2/null3 corrections.
+    /// Prior on the null2/null3 corrections: 1/256, as `p7_bg_Create` sets it.
     pub omega: f32,
     /// The bias-filter HMM.
     pub fhmm: FilterHmm,
@@ -42,7 +64,9 @@ pub struct FilterHmm {
 }
 
 impl Bg {
-    /// `p7_bg_Create`.
+    /// `p7_bg_Create`: the null model for `abc`. Amino acids get HMMER's background
+    /// frequencies (`p7_AminoFrequencies`); DNA and RNA get 1/4 each. The bias filter is
+    /// left unset until [`Bg::set_filter`] is called.
     pub fn new(abc: Alphabet) -> Bg {
         let k = abc.k();
         let f = if abc == Alphabet::Amino {
@@ -71,7 +95,8 @@ impl Bg {
         self.fhmm.t[0][1] = 1.0 - self.p1;
     }
 
-    /// `p7_bg_NullOne`: the null1 log-likelihood of a length-`l` target, in nats.
+    /// `p7_bg_NullOne`: the null1 log-likelihood of a length-`l` target, in nats, with the
+    /// `p1` that [`Bg::set_length`] set (HMMER calls it with the same length first).
     pub fn null_one(&self, l: usize) -> f32 {
         let p1 = self.p1 as f64;
         to_f32((l as i32 as f32) as f64 * log(p1) + log(1.0 - p1))
@@ -80,7 +105,11 @@ impl Bg {
     // indices mirror esl_hmm_Configure's loops
     #[allow(clippy::needless_range_loop)]
     /// `p7_bg_SetFilter`: set up the bias filter for a query of length `m` with mean match
-    /// composition `compo` (the model's COMPO line).
+    /// composition `compo` (the model's COMPO line, [`crate::Hmm::compo`]).
+    ///
+    /// # Panics
+    ///
+    /// If `compo` has fewer than K values.
     pub fn set_filter(&mut self, m: usize, compo: &[f32]) {
         let k = self.abc.k();
         let l0: f32 = 400.0;
@@ -119,8 +148,12 @@ impl Bg {
     }
 
     /// `p7_bg_FilterScore`: the bias filter's log-likelihood of `dsq` (digital residues, no
-    /// sentinels), with null1's length distribution imposed. HMMER skips empty targets before
-    /// this is called, and so must the caller.
+    /// sentinels), with null1's length distribution imposed, in nats. HMMER skips empty
+    /// targets before this is called, and so must the caller.
+    ///
+    /// # Panics
+    ///
+    /// If `dsq` is empty or holds a code that is not of the alphabet.
     pub fn filter_score(&self, dsq: &[u8]) -> f32 {
         debug_assert!(!dsq.is_empty());
         let nullsc = self.fhmm.forward(dsq);
@@ -133,6 +166,10 @@ impl Bg {
 impl FilterHmm {
     /// `esl_hmm_Forward` for the two-state filter HMM: the log-likelihood in nats, summed in
     /// float over the per-row scale factors exactly as Easel sums them.
+    ///
+    /// # Panics
+    ///
+    /// If `dsq` is empty or holds a code that is not of the alphabet.
     pub fn forward(&self, dsq: &[u8]) -> f32 {
         let t = &self.t;
         let x = dsq[0] as usize;
