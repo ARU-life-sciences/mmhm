@@ -1,8 +1,9 @@
 # dev: reference checks against HMMER 3.4
 
 These scripts compare mmhm with HMMER at a scale or with dependencies (pyhmmer) that `cargo test`
-doesn't have. The pyhmmer venv is `/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/pyhmmer-venv`
-(pyhmmer 0.12.3, numpy).
+doesn't have. The Python scripts ran in a virtual environment, `pyhmmer-venv`, with pyhmmer
+0.12.3 and numpy. Paths written `WORK/...` were in a work directory outside the repository;
+those scripts and outputs are not part of it.
 
 ## Model reader: `hmm_dump.py` and `examples/hmm_dump.rs`
 
@@ -17,13 +18,13 @@ is shared with `tests/hmmfile_ref.rs`, which checks the fixtures against `tests/
 
 Results:
 - 2026-12-08: the 18 fixture models, and all 24,736 Pfam-A models
-  (`/software/team301/pfam_hmm/Pfam-A.hmm`), are identical. Two fixes came out of the Pfam
+  (`Pfam-A.hmm`), are identical. Two fixes came out of the Pfam
   run: numbers are read with `atof`'s prefix rule (Pfam writes `GA 21.1 21.1;`), and descriptions
   lose trailing whitespace (`esl_strchop`; 256 Pfam models have it). pyhmmer's Pfam dump is kept
-  in `/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/pfam_parse/pyhmmer.tsv`.
+  in `WORK/pfam_parse/pyhmmer.tsv`.
 - The earlier note here, "mmhm 19 s against 5 s for pyhmmer", was wrong about pyhmmer: HMMER, and
   so pyhmmer, silently reads the pressed `Pfam-A.hmm.h3m` when it sits next to the text file, so
-  those 5 s were a binary read. On text (a 3,000-model, 247 MB Pfam subset, on farm22-agentic1)
+  those 5 s were a binary read. On text (a 3,000-model, 247 MB Pfam subset, on a shared Intel Broadwell server)
   pyhmmer took 4.7 s and the first mmhm reader 2.15 s.
 
 ## Model reader speed: `examples/bench_read.rs`
@@ -53,7 +54,7 @@ table, but timing with the table switched off showed it makes little difference.
 
 ## Profiles, striped profiles and scores: `ref/p7ref.c` and `examples/p7dump.rs`
 
-`p7ref` is linked against the reference build (`/software/team301/hmmer-3.4`: `libhmmer.a`,
+`p7ref` is linked against the reference build (HMMER 3.4's source tree, `HMMER_SRC` in `ref/build.sh`: `libhmmer.a`,
 `libeasel.a`, impl_sse, gcc -O3) and only prints what HMMER computed: it does no float
 arithmetic of its own. `p7dump` writes the same format from mmhm (`p7dump_fmt.rs`, shared with
 `tests/profile_ref.rs`).
@@ -137,7 +138,7 @@ HMMER runs the binary with `MM_NO_PROVENANCE=1` (the farm runners too, for binar
 `provenance_line_in_output_files` checks that the line is there by default and that nothing else
 changes.
 
-At scale, `/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/search_ref/run.sh` (an LSF array
+At scale, `WORK/search_ref/run.sh` (an LSF array
 over `cases.txt` there) runs HMMER's hmmsearch with `--cpu 0` and a frozen mmhm with `--cpu 0` and
 `--cpu 4` on the same node, and compares the two tables the same way.
 
@@ -174,11 +175,11 @@ Results:
   1.2-1.7 times slower. The `--cpu 4` column predates two changes to the binary: models are now
 read one batch ahead on their own thread, and a batch with at least as many queries as threads
 runs one query per thread instead of splitting every query over the targets (248 Pfam models x
-200 proteins on farm22-agentic1: 0.68 s on one thread, 0.21 s on four).
+200 proteins on a shared Intel Broadwell server: 0.68 s on one thread, 0.21 s on four).
 
 ## Forward/Backward speed
 
-On 25 Pfam models x 200 TE proteins with `--max` (farm22-agentic1, one thread; HMMER 5.9-6.4 s),
+On 25 Pfam models x 200 TE proteins with `--max` (a shared Intel Broadwell server, one thread; HMMER 5.9-6.4 s),
 Forward and Backward take 92% of mmhm's time. What has been tried:
 
 | change                                                                    | time (s)   |
@@ -201,9 +202,9 @@ fallback without AVX2 (or with `MMHM_NOPAIR=1`) and for the last problem of a ba
 
 | change (p25 x prot200 `--max`, one thread)                                | time (s)   |
 |---------------------------------------------------------------------------|------------|
-| 7a7fab1 (agentic1)                                                        | 9.1-9.3    |
-| parsers of targets past the filters in batches of up to 64, two per register (agentic1) | 6.9 |
-| two pairs side by side, their D-chains overlapping (agentic1)             | 6.0        |
+| 7a7fab1 (Broadwell)                                                        | 9.1-9.3    |
+| parsers of targets past the filters in batches of up to 64, two per register (Broadwell) | 6.9 |
+| two pairs side by side, their D-chains overlapping (Broadwell)             | 6.0        |
 | up to three pairs; problems stream through six slots; Forward's sum of E taken in the D passes, Backward's M += D*tMD folded into its last pass; envelope rescoring batched per sequence (196bfd8, be7c7bf; EPYC 7713) | 5.05 (HMMER 5.6) |
 | D passes stop once every chain is +0 (13-21% of the steps); transitions duplicated into both halves so products read them from memory (69e23d5; EPYC) | 4.8 |
 | parsers' rows interleaved in a pool for the batch, so a pair's vector is one load or store, not two (80a8ab4) | see below |
@@ -240,7 +241,7 @@ another on the same node):
 The two te10 cases (models of 150-2400 nodes, long targets) are still not ahead of HMMER on
 Intel: there domain definition outside the paired kernels (posterior decoding, optimal
 accuracy, stochastic traces and null2 of the envelopes, and the regions' full Forward on the
-4-lane kernel) is about 55% of the time (perf on te_T, agentic1).
+4-lane kernel) is about 55% of the time (perf on te_T, Broadwell).
 
 Tried and dropped: a scaled D-chain with a periodic flush (inexact in a 2^-151 window near the
 smallest normal); an integer-compare flush (no faster, and a signed compare flushes HMMER's
@@ -270,7 +271,7 @@ definition. What was done there, each step keeping every table and stage dump id
 What is left is the kernels themselves. HMMER's own benchmark (`impl_sse/fwdback.c` built with
 `-Dp7FWDBACK_BENCHMARK` and FTZ switched on as hmmsearch does) on a 5,583-node Dfam model and
 1,200-residue random sequences takes 4.1-4.5 ns a cell for Forward on full matrices and 2.6-3.0
-on parsers (agentic1). mmhm's 4-lane kernel takes 6.2-6.9 and 4.0, the paired kernel 5.1-5.6
+on parsers (Broadwell). mmhm's 4-lane kernel takes 6.2-6.9 and 4.0, the paired kernel 5.1-5.6
 and 3.2-3.5. With plain multiplies in place of the flushing ones (timing only) mmhm's kernels
 take 15-28 ns a cell: subnormals are common in these matrices, and without FTZ each costs a
 microcode assist, so computing without flushes and redoing the rows that underflowed would redo
@@ -345,12 +346,12 @@ node at that maximum, in the order of HMMER's 8-lane striping. `tests/longtarget
 checks both against the node-order versions (which the dumps check against HMMER): 720 scans,
 510,730 SSV and 4,513,323 Viterbi windows. `MMHM_SCALAR=1` selects the node-order scans.
 
-On `dna_target.fa`, one thread, farm22-agentic1: 17 barrnap models 44.5 s with the node-order
+On `dna_target.fa`, one thread, a shared Intel Broadwell server: 17 barrnap models 44.5 s with the node-order
 scans, 1.5 s with AVX2 (HMMER 1.6 s); 52 telomere-repeat models 21.1 s, 1.3 s (HMMER 1.2 s).
 
 ### Where the time goes, and what was done about it
 
-With the AVX2 scans, what is left depends on the models (perf, one thread, farm22-agentic1):
+With the AVX2 scans, what is left depends on the models (perf, one thread, a shared Intel Broadwell server):
 - **Telomere-repeat models** (M 123-317) on a genome: SSV 42%, Viterbi 13%, Forward 12%.
   mmhm is faster than HMMER here (52 models x 5 Mb of Arabidopsis: 12.7 s, HMMER 17.2 s).
 - **rRNA models** (barrnap, M up to 3729) on organelles: Forward and Backward 59%, decoding
@@ -399,7 +400,7 @@ Domain definition on the paired kernels (round 2):
   (no null2, or past the fixed point); on Dfam models a region's matrix is usually bigger than
   the budget, so most still run alone.
 
-Per stage on 40 Dfam models x one plastid genome (perf samples at 499 Hz, agentic1, df3ffbd):
+Per stage on 40 Dfam models x one plastid genome (perf samples at 499 Hz, Broadwell, df3ffbd):
 HMMER's Forward 6,642, Backward 5,532, Viterbi 5,540, optimal accuracy and decoding 4,610,
 stochastic traces 3,221; mmhm's Forward 7,946 (4,040 paired, 3,906 on the 4-lane kernel: the
 regions and the envelopes too big to pair), Backward 5,916, Viterbi 3,943, decoding and optimal
@@ -433,7 +434,7 @@ between batches; regions batched together take their Forward matrices from the s
 
 ### End to end on the farm
 
-`/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhmmer_ref/run.sh` (LSF array over
+`WORK/nhmmer_ref/run.sh` (LSF array over
 `cases.txt` there; inputs from `make_inputs.sh` and `make_te.sh`) runs HMMER's nhmmer with
 `--cpu 0` and a frozen mmhm with `--cpu 0` and `--cpu 4` on the same node, and compares
 `--tblout` apart from the three trailer lines. Cases whose options are `dump` compare `p7ref
@@ -580,7 +581,7 @@ organelles 134 to 142 MB, tr52 x Arabidopsis 259 to 294 MB (the sampler's kept E
 emission changes) against b8fab7e (the eight-wide expf and the degenerate sums), alternating
 three times on node-13-24 (LSF 772712): 279.8 and 263.6 s.
 
-Where the time goes now (perf on agentic1, b8fab7e, the 52 models x the Acaena mitogenome
+Where the time goes now (perf on Broadwell, b8fab7e, the 52 models x the Acaena mitogenome
 `--max`: 5.4 s, HMMER 10.0 s on the same machine): Forward and Backward on the regions 29.7%,
 on the envelopes 15.2%, the ensembles 11.9%, decoding and optimal accuracy 8.6%, the filters
 11.6%, the emissions 4.1% (`log` included). Forward/Backward is what is left to gain, as under
@@ -643,7 +644,7 @@ The long-target SSV scan (`dp::ssvlt`) is striped: node k in vector (k-1) mod Q,
 vector 0 needs a cross-lane shift (one per row). Rows of up to 10 vectors (AVX2, M <= 320)
 or 24 (AVX-512BW, M <= 1536) are kept in registers with const generics; longer rows go
 through memory. Hits are picked at the row maximum in HMMER's SSE order (`ssv_pick`), so the
-windows don't depend on the width. tr52 x 5 Mb, one thread, farm22-agentic1: 1.86x faster on
+windows don't depend on the width. tr52 x 5 Mb, one thread, a shared Intel Broadwell server: 1.86x faster on
 AVX2 than the node-order-row scan it replaces; on a Xeon Gold 6226R, AVX-512 is another 1.2x
 (10.6 s against 12.7-13.4 s with `MMHM_NO_AVX512=1`). `tests/longtarget_avx2.rs`
 `striped_ssv_scans_match_node_order_at_every_size` checks every width against node order (M
@@ -659,7 +660,7 @@ order on every fixture model and on models stretched to three bands; it ran on a
 
 ### Farm checks and timings
 
-Frozen binaries in `/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/opt_par/`:
+Frozen binaries in `WORK/opt_par/`:
 `mmhm_base` (a6adc5d, before this round) and `mmhm_head` (version in `mmhm_head.version`).
 `run2.sh` (an LSF array: indices 1-9 the hmmsearch cases of `fb_ref/cases.txt` with HMMER rerun
 on the node, 10-32 the nhmmer cases of `nhmmer_ref/cases.txt` against HMMER's cached tables or
@@ -749,7 +750,7 @@ fit in 1 GiB) and the block split between the copies.
 
 - Loading: the reader parses the next 512 models while the pool configures the batch before.
   Pfam-A (1.88 GB text, 24,736 models): 26.6 s -> 19.0 s on one thread, 9.9 s -> 4-6 s on
-  eight (farm22-agentic1, shared). Parsing (`probs_into`, 19 %) and configuring (`convert`,
+  eight (a shared Intel Broadwell server). Parsing (`probs_into`, 19 %) and configuring (`convert`,
   `config`, `expf`, the AVX2 profile: 36 %) are spread evenly over the threads (perf).
 - Memory: a striped profile carries arrays the protein pipeline never reads; a `ScanModel`
   drops the float Forward parameters (`rfv`, `tfv`: the kernels read `rf4`, `tf4`) and, when the
@@ -776,7 +777,7 @@ reader sees the old cache or the new one, never part of one; it checks the sourc
 while it was read. No provenance line: it is a binary index, not output.
 
 What to cache was measured first (`examples/bench_scan_load.rs`, Pfam-A, one thread, on
-farm22-agentic1): parsing the text 17.8 s, `Profile::config` 3.4 s, `OProfile::convert` 5.0 s,
+a shared Intel Broadwell server): parsing the text 17.8 s, `Profile::config` 3.4 s, `OProfile::convert` 5.0 s,
 `Filters::new` 1.4 s. All but the last are length-independent, so the cache holds each model as
 parsed and, for a protein database, hmmscan's striped profile (`scan_profile`: local multihit at
 L = 100, then convert; without `rfv`/`tfv`, which a `ScanModel` drops). Loading it reads the
@@ -830,7 +831,7 @@ cached and text runs above gave identical tables (1,396/1,994 and 1,977/3,117 ro
 
 ### Farm checks and timings
 
-In `/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/scan_ref/`, `run2.sh BIN` (an LSF array
+In `WORK/scan_ref/`, `run2.sh BIN` (an LSF array
 over `cases.txt`) runs HMMER 3.4's hmmscan at `--cpu 0` on the database pressed there, then the
 frozen mmhm loading the database alone (an empty query file) and searching at `--cpu` 0, 4 and
 16, all on one node with `MM_NO_PROVENANCE=1`, and compares `--tblout` and `--domtblout` byte for
@@ -923,7 +924,7 @@ scores, lnP and the pipeline counts, at five settings).
 Batches hold up to 8 windows and at most 2^25 residue x node cells (`TASK_COST`), so a big
 model's windows spread over the threads. Filters, serial pairs and batches are taken
 costliest first, one at a time (`par_bridge`): `par_iter` over a sorted list gave one thread
-a block of the costliest. One plastome x the 114 oatkDB plastid families (agentic1): 4
+a block of the costliest. One plastome x the 114 oatkDB plastid families (Broadwell): 4
 threads 26.5 s -> 12.3 s, 16 threads 15.9 s -> 7.3 s. Before that, the tail at 16 threads was
 two batches of 7 and 6 windows of one M = 5,822 family taking 11 s and 8.6 s. The first commit,
 which scored a pair's calls whole until the emissions reached their fixed point, took 30.7 s at
@@ -943,7 +944,7 @@ on the plastome, nothing at 2).
 
 ### Farm comparison
 
-`/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/` (`run.sh`, `cases.txt`,
+`WORK/nhscan_ref/` (`run.sh`, `cases.txt`,
 `table.py JOBID`; the pressed databases were deleted afterwards). Each case runs in one LSF job
 on one node: HMMER 3.4's nhmmscan at `--cpu 0` (the reference table), then at 4 and 16 (2 as
 well for poa's cases), then mmhm at the same thread counts with `MM_NO_PROVENANCE=1`, and the
@@ -1052,7 +1053,7 @@ Four sets keep most of the speed on the plastomes at 1.3-1.8x HMMER's memory. Fo
 models the unit is small and the 64 MiB a thread floor sets the budget at 1-2 sets, so the
 memory above the budget counts most: about 0.3-0.5 GB of workspaces, and glibc's per-thread
 malloc arenas, which keep what freed sets leave behind (barrnap x organelles at 4 sets: 3.07
-GB, 2.28 GB with `MALLOC_ARENA_MAX=2`, no slower; agentic1). Nothing short of 1-2 sets holds
+GB, 2.28 GB with `MALLOC_ARENA_MAX=2`, no slower; Broadwell). Nothing short of 1-2 sets holds
 barrnap x organelles to 2x HMMER (2.5 GB), and those halve its speed. So the default is four
 sets at 16 threads, scaling with the threads, and where memory is tight a job can set
 `MMHM_SCAN_SETS=2` or `MALLOC_ARENA_MAX=2`. Freeing the largest idle sets first, to keep the
@@ -1064,7 +1065,7 @@ from inside mmhm was timed on the farm and dropped: see "malloc arenas" below.
 glibc gives each thread a malloc arena of its own (up to eight per core), and what a thread
 frees stays in its arena. A cap in mmhm itself, `mallopt(M_ARENA_MAX, 2)` before any thread
 starts (the setting `MALLOC_ARENA_MAX=2` makes), was timed on the farm before adopting it: LSF
-614036, scripts in /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/arena_t (`time.sh`,
+614036, scripts in `WORK/arena_t` (`time.sh`,
 `cases.txt`). Each case ran on one node (AMD EPYC 7713) four ways, three rounds in rotating
 order: no cap, `MALLOC_ARENA_MAX=2`, `MALLOC_ARENA_MAX=4`, and the cap in code. All 264 tables
 were identical; the cap in code matched `MALLOC_ARENA_MAX=2` in time and memory. Medians, seconds
@@ -1082,14 +1083,14 @@ were identical; the cap in code matched `MALLOC_ARENA_MAX=2` in time and memory.
 | nhmmscan 22 plastomes (16) | 44.5 / 5.86 | 44.7 / 5.56 | 44.0 / 5.86 |
 
 Two arenas saved 3-15% of the peak and cost up to 76% of the time where threads allocate
-often; four saved about as much and cost 20% on tr52 x Arabidopsis. The user's decision: no cap;
+often; four saved about as much and cost 20% on tr52 x Arabidopsis. Decision: no cap;
 take the allocations out of the hot loops instead, which is what makes the threads queue for
 the arenas. A job can still set `MALLOC_ARENA_MAX` itself.
 
 ## Covariance models: `ref/cmref.c` and `examples/cmdump.rs`
 
-`cmref` is linked against Infernal 1.1.5's own build (`/software/team301/tRNAscan-SE/infernal-1.1.5`:
-`libinfernal.a`, `libhmmer.a`, `libeasel.a`, impl_sse, gcc -O3; `ref/build_cm.sh`). `cmref config
+`cmref` is linked against Infernal 1.1.5's own build (the source tree in
+`INFERNAL_SRC`: `libinfernal.a`, `libhmmer.a`, `libeasel.a`, impl_sse, gcc -O3; `ref/build_cm.sh`). `cmref config
 [-g] [--max|--nohmm] [-v] MODELS.cm` reads each model, configures it as `cmsearch` does in that
 mode and prints its structure, bands and every score table (`-v`: arrays in full). `cmdump` writes
 the same from mmhm (`cmdump_fmt.rs`, shared with `tests/cm_ref.rs`); only Infernal's `flags`
@@ -1131,7 +1132,8 @@ tools with 8 sets of options (local and `-g`, `--nohmm` and `--max`, `--toponly`
 `-T`/`--incT`/`-Z`/`--incE`/`--F6`, `--acc`, `--noali`, `--textw`/`--notextw`, `--nonull3`) and
 compares the reports and tables:
 
-    bq -a 1-11 -m 3G -t 12h -J cmrep -- "$PWD/dev/ref/cm_report_diff.sh" FROZEN_MMHM WORKDIR
+    bsub -J 'cmrep[1-11]' -M 3G -R 'rusage[mem=3G]' -W 12:00 -o 'cmrep.%J.%I.log' \
+        "$PWD/dev/ref/cm_report_diff.sh" FROZEN_MMHM WORKDIR
 
 Results:
 - 2026-12-16, scanners: CYK and Inside, in every band set, with and without null3, local and
@@ -1271,7 +1273,8 @@ added to the usual targets, for the 11 model files and six of tRNAscan-SE's mode
 (TRNAinf-arch, -bact, -euk, -mito-vert-SerGCT, -arch-5h, -mito-vert-Cys-no-darm, indexes
 12-17); cases.tsv now also has Infernal's hit count and how many are truncated.
 
-    bq -a 1-17%6 -m 4G -t 12h -J cmtr -- env CASES=trunc "$PWD/dev/ref/cm_report_diff.sh" FROZEN_MMHM WORKDIR
+    bsub -J 'cmtr[1-17]%6' -M 4G -R 'rusage[mem=4G]' -W 12:00 -o 'cmtr.%J.%I.log' \
+        env CASES=trunc "$PWD/dev/ref/cm_report_diff.sh" FROZEN_MMHM WORKDIR
 
 Results:
 - 2026-12-17, the scanners (`TrCYKScanHB`, `FTrInsideScanHB`) against `cmref_hb scan
@@ -1410,7 +1413,8 @@ in random flanks on the other side, every third reverse-complemented, a few IUPA
 one sequence of two 100 kb windows with a cut emission at each end. `cases.tsv` ends with
 Infernal's hits in the table and how many of them are truncated.
 
-    bq -a 1-7%6 -n 4 -m 4G -t 12h -J cmscandiff -- "$PWD/dev/ref/cmscan_diff.sh" FROZEN_MMHM WORKDIR
+    bsub -J 'cmscandiff[1-7]%6' -n 4 -R 'span[hosts=1] rusage[mem=4G]' -M 4G -W 12:00 \
+        -o 'cmscandiff.%J.%I.log' "$PWD/dev/ref/cmscan_diff.sh" FROZEN_MMHM WORKDIR
 
 Results:
 - 2026-12-17, differential (7 databases, 102 cases): 98 identical reports and tables, each
@@ -1479,7 +1483,7 @@ Results:
 Where mmhm took more memory than the reference tool. Peak RSS from `/usr/bin/time -f '%e %M'`;
 each comparison ran on one node in one LSF job, the binaries alternating and each run twice;
 tables compared byte for byte bar the trailer's option, directory and date lines. Scripts and
-logs were in the session's scratch folder (not kept); the commands are below.
+logs were in a scratch folder (not kept); the commands are below.
 
 ### cmsearch `--mid` and cmscan: one HMM-banded matrix (f725a39)
 
@@ -1675,7 +1679,7 @@ where every tool ran a fifth faster): the squirrel at 4 threads took 302.5 MB (m
 The two passes take no more time than main's one read and parse, at every size. What is left
 above Infernal: a gzipped file costs 7 MB at one thread and 25 MB at four (mmft decodes it on
 up to four threads from a memory map, whose touched pages count in the peak); many hits cost
-what main's do: of the 8,080 hits' 34 MB (one thread, ce2848f on farm22-agentic1; 16.9 MB with
+what main's do: of the 8,080 hits' 34 MB (one thread, ce2848f on a shared Intel Broadwell server; 16.9 MB with
 `-T 1000`, which keeps none), about 23 MB is the hits, 2.9 KB each against about 1 KB in
 Infernal (each alignment display is a dozen allocations in mmhm, one block in Infernal), and
 10 MB the report's alignments, built in memory before they are written (40.4 MB with
