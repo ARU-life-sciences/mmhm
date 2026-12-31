@@ -30,8 +30,9 @@ fn comp(c: u8) -> Option<u8> {
 /// `rev_comp_seq`, as Perl runs it: the result starts as `X` x length and each position is
 /// replaced by the complement; a character with no complement replaces one `X` by nothing, so
 /// the result is shorter and keeps an `X` further on. Perl dies (substr outside of string) when
-/// enough such characters come early; that is the error.
-pub fn rev_comp_try(seq: &[u8]) -> Result<B, crate::Die> {
+/// enough such characters come early; that is the error. Perl's message names the module file it
+/// loaded, `Utils.pm` in tRNAscan-SE's library folder, the configuration file's `lib_dir`.
+pub fn rev_comp_try(seq: &[u8], lib_dir: &[u8]) -> Result<B, crate::Die> {
     if seq.iter().all(|&c| comp(c).is_some()) {
         return Ok(seq.iter().rev().map(|&c| comp(c).unwrap()).collect());
     }
@@ -51,11 +52,10 @@ pub fn rev_comp_try(seq: &[u8]) -> Result<B, crate::Die> {
                 rc.push(c);
             }
         } else {
-            return Err(crate::Die::new(
-                b"substr outside of string at /software/team301/tRNAscan-SE/lib/tRNAscanSE/Utils.pm line 118.\n"
-                    .to_vec(),
-                255,
-            ));
+            let mut msg = b"substr outside of string at ".to_vec();
+            msg.extend_from_slice(lib_dir);
+            msg.extend_from_slice(b"/tRNAscanSE/Utils.pm line 118.\n");
+            return Err(crate::Die::new(msg, 255));
         }
     }
     Ok(rc)
@@ -64,7 +64,7 @@ pub fn rev_comp_try(seq: &[u8]) -> Result<B, crate::Die> {
 /// [`rev_comp_try`] where the input is known to be complementable (anticodons, table codons)
 /// or where the oddity cannot reach the error.
 pub fn rev_comp_seq(seq: &[u8]) -> B {
-    rev_comp_try(seq).unwrap_or_default()
+    rev_comp_try(seq, b"").unwrap_or_default()
 }
 
 /// `seg_overlap`
@@ -115,10 +115,16 @@ mod tests {
     fn revcomp() {
         assert_eq!(rev_comp_seq(b"ACGTN"), b"NACGT");
         // an unknown character keeps an X further on and shortens the result
-        assert_eq!(rev_comp_try(b"AZ").unwrap(), b"XT");
-        assert_eq!(rev_comp_try(b"ZA").unwrap(), b"T");
-        assert_eq!(rev_comp_try(b"ZZA").unwrap(), b"TX");
-        assert!(rev_comp_try(b"ZZZA").is_err());
+        assert_eq!(rev_comp_try(b"AZ", b"").unwrap(), b"XT");
+        assert_eq!(rev_comp_try(b"ZA", b"").unwrap(), b"T");
+        assert_eq!(rev_comp_try(b"ZZA", b"").unwrap(), b"TX");
+        // the message names Utils.pm in the installation's library folder
+        let e = rev_comp_try(b"ZZZA", b"/opt/trnascan/lib/tRNAscan-SE").unwrap_err();
+        assert_eq!(
+            e.msg,
+            b"substr outside of string at /opt/trnascan/lib/tRNAscan-SE/tRNAscanSE/Utils.pm line 118.\n"
+        );
+        assert_eq!(e.code, 255);
     }
 
     #[test]

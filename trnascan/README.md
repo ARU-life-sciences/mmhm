@@ -2,7 +2,7 @@
 
 mmhm-trnascan is a command-line tool that finds transfer RNA genes in DNA sequences (FASTA).
 It ports [tRNAscan-SE](https://github.com/UCSC-LoweLab/tRNAscan-SE) 2.0.12 to Rust and runs its
-Infernal searches in-process on [mmhm](../README.md). Its predictions, files, messages and exit
+Infernal searches in-process on [mmhm](https://github.com/ARU-life-sciences/mmhm). Its predictions, files, messages and exit
 codes are tRNAscan-SE's, byte for byte, in every Infernal-based mode.
 
 - Identical to tRNAscan-SE in 295 runs covering every such mode, output file and error path.
@@ -11,8 +11,7 @@ codes are tRNAscan-SE's, byte for byte, in every Infernal-based mode.
 ## Install
 
 ```sh
-git clone https://github.com/ARU-life-sciences/mmhm && cd mmhm
-cargo install --path trnascan                 # the mmhm-trnascan command
+cargo install mmhm-trnascan                   # the mmhm-trnascan command
 ```
 
 Building needs Rust 1.89 or later. Linux and macOS. mmhm-trnascan reads tRNAscan-SE's
@@ -86,7 +85,7 @@ Measured with `dev/bench.sh` in one 4-core LSF job on one node: each run twice, 
 order; median wall time, and mmhm-trnascan's peak RSS from GNU time. At 1 thread repeats varied
 by up to half the median, so differences under 20% there are noise. "tRNAscan-SE on mmhm" is
 tRNAscan-SE 2.0.12 with its `cmsearch` and `cmscan` replaced by links to mmhm
-([`docs/trnascan.md`](../docs/trnascan.md)). The searches take about 99% of mmhm-trnascan's
+([`docs/trnascan.md`](https://github.com/ARU-life-sciences/mmhm/blob/main/docs/trnascan.md)). The searches take about 99% of mmhm-trnascan's
 time; it saves Perl's overhead and the process start and model reading of each Infernal call.
 All three wrote the same `-o` file in every run.
 
@@ -123,7 +122,7 @@ describes the harness.
 - `INFERNAL_NCPU` sets the default number of threads, as for Infernal.
 - Tests: `cargo test -p mmhm-trnascan`; with `MMHM_TRNASCAN_INSTALL` set to a tRNAscan-SE
   installation, the golden tests also compare whole runs with tRNAscan-SE's
-  ([`dev/README.md`](dev/README.md)).
+  ([`trnascan/dev/README.md`](https://github.com/ARU-life-sciences/mmhm/blob/main/trnascan/dev/README.md)).
 - Bugs found in tRNAscan-SE while porting it are reproduced, apart from the hangs and the data
   loss listed above.
 
@@ -134,7 +133,7 @@ describes the harness.
   mmhm-trnascan; the predictions are its.
 - Infernal 1.1: Nawrocki EP, Eddy SR (2013) Bioinformatics 29:2933-2935,
   [doi:10.1093/bioinformatics/btt509](https://doi.org/10.1093/bioinformatics/btt509).
-- [mmhm](../README.md): the HMMER and Infernal reimplementation the searches run on.
+- [mmhm](https://github.com/ARU-life-sciences/mmhm): the HMMER and Infernal reimplementation the searches run on.
 
 ## Licence
 

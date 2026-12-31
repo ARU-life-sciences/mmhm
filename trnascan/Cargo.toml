@@ -6,8 +6,11 @@ rust-version = "1.89"
 description = "tRNAscan-SE 2.0 in Rust on mmhm's Infernal: the same tRNA predictions and output files"
 # a port of tRNAscan-SE 2.0.12 (GPL-3.0-or-later; Chan, Lin and Lowe); see NOTICE
 license = "GPL-3.0-or-later"
+include = ["/src", "/examples", "/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE", "/CHANGELOG.md"]
 repository = "https://github.com/ARU-life-sciences/mmhm"
-publish = false
+readme = "README.md"
+keywords = ["trnascan-se", "trna", "infernal", "genomics", "bioinformatics"]
+categories = ["science", "command-line-utilities"]
 
 [dependencies]
 mmhm = { path = "..", version = "0.1.5", default-features = false }
@@ -19,6 +22,6 @@ regex = { version = "1", default-features = false, features = ["std", "perf"] }
 name = "mmhm-trnascan"
 path = "src/main.rs"
 
-# not in mmhm's release binaries until it is ready
+# on crates.io (cargo install mmhm-trnascan), not in the GitHub release binaries
 [package.metadata.dist]
 dist = false

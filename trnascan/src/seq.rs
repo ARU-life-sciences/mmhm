@@ -591,8 +591,15 @@ impl SeqFile {
 
     /// `get_tRNA_sequence`: the tRNA's sequence (reverse-complemented on the minus strand) and
     /// up to `up`/`down` nucleotides each side. False if the region could not be read (the
-    /// caller logs it, as Perl does).
-    pub fn get_trna_sequence(&mut self, up: i64, down: i64, trna: &mut Trna) -> Result<bool, Die> {
+    /// caller logs it, as Perl does). `lib_dir` is the configuration's library folder, named in
+    /// the error from reverse-complementing an odd sequence ([`crate::utils::rev_comp_try`]).
+    pub fn get_trna_sequence(
+        &mut self,
+        up: i64,
+        down: i64,
+        trna: &mut Trna,
+        lib_dir: &[u8],
+    ) -> Result<bool, Die> {
         self.seq_name = trna.seqname.clone();
         self.seq_description.clear();
         let src_seqid = self.seq_id_from_name(&trna.seqname);
@@ -635,7 +642,7 @@ impl SeqFile {
             trna_seq = substr(&self.sequence, upstream_len, src_seq_len).to_vec();
         } else {
             let ul = self.seq_length - downstream_len - src_seq_len;
-            self.sequence = crate::utils::rev_comp_try(&self.sequence)?;
+            self.sequence = crate::utils::rev_comp_try(&self.sequence, lib_dir)?;
             upstream = if ul > 0 {
                 substr(&self.sequence, 0, ul).to_vec()
             } else {

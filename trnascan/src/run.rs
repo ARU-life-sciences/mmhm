@@ -429,7 +429,8 @@ impl Run {
     pub fn get_trna_sequence(&mut self, t: &mut Trna) -> Result<bool, Die> {
         let up = crate::perl::num(&self.conf.gets("upstream_len")) as i64;
         let down = crate::perl::num(&self.conf.gets("downstream_len")) as i64;
-        if self.seq_file.get_trna_sequence(up, down, t)? {
+        let lib_dir = self.conf.gets("lib_dir");
+        if self.seq_file.get_trna_sequence(up, down, t, &lib_dir)? {
             return Ok(true);
         }
         let mut l = b"Missed ".to_vec();
