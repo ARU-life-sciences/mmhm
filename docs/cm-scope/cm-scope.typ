@@ -3,13 +3,13 @@
   title: "A covariance-model engine for mmhm",
   subtitle: "Scope: what cmsearch work the projects run, what it costs, and what would have to be built",
   abstract: [
-    tol_telomeres, mito_structural_variation and poa all run Infernal: cmsearch on whole genomes
+    A telomere survey, a mitochondrial structural-variation pipeline and poa all run Infernal: cmsearch on whole genomes
     with telomerase RNA (TR) models, and tRNAscan-SE on organelles. The TR searches cost about 75
     times nhmmer per genome. This note proposes a covariance-model (CM) engine inside mmhm
     (`mmhm cmsearch`, later `mmhm cmscan`), sharing mmhm's HMM filters, sequence reading,
     numerics and output code. A profile of the TR search shows that the narrow engine
     planned in `docs/scope.md` (glocal, QDB bands, no truncated hits) would not reproduce the
-    searches tol_telomeres runs: they use Infernal's default pipeline, where most of the time
+    searches the telomere survey runs: they use Infernal's default pipeline, where most of the time
     goes to HMM-banded CYK and Inside. The note sets out four phases, each ending in tables
     identical to Infernal's for one set of options.
   ],
@@ -18,13 +18,13 @@
 
 = What the projects run
 
-tol_telomeres searches each genome with three Rfam TR models (Telomerase-vert, 443
+The telomere survey searches each genome with three Rfam TR models (Telomerase-vert, 443
 consensus positions; Telomerase-cil, 165; Sacc_telomerase, 1,208) by
 `cmsearch --cpu 8 -E 1e-5 --tblout`, with Infernal 1.1.4. That is Infernal's default pipeline:
 local CM alignment, the HMM filter stages (SSV, Viterbi, local Forward, glocal Forward,
 envelope definition), CYK and then Inside, both confined to bands taken from an HMM
 built from the CM (the CP9 HMM), and truncated hits allowed at the ends of each sequence.
-mito_structural_variation runs two Rfam intron models the same way.
+The structural-variation pipeline runs two Rfam intron models the same way.
 
 tRNAscan-SE 2.0 (`-O`, organellar) runs Infernal 1.1.5's cmsearch in two passes. (Corrected
 2026-12-16 from its source, `lib/tRNAscanSE/CM.pm`: an earlier version of this note said the
@@ -43,7 +43,7 @@ the default pipeline.
 = Where cmsearch spends its time
 
 The three TR models were run on Arabidopsis chromosome 2 (22 Mb, 44 Mb with both strands),
-one thread, under perf (`cm_scope/prof.sh` on the farm). The whole search took 361 s and
+one thread, under perf (`cm_scope/prof.sh` on a compute node). The whole search took 361 s and
 reported no hits at E ≤ 1e-5. The ciliate model took three-quarters of the time
 (@tab-models): on this AT-rich genome its HMM filters passed far more than their nominal
 fraction (3,536 envelopes reached CYK, against 6 and 4 for the other two models), so the
@@ -115,7 +115,7 @@ for default `cmsearch --notrunc`, and for `--mid`.
 *Phase C: truncated hits.* Truncated CYK and Inside and their bands
 (`cm_dpsearch_trunc.c`, 3,892; `cm_trunc.c`, 784; the truncated parts of `hmmband.c`), used
 near sequence ends in the default pipeline. This gives identical tables for
-`cmsearch` as tol_telomeres runs it. The pipeline report shows how little sequence it touches
+`cmsearch` as the telomere survey runs it. The pipeline report shows how little sequence it touches
 (2,440 to 6,040 residues per model per chromosome), so it is mainly a matter of matching
 Infernal, not of speed. Done 2026-12-17 (with the truncated alignment and its display; not
 `--anytrunc`, which is refused; `dev/README.md`).
@@ -151,22 +151,22 @@ must match Infernal's, not only the hit lists.
 
 = Decisions to make first
 
-#note(title: "For the user")[
-  Which Infernal version is the reference: tol_telomeres uses 1.1.4 (December 2020), tRNAscan-SE
+#note(title: "Open questions")[
+  Which Infernal version is the reference: the telomere survey uses 1.1.4 (December 2020), tRNAscan-SE
   its bundled 1.1.5 (September 2023, with HMMER 3.4). If their tables differ on the test sets,
   mmhm should follow one, probably 1.1.5.
 
-  Compared 2026-12-16 as tol_telomeres runs it (`cmsearch --cpu 8 -E 1e-5 --tblout`, the three
+  Compared 2026-12-16 as the telomere survey runs it (`cmsearch --cpu 8 -E 1e-5 --tblout`, the three
   TR models): *Conger conger* and *Ficedula hypoleuca* give identical tables; *Tiphia femorata*
   gives the same five hits with scores up to 4.8 bits apart (42.3 and 47.1) and a sixth hit in
   1.1.5 only (E = 2.7e-6). With `--nohmm` the two versions agree on those regions (18 of 18
   rows), so the differences come from the HMM filter and band stages (HMMER 3.3 against 3.4),
   not from the CM scores. mmhm follows 1.1.5; phase B will reproduce 1.1.5's HMM stages.
 
-  Whether tol_telomeres could run with `--notrunc` meanwhile. It changes hits only where a TR
+  Whether the telomere survey could run with `--notrunc` meanwhile. It changes hits only where a TR
   is cut by the end of a contig, and it would let phase B replace the TR searches before phase C.
 
-  Whether phase A's first user should be tRNAscan-SE's first pass (mito_structural_variation, the
-  slow mode without `--mid`) or whether to go straight on to phase B for the TR searches, which
+  Whether phase A's first user should be tRNAscan-SE's first pass (the structural-variation pipeline's,
+  the slow mode without `--mid`) or whether to go straight on to phase B for the TR searches, which
   cost far more CPU.
 ]

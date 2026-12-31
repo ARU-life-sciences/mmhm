@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mutation check of the high-confidence filter port: does the testing catch plausible bugs?
 
-Usage (in an LSF job, TMPDIR=/tmp): mutants.py WORKTREE OUTDIR [--ref REFDIR] [--only N,...]
+Usage (in an LSF job, TMPDIR=/tmp): mutants.py WORKTREE OUTDIR --ref REFDIR [--only N,...]
 
 Copies the worktree (git-tracked files plus the trnascan crate and dev/trnascan) to a temp
 dir, then for each mutant below applies one source change and runs, in order:
@@ -57,7 +57,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("worktree")
     ap.add_argument("out")
-    ap.add_argument("--ref", default="/lustre/scratch122/tol/teams/blaxter/users/mb39/trnascan_port/ref")
+    ap.add_argument("--ref", required=True, help="the native reference store (ref/CASE.tar.gz)")
     ap.add_argument("--only", default="")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)

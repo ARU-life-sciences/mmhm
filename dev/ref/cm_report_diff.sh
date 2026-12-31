@@ -5,7 +5,8 @@
 # embedded in random sequence. One model file per run, so an LSF array can run them all:
 #
 #   dev/ref/cm_report_diff.sh MMHM_BIN WORKDIR INDEX     # INDEX 1..N (models listed below)
-#   bq -a 1-11 -m 3G -t 6h -J cmrep -- "$PWD/dev/ref/cm_report_diff.sh" BIN WORK   # INDEX from LSF
+#   bsub -J 'cmrep[1-11]' -M 3G -R 'rusage[mem=3G]' -W 6:00 -o 'cmrep.%J.%I.log' \
+#     "$PWD/dev/ref/cm_report_diff.sh" BIN WORK                  # INDEX from LSF
 #
 # CASES=cm runs only the option sets without the HMM filters (--nohmm, --max; the multi-model
 # files' --max cases take hours), CASES=hmm only those with them (default, --mid, --rfam);
@@ -32,7 +33,7 @@ set -euo pipefail
 bin=$1
 work=$2
 idx=${3:-${LSB_JOBINDEX:?give INDEX or run as an LSF array}}
-I=${INFERNAL_SRC:-/software/team301/tRNAscan-SE/infernal-1.1.5}
+I=${INFERNAL_SRC:?set INFERNAL_SRC to a built Infernal 1.1.5 source tree}
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 models=(

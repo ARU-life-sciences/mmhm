@@ -33,8 +33,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-I=${INFERNAL_SRC:-/software/team301/tRNAscan-SE/infernal-1.1.5}
-M=${TRNASCAN_MODELS:-/software/team301/tRNAscan-SE/lib/models}
+I=${INFERNAL_SRC:?set INFERNAL_SRC to a built Infernal 1.1.5 source tree}
+M=${TRNASCAN_MODELS:?set TRNASCAN_MODELS to the lib/models folder of a tRNAscan-SE 2.0.12 installation}
 data="$root/tests/data"
 mkdir -p "$root/target"
 w=$(mktemp -d "$root/target/cmscangolden.XXXXXX")

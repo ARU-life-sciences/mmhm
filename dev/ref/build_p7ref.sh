@@ -7,7 +7,7 @@
 #     MM_P7DUMP=c.tsv OUTDIR/cmsearch_dump --cpu 0 --notrunc [-Z MB|--FZ MB|--mid|--rfam] M.cm S.fa
 #     cargo run --release --example cmp7dump -- [same options] M.cm S.fa > rs.tsv; cmp c.tsv rs.tsv
 set -euo pipefail
-I=${INFERNAL_SRC:-/software/team301/tRNAscan-SE/infernal-1.1.5}
+I=${INFERNAL_SRC:?set INFERNAL_SRC to a built Infernal 1.1.5 source tree}
 here=$(cd "$(dirname "$0")" && pwd)
 out=${1:-"$here/../../target/p7ref"}
 mkdir -p "$out/src"

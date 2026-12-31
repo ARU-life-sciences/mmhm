@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build cmref against the reference Infernal 1.1.5 build into target/cmref (git-ignored).
 set -euo pipefail
-I=${INFERNAL_SRC:-/software/team301/tRNAscan-SE/infernal-1.1.5}
+I=${INFERNAL_SRC:?set INFERNAL_SRC to a built Infernal 1.1.5 source tree}
 here=$(cd "$(dirname "$0")" && pwd)
 out="$here/../../target/cmref"
 mkdir -p "$(dirname "$out")"

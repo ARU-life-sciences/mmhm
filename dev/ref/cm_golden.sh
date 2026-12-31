@@ -9,7 +9,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-I=${INFERNAL_SRC:-/software/team301/tRNAscan-SE/infernal-1.1.5}
+I=${INFERNAL_SRC:?set INFERNAL_SRC to a built Infernal 1.1.5 source tree}
 cmref="$root/target/cmref"
 [ -x "$cmref" ] || "$here/build_cm.sh" >/dev/null
 data="$root/tests/data"

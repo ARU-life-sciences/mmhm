@@ -196,7 +196,7 @@ test1                -          XYPPX                PF02162.8        9.6   -0.2
 # Pipeline mode:   SEARCH
 # Query file:      models/mixed_protein.hmm
 # Target file:     seqs/mixed_protein.fa
-# Option settings: /software/team301/hmmer-3.4/src/hmmsearch -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p05_mixed_max.tbl --domtblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p05_mixed_max.domtbl --max --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
-# Current dir:     /software/team301/mmhm/tests/data
+# Option settings: hmmsearch -o /dev/null --tblout p05_mixed_max.tbl --domtblout p05_mixed_max.domtbl --max --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
+# Current dir:     .
 # Date:            Tue Dec  8 14:52:29 2026
 # [ok]

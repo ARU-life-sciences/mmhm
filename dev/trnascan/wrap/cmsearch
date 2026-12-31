@@ -10,7 +10,7 @@
 # If $CMSHIM_LOG is set, one tab-separated line per call is appended to it:
 #   engine  wall_s  maxrss_kb  user_s  sys_s  exit  args...
 # CMSHIM_MMHM is the mmhm binary (run_case.sh sets it); CMSHIM_INFERNAL Infernal's src/ dir.
-INF=${CMSHIM_INFERNAL:-/software/team301/tRNAscan-SE/infernal-1.1.5/src}/cmsearch
+INF=${CMSHIM_INFERNAL:?set CMSHIM_INFERNAL to the src/ folder of a built Infernal 1.1.5}/cmsearch
 MMHM=${CMSHIM_MMHM:?set CMSHIM_MMHM to the mmhm binary}
 
 engine=infernal

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build p7ref against the reference HMMER 3.4 build into target/p7ref (git-ignored).
 set -euo pipefail
-H=${HMMER_SRC:-/software/team301/hmmer-3.4}
+H=${HMMER_SRC:?set HMMER_SRC to a built HMMER 3.4 source tree}
 here=$(cd "$(dirname "$0")" && pwd)
 out="$here/../../target/p7ref"
 mkdir -p "$(dirname "$out")"

@@ -7,7 +7,7 @@
 #   all            everything -> mmhm, -h included
 # If $CMSHIM_LOG is set, each call is logged as engine "cmscan" (Infernal) or "mmhm-cmscan",
 # with the same columns as wrap/cmsearch.
-INF=${CMSHIM_INFERNAL:-/software/team301/tRNAscan-SE/infernal-1.1.5/src}/cmscan
+INF=${CMSHIM_INFERNAL:?set CMSHIM_INFERNAL to the src/ folder of a built Infernal 1.1.5}/cmscan
 MMHM=${CMSHIM_MMHM:-}
 
 engine=cmscan

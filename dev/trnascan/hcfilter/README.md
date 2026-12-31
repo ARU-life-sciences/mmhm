@@ -3,7 +3,7 @@
 `mmhm_trnascan::hcfilter` ports tRNAscan-SE 2.0.12's `EukHighConfidenceFilter` and
 `MitoHighConfidenceFilter` (`euk_main`, `mito_main`). The port keeps the Perl's options,
 messages, warnings (with their Perl line numbers), exit codes and output files. The scripts here
-check that, byte for byte, against the Perl scripts in `/software/team301/tRNAscan-SE`. Neither
+check that, byte for byte, against the Perl scripts of the tRNAscan-SE 2.0.12 installation in `MMHM_TRNASCAN_INSTALL`. Neither
 the filters nor these scripts use `/tmp` beyond `$TMPDIR`. Run the full comparison as an LSF job
 anyway.
 
@@ -38,8 +38,9 @@ anyway.
 cargo build --release -p mmhm-trnascan --example hcfilter
 cp target/release/examples/hcfilter bin/hcfilter.N        # freeze it
 cp -r dev/trnascan/hcfilter H                              # and the harness
-bq -m 4G -t 3h -J hcf_cmp -a 1-8 -- env TMPDIR=/tmp HCF_CHUNKS=8 python3 H/run_hcf.py \
-   --port bin/hcfilter.N --ref /lustre/.../trnascan_port/ref --out hcf_out
+bsub -J 'hcf_cmp[1-8]' -M 4G -R 'rusage[mem=4G]' -W 3:00 -o 'hcf_cmp.%J.%I.log' \
+   env TMPDIR=/tmp HCF_CHUNKS=8 MMHM_TRNASCAN_INSTALL=TS python3 H/run_hcf.py \
+   --port bin/hcfilter.N --ref REF --out hcf_out      # REF: the native reference store
 cat hcf_out/results.*.tsv | awk -F'\t' '$1!="id"{print $3}' | sort | uniq -c
 ```
 

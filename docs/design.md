@@ -1,6 +1,6 @@
 # mmhm design: crate layout and core types
 
-Agreed with the user on 2026-12-08, with two decisions:
+Decided on 2026-12-08, with two decisions:
 
 - **The CLI uses HMMER's program names as subcommands, with HMMER's flags:** `mmhm hmmsearch --tblout
   out.tbl model.hmm seqs.fa`, `mmhm nhmmer ...`, so a pipeline switches by putting `mmhm ` in front.
@@ -11,7 +11,7 @@ mmhm covers; this file says how the code is organised and how it stays faithful 
 
 ## Exactness: emulate HMMER's SSE lanes, don't approximate them
 
-The reference is HMMER 3.4 as built in `/software/team301/hmmer-3.4`: `impl_sse`, gcc `-O3`, no
+The reference is HMMER 3.4 built from its release source: `impl_sse`, gcc `-O3`, no
 `-march` (so no FMA contraction), with flush-to-zero **and** denormals-are-zero switched on in
 `impl_Init()` (`pmmintrin.h` is included unconditionally). Under those conditions every float
 result HMMER prints is a deterministic function of IEEE single-precision adds and multiplies in a
@@ -117,7 +117,7 @@ derive behind `cli`. No C, no build script. SIMD through `std::arch` with runtim
 
 ## Where the per-stage reference values come from
 
-pyhmmer 0.12.3 (venv at `/lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/pyhmmer-venv`)
+pyhmmer 0.12.3 (in a virtual environment)
 exposes the striped MSV/SSV bytes and Forward floats (`rbv`, `sbv`, `rfv`, `tfv`, `xf`), the
 `msv_filter`/`ssv_filter` scores and the full pipeline. It does not expose the Viterbi words or
 the scores of the later stages. For those, small C drivers are linked against `libhmmer.a` in the

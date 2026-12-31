@@ -57,7 +57,7 @@ PAX                  PF00292.24 sp|Q06710|PAX8_HUMAN -            3.3e-76  242.9
 # Pipeline mode:   SCAN
 # Query file:      seqs/mixed_protein.fa
 # Target file:     scan/pfam12.hmm
-# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s14_pfam12_cutnc.0.tbl --domtblout out/s14_pfam12_cutnc.0.domtbl --cut_nc --cpu 0 scan/pfam12.hmm seqs/mixed_protein.fa 
-# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.9FRddo6zEc
+# Option settings: hmmscan -o /dev/null --tblout out/s14_pfam12_cutnc.0.tbl --domtblout out/s14_pfam12_cutnc.0.domtbl --cut_nc --cpu 0 scan/pfam12.hmm seqs/mixed_protein.fa 
+# Current dir:     .
 # Date:            Wed Dec  9 12:10:06 2026
 # [ok]

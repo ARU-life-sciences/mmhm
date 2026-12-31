@@ -1,6 +1,6 @@
 # Test fixtures
 
-All inputs come from HMMER 3.4 (BSD-3; `/software/team301/hmmer-3.4`), `tutorial/` and `testsuite/`.
+All inputs come from HMMER 3.4's source tree (BSD-3), `tutorial/` and `testsuite/`.
 
 | File | Source |
 |---|---|
@@ -14,9 +14,12 @@ All inputs come from HMMER 3.4 (BSD-3; `/software/team301/hmmer-3.4`), `tutorial
 | `seqs/mixed_protein.fa` | globins45 + 7LESS_DROME + HBB_HUMAN + PAX8_HUMAN + rndseq400-10 + 20aa-alitest (62 sequences, including runs of X) |
 
 `cases.tsv` lists the runs and `golden/` holds HMMER 3.4's `--tblout` (and `--domtblout` for
-hmmsearch) for each. `./regen.sh` regenerates them; it runs every case with `--cpu 0` and with
-`--cpu 4` and warns if the tables differ (on 2026-12-08 none did). The trailer lines `# Option
-settings`, `# Current dir` and `# Date` vary between runs, so comparisons skip those three.
+hmmsearch) for each. `./regen.sh HMMER_SRC` regenerates them (`HMMER_SRC` is the `src/` folder of
+a built HMMER 3.4); it runs every case with `--cpu 0` and with `--cpu 4` and warns if the tables
+differ (on 2026-12-08 none did). The trailer lines `# Option settings`, `# Current dir` and
+`# Date` vary between runs, so comparisons skip those three. The goldens keep no local paths:
+the regen scripts take the program's folder and the temporary folder out of `# Option settings`
+and write `# Current dir` as `.`.
 
 `ref/hmm_dump.tsv` is HMMER 3.4's parse of every fixture model, through pyhmmer and
 `dev/hmm_dump.py`; `tests/hmmfile_ref.rs` checks mmhm against it bit for bit.
@@ -32,7 +35,7 @@ binary at `--cpu 0, 1, 3, 8` (`tests/cli.rs`).
 ## hmmscan
 
 `scan_cases.tsv` lists the hmmscan runs (name, `ok` or `fail`, options) and `golden/s*.tbl`,
-`golden/s*.domtbl` hold HMMER 3.4's tables for each. `./regen_scan.sh` regenerates them. hmmscan
+`golden/s*.domtbl` hold HMMER 3.4's tables for each. `./regen_scan.sh HMMER_SRC` regenerates them. hmmscan
 needs a pressed database, so the script copies each database into a temporary folder
 (`mktemp -d`: set `TMPDIR` to keep it off `/tmp`), runs `hmmpress` there and runs hmmscan in that
 folder with the same relative paths (so the trailers name `models/...` and `seqs/...` as mmhm's
@@ -42,7 +45,7 @@ tables hold the queries before the failing one and no trailer.
 
 | File | Source |
 |---|---|
-| `scan/pfam12.hmm` | 12 Pfam-A models (the farm's `/software/team301/pfam_hmm/Pfam-A.hmm`, HMMER3/f [3.3]), unchanged: 1-cysPrx_C, 10_blade, Ank_2, fn3, Globin, Homeodomain, I-set, PAX, Pkinase, PK_Tyr_Ser-Thr, WD40, zf-C2H2; all with GA, TC and NC |
+| `scan/pfam12.hmm` | 12 Pfam-A models (from `Pfam-A.hmm`, HMMER3/f [3.3]), unchanged: 1-cysPrx_C, 10_blade, Ank_2, fn3, Globin, Homeodomain, I-set, PAX, Pkinase, PK_Tyr_Ser-Thr, WD40, zf-C2H2; all with GA, TC and NC |
 | `seqs/scan_order.fa` | 7LESS_DROME then MYG_ESCGI (the first of globins45): with `--cut_ga` against mixed_protein.hmm, HMMER writes the first query's hits, then stops at the second, which passes globins4's bias filter (globins4 has no GA) |
 
 `scan/` is apart from `models/` so that `tests/profile_ref.rs`, which dumps every model of
@@ -73,7 +76,7 @@ its header, of a record or of its index flipped): each run warns once, parses th
 | File | Source |
 |---|---|
 | `seqs/scan_query.fa` | 8 queries cut from `dna_target.fa` with `mmft extract`: 170001-180000 (`piece_a`), the reverse complement of 295001-310000 (`humanchr1_frag_piece_b_revcomp`, a name longer than the 20-column minimum), 90001-120000, 110 bp and 30 bp around a MADE1 hit (shorter than MADE1's MAXL), an empty record, 1-60000; and `rrna_mix`: 4 kb of 200001-204000 with sequences `hmmemit -N 2 --seed 7` drew from `scan_rna.hmm` put in (the archaeal 5S forward, the 5.8S reverse complemented, the eukaryotic 5S forward) |
-| `models/scan/scan_rna.hmm` | barrnap's (`/software/team301/barrnap/db`, from Rfam) archaeal 5S_rRNA, eukaryotic 5S_rRNA renamed 5S_rRNA_euk (accession RF00001_euk) and eukaryotic 5_8S_rRNA: RNA models with accessions and descriptions. hmmpress refuses repeated names or accessions, hence the renaming |
+| `models/scan/scan_rna.hmm` | barrnap's (its `db/` folder, from Rfam) archaeal 5S_rRNA, eukaryotic 5S_rRNA renamed 5S_rRNA_euk (accession RF00001_euk) and eukaryotic 5_8S_rRNA: RNA models with accessions and descriptions. hmmpress refuses repeated names or accessions, hence the renaming |
 | `models/scan/scan_cut.hmm` | `mixed_dna.hmm` with a GA line on every model (MADE1 20, 3box 8, PSE 6, ecori 5, 2OG-FeII_Oxy_3 10) and a TC line on MADE1 only (25), for `--cut_ga` and the missing-TC error |
 
 The scan databases live in `models/scan/` so that the profile dumps of `models/*.hmm`

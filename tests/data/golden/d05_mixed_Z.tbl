@@ -10,7 +10,7 @@ humanchr1_frag       -          MADE1                DF0000629.2      43      80
 # Pipeline mode:   SEARCH
 # Query file:      models/mixed_dna.hmm
 # Target file:     seqs/dna_target.fa
-# Option settings: /software/team301/hmmer-3.4/src/nhmmer -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/d05_mixed_Z.tbl -Z 1000 --cpu 0 models/mixed_dna.hmm seqs/dna_target.fa 
-# Current dir:     /software/team301/mmhm/tests/data
+# Option settings: nhmmer -o /dev/null --tblout d05_mixed_Z.tbl -Z 1000 --cpu 0 models/mixed_dna.hmm seqs/dna_target.fa 
+# Current dir:     .
 # Date:            Tue Dec  8 14:52:31 2026
 # [ok]

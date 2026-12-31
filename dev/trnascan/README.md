@@ -24,11 +24,20 @@ and its own stdout and stderr; `compare.py` compares every file byte for byte, n
 what its header lists (host name, start and end dates, CPU times and scan speeds in the `-m`
 stats). tRNAscan-SE writes its temp files to `/tmp`, so it runs in LSF jobs only (node-local).
 
+`cases.tsv` names each input by a placeholder for its folder, which the run scripts fill in from
+the variable of that name: `$WORK` (the work dir), `$MMHM_TRNASCAN_INSTALL` (tRNAscan-SE
+2.0.12, its `Demo/` files), `$INFERNAL_SRC` (Infernal 1.1.5, its `tutorial/`), `$TOL_DATA`
+(Darwin Tree of Life assembly releases: the badger mitogenome) and `$POA_DIR` (a poa checkout,
+whose `build/` holds the 29 plant organelle genomes, RefSeq records). The scripts also read
+tRNAscan-SE and Infernal from `MMHM_TRNASCAN_INSTALL` and `INFERNAL_SRC`.
+
 ```sh
-W=/lustre/.../trnacmp                      # work dir on Lustre
+W=/path/to/trnacmp                         # work dir on a shared filesystem
+export MMHM_TRNASCAN_INSTALL=... INFERNAL_SRC=... TOL_DATA=... POA_DIR=...   # see above
 mkdir -p $W/bin && cp target/release/mmhm $W/bin/mmhm
 TRNACMP_WORK=$W dev/trnascan/make_data.sh  # the extracted inputs (data/), via tol and mmft
-cd $W && bq -a 1-61%6 -m 4G -t 4h -J trnacmp -- env TRNACMP_WORK=$W $REPO/dev/trnascan/run_case.sh
+cd $W && bsub -J 'trnacmp[1-61]%6' -M 4G -R 'rusage[mem=4G]' -W 4:00 -o 'trnacmp.%J.%I.log' \
+    env TRNACMP_WORK=$W $REPO/dev/trnascan/run_case.sh
 TRNACMP_WORK=$W python3 $REPO/dev/trnascan/compare.py > results.tsv
 python3 $REPO/dev/trnascan/summarise.py results.tsv
 python3 $REPO/dev/trnascan/calls_by_option.py $W/results > calls_by_option.tsv
@@ -40,8 +49,8 @@ python3 $REPO/dev/trnascan/calls_by_option.py $W/results > calls_by_option.tsv
 0 in all 61): 37 datasets (tRNAscan-SE's two demo files, *M. ruminantium*, 8 Mb pieces of
 *Adonis annua* and of *Sciurus vulgaris* (SINE-rich), 35 small squirrel scaffolds, badger and
 squirrel mitogenomes, 29 plant mitogenomes and plastomes from poa's builds) in the modes the
-user's pipelines run (poa's `-O -I --mid`, `-O -I` as poa `--full` and
-mito_structural_variation run it) and `-E`, `-B`, `-A`, `-M mammal`, `-M vert`, with `--mid`
+pipelines that use it run (poa's `-O -I --mid`, `-O -I` as poa `--full` and an
+organelle structural-variation pipeline run it) and `-E`, `-B`, `-A`, `-M mammal`, `-M vert`, with `--mid`
 and `--max` where they change anything; 57 at one thread, 4 at four. In these runs 1,644
 cmsearch calls went to mmhm, 37 to Infernal (truncated-tRNA searches) and 98 cmscan calls to
 Infernal. One case ran with `ENGINE=all` (tRNAscan-SE's version check on `mmhm cmsearch -h`:
@@ -158,8 +167,10 @@ Infernal and the rest to mmhm pins a difference to an option set. `ENGINE=all` i
 route with that log added.
 
 ```sh
-cd $W && bq -a '1-29,34-61%12' -m 4G -t 6h -J trnalinks1 -- env TRNACMP_WORK=$W $REPO/dev/trnascan/run_links.sh
-cd $W && bq -a 30-33 -n 4 -m 4G -t 6h -J trnalinks4 -- env TRNACMP_WORK=$W $REPO/dev/trnascan/run_links.sh
+cd $W && bsub -J 'trnalinks1[1-29,34-61]%12' -M 4G -R 'rusage[mem=4G]' -W 6:00 \
+    -o 'trnalinks1.%J.%I.log' env TRNACMP_WORK=$W $REPO/dev/trnascan/run_links.sh
+cd $W && bsub -J 'trnalinks4[30-33]' -n 4 -R 'span[hosts=1] rusage[mem=4G]' -M 4G -W 6:00 \
+    -o 'trnalinks4.%J.%I.log' env TRNACMP_WORK=$W $REPO/dev/trnascan/run_links.sh
 python3 $REPO/dev/trnascan/compare.py $W/results_links > results_links.tsv
 python3 $REPO/dev/trnascan/summarise.py results_links.tsv
 ```

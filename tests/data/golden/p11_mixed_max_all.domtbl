@@ -354,7 +354,7 @@ MYG_MUSAN            -            148 XYPPX                PF02162.8      5     
 # Pipeline mode:   SEARCH
 # Query file:      models/mixed_protein.hmm
 # Target file:     seqs/mixed_protein.fa
-# Option settings: /software/team301/hmmer-3.4/src/hmmsearch -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p11_mixed_max_all.tbl --domtblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p11_mixed_max_all.domtbl -E 1e6 --domE 1e6 --max --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
-# Current dir:     /software/team301/mmhm/tests/data
+# Option settings: hmmsearch -o /dev/null --tblout p11_mixed_max_all.tbl --domtblout p11_mixed_max_all.domtbl -E 1e6 --domE 1e6 --max --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
+# Current dir:     .
 # Date:            Tue Dec  8 14:52:32 2026
 # [ok]

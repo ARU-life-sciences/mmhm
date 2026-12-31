@@ -22,7 +22,7 @@ PSE                  -          piece_d              -                5      13 
 # Pipeline mode:   SCAN
 # Query file:      seqs/scan_query.fa
 # Target file:     models/mixed_dna.hmm
-# Option settings: /software/team301/hmmer-3.4/src/nhmmscan -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.tjUXDmxO71/ns05_scan_dna_E1000.tbl -E 1000 --incE 1 --cpu 0 models/mixed_dna.hmm seqs/scan_query.fa 
-# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/mmhm/nhscan_ref/tmp.tjUXDmxO71/scan
+# Option settings: nhmmscan -o /dev/null --tblout ns05_scan_dna_E1000.tbl -E 1000 --incE 1 --cpu 0 models/mixed_dna.hmm seqs/scan_query.fa 
+# Current dir:     .
 # Date:            Wed Dec  9 11:47:10 2026
 # [ok]

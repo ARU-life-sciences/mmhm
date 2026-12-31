@@ -11,12 +11,20 @@
 //! (Infernal's HMM-only pipeline, which `--hmmonly` uses for every model), here also on
 //! `trunc_emit_snR75.fa` (emissions of snR75). The cases on
 //! tRNAscan-SE 2's models (TRNAinf-euk-iso and TRNAinf-mito-mammal, 1.2 MB each, not committed)
-//! run when tRNAscan-SE's copies are there (or `TRNASCAN_MODELS` names their folder), and are
-//! skipped otherwise.
+//! run when `TRNASCAN_MODELS` names their folder, or `MMHM_TRNASCAN_INSTALL` a tRNAscan-SE
+//! 2.0.12 installation (as for the mmhm-trnascan tests), and are skipped otherwise.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const TRNASCAN_MODELS: &str = "/software/team301/tRNAscan-SE/lib/models";
+/// tRNAscan-SE 2's model folder: `TRNASCAN_MODELS`, else `lib/models` of the installation in
+/// `MMHM_TRNASCAN_INSTALL`; `None` when neither is set.
+fn trnascan_models() -> Option<PathBuf> {
+    if let Some(m) = std::env::var_os("TRNASCAN_MODELS") {
+        return Some(m.into());
+    }
+    std::env::var_os("MMHM_TRNASCAN_INSTALL").map(|i| Path::new(&i).join("lib/models"))
+}
+
 const TRNASCAN_DBS: [&str; 2] = ["TRNAinf-euk-iso", "TRNAinf-mito-mammal"];
 
 /// A directory set up as the golden script's: the databases, the clan file and the queries;
@@ -52,16 +60,13 @@ fn workdir(name: &str) -> (PathBuf, bool) {
     ] {
         std::fs::copy(data.join(f), w.join(f)).unwrap();
     }
-    let models = std::env::var("TRNASCAN_MODELS").unwrap_or_else(|_| TRNASCAN_MODELS.into());
-    let have = TRNASCAN_DBS
-        .iter()
-        .all(|db| Path::new(&models).join(db).is_file());
-    if have {
+    let models = trnascan_models().filter(|m| TRNASCAN_DBS.iter().all(|db| m.join(db).is_file()));
+    if let Some(m) = &models {
         for db in TRNASCAN_DBS {
-            std::os::unix::fs::symlink(Path::new(&models).join(db), w.join(db)).unwrap();
+            std::os::unix::fs::symlink(m.join(db), w.join(db)).unwrap();
         }
     }
-    (w, have)
+    (w, models.is_some())
 }
 
 /// The text report without what Infernal and mmhm write differently on purpose: lines 2-4

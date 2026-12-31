@@ -301,7 +301,7 @@ fn3                  PF00041.13 test4                -                2.9   -2.4
 # Pipeline mode:   SCAN
 # Query file:      seqs/mixed_protein.fa
 # Target file:     models/mixed_protein.hmm
-# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s06_mixed_max.0.tbl --domtblout out/s06_mixed_max.0.domtbl --max --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
-# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.r08SBTHiBx
+# Option settings: hmmscan -o /dev/null --tblout out/s06_mixed_max.0.tbl --domtblout out/s06_mixed_max.0.domtbl --max --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
+# Current dir:     .
 # Date:            Wed Dec  9 11:53:05 2026
 # [ok]

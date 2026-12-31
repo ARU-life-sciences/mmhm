@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run tRNAscan-SE's high-confidence filters (Perl) and a port on the same inputs and compare.
 
-Usage (in an LSF job; TMPDIR=/tmp):
+Usage (in an LSF job; TMPDIR=/tmp; MMHM_TRNASCAN_INSTALL the tRNAscan-SE 2.0.12 installation):
   run_hcf.py --port BIN --ref DIR --out DIR [--cases hcf_cases.tsv] [--chunk I/N]
 
 BIN is a frozen copy of the port (`cargo build --release -p mmhm-trnascan --example hcfilter`);
@@ -32,7 +32,9 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TS = "/software/team301/tRNAscan-SE"
+TS = os.environ.get("MMHM_TRNASCAN_INSTALL", "").rstrip("/")
+if not TS:
+    sys.exit("run_hcf.py: set MMHM_TRNASCAN_INSTALL to the tRNAscan-SE 2.0.12 installation (the Perl filters)")
 NAMES = {"euk": "EukHighConfidenceFilter", "mito": "MitoHighConfidenceFilter"}
 STD = "-i in/t.out -s in/t.ss -o hc -p hc"
 TIME_LINE = re.compile(rb"^Completed Time: (.*)$", re.M)

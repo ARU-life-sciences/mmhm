@@ -3,12 +3,14 @@
 # it) and keep everything it wrote, as one tar.gz per case.
 #
 # Usage, inside an LSF job (tRNAscan-SE writes its temp files under $TMPDIR, node-local /tmp):
-#   NATIVE_BIN=PROG NATIVE_OUT=DIR [NATIVE_RUNS=N] [NATIVE_DATA=DIR] run_native.sh [ROW]
+#   MMHM_TRNASCAN_INSTALL=TS NATIVE_BIN=PROG NATIVE_OUT=DIR NATIVE_DATA=DIR [NATIVE_RUNS=N] run_native.sh [ROW]
 # ROW is the 1-based data row of cases.tsv (default $LSB_JOBINDEX). PROG is a frozen path: it
 # runs through a link named tRNAscan-SE (the name a port answers to), from an empty run
 # directory in which each @NAME of the case's arguments is a link, named NAME plus the file's
 # extension, to the file datasets.tsv gives for NAME. So input and output paths in what the
-# program writes are relative, and the same wherever the data are.
+# program writes are relative, and the same wherever the data are. datasets.tsv names inputs
+# outside the data dir by placeholders for their folders ($MMHM_TRNASCAN_INSTALL, $INFERNAL_SRC,
+# $TOL_DATA, $POA_DIR), filled in from those variables. TS is the reference tRNAscan-SE 2.0.12.
 #
 # Placeholders in the arguments: {CONF} = $NATIVE_CONF (default: the reference install's own
 # tRNAscan-SE.conf), {DATA} = the data dir, {GC} = the install's lib/gcode directory.
@@ -30,11 +32,11 @@ set -uo pipefail
 set -f
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
-TSDIR=/software/team301/tRNAscan-SE
+TSDIR=${MMHM_TRNASCAN_INSTALL:?set MMHM_TRNASCAN_INSTALL to the reference tRNAscan-SE 2.0.12 installation}
 BIN=${NATIVE_BIN:?set NATIVE_BIN to the program to run (frozen path)}
 OUT=${NATIVE_OUT:?set NATIVE_OUT to the directory for the tar.gz files}
 RUNS=${NATIVE_RUNS:-1}
-DATA=${NATIVE_DATA:-/lustre/scratch122/tol/teams/blaxter/users/mb39/trnascan_port/data}
+DATA=${NATIVE_DATA:?set NATIVE_DATA to the data dir (make_native_data.sh)}
 CONF=${NATIVE_CONF:-$TSDIR/tRNAscan-SE.conf}
 CASES=${NATIVE_CASES:-$here/cases.tsv}
 row=${1:-${LSB_JOBINDEX:?need ROW or LSB_JOBINDEX}}
@@ -92,6 +94,14 @@ for t in "${toks[@]}"; do
     fi
     args+=("$t")
     prev=$t
+done
+# fill in the folder placeholders of the inputs this case links
+for name in "${links[@]}"; do
+    for v in MMHM_TRNASCAN_INSTALL INFERNAL_SRC TOL_DATA POA_DIR; do
+        [[ ${dpath[$name]} == *"\$$v"* ]] || continue
+        [[ -n ${!v:-} ]] || { echo "set $v: input $name is under it" >&2; exit 2; }
+        dpath[$name]=${dpath[$name]//"\$$v"/${!v}}
+    done
 done
 
 started=$(date '+%F %T')

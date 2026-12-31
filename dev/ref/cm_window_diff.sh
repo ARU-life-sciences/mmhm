@@ -6,7 +6,8 @@
 # assemblies of several Mb and a file of many scaffolds. One model per run, for an LSF array:
 #
 #   TARGETS="/abs/a.fa /abs/b.fa.gz" dev/ref/cm_window_diff.sh MMHM_BIN WORKDIR INDEX  # 1..17
-#   bq -a 1-17%7 -n 4 -m 4G -t 12h -J cmwin -- env TARGETS="..." "$PWD/dev/ref/cm_window_diff.sh" BIN WORK
+#   bsub -J 'cmwin[1-17]%7' -n 4 -R 'span[hosts=1] rusage[mem=4G]' -M 4G -W 12:00 -o 'cmwin.%J.%I.log' \
+#     env TARGETS="..." "$PWD/dev/ref/cm_window_diff.sh" BIN WORK
 #
 # Each case runs Infernal with --cpu 1, mmhm with --cpu 1 (compared whole, as cm_report_diff.sh
 # compares), and mmhm with --cpu 4 and a window a segment (MMHM_CMSEARCH_SEGMENT=1, so the
@@ -21,7 +22,7 @@ set -euo pipefail
 bin=$1
 work=$2
 idx=${3:-${LSB_JOBINDEX:?give INDEX or run as an LSF array}}
-I=${INFERNAL_SRC:-/software/team301/tRNAscan-SE/infernal-1.1.5}
+I=${INFERNAL_SRC:?set INFERNAL_SRC to a built Infernal 1.1.5 source tree}
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 : "${TARGETS:?set TARGETS to the target files (absolute paths)}"

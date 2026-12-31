@@ -1,21 +1,21 @@
 # mmhm scope
 
-mmhm is a pure-Rust replacement for the parts of HMMER 3.4 that the user's projects use. It reads
+mmhm is a pure-Rust replacement for the parts of HMMER 3.4 that a set of genomics projects use. It reads
 HMMER's own model files and writes HMMER's tables, so pipelines can switch without other changes,
 and it should be faster. It is **not** a full port of HMMER, Infernal or tRNAscan-SE. This document
-says what is in, what is out, and why. Written 2026-12-07 from two surveys: how the user's
+says what is in, what is out, and why. Written 2026-12-07 from two surveys: how those
 projects actually call these tools, and a reading of the HMMER 3.4, Infernal 1.1.4 and
-tRNAscan-SE sources installed under /software/team301.
+tRNAscan-SE sources.
 
 ## What the projects actually use
 
 | Program | Used by | Shape of the work | Cost today |
 |---|---|---|---|
-| **nhmmer / nhmmscan** (DNA) | poa, plant_organellar_database, mito_structural_variation, tr_tert, tol_telomeres | Many small DNA models (71–6,886 bp) against organelle contigs or whole genomes; `--tblout`, `--dna`, `-E`, `--cpu`, `--w_length` | **The largest by far.** tol_telomeres' TR rounds used about 64 million CPU-s, with medians of 7,000–12,000 CPU-s per genome. tr_tert's TR and TERT scans have medians of 154 and 371 CPU-s per genome. poa takes about 38 s per mitogenome, mostly nhmmscan. |
-| **hmmsearch / hmmscan** (protein) | vscan, rep, mito_structural_variation, acrocera_telomeres, tr_tert | Pfam-A (24,736 models) or subsets, or user-built models, against predicted ORFs; `--domtblout`/`--tblout`, `--cut_ga`, `-E/--domE`, `-Z/--domZ`, `--noali` | Cheap per run (vscan: 0.25 s), but used from many places |
+| **nhmmer / nhmmscan** (DNA) | poa, plant_organellar_database, a mitochondrial structural-variation pipeline, tr_tert, a telomere-repeat survey | Many small DNA models (71–6,886 bp) against organelle contigs or whole genomes; `--tblout`, `--dna`, `-E`, `--cpu`, `--w_length` | **The largest by far.** The telomere survey's TR rounds used about 64 million CPU-s, with medians of 7,000–12,000 CPU-s per genome. tr_tert's TR and TERT scans have medians of 154 and 371 CPU-s per genome. poa takes about 38 s per mitogenome, mostly nhmmscan. |
+| **hmmsearch / hmmscan** (protein) | vscan, rep, the structural-variation pipeline, an insect telomere study, tr_tert | Pfam-A (24,736 models) or subsets, or user-built models, against predicted ORFs; `--domtblout`/`--tblout`, `--cut_ga`, `-E/--domE`, `-Z/--domZ`, `--noali` | Cheap per run (vscan: 0.25 s), but used from many places |
 | **hmmbuild / hmmfetch / hmmpress** | rep (1,712 models built each run), vscan, tr_tert, poa | `--dna`/`--amino`, `-n`; fetching by name or keyfile | rep: 30 min on 16 cores, mostly MAFFT |
-| **cmsearch / cmscan** | tol_telomeres (3–6 TR CMs), mito_structural_variation (2 Rfam intron CMs) | `--tblout`, `-E`, `--cpu` | **About 75 times nhmmer's cost per genome** in tol_telomeres' TR rounds |
-| **tRNAscan-SE** | poa, mito_structural_variation | `-O -I` (organellar), with `--mid` in poa | 1–2 s with `--mid`; 85–325 s without it (mito_structural_variation runs without it) |
+| **cmsearch / cmscan** | the telomere survey (3–6 TR CMs), the structural-variation pipeline (2 Rfam intron CMs) | `--tblout`, `-E`, `--cpu` | **About 75 times nhmmer's cost per genome** in the telomere survey's TR rounds |
+| **tRNAscan-SE** | poa, the structural-variation pipeline | `-O -I` (organellar), with `--mid` in poa | 1–2 s with `--mid`; 85–325 s without it (the structural-variation pipeline runs without it) |
 
 **What the outputs must match** (from the parsers that read them):
 - **nhmmer tblout:** target, query, hmm/ali/env from–to, sequence length, strand, E-value and score. poa compares these byte for byte, so E-values and scores must print exactly as HMMER prints them.
@@ -53,7 +53,7 @@ This is the payoff. It is the same filters and Forward plus long-target handling
 Defaults are F1 0.02, F2 3e-3, F3 3e-5, and `--max` sets F1 to 0.3. Options: `--dna --tblout -E -T --w_length --max --cpu -Z`.
 
 ### Milestone 3: speed
-- **AVX2 striping, chosen at run time** (SSE2 as the fallback; AVX-512 where the CPU has it). HMMER 3.4 has only SSE, and its integer filters are exact under wider lanes. farm22-agentic1 is a Broadwell CPU with AVX2 and no AVX-512, so check compute nodes before relying on AVX-512.
+- **AVX2 striping, chosen at run time** (SSE2 as the fallback; AVX-512 where the CPU has it). HMMER 3.4 has only SSE, and its integer filters are exact under wider lanes. The development server is a Broadwell CPU with AVX2 and no AVX-512, so check compute nodes before relying on AVX-512.
 - **Forward with identical results:** pack several 128-bit HMMER-layout problems per register, over length-sorted batches, rather than re-striping, which changes the summation order.
 - **Threading:** rayon over (model × target block), with parallel FASTA reading through mmft. HMMER's single reader thread is a bottleneck.
 - **Many small models** share one pass over each target block: digitise, reverse-complement and compute null1 once.
@@ -64,7 +64,7 @@ These are the same pipelines with the loops swapped. Keep all models in memory a
 
 ### Later, as separate decisions
 - **hmmbuild** (`--dna`/`--amino`, `-n`) and hmmfetch. hmmbuild needs HMMER's calibration simulation (mu/tau fitting) and its entropy weighting. Keep using HMMER's hmmbuild until mmhm searches are proven. (2026-12-28: ported, with byte-identical models and HMMER's SSI index; refused options are in `docs/hmmbuild.md`.)
-- **A narrow covariance-model engine** (possibly its own crate) for tRNA detection (tRNAscan-SE `-O`) and the TR CMs in tol_telomeres, where cmsearch costs 75 times nhmmer:
+- **A narrow covariance-model engine** (possibly its own crate) for tRNA detection (tRNAscan-SE `-O`) and the TR CMs of the telomere survey, where cmsearch costs 75 times nhmmer:
   - glocal mode only, no truncated hits;
   - CYK with QDB bands (port `cm_qdband.c`), then unbanded Inside on candidate windows, null3, and the traceback for the structure and anticodon;
   - optionally pre-filtered with the HMM embedded in each `.cm`, run through mmhm's nhmmer.
@@ -87,9 +87,7 @@ These are the same pipelines with the loops swapped. Keep all models in memory a
 
 ## The compatibility contract and how to test it
 
-Use the `testing` skill (`~/.claude/skills/testing/`).
-
-- **References:** HMMER 3.4 binaries (`/software/team301/hmmer-3.4/src/`), and pyhmmer for checking each stage. pyhmmer is not installed: put it in a venv on Lustre with `pip install pyhmmer`, which needs network access to PyPI. rustyhmmer (protein, BSD-3) can serve as an independent cross-check.
+- **References:** HMMER 3.4 binaries (`src/` of a built source tree), and pyhmmer for checking each stage. pyhmmer is not installed: put it in a venv with `pip install pyhmmer`, which needs network access to PyPI. rustyhmmer (protein, BSD-3) can serve as an independent cross-check.
 - **Per stage:** SSV/MSV/Viterbi integer scores identical; Forward and Backward within 1e-5 relative.
 - **End to end:**
   - The same reported and included target and domain sets, except where HMMER's own score is within 0.05 bit of a threshold (list those separately).
@@ -100,16 +98,16 @@ Use the `testing` skill (`~/.claude/skills/testing/`).
 - **Expected differences:** HMMER notes that threaded and serial nhmmer runs can differ (`RemoveDuplicates`), and window boundaries matter. Expect coordinate differences in rare nhmmer cases, not score differences, and report them with counts.
 - **Runs with `--max`** separate filter differences from scoring differences.
 - **Test data:**
-  - HMMER's tutorial (`/software/team301/hmmer-3.4/tutorial`: globins4, fn3, Pkinase, MADE1 + dna_target.fa), plus `testsuite/` and `profmark/`.
-  - The user's real models: poa's oatkDB (76 mito, 114 plastid) and rRNA HMMs; tr_tert's `all_tr_seqs.hmm` and TERT HMMs; the tol_telomeres library (52–172 models); vscan's markers; acrocera's `retro.hmm`; Pfam-A (`/software/team301/pfam_hmm`).
+  - HMMER's tutorial (`tutorial/`: globins4, fn3, Pkinase, MADE1 + dna_target.fa), plus `testsuite/` and `profmark/`.
+  - Real models from those projects: poa's oatkDB (76 mito, 114 plastid) and rRNA HMMs; tr_tert's `all_tr_seqs.hmm` and TERT HMMs; the telomere survey's library (52–172 models); vscan's markers; the insect telomere study's `retro.hmm`; Pfam-A.
   - Hard cases: low complexity, repeat-rich multi-domain proteins, models with M < 16, runs of X or N, empty sequences, targets over 100 kb, and both strands across block edges.
   - Fuzz the parsers.
-- **Benchmarks** run as LSF jobs against HMMER on the same node and threads, using the real workloads: the tol_telomeres pattern (about 50 small DNA models against a 1 Gb genome), poa's oatkDB nhmmscan on a mitogenome, and Pfam-A hmmscan on ORFs.
+- **Benchmarks** run as LSF jobs against HMMER on the same node and threads, using the real workloads: the telomere survey's pattern (about 50 small DNA models against a 1 Gb genome), poa's oatkDB nhmmscan on a mitogenome, and Pfam-A hmmscan on ORFs.
 
 ## Where mmhm plugs in
 
 - **poa** (Python, `src/poa/pipeline/denovo_annotation/nhmmscan.py`, `rrna_nhmmer.py`): a drop-in CLI with the same flags and tblout.
-- **tr_tert and tol_telomeres** shell workers: a drop-in nhmmer.
+- **tr_tert and the telomere survey** (shell workers): a drop-in nhmmer.
 - **rep** (Rust, `src/classify/pipeline.rs`, `domains.rs`): use mmhm as a library, with no subprocess or files in between.
 - **vscan** (Nextflow `hmmsearch_*.nf`): a drop-in hmmsearch.
 - The four HMMER-output parser repos (hmm_tblout, filter_tblout, extract_nhmmer_tblout, hmm_to_gff) could later read mmhm's structured output directly.

@@ -8,7 +8,7 @@
 # Pipeline mode:   SEARCH
 # Query file:      models/fn3.hmm
 # Target file:     seqs/7LESS_DROME.fa
-# Option settings: /software/team301/hmmer-3.4/src/hmmsearch -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p09_fn3_cutga.tbl --domtblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p09_fn3_cutga.domtbl --cut_ga --cpu 0 models/fn3.hmm seqs/7LESS_DROME.fa 
-# Current dir:     /software/team301/mmhm/tests/data
+# Option settings: hmmsearch -o /dev/null --tblout p09_fn3_cutga.tbl --domtblout p09_fn3_cutga.domtbl --cut_ga --cpu 0 models/fn3.hmm seqs/7LESS_DROME.fa 
+# Current dir:     .
 # Date:            Tue Dec  8 14:52:30 2026
 # [ok]

@@ -52,7 +52,7 @@ HBB2_TRICR           -            145 globins4             -            149   4.
 # Pipeline mode:   SEARCH
 # Query file:      models/globins4.hmm
 # Target file:     seqs/globins45.fa
-# Option settings: /software/team301/hmmer-3.4/src/hmmsearch -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p01_globins4.tbl --domtblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p01_globins4.domtbl --cpu 0 models/globins4.hmm seqs/globins45.fa 
-# Current dir:     /software/team301/mmhm/tests/data
+# Option settings: hmmsearch -o /dev/null --tblout p01_globins4.tbl --domtblout p01_globins4.domtbl --cpu 0 models/globins4.hmm seqs/globins45.fa 
+# Current dir:     .
 # Date:            Tue Dec  8 14:52:28 2026
 # [ok]

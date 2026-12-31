@@ -440,8 +440,8 @@ between batches; regions batched together take their Forward matrices from the s
 `--tblout` apart from the three trailer lines. Cases whose options are `dump` compare `p7ref
 longtarget` with `p7dump longtarget` instead. `run2.sh` does the same for a later frozen
 binary (`mmhm2`), keeping HMMER's tables in `hmmer_tbl/` so they are computed once. Models: the
-17 barrnap models (RNA), the 52 telomere-repeat models of tol_telomeres
-(`shifts/tr_tol/models/library.hmm`), 40 Dfam 4.0 TE consensi of Ricinus communis through
+17 barrnap models (RNA), the 52 telomere-repeat models of a telomere-repeat survey
+(its `library.hmm`), 40 Dfam 4.0 TE consensi of Ricinus communis through
 `hmmbuild --dna` (M 3544 on average, up to 6560), and `dna.hmm`. Targets: 49 organelle contigs
 (20 mitogenomes and 20 plastomes from plant_organellar_database, 12 Mb), Arabidopsis thaliana
 ddAraThal4.1 (139 Mb) and Ailanthus altissima drAilAlti1.1 (939 Mb).
@@ -957,7 +957,7 @@ Inputs:
   `viridiplantae_pltd_v20260928` (114 models, M up to 6,886).
 - barrnap's 17 rRNA models, with repeated names and accessions given `_2`, `_3`... so that
   hmmpress takes them.
-- The 52 tol_telomeres repeat models.
+- The telomere survey's 52 repeat models.
 - Queries: 27 mitochondrial contigs (8.7 Mb) and 22 plastid contigs (3.3 Mb) from
   `nhmmer_ref/in/org.fa`, all 49 together (`org.fa`), three mitogenomes for `--max`, and
   Arabidopsis pieces (two 1.5 Mb chromosome ends; 1 Mb for `--max`).
@@ -1104,7 +1104,7 @@ field is masked. `ref/cm_golden.sh` makes the CM goldens in `tests/data/ref` fro
 
 Results:
 - 2026-12-16: every Infernal 1.1 model file on the farm that could be found (120 files: Infernal's
-  tutorial and testsuite, tRNAscan-SE 2's models, the tol_telomeres TR models) is identical in
+  tutorial and testsuite, tRNAscan-SE 2's models, a telomere survey's TR models) is identical in
   all four modes (-g or local, --max or --nohmm): 480 of 480. 32 further files are in older
   formats that mmhm refuses with a message: 22 in Infernal 1.0's `INFERNAL-1` format and 10 COVE
   models from tRNAscan-SE.

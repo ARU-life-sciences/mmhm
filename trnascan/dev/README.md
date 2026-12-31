@@ -49,8 +49,8 @@ the binary and run every case through it the same way, as an LSF array, then com
 
 ```bash
 cargo build --release -p mmhm-trnascan && cp target/release/mmhm-trnascan bin/cand
-bq -m 3G -t 4h -a '1-304%60' -J cand -- env NATIVE_BIN=$PWD/bin/cand NATIVE_OUT=$PWD/cand \
-    dev/trnascan/native/run_native.sh
+bsub -J 'cand[1-304]%60' -M 3G -R 'rusage[mem=3G]' -W 4:00 -o 'cand.%J.%I.log' \
+    env NATIVE_BIN=$PWD/bin/cand NATIVE_OUT=$PWD/cand dev/trnascan/native/run_native.sh
 python3 dev/trnascan/native/compare_native.py compare REF_DIR cand --kind all
 ```
 

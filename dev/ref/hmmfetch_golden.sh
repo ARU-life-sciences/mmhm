@@ -10,9 +10,9 @@
 # newline gets one and a `=- nonl` line. `=> !ARGS` marks a step whose messages are
 # clap's in mmhm (option errors): only its status is compared.
 #
-# Usage: dev/ref/hmmfetch_golden.sh   (HMMER=/path/to/hmmer-3.4/src to use another build)
+# Usage: HMMER=/path/to/hmmer-3.4/src dev/ref/hmmfetch_golden.sh   (HMMER: a built HMMER 3.4's src/)
 set -euo pipefail
-HMMER=${HMMER:-/software/team301/hmmer-3.4/src}
+HMMER=${HMMER:?set HMMER to the src/ folder of a built HMMER 3.4}
 here=$(cd "$(dirname "$0")/../.." && pwd)
 data=$here/tests/data
 work=$(mktemp -d "$here/target/hmmfetch_golden.XXXXXX")

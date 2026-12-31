@@ -26,7 +26,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-H=${HMMER_SRC:-/software/team301/hmmer-3.4}
+H=${HMMER_SRC:?set HMMER_SRC to a built HMMER 3.4 source tree}
 emit="$H/src/hmmemit"
 m="$root/tests/data/models"
 out="$root/tests/data/align"

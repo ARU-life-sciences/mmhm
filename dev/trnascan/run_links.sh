@@ -9,18 +9,21 @@
 # Order alternates: odd data rows run the baseline first, even rows the links first.
 #
 # Usage: TRNACMP_WORK=DIR run_links.sh [ROW]   (ROW = 1-based data row of cases.tsv; default
-#   $LSB_JOBINDEX). DIR (on Lustre) holds bin/mmhm (the frozen binary under test) and data/
-#   (make_data.sh). Writes results_links/<id>/{infernal,links}/{out.txt,ss.txt,stats.txt,
+#   $LSB_JOBINDEX). DIR (on a shared filesystem) holds bin/mmhm (the frozen binary under test)
+#   and data/ (make_data.sh). Writes results_links/<id>/{infernal,links}/{out.txt,ss.txt,stats.txt,
 #   out.bed,out.gff,out.fa,iso.txt,stdout.txt,stderr.txt,time.txt} and results_links/<id>/case.txt
 #   (with the banner each link directory's cmsearch -h gives). RESROOT overrides the results dir.
+# Needs MMHM_TRNASCAN_INSTALL, INFERNAL_SRC (or CMSHIM_INFERNAL) and the input placeholders'
+#   variables, as run_case.sh does.
 # Must run inside an LSF job: tRNAscan-SE's temp files, the conf copy and the links go to
 # node-local /tmp.
 set -uo pipefail
 unset MM_LOG MM_NO_PROVENANCE
 T=${TRNACMP_WORK:?set TRNACMP_WORK to the work dir}
 here=$(cd "$(dirname "$0")" && pwd)
-TS=/software/team301/tRNAscan-SE/tRNAscan-SE
-INF=${CMSHIM_INFERNAL:-/software/team301/tRNAscan-SE/infernal-1.1.5/src}
+TSI=${MMHM_TRNASCAN_INSTALL:?set MMHM_TRNASCAN_INSTALL to a tRNAscan-SE 2.0.12 installation}
+TS=$TSI/tRNAscan-SE
+INF=${CMSHIM_INFERNAL:-${INFERNAL_SRC:?set INFERNAL_SRC to a built Infernal 1.1.5 source tree}/src}
 MMHM=$T/bin/mmhm
 row=${1:-${LSB_JOBINDEX:?need ROW or LSB_JOBINDEX}}
 [[ -n ${LSB_JOBID:-} ]] || { echo "run inside an LSF job (node-local /tmp)" >&2; exit 2; }
@@ -31,6 +34,12 @@ line=$(awk -F'\t' -v r="$row" 'NR == r + 1' "$here/cases.tsv")
 IFS=$'\t' read -r id dataset threads variant iso fasta args <<< "$line"
 read -r -a margs <<< "$args"
 fasta=${fasta//'$WORK'/$T}
+# inputs outside the work dir are named by placeholders for their folders (README.md)
+for v in MMHM_TRNASCAN_INSTALL INFERNAL_SRC TOL_DATA POA_DIR; do
+    [[ $fasta == *"\$$v"* ]] || continue
+    [[ -n ${!v:-} ]] || { echo "set $v: row $row's input is under it" >&2; exit 2; }
+    fasta=${fasta//"\$$v"/${!v}}
+done
 
 out=${RESROOT:-$T/results_links}/$id
 mkdir -p "$out"
@@ -38,7 +47,7 @@ mkdir -p "$out"
 tag=/tmp/trnalinks.$LSB_JOBID.${LSB_JOBINDEX:-0}
 tbase=$tag.t bindir=$tag.bin conf=$tag.conf
 trap 'rm -rf "$tbase" "$bindir" "$conf"' EXIT
-sed "s#^infernal_dir:.*#infernal_dir: $bindir#" /software/team301/tRNAscan-SE/tRNAscan-SE.conf > "$conf"
+sed "s#^infernal_dir:.*#infernal_dir: $bindir#" "$TSI/tRNAscan-SE.conf" > "$conf"
 export TMPDIR=$tbase/t
 
 # Point the link directory at one engine's programs.
@@ -68,8 +77,8 @@ run_one() {
 }
 
 # Warm the page cache (binaries, models, Perl modules, input) so neither run pays for cold reads.
-cat "$MMHM" "$INF"/{cmsearch,cmscan} /software/team301/tRNAscan-SE/lib/models/* \
-    /software/team301/tRNAscan-SE/lib/tRNAscanSE/*.pm "$TS" "$fasta" > /dev/null 2>&1
+cat "$MMHM" "$INF"/{cmsearch,cmscan} "$TSI"/lib/models/* \
+    "$TSI"/lib/tRNAscanSE/*.pm "$TS" "$fasta" > /dev/null 2>&1
 
 if (( row % 2 == 1 )); then order=(infernal links); else order=(links infernal); fi
 banner() { point "$1"; "$bindir/cmsearch" -h | grep INFERNAL | head -n1; }

@@ -8,7 +8,7 @@ hAT-42_HM_tp#DNA/hAT-Tip100 -          hmm_47763#DNA/hAT-Tip100 -               
 # Pipeline mode:   SEARCH
 # Query file:      models/te_hat42.hmm
 # Target file:     seqs/te_subnormal.fa
-# Option settings: /software/team301/hmmer-3.4/src/hmmsearch -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/p12_te_subnormal_evalue.tbl --domtblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/p12_te_subnormal_evalue.domtbl --cpu 0 models/te_hat42.hmm seqs/te_subnormal.fa 
-# Current dir:     /software/team301/mmhm/tests/data
+# Option settings: hmmsearch -o /dev/null --tblout p12_te_subnormal_evalue.tbl --domtblout p12_te_subnormal_evalue.domtbl --cpu 0 models/te_hat42.hmm seqs/te_subnormal.fa 
+# Current dir:     .
 # Date:            Tue Dec  8 17:12:34 2026
 # [ok]

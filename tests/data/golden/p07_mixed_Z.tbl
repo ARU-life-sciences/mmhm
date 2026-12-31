@@ -59,7 +59,7 @@ test2                -          test                 -            7.3e-12   40.6
 # Pipeline mode:   SEARCH
 # Query file:      models/mixed_protein.hmm
 # Target file:     seqs/mixed_protein.fa
-# Option settings: /software/team301/hmmer-3.4/src/hmmsearch -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p07_mixed_Z.tbl --domtblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/p07_mixed_Z.domtbl -Z 1000 --domZ 100 --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
-# Current dir:     /software/team301/mmhm/tests/data
+# Option settings: hmmsearch -o /dev/null --tblout p07_mixed_Z.tbl --domtblout p07_mixed_Z.domtbl -Z 1000 --domZ 100 --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
+# Current dir:     .
 # Date:            Tue Dec  8 14:52:29 2026
 # [ok]

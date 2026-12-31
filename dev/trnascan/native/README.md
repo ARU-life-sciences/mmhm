@@ -1,20 +1,21 @@
 # tRNAscan-SE 2.0.12 reference corpus
 
 The reference that the mmhm-trnascan port is checked against. It holds 304 cases of the stock
-`tRNAscan-SE` (Perl, with Infernal 1.1.5) run on the farm, each run twice. A case's outputs are
+`tRNAscan-SE` (Perl, with Infernal 1.1.5) run on an LSF cluster, each run twice. A case's outputs are
 every file it wrote, its stdout and stderr, and its exit status. The harness here also runs a
 candidate (the port, or tRNAscan-SE on other engines) on the same cases and compares the two
 byte for byte.
 
 tRNAscan-SE writes temp files under `$TMPDIR`, so every run happens inside an LSF job with
-`TMPDIR=/tmp` on the node, never on a head node or farm22-agentic1.
+`TMPDIR=/tmp` on the node, never on a shared login node. The scripts read the reference
+tRNAscan-SE 2.0.12 from `MMHM_TRNASCAN_INSTALL` and the data dir from `NATIVE_DATA`.
 
 ## Files
 
 | file | what |
 |------|------|
 | `cases.tsv` | the cases: `id kind dataset threads args` (kind `in` = runs on input, `refuse` = bad options, `install` = no `-c`) |
-| `datasets.tsv` | `@NAME` → input path (`$DATA` = the data dir) |
+| `datasets.tsv` | `@NAME` → input path (`$DATA` = the data dir; `$MMHM_TRNASCAN_INSTALL`, `$INFERNAL_SRC`, `$TOL_DATA` and `$POA_DIR` are filled in from those variables, as for `../cases.tsv`) |
 | `gen_native_data.py` | seeded synthetic inputs and configuration copies (from tRNAscan-SE's Demo and Infernal's tutorial tRNAs only) |
 | `make_native_data.sh` | builds everything `datasets.tsv` names that is not used in place (a job; a few minutes) |
 | `run_native.sh` | runs one case with a frozen program, writes `ID.tar.gz` |
@@ -59,18 +60,19 @@ Legacy options appear only as refusals or no-ops: `-L` 5, `-C` 4, `--frag`, `--n
 ## Rebuild the data
 
 ```bash
-bq -m 4G -t 1h -J tsn_data -- dev/trnascan/native/make_native_data.sh   # NATIVE_DATA=DIR to choose
+bsub -J tsn_data -M 4G -R 'rusage[mem=4G]' -W 1:00 -o tsn_data.%J.log \
+    env NATIVE_DATA=DIR NT_DB=NT dev/trnascan/native/make_native_data.sh
 ```
 
-The real-genome inputs come from ToL assemblies (`tol`/`mmft`) and the farm's copy of NCBI nt
-(`blastdbcmd`), and are not committed.
+The real-genome inputs come from Darwin Tree of Life assemblies (`tol`/`mmft`) and a copy of
+NCBI nt (`blastdbcmd`), and are not committed.
 
 ## Run the reference
 
 ```bash
 H=$PWD/dev/trnascan/native        # better: a frozen copy (cp -r), as jobs read it while running
-bq -m 4G -t 6h -J tsn_ref -a 1-304%60 -- env NATIVE_BIN=/software/team301/tRNAscan-SE/tRNAscan-SE \
-   NATIVE_OUT=/lustre/.../trnascan_port/ref NATIVE_RUNS=2 "$H/run_native.sh"
+bsub -J 'tsn_ref[1-304]%60' -M 4G -R 'rusage[mem=4G]' -W 6:00 -o 'tsn_ref.%J.%I.log' \
+   env NATIVE_BIN=$MMHM_TRNASCAN_INSTALL/tRNAscan-SE NATIVE_OUT=REF NATIVE_RUNS=2 "$H/run_native.sh"
 python3 $H/compare_native.py selfcheck REF            # run 1 against run 2
 python3 $H/compare_native.py manifest REF > REF/manifest.tsv
 ```
@@ -81,7 +83,8 @@ Rows with `--thread 4` need `-n 4` (`compare_native.py rows --threads 4` lists t
 
 ```bash
 mkdir -p bin && cp target/release/mmhm-trnascan bin/cand     # freeze it first
-bq -m 4G -t 6h -J tsn_cand -a 1-304%60 -- env NATIVE_BIN=$PWD/bin/cand NATIVE_OUT=$PWD/cand "$H/run_native.sh"
+bsub -J 'tsn_cand[1-304]%60' -M 4G -R 'rusage[mem=4G]' -W 6:00 -o 'tsn_cand.%J.%I.log' \
+   env NATIVE_BIN=$PWD/bin/cand NATIVE_OUT=$PWD/cand "$H/run_native.sh"
 python3 $H/compare_native.py compare REF cand --kind all --tsv cand.tsv
 ```
 

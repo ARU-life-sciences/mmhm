@@ -6,7 +6,8 @@
 # empty one. One database per run, so an LSF array can run them all:
 #
 #   dev/ref/cmscan_diff.sh MMHM_BIN WORKDIR INDEX     # INDEX 1..7 (databases listed below)
-#   bq -a 1-7%6 -n 4 -m 4G -t 12h -J cmscandiff -- "$PWD/dev/ref/cmscan_diff.sh" BIN WORK
+#   bsub -J 'cmscandiff[1-7]%6' -n 4 -R 'span[hosts=1] rusage[mem=4G]' -M 4G -W 12:00 \
+#     -o 'cmscandiff.%J.%I.log' "$PWD/dev/ref/cmscan_diff.sh" BIN WORK
 #
 # Each case runs Infernal and mmhm with --cpu 1 in two directories with the same arguments (so
 # the reports name the same files), and mmhm again with --cpu 4 (compared with its own --cpu 1
@@ -37,8 +38,8 @@ set -euo pipefail
 bin=$1
 work=$2
 idx=${3:-${LSB_JOBINDEX:?give INDEX or run as an LSF array}}
-I=${INFERNAL_SRC:-/software/team301/tRNAscan-SE/infernal-1.1.5}
-T=${TRNASCAN:-/software/team301/tRNAscan-SE}
+I=${INFERNAL_SRC:?set INFERNAL_SRC to a built Infernal 1.1.5 source tree}
+T=${TRNASCAN:?set TRNASCAN to a tRNAscan-SE 2.0.12 installation}
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 dbs=(

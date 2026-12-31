@@ -1,8 +1,8 @@
 /* cmref: dump Infernal 1.1.5's configured covariance models, so mmhm's port can be checked
  * bit for bit.
  *
- * Linked against the reference build (libinfernal.a, libhmmer.a and libeasel.a from
- * /software/team301/tRNAscan-SE/infernal-1.1.5: impl_sse, gcc -O3); see build_cm.sh. Like
+ * Linked against the reference build (libinfernal.a, libhmmer.a and libeasel.a from the
+ * Infernal 1.1.5 tree in $INFERNAL_SRC: impl_sse, gcc -O3); see build_cm.sh. Like
  * p7ref, this program only calls Infernal and prints what it computed.
  *
  *   cmref config [-g] [--max|--nohmm] [-v] MODELS.cm

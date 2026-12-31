@@ -20,7 +20,17 @@ import random
 import sys
 import zlib
 
-TS = "/software/team301/tRNAscan-SE"
+
+def need(var, what):
+    """The folder environment variable VAR names, or exit saying what it should be."""
+    v = os.environ.get(var, "").rstrip("/")
+    if not v:
+        sys.exit(f"gen_native_data.py: set {var} to {what}")
+    return v
+
+
+TS = need("MMHM_TRNASCAN_INSTALL", "a tRNAscan-SE 2.0.12 installation (with its Demo/ files)")
+INF = need("INFERNAL_SRC", "a built Infernal 1.1.5 source tree")
 SEED = 20261229
 # tRNAscan-SE's read buffer (Sequence.pm: max_seq_buffer) and overlap (seq_buf_overlap)
 MAX_BUF = 50_000_000
@@ -83,7 +93,7 @@ def mutate(rng, seq, rate, keep=()):
 # ---- tRNA units from the public files ----------------------------------------------------
 ex1 = read_fasta(f"{TS}/Demo/Example1.fa")[0][1]
 ex2 = dict((n.split()[0], s) for n, s in read_fasta(f"{TS}/Demo/Example2.fa"))
-mrum = [s.replace("U", "T") for _, s in read_fasta(f"{TS}/infernal-1.1.5/tutorial/mrum-tRNAs10.fa")]
+mrum = [s.replace("U", "T") for _, s in read_fasta(f"{INF}/tutorial/mrum-tRNAs10.fa")]
 
 
 def ex1_region(a, b, pad=10):

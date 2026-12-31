@@ -6,8 +6,11 @@
 # Order alternates: odd data rows run the baseline first, even rows the variant first.
 #
 # Usage: TRNACMP_WORK=DIR run_case.sh [ROW]   (ROW = 1-based data row of cases.tsv; default
-#   $LSB_JOBINDEX). DIR (on Lustre) holds bin/mmhm (the frozen binary under test), data/
-#   (make_data.sh) and results/; the conf copy is made there on first use.
+#   $LSB_JOBINDEX). DIR (on a shared filesystem) holds bin/mmhm (the frozen binary under test),
+#   data/ (make_data.sh) and results/; the conf copy is made there on first use.
+# Needs MMHM_TRNASCAN_INSTALL (a tRNAscan-SE 2.0.12 installation: its script, conf and lib/),
+#   INFERNAL_SRC (a built Infernal 1.1.5 tree; CMSHIM_INFERNAL, its src/, is set from it), and
+#   the variable of any placeholder in the case's input path ($TOL_DATA, $POA_DIR: README.md).
 # Overrides: RESROOT (results dir), TBASE (temp dir), ENGINES (e.g. "mmhm" to run one side).
 # Writes results/<id>/<engine>/{out.txt,ss.txt,stats.txt,out.bed,out.gff,out.fa,iso.txt,
 #   stdout.txt,stderr.txt,time.txt,cmshim.log} and results/<id>/case.txt.
@@ -15,9 +18,12 @@
 set -uo pipefail
 T=${TRNACMP_WORK:?set TRNACMP_WORK to the work dir}
 here=$(cd "$(dirname "$0")" && pwd)
-TS=/software/team301/tRNAscan-SE/tRNAscan-SE
+TSI=${MMHM_TRNASCAN_INSTALL:?set MMHM_TRNASCAN_INSTALL to a tRNAscan-SE 2.0.12 installation}
+TS=$TSI/tRNAscan-SE
+INF=${CMSHIM_INFERNAL:-${INFERNAL_SRC:?set INFERNAL_SRC to a built Infernal 1.1.5 source tree}/src}
+export CMSHIM_INFERNAL=$INF
 CONF=$T/tRNAscan-SE.conf
-[[ -s $CONF ]] || sed "s#^infernal_dir:.*#infernal_dir: $here/wrap#" /software/team301/tRNAscan-SE/tRNAscan-SE.conf > "$CONF"
+[[ -s $CONF ]] || sed "s#^infernal_dir:.*#infernal_dir: $here/wrap#" "$TSI/tRNAscan-SE.conf" > "$CONF"
 export CMSHIM_MMHM=$T/bin/mmhm
 row=${1:-${LSB_JOBINDEX:?need ROW or LSB_JOBINDEX}}
 [[ -n ${LSB_JOBID:-} ]] || { echo "run inside an LSF job (node-local /tmp)" >&2; exit 2; }
@@ -27,6 +33,12 @@ line=$(awk -F'\t' -v r="$row" 'NR == r + 1' "$here/cases.tsv")
 IFS=$'\t' read -r id dataset threads variant iso fasta args <<< "$line"
 read -r -a margs <<< "$args"
 fasta=${fasta//'$WORK'/$T}
+# inputs outside the work dir are named by placeholders for their folders (README.md)
+for v in MMHM_TRNASCAN_INSTALL INFERNAL_SRC TOL_DATA POA_DIR; do
+    [[ $fasta == *"\$$v"* ]] || continue
+    [[ -n ${!v:-} ]] || { echo "set $v: row $row's input is under it" >&2; exit 2; }
+    fasta=${fasta//"\$$v"/${!v}}
+done
 
 out=${RESROOT:-$T/results}/$id
 mkdir -p "$out"
@@ -51,8 +63,8 @@ run_one() {
 }
 
 # Warm the page cache (binaries, models, Perl modules, input) so neither run pays for cold reads.
-cat "$T/bin/mmhm" /software/team301/tRNAscan-SE/infernal-1.1.5/src/{cmsearch,cmscan} \
-    /software/team301/tRNAscan-SE/lib/models/* /software/team301/tRNAscan-SE/lib/tRNAscanSE/*.pm \
+cat "$T/bin/mmhm" "$INF"/{cmsearch,cmscan} \
+    "$TSI"/lib/models/* "$TSI"/lib/tRNAscanSE/*.pm \
     "$TS" "$fasta" > /dev/null 2>&1
 
 if [[ -n ${ENGINES:-} ]]; then read -r -a order <<< "$ENGINES"; elif (( row % 2 == 1 )); then order=(infernal "$variant"); else order=("$variant" infernal); fi

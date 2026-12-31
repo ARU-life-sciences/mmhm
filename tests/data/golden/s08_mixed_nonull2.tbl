@@ -59,7 +59,7 @@ test                 -          test4                -            1.9e-23   70.9
 # Pipeline mode:   SCAN
 # Query file:      seqs/mixed_protein.fa
 # Target file:     models/mixed_protein.hmm
-# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s08_mixed_nonull2.0.tbl --domtblout out/s08_mixed_nonull2.0.domtbl --nonull2 --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
-# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.r08SBTHiBx
+# Option settings: hmmscan -o /dev/null --tblout out/s08_mixed_nonull2.0.tbl --domtblout out/s08_mixed_nonull2.0.domtbl --nonull2 --cpu 0 models/mixed_protein.hmm seqs/mixed_protein.fa 
+# Current dir:     .
 # Date:            Wed Dec  9 11:53:07 2026
 # [ok]

@@ -14,7 +14,7 @@ humanchr1_frag       -          PSE                  -                1      13 
 # Pipeline mode:   SEARCH
 # Query file:      models/mixed_dna.hmm
 # Target file:     seqs/dna_target.fa
-# Option settings: /software/team301/hmmer-3.4/src/nhmmer -o /dev/null --tblout /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/tmp.HbaLf6iIHg/d02_mixed.tbl --cpu 0 models/mixed_dna.hmm seqs/dna_target.fa 
-# Current dir:     /software/team301/mmhm/tests/data
+# Option settings: nhmmer -o /dev/null --tblout d02_mixed.tbl --cpu 0 models/mixed_dna.hmm seqs/dna_target.fa 
+# Current dir:     .
 # Date:            Tue Dec  8 14:52:30 2026
 # [ok]

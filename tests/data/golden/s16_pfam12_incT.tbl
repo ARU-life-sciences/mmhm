@@ -10,7 +10,7 @@ Pkinase              PF00069.31 7LESS_DROME          -            1.8e-40  128.6
 # Pipeline mode:   SCAN
 # Query file:      seqs/7LESS_DROME.fa
 # Target file:     scan/pfam12.hmm
-# Option settings: /software/team301/hmmer-3.4/src/hmmscan -o /dev/null --tblout out/s16_pfam12_incT.0.tbl --domtblout out/s16_pfam12_incT.0.domtbl --incT 50 --incdomT 30 --cpu 0 scan/pfam12.hmm seqs/7LESS_DROME.fa 
-# Current dir:     /lustre/scratch122/tol/teams/blaxter/users/mb39/ctmp/claude-20378/s/021232027302/scratchpad/hs/tmp/tmp.9FRddo6zEc
+# Option settings: hmmscan -o /dev/null --tblout out/s16_pfam12_incT.0.tbl --domtblout out/s16_pfam12_incT.0.domtbl --incT 50 --incdomT 30 --cpu 0 scan/pfam12.hmm seqs/7LESS_DROME.fa 
+# Current dir:     .
 # Date:            Wed Dec  9 12:10:07 2026
 # [ok]
